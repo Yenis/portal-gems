@@ -5,6 +5,67 @@ All notable changes to PortalGems are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.6] - 2026-10-19
+
+Large folders: they arrive working, and sending one no longer has to be
+timed by guesswork.
+
+### Added
+
+- **Packing a folder shows how far it has got.** A folder - or several
+  files sent together - is packed into one archive before anything is
+  sent, and for a large one that takes minutes. The desktop used to say
+  "Connecting..." the whole time, which looked like a hang; the phone said
+  "Preparing folder..." with nothing to show it was moving. Both now show
+  a progress bar and a percentage, and PortalGems Mini (Symbian) shows the
+  percentage under "Building archive...".
+
+- **A packed folder tells you when to tap Receive.** Between paired
+  devices the receiving side looks for a transfer for a minute. Tap Send
+  and Receive together on a large folder and the receiver gave up while
+  the sender was still packing. Once packing is done, the sender now says
+  "Ready - on (device), open PortalGems and tap Receive next to this
+  device", and if you have switched to another window or app, a
+  notification says the same. With a code instead of a paired device, the
+  notification says the code is ready to share.
+
+- **The desktop says how many symbolic links a folder left out.** A
+  folder transfer cannot carry them, so they have always been skipped -
+  silently, which made a folder that relies on them look complete and fail
+  at the other end with no clue why. The count now stays on the send
+  screen to the end.
+
+### Fixed
+
+- **A folder keeps its executable files.** Programs and scripts in a sent
+  folder arrived as plain files that could not be run: no file permission
+  travelled at all. The sender now records each file's permissions, as
+  the reference wormhole client does, and the receiver makes a file
+  executable when it was executable where it came from. Nothing else is
+  taken from the sender - a file it marked writable by everyone is not
+  writable by everyone here. On Linux and macOS; Windows and phones have
+  no such permission to keep.
+
+- **A large folder between paired devices no longer goes out on a code
+  nobody is looking for.** The code a paired send uses changes every five
+  minutes, and the sender chose it when Send was pressed - before packing.
+  A folder that took more than five to ten minutes to pack was then sent
+  on a code the other device had stopped looking for, and failed as if
+  that device were not open. The code is now chosen when packing is done.
+  PortalGems Mini already did this.
+
+- **PortalGems Mini shows the right percentage for a large file.** The
+  percentage overflowed past about 43 MB and showed nonsense for the rest
+  of the transfer, sending and receiving alike.
+
+### Changed
+
+- The Android notification channel "Finished transfers" is now called
+  "Transfer updates", since it also carries the "ready" notification. A
+  channel you switched off stays off.
+
+[1.4.6]: https://github.com/Yenis/portal-gems/releases/tag/v1.4.6
+
 ## [1.4.5] - 2026-10-12
 
 Keyboard navigation on the desktop, and one more limit on what you receive.

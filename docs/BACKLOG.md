@@ -2,7 +2,7 @@
 
 Things worth doing that are not done yet, and what has been decided about
 them. Each entry says what the problem actually is, so the next person does
-not have to rediscover it. Reviewed against the code at 1.4.5 (2026-10-12).
+not have to rediscover it. Reviewed against the code at 1.4.6 (2026-10-19).
 
 ## Open gaps, in the order they are to be worked
 
@@ -20,6 +20,13 @@ The first is under "Paired send" below, with the findings it comes from.
   engine's side of a dropped receive, not the apps' screens.
 - The paired-transfer buttons in the UI. The desktop smoke modes drive the
   same code underneath them.
+- The 1.4.6 folder changes on the screens. The engine's half - packing
+  progress, the executable bit, the skipped-link count, a packed archive
+  discarded on cancel - ran end to end through the desktop addon over the
+  public server. Not yet watched: the desktop and Android progress bars,
+  the "ready" notification on either, the Android `pgPackProgress` events
+  on a phone (the Kotlin compiles), and Symbian's "Building archive..."
+  percentage on the E72 (it builds).
 
 Android has one Jest file and the desktop two test files, so the UI on both
 is covered by hand and by the smoke harness. That Jest file is the React
@@ -91,9 +98,11 @@ written down so that they are not forgotten:
   Code signing for Windows and macOS is a separate matter and costs money
   every year.
 
-**Done since, and released in 1.4.5** (PortalGems Mini 0.13.2): the cap on
-the number of entries in a received archive (`entry_cap`, `wh_entry_cap`)
-and the overflow fix in the byte cap.
+**Done since, and released in 1.4.6** (PortalGems Mini 0.13.3): folder
+sends keep the executable bit, show how far packing has got, say when to
+tap Receive, report the symbolic links they left out, and choose the paired
+code after packing rather than before. Found by sending a 1.6 GB SDK folder
+between two laptops.
 
 **Standing notes:**
 
