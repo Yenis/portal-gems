@@ -133,11 +133,13 @@ fn packing_event(done: u64, total: u64) -> TransferEvent {
     }
 }
 
-/// What a prepared archive will be offered as.
+/// What a prepared archive will be offered as, and the symbolic links
+/// packing left out - which the sender should be told about.
 #[napi(object)]
 pub struct PreparedArchive {
     pub num_files: f64,
     pub num_bytes: f64,
+    pub skipped_links: f64,
 }
 
 fn to_napi_err(e: wormhole_core::Error) -> Error {
@@ -292,6 +294,7 @@ fn park_staged(
     Ok(PreparedArchive {
         num_files: stats.num_files as f64,
         num_bytes: stats.num_bytes as f64,
+        skipped_links: stats.skipped_links as f64,
     })
 }
 

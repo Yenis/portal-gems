@@ -30,6 +30,7 @@
     "codeCopied": "Kopirano!",
     "sending": "Šaljem {{name}}…",
     "preparingFolder": "Pripremam folder…",
+    "linksSkipped": "Izostavljene simboličke veze: {{n}}. Prijenos foldera ih ne može prenijeti, pa ono što zavisi od njih možda neće raditi na drugoj strani.",
     "sendingFolder": "Šaljem folder {{name}}…",
     "success": "Datoteka uspješno poslana.",
     "successDetail": "{{name}} · {{size}}",

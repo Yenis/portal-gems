@@ -104,12 +104,12 @@ declare global {
         code?: string,
         server?: ServerConfig
       ): Promise<void>;
-      prepareFolder(id: number, path: string): Promise<{ numFiles: number; numBytes: number }>;
+      prepareFolder(id: number, path: string): Promise<Prepared>;
       prepareFiles(
         id: number,
         paths: string[],
         bundleName: string
-      ): Promise<{ numFiles: number; numBytes: number }>;
+      ): Promise<Prepared>;
       sendPrepared(id: number, code?: string, server?: ServerConfig): Promise<void>;
       sendText(
         id: number,
@@ -153,6 +153,14 @@ declare global {
       onEvent(cb: (ev: PgEvent) => void): void;
     };
   }
+}
+
+/** A packed folder or bundle: what it will be offered as, and the symbolic
+ *  links packing left out. */
+interface Prepared {
+  numFiles: number;
+  numBytes: number;
+  skippedLinks: number;
 }
 
 /** What the user chose to send: a file, a whole folder, or a typed message. */
@@ -799,6 +807,7 @@ function Send({
   const [direct, setDirect] = useState<boolean | null>(null);
   const [pct, setPct] = useState(0);
   const [packPct, setPackPct] = useState(0);
+  const [skippedLinks, setSkippedLinks] = useState(0);
   const [error, setError] = useState('');
   const [serverErr, setServerErr] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -881,9 +890,9 @@ function Send({
     // A folder or a bundle is packed first - for a large one that takes
     // minutes, so it is a phase of its own with its own progress - and then
     // sent from the archive.
-    const prepareThenSend = async (prepare: () => Promise<unknown>) => {
+    const prepareThenSend = async (prepare: () => Promise<Prepared>) => {
       setPhase('preparing');
-      await prepare();
+      setSkippedLinks((await prepare()).skippedLinks);
       if (cancelledRef.current) throw new Error('cancelled');
       setPhase('starting');
       await window.portalgems.sendPrepared(id, pairedCode, currentServer());
@@ -973,6 +982,12 @@ function Send({
     <>
       <Title c={c} onBack={onHome}>{t('send.title')}</Title>
       <Muted c={c}>{summary}</Muted>
+      {skippedLinks > 0 ? (
+        // Said once packing is over and kept to the end: a folder that
+        // arrives without its links looks complete and may not work, and
+        // nothing on the receiving side can tell why.
+        <Muted c={c}>{t('send.linksSkipped', { n: skippedLinks })}</Muted>
+      ) : null}
       <TransferRoute c={c} kind="send" direct={direct} />
       <Card c={c}>
         {phase === 'starting' ? <Muted c={c}>{t('receive.connecting')}</Muted> : null}

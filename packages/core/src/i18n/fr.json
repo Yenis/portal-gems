@@ -30,6 +30,7 @@
     "codeCopied": "Copié !",
     "sending": "Envoi de {{name}}…",
     "preparingFolder": "Préparation du dossier…",
+    "linksSkipped": "Liens symboliques ignorés : {{n}}. Un transfert de dossier ne peut pas les transporter, donc ce qui en dépend risque de ne pas fonctionner de l'autre côté.",
     "sendingFolder": "Envoi du dossier {{name}}…",
     "success": "Fichier envoyé avec succès.",
     "successDetail": "{{name}} · {{size}}",

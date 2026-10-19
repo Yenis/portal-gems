@@ -28594,6 +28594,7 @@
       codeCopied: "Kopirano!",
       sending: "\u0160aljem {{name}}\u2026",
       preparingFolder: "Pripremam folder\u2026",
+      linksSkipped: "Izostavljene simboli\u010Dke veze: {{n}}. Prijenos foldera ih ne mo\u017Ee prenijeti, pa ono \u0161to zavisi od njih mo\u017Eda ne\u0107e raditi na drugoj strani.",
       sendingFolder: "\u0160aljem folder {{name}}\u2026",
       success: "Datoteka uspje\u0161no poslana.",
       successDetail: "{{name}} \xB7 {{size}}",
@@ -28887,6 +28888,7 @@
       codeCopied: "Kopiert!",
       sending: "{{name}} wird gesendet\u2026",
       preparingFolder: "Ordner wird vorbereitet\u2026",
+      linksSkipped: "Ausgelassene symbolische Links: {{n}}. Eine Ordner\xFCbertragung kann sie nicht mitnehmen, daher funktioniert, was davon abh\xE4ngt, am anderen Ende vielleicht nicht.",
       sendingFolder: "Ordner {{name}} wird gesendet\u2026",
       success: "Datei erfolgreich gesendet.",
       successDetail: "{{name}} \xB7 {{size}}",
@@ -29180,6 +29182,7 @@
       codeCopied: "Copied!",
       sending: "Sending {{name}}\u2026",
       preparingFolder: "Preparing folder\u2026",
+      linksSkipped: "Symbolic links left out: {{n}}. A folder transfer cannot carry them, so anything that relies on them may not work at the other end.",
       sendingFolder: "Sending folder {{name}}\u2026",
       success: "File sent successfully.",
       successDetail: "{{name}} \xB7 {{size}}",
@@ -29473,6 +29476,7 @@
       codeCopied: "\xA1Copiado!",
       sending: "Enviando {{name}}\u2026",
       preparingFolder: "Preparando carpeta\u2026",
+      linksSkipped: "Enlaces simb\xF3licos omitidos: {{n}}. Una transferencia de carpeta no puede llevarlos, as\xED que lo que dependa de ellos puede no funcionar en el otro lado.",
       sendingFolder: "Enviando carpeta {{name}}\u2026",
       success: "Archivo enviado correctamente.",
       successDetail: "{{name}} \xB7 {{size}}",
@@ -29766,6 +29770,7 @@
       codeCopied: "Copi\xE9 !",
       sending: "Envoi de {{name}}\u2026",
       preparingFolder: "Pr\xE9paration du dossier\u2026",
+      linksSkipped: "Liens symboliques ignor\xE9s : {{n}}. Un transfert de dossier ne peut pas les transporter, donc ce qui en d\xE9pend risque de ne pas fonctionner de l'autre c\xF4t\xE9.",
       sendingFolder: "Envoi du dossier {{name}}\u2026",
       success: "Fichier envoy\xE9 avec succ\xE8s.",
       successDetail: "{{name}} \xB7 {{size}}",
@@ -30059,6 +30064,7 @@
       codeCopied: "\u0421\u043A\u043E\u043F\u0438\u0440\u043E\u0432\u0430\u043D\u043E!",
       sending: "\u041E\u0442\u043F\u0440\u0430\u0432\u043A\u0430 {{name}}\u2026",
       preparingFolder: "\u041F\u043E\u0434\u0433\u043E\u0442\u043E\u0432\u043A\u0430 \u043F\u0430\u043F\u043A\u0438\u2026",
+      linksSkipped: "\u041F\u0440\u043E\u043F\u0443\u0449\u0435\u043D\u043E \u0441\u0438\u043C\u0432\u043E\u043B\u0438\u0447\u0435\u0441\u043A\u0438\u0445 \u0441\u0441\u044B\u043B\u043E\u043A: {{n}}. \u041F\u0435\u0440\u0435\u0434\u0430\u0447\u0430 \u043F\u0430\u043F\u043A\u0438 \u043D\u0435 \u043C\u043E\u0436\u0435\u0442 \u0438\u0445 \u043F\u0435\u0440\u0435\u043D\u0435\u0441\u0442\u0438, \u043F\u043E\u044D\u0442\u043E\u043C\u0443 \u0442\u043E, \u0447\u0442\u043E \u043E\u0442 \u043D\u0438\u0445 \u0437\u0430\u0432\u0438\u0441\u0438\u0442, \u043C\u043E\u0436\u0435\u0442 \u043D\u0435 \u0440\u0430\u0431\u043E\u0442\u0430\u0442\u044C \u043D\u0430 \u0434\u0440\u0443\u0433\u043E\u0439 \u0441\u0442\u043E\u0440\u043E\u043D\u0435.",
       sendingFolder: "\u041E\u0442\u043F\u0440\u0430\u0432\u043A\u0430 \u043F\u0430\u043F\u043A\u0438 {{name}}\u2026",
       success: "\u0424\u0430\u0439\u043B \u0443\u0441\u043F\u0435\u0448\u043D\u043E \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u0435\u043D.",
       successDetail: "{{name}} \xB7 {{size}}",
@@ -31479,6 +31485,7 @@
     const [direct, setDirect] = (0, import_react14.useState)(null);
     const [pct, setPct] = (0, import_react14.useState)(0);
     const [packPct, setPackPct] = (0, import_react14.useState)(0);
+    const [skippedLinks, setSkippedLinks] = (0, import_react14.useState)(0);
     const [error, setError] = (0, import_react14.useState)("");
     const [serverErr, setServerErr] = (0, import_react14.useState)(false);
     const [copied, setCopied] = (0, import_react14.useState)(false);
@@ -31534,7 +31541,7 @@
       };
       const prepareThenSend = async (prepare) => {
         setPhase("preparing");
-        await prepare();
+        setSkippedLinks((await prepare()).skippedLinks);
         if (cancelledRef.current) throw new Error("cancelled");
         setPhase("starting");
         await window.portalgems.sendPrepared(id, pairedCode, currentServer());
@@ -31597,7 +31604,12 @@
       count: item.fileCount,
       size: formatSize(item.totalBytes)
     }) : `${item.name} \xB7 ${formatSize(item.size)}`;
-    return /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Title, { c, onBack: onHome }, t2("send.title")), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, summary), /* @__PURE__ */ import_react14.default.createElement(TransferRoute, { c, kind: "send", direct }), /* @__PURE__ */ import_react14.default.createElement(Card, { c }, phase === "starting" ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("receive.connecting")) : null, phase === "preparing" ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, item.kind === "bundle" ? t2("files.preparing") : t2("send.preparingFolder")), /* @__PURE__ */ import_react14.default.createElement(ProgressBar, { c, pct: packPct }), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("transfer.progress", { pct: packPct }))) : null, phase === "waiting" ? device ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("paired.sendWaiting", { name: deviceLabel(device) })) : /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("send.waitingForReceiver")), /* @__PURE__ */ import_react14.default.createElement(CodeBox, { c, code }), /* @__PURE__ */ import_react14.default.createElement(
+    return /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Title, { c, onBack: onHome }, t2("send.title")), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, summary), skippedLinks > 0 ? (
+      // Said once packing is over and kept to the end: a folder that
+      // arrives without its links looks complete and may not work, and
+      // nothing on the receiving side can tell why.
+      /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("send.linksSkipped", { n: skippedLinks }))
+    ) : null, /* @__PURE__ */ import_react14.default.createElement(TransferRoute, { c, kind: "send", direct }), /* @__PURE__ */ import_react14.default.createElement(Card, { c }, phase === "starting" ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("receive.connecting")) : null, phase === "preparing" ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, item.kind === "bundle" ? t2("files.preparing") : t2("send.preparingFolder")), /* @__PURE__ */ import_react14.default.createElement(ProgressBar, { c, pct: packPct }), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("transfer.progress", { pct: packPct }))) : null, phase === "waiting" ? device ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("paired.sendWaiting", { name: deviceLabel(device) })) : /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("send.waitingForReceiver")), /* @__PURE__ */ import_react14.default.createElement(CodeBox, { c, code }), /* @__PURE__ */ import_react14.default.createElement(
       PrimaryButton,
       {
         c,

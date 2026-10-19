@@ -51,13 +51,13 @@ contextBridge.exposeInMainWorld('portalgems', {
   prepareFolder: (
     id: number,
     path: string
-  ): Promise<{ numFiles: number; numBytes: number }> =>
+  ): Promise<{ numFiles: number; numBytes: number; skippedLinks: number }> =>
     ipcRenderer.invoke('pg:prepareFolder', id, path),
   prepareFiles: (
     id: number,
     paths: string[],
     bundleName: string
-  ): Promise<{ numFiles: number; numBytes: number }> =>
+  ): Promise<{ numFiles: number; numBytes: number; skippedLinks: number }> =>
     ipcRenderer.invoke('pg:prepareFiles', id, paths, bundleName),
   sendPrepared: (id: number, code?: string, server?: ServerConfig): Promise<void> =>
     ipcRenderer.invoke('pg:sendPrepared', id, code, server),

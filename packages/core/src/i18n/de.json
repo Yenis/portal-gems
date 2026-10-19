@@ -30,6 +30,7 @@
     "codeCopied": "Kopiert!",
     "sending": "{{name}} wird gesendet…",
     "preparingFolder": "Ordner wird vorbereitet…",
+    "linksSkipped": "Ausgelassene symbolische Links: {{n}}. Eine Ordnerübertragung kann sie nicht mitnehmen, daher funktioniert, was davon abhängt, am anderen Ende vielleicht nicht.",
     "sendingFolder": "Ordner {{name}} wird gesendet…",
     "success": "Datei erfolgreich gesendet.",
     "successDetail": "{{name}} · {{size}}",

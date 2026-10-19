@@ -71,7 +71,12 @@ cancel must cover more than the transfer phase):
   (`tree_bytes`), every half percent, so a large folder shows a percentage
   instead of a long silence. Nothing is offered and no code claimed before
   `send_staged`, which is what lets an app choose the code once packing is
-  over. Dropping a `StagedArchive` removes its workspace. `send_folder` and
+  over. Dropping a `StagedArchive` removes its workspace. Its `stats()`
+  include `skipped_links`, the symbolic links packing left out, which the
+  desktop shows the sender for the rest of the send: a tree that arrives
+  without its links looks complete and may not work, and nothing at the
+  receiving end can say why. (Android's SAF tree has no symlinks to skip,
+  nor has Symbian.) `send_folder` and
   `send_files` are the two steps run back to back.
 - `send_zip_as_folder(zip_path, dir_name, num_files, num_bytes, loose, ...)`
   - sends an app-staged zip as a directory offer; the Android path (Kotlin
@@ -201,7 +206,7 @@ the host and under qemu-arm. The `--ignored` round trips stay manual.
 - **Id-registry model** (avoids napi async-method-on-class lifetime issues):
   renderer allocates an id; `sendFile(id, …)`, `sendFolder(id, …)`,
   `prepareFolder(id, path)` / `prepareFiles(id, paths, bundleName)` →
-  `{numFiles, numBytes}` with `"packing"` events (`done`, `total`), then
+  `{numFiles, numBytes, skippedLinks}` with `"packing"` events (`done`, `total`), then
   `sendPrepared(id, code, server)` - the archive waits in a `STAGED`
   registry in between, and `cancelTransfer(id)` discards it,
   `requestReceive(id, code) → {fileName, fileSize, folder?: {dirName,

@@ -38,10 +38,12 @@ export interface FileOffer {
   text?: string | null;
 }
 
-/// What a prepared archive will be offered as.
+/// What a prepared archive will be offered as, and the symbolic links
+/// packing left out.
 export interface PreparedArchive {
   numFiles: number;
   numBytes: number;
+  skippedLinks: number;
 }
 
 /// Which servers a transfer should use; empty/missing fields fall back to the

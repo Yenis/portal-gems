@@ -30,6 +30,7 @@
     "codeCopied": "Copied!",
     "sending": "Sending {{name}}…",
     "preparingFolder": "Preparing folder…",
+    "linksSkipped": "Symbolic links left out: {{n}}. A folder transfer cannot carry them, so anything that relies on them may not work at the other end.",
     "sendingFolder": "Sending folder {{name}}…",
     "success": "File sent successfully.",
     "successDetail": "{{name}} · {{size}}",

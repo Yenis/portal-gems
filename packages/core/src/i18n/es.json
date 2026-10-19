@@ -30,6 +30,7 @@
     "codeCopied": "¡Copiado!",
     "sending": "Enviando {{name}}…",
     "preparingFolder": "Preparando carpeta…",
+    "linksSkipped": "Enlaces simbólicos omitidos: {{n}}. Una transferencia de carpeta no puede llevarlos, así que lo que dependa de ellos puede no funcionar en el otro lado.",
     "sendingFolder": "Enviando carpeta {{name}}…",
     "success": "Archivo enviado correctamente.",
     "successDetail": "{{name}} · {{size}}",

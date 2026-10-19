@@ -992,12 +992,16 @@ pub(crate) fn entry_cap(num_files: u64) -> u64 {
     num_files.saturating_mul(2).saturating_add(10_000)
 }
 
-/// What `zip_folder_sync` counted while building the archive; sent in the
-/// directory offer so the receiver can show it before accepting.
+/// What `zip_folder_sync` counted while building the archive; the first two
+/// go in the directory offer so the receiver can show them before accepting.
 #[derive(Debug, Clone, Copy)]
 pub struct FolderStats {
     pub num_files: u64,
     pub num_bytes: u64,
+    /// Symbolic links left out, for the sender to be told: a toolchain that
+    /// arrives without its links looks complete and does not work, and
+    /// nothing at the other end can say why.
+    pub skipped_links: u64,
 }
 
 /// A zip archive being written, with the running totals a directory offer
@@ -1042,6 +1046,7 @@ impl<'a> ZipSink<'a> {
             stats: FolderStats {
                 num_files: 0,
                 num_bytes: 0,
+                skipped_links: 0,
             },
             buf: vec![0u8; 64 * 1024],
             progress: Progress {
@@ -1131,6 +1136,7 @@ impl<'a> ZipSink<'a> {
                 };
                 let meta = std::fs::symlink_metadata(entry.path())?;
                 if meta.file_type().is_symlink() {
+                    self.stats.skipped_links += 1;
                     continue;
                 }
                 if meta.is_dir() {
@@ -1241,6 +1247,7 @@ pub(crate) fn zip_items_sync(
         }
         let meta = std::fs::symlink_metadata(item)?;
         if meta.file_type().is_symlink() {
+            sink.stats.skipped_links += 1;
             continue;
         }
         // `file_name` is None for `/` and for paths ending in `..`; neither is
@@ -1685,6 +1692,7 @@ mod tests {
         let zip = root.join("out.zip");
         let stats = zip_folder_sync(&src, &zip, &no_abort(), &mut |_, _| {}).unwrap();
         assert_eq!(stats.num_files, 1);
+        assert_eq!(stats.skipped_links, 1, "the sender is told what was left out");
         std::fs::remove_dir_all(&root).ok();
     }
 
@@ -1974,6 +1982,7 @@ mod tests {
         let (stats, bundle) =
             zip_items_sync(&[real, link.clone(), folder], &zip, &no_abort(), &mut |_, _| {}).unwrap();
         assert_eq!(stats.num_files, 2);
+        assert_eq!(stats.skipped_links, 2, "the picked link and the one inside the folder");
         // Three were picked; the receiver is told about the two that went in.
         assert_eq!(
             bundle,
