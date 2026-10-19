@@ -5320,12 +5320,16 @@ import_electron2.ipcMain.handle(
   (_e, id, text, code, server) => engine.sendText(id, text, code ?? null, server ?? {}, forward(id))
 );
 import_electron2.ipcMain.handle(
-  "pg:sendFolder",
-  (_e, id, folderPath, code, server) => engine.sendFolder(id, folderPath, code ?? null, server ?? {}, forward(id))
+  "pg:prepareFolder",
+  (_e, id, folderPath) => engine.prepareFolder(id, folderPath, forward(id))
 );
 import_electron2.ipcMain.handle(
-  "pg:sendFiles",
-  (_e, id, paths, bundleName, code, server) => engine.sendFiles(id, paths, bundleName, code ?? null, server ?? {}, forward(id))
+  "pg:prepareFiles",
+  (_e, id, paths, bundleName) => engine.prepareFiles(id, paths, bundleName, forward(id))
+);
+import_electron2.ipcMain.handle(
+  "pg:sendPrepared",
+  (_e, id, code, server) => engine.sendPrepared(id, code ?? null, server ?? {}, forward(id))
 );
 var looseReceives = /* @__PURE__ */ new Set();
 import_electron2.ipcMain.handle(

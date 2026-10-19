@@ -31466,6 +31466,7 @@
     const [code, setCode] = (0, import_react14.useState)("");
     const [direct, setDirect] = (0, import_react14.useState)(null);
     const [pct, setPct] = (0, import_react14.useState)(0);
+    const [packPct, setPackPct] = (0, import_react14.useState)(0);
     const [error, setError] = (0, import_react14.useState)("");
     const [serverErr, setServerErr] = (0, import_react14.useState)(false);
     const [copied, setCopied] = (0, import_react14.useState)(false);
@@ -31490,6 +31491,8 @@
           setPhase("transferring");
         } else if (ev.event === "progress") {
           setPct(ev.total ? Math.floor((ev.done ?? 0) / ev.total * 100) : 100);
+        } else if (ev.event === "packing") {
+          setPackPct(ev.total ? Math.floor((ev.done ?? 0) / ev.total * 100) : 100);
         }
       });
       let attempts = {};
@@ -31511,14 +31514,21 @@
           }
         }, PAIRED_SEND_TIMEOUT_MS);
       };
-      const started = item.kind === "text" ? window.portalgems.sendText(id, item.text, pairedCode, currentServer()) : item.kind === "bundle" ? window.portalgems.sendFiles(
-        id,
-        item.paths,
-        // The folder name for a client that does not unpack it loose.
-        bundleName(t2, item.counts),
-        pairedCode,
-        currentServer()
-      ) : (item.kind === "folder" ? window.portalgems.sendFolder : window.portalgems.send)(id, item.path, pairedCode, currentServer());
+      const prepareThenSend = async (prepare) => {
+        setPhase("preparing");
+        await prepare();
+        if (cancelledRef.current) throw new Error("cancelled");
+        setPhase("starting");
+        await window.portalgems.sendPrepared(id, pairedCode, currentServer());
+      };
+      const started = item.kind === "text" ? window.portalgems.sendText(id, item.text, pairedCode, currentServer()) : item.kind === "bundle" ? prepareThenSend(
+        () => window.portalgems.prepareFiles(
+          id,
+          item.paths,
+          // The folder name for a client that does not unpack it loose.
+          bundleName(t2, item.counts)
+        )
+      ) : item.kind === "folder" ? prepareThenSend(() => window.portalgems.prepareFolder(id, item.path)) : window.portalgems.send(id, item.path, pairedCode, currentServer());
       started.then(
         () => {
           if (device) {
@@ -31561,7 +31571,7 @@
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     };
-    const busy = phase === "starting" || phase === "waiting" || phase === "transferring";
+    const busy = phase === "starting" || phase === "preparing" || phase === "waiting" || phase === "transferring";
     const summary = item.kind === "text" ? t2("text.title") : item.kind === "bundle" ? bundleText(t2, "summary", item.counts, {
       size: formatSize(item.totalBytes)
     }) : item.kind === "folder" ? t2("folder.summary", {
@@ -31569,11 +31579,7 @@
       count: item.fileCount,
       size: formatSize(item.totalBytes)
     }) : `${item.name} \xB7 ${formatSize(item.size)}`;
-    return /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Title, { c, onBack: onHome }, t2("send.title")), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, summary), /* @__PURE__ */ import_react14.default.createElement(TransferRoute, { c, kind: "send", direct }), /* @__PURE__ */ import_react14.default.createElement(Card, { c }, phase === "starting" ? (
-      // A bundle is zipped before there is a code to show, and for a
-      // large one that is most of this phase.
-      /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, item.kind === "bundle" ? t2("files.preparing") : t2("receive.connecting"))
-    ) : null, phase === "waiting" ? device ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("paired.sendWaiting", { name: deviceLabel(device) })) : /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("send.waitingForReceiver")), /* @__PURE__ */ import_react14.default.createElement(CodeBox, { c, code }), /* @__PURE__ */ import_react14.default.createElement(
+    return /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Title, { c, onBack: onHome }, t2("send.title")), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, summary), /* @__PURE__ */ import_react14.default.createElement(TransferRoute, { c, kind: "send", direct }), /* @__PURE__ */ import_react14.default.createElement(Card, { c }, phase === "starting" ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("receive.connecting")) : null, phase === "preparing" ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, item.kind === "bundle" ? t2("files.preparing") : t2("send.preparingFolder")), /* @__PURE__ */ import_react14.default.createElement(ProgressBar, { c, pct: packPct }), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("transfer.progress", { pct: packPct }))) : null, phase === "waiting" ? device ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("paired.sendWaiting", { name: deviceLabel(device) })) : /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("send.waitingForReceiver")), /* @__PURE__ */ import_react14.default.createElement(CodeBox, { c, code }), /* @__PURE__ */ import_react14.default.createElement(
       PrimaryButton,
       {
         c,

@@ -32,8 +32,11 @@ import_electron.contextBridge.exposeInMainWorld("portalgems", {
     files.map((file) => import_electron.webUtils.getPathForFile(file))
   ),
   send: (id, path, code, server) => import_electron.ipcRenderer.invoke("pg:send", id, path, code, server),
-  sendFolder: (id, path, code, server) => import_electron.ipcRenderer.invoke("pg:sendFolder", id, path, code, server),
-  sendFiles: (id, paths, bundleName, code, server) => import_electron.ipcRenderer.invoke("pg:sendFiles", id, paths, bundleName, code, server),
+  // A folder or a bundle: pack it ("packing" events), then send what was
+  // packed under the same id.
+  prepareFolder: (id, path) => import_electron.ipcRenderer.invoke("pg:prepareFolder", id, path),
+  prepareFiles: (id, paths, bundleName) => import_electron.ipcRenderer.invoke("pg:prepareFiles", id, paths, bundleName),
+  sendPrepared: (id, code, server) => import_electron.ipcRenderer.invoke("pg:sendPrepared", id, code, server),
   sendText: (id, text, code, server) => import_electron.ipcRenderer.invoke("pg:sendText", id, text, code, server),
   requestReceive: (id, code, server) => import_electron.ipcRenderer.invoke("pg:requestReceive", id, code, server),
   accept: (id, destDir) => import_electron.ipcRenderer.invoke("pg:accept", id, destDir),

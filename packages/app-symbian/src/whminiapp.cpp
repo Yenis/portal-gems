@@ -250,6 +250,17 @@ static void ClockLine(TDes& aOut)
     aOut.Format(_L("Phone clock: %02d:%02d UTC"), dt.Hour(), dt.Minute());
     }
 
+/* Percent done. `done * 100` wraps a 32-bit TUint past 42 MB, which is
+ * one video, so a large total is divided first; a hundredth of 16 MB is
+ * still finer than a percent. No 64-bit division: GCC 3.4 would need
+ * libgcc for it. */
+static TUint Percent(TUint aDone, TUint aTotal)
+    {
+    if (aTotal == 0) return 0;
+    if (aDone >= aTotal) return 100;
+    return aTotal >= 0x01000000UL ? aDone / (aTotal / 100) : aDone * 100 / aTotal;
+    }
+
 /* What the worker is doing and for how long. A screen that cannot show the
  * difference between slow and stuck is the reason this exists. */
 void CWhminiAppUi::StepLine(TDes& aOut)
@@ -328,6 +339,12 @@ void CWhminiAppUi::Refresh()
             }
         case EJobZipping:
             iContainer->SetLine(3, _L("Building archive..."));
+            if (iJob.iTotal)
+                {
+                line.Format(_L("%u%%  (%u / %u bytes)"),
+                            Percent(iJob.iDone, iJob.iTotal), iJob.iDone, iJob.iTotal);
+                iContainer->SetLine(4, line);
+                }
             break;
         case EJobUnpacking:
             iContainer->SetLine(3, _L("Unpacking..."));
@@ -375,7 +392,7 @@ void CWhminiAppUi::Refresh()
                 }
             iContainer->SetLine(2, _L("Sending:"));
             iContainer->SetLine(3, name);
-            TUint pct = iJob.iTotal ? (iJob.iDone * 100 / iJob.iTotal) : 0;
+            TUint pct = Percent(iJob.iDone, iJob.iTotal);
             line.Format(_L("%u%%  (%u / %u bytes)"), pct, iJob.iDone, iJob.iTotal);
             iContainer->SetLine(4, line);
             if (iJob.iRoute == WH_ROUTE_DIRECT)
@@ -427,7 +444,7 @@ void CWhminiAppUi::Refresh()
             TBuf<64> name;
             name.Copy(TPtrC8((const TUint8*)iJob.iFileName));
             iContainer->SetLine(3, name);
-            TUint pct = iJob.iTotal ? (iJob.iDone * 100 / iJob.iTotal) : 0;
+            TUint pct = Percent(iJob.iDone, iJob.iTotal);
             line.Format(_L("%u%%  (%u / %u bytes)"), pct, iJob.iDone, iJob.iTotal);
             iContainer->SetLine(4, line);
             break;

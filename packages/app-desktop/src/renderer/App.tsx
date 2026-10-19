@@ -92,13 +92,6 @@ declare global {
       locale(): Promise<string>;
       pickFiles(defaultDir?: string | null): Promise<Selection | null>;
       dropped(files: File[]): Promise<Selection | null>;
-      sendFiles(
-        id: number,
-        paths: string[],
-        bundleName: string,
-        code?: string,
-        server?: ServerConfig
-      ): Promise<void>;
       pickFolder(defaultDir?: string | null): Promise<{
         path: string;
         name: string;
@@ -111,12 +104,13 @@ declare global {
         code?: string,
         server?: ServerConfig
       ): Promise<void>;
-      sendFolder(
+      prepareFolder(id: number, path: string): Promise<{ numFiles: number; numBytes: number }>;
+      prepareFiles(
         id: number,
-        path: string,
-        code?: string,
-        server?: ServerConfig
-      ): Promise<void>;
+        paths: string[],
+        bundleName: string
+      ): Promise<{ numFiles: number; numBytes: number }>;
+      sendPrepared(id: number, code?: string, server?: ServerConfig): Promise<void>;
       sendText(
         id: number,
         text: string,
@@ -778,6 +772,7 @@ function Compose({
 
 type SendPhase =
   | 'starting'
+  | 'preparing'
   | 'waiting'
   | 'transferring'
   | 'done'
@@ -803,6 +798,7 @@ function Send({
   const [code, setCode] = useState('');
   const [direct, setDirect] = useState<boolean | null>(null);
   const [pct, setPct] = useState(0);
+  const [packPct, setPackPct] = useState(0);
   const [error, setError] = useState('');
   const [serverErr, setServerErr] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -833,6 +829,8 @@ function Send({
         setPhase('transferring');
       } else if (ev.event === 'progress') {
         setPct(ev.total ? Math.floor(((ev.done ?? 0) / ev.total) * 100) : 100);
+      } else if (ev.event === 'packing') {
+        setPackPct(ev.total ? Math.floor(((ev.done ?? 0) / ev.total) * 100) : 100);
       }
     });
     // A send that does not finish leaves its claim on the nameplate until the
@@ -868,21 +866,31 @@ function Send({
     // transit event to mark it "connected", so the timeout above stands for
     // "the other device never picked this up" - which is what it should mean,
     // since delivery is one mailbox round-trip once the peer joins.
+    // A folder or a bundle is packed first - for a large one that takes
+    // minutes, so it is a phase of its own with its own progress - and then
+    // sent from the archive.
+    const prepareThenSend = async (prepare: () => Promise<unknown>) => {
+      setPhase('preparing');
+      await prepare();
+      if (cancelledRef.current) throw new Error('cancelled');
+      setPhase('starting');
+      await window.portalgems.sendPrepared(id, pairedCode, currentServer());
+    };
     const started =
       item.kind === 'text'
         ? window.portalgems.sendText(id, item.text, pairedCode, currentServer())
         : item.kind === 'bundle'
-          ? window.portalgems.sendFiles(
-              id,
-              item.paths,
-              // The folder name for a client that does not unpack it loose.
-              bundleName(t as any, item.counts),
-              pairedCode,
-              currentServer()
+          ? prepareThenSend(() =>
+              window.portalgems.prepareFiles(
+                id,
+                item.paths,
+                // The folder name for a client that does not unpack it loose.
+                bundleName(t as any, item.counts)
+              )
             )
-          : (item.kind === 'folder'
-              ? window.portalgems.sendFolder
-              : window.portalgems.send)(id, item.path, pairedCode, currentServer());
+          : item.kind === 'folder'
+            ? prepareThenSend(() => window.portalgems.prepareFolder(id, item.path))
+            : window.portalgems.send(id, item.path, pairedCode, currentServer());
     started.then(
       () => {
         if (device) {
@@ -929,7 +937,11 @@ function Send({
     setTimeout(() => setCopied(false), 1500);
   };
 
-  const busy = phase === 'starting' || phase === 'waiting' || phase === 'transferring';
+  const busy =
+    phase === 'starting' ||
+    phase === 'preparing' ||
+    phase === 'waiting' ||
+    phase === 'transferring';
   const summary =
     item.kind === 'text'
       ? t('text.title')
@@ -951,12 +963,15 @@ function Send({
       <Muted c={c}>{summary}</Muted>
       <TransferRoute c={c} kind="send" direct={direct} />
       <Card c={c}>
-        {phase === 'starting' ? (
-          // A bundle is zipped before there is a code to show, and for a
-          // large one that is most of this phase.
-          <Muted c={c}>
-            {item.kind === 'bundle' ? t('files.preparing') : t('receive.connecting')}
-          </Muted>
+        {phase === 'starting' ? <Muted c={c}>{t('receive.connecting')}</Muted> : null}
+        {phase === 'preparing' ? (
+          <>
+            <Muted c={c}>
+              {item.kind === 'bundle' ? t('files.preparing') : t('send.preparingFolder')}
+            </Muted>
+            <ProgressBar c={c} pct={packPct} />
+            <Muted c={c}>{t('transfer.progress', { pct: packPct })}</Muted>
+          </>
         ) : null}
         {phase === 'waiting' ? (
           device ? (

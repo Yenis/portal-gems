@@ -64,6 +64,15 @@ cancel must cover more than the transfer phase):
   `numfiles` still counts every file. For two or more items only: one file
   or one folder goes through `send_file`/`send_folder` so it reaches other
   clients as exactly that. Design: `docs/MULTI-FILE-DESIGN.md`.
+- `stage_folder(path, progress, cancel)` / `stage_files(paths, bundle_name,
+  progress, cancel) -> StagedArchive`, then `send_staged(staged, code, ...)` -
+  the same two sends in two steps: pack, then offer. `progress(done, total)`
+  reports bytes packed against a total measured by a size-only walk first
+  (`tree_bytes`), every half percent, so a large folder shows a percentage
+  instead of a long silence. Nothing is offered and no code claimed before
+  `send_staged`, which is what lets an app choose the code once packing is
+  over. Dropping a `StagedArchive` removes its workspace. `send_folder` and
+  `send_files` are the two steps run back to back.
 - `send_zip_as_folder(zip_path, dir_name, num_files, num_bytes, loose, ...)`
   - sends an app-staged zip as a directory offer; the Android path (Kotlin
   zips the SAF tree, Rust can't read `content://`). `loose:
@@ -191,6 +200,10 @@ the host and under qemu-arm. The `--ignored` round trips stay manual.
   is unusable here; this addon crosses the FFI with strings/f64 only.
 - **Id-registry model** (avoids napi async-method-on-class lifetime issues):
   renderer allocates an id; `sendFile(id, …)`, `sendFolder(id, …)`,
+  `prepareFolder(id, path)` / `prepareFiles(id, paths, bundleName)` →
+  `{numFiles, numBytes}` with `"packing"` events (`done`, `total`), then
+  `sendPrepared(id, code, server)` - the archive waits in a `STAGED`
+  registry in between, and `cancelTransfer(id)` discards it,
   `requestReceive(id, code) → {fileName, fileSize, folder?: {dirName,
   numFiles, numBytes}}`, `acceptReceive(id, destDir)` (returns a folder path
   for directory offers), `rejectReceive(id)`, `cancelTransfer(id)` (tokio
@@ -317,10 +330,15 @@ scan / paste), settings (language + theme, persisted), explainer, user guide.
 Folder flows (both apps): home has a "send folder" button next to the file
 one; the send route carries a `SendItem` union (`kind: 'file' | 'folder'`).
 Desktop picks via `pg:pickFolder` (openDirectory dialog + a JS tree walk for
-the count/size preview) and sends through `pg:sendFolder`; mobile picks via
-`pickSendFolder`, shows a "Preparing folder…" phase while `zipTreeToCache`
-runs, then calls `sendZipAsFolder` (the staged zip is deleted afterwards in
-all outcomes). Receive confirm shows "folder name · N files · size" from the
+the count/size preview), packs through `pg:prepareFolder` and sends through
+`pg:sendPrepared`; mobile picks via `pickSendFolder`, shows a "Preparing
+folder…" phase while `zipTreeToCache` runs, then calls `sendZipAsFolder` (the
+staged zip is deleted afterwards in all outcomes). Both show the packing as
+a percentage - desktop from the addon's `"packing"` events, mobile from the
+module's `pgPackProgress` events (`onPackProgress` in `native.ts`); a bundle
+whose providers do not all report a size shows the phase without a bar.
+Symbian measures the tree first too (`TreeBytes`) and shows "Building
+archive..." with a percentage. Receive confirm shows "folder name · N files · size" from the
 offer metadata; the conflict prompt has folder-specific strings and warns
 that overwrite replaces the whole folder. Desktop `pg:acceptDownload` moves
 the unpacked directory (rename, EXDEV falls back to `fs.cp` recursive) and
@@ -393,9 +411,10 @@ alternatives that were turned down are in `docs/MULTI-FILE-DESIGN.md`):
   constants (`incomingDir`, `cacheDir`, `deviceName`, `locale`).
 - Folder support (all heavy methods run on their own `Thread`):
   `pickSendFolder` (ACTION_OPEN_DOCUMENT_TREE, read-only grant, request code
-  49376), `zipTreeToCache(uri)` (walks the DocumentFile tree once, streams it
-  into `cache/outgoing/<name>.zip`, returns `{path, name, fileCount,
-  totalBytes}` - the stats the engine puts in the directory offer),
+  49376), `zipTreeToCache(uri)` (lists the DocumentFile tree once, sizes
+  included, then streams it into `cache/outgoing/<name>.zip` with
+  `pgPackProgress` events, returns `{path, name, fileCount, totalBytes}` -
+  the stats the engine puts in the directory offer),
   `saveFolderToDownloads` (Q+: one MediaStore insert per file with
   `RELATIVE_PATH Download/<folder>/<subdirs>` - MediaStore has no directory
   objects, so empty subfolders drop and same-named folders merge with

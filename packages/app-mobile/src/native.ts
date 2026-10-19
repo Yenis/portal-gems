@@ -1,4 +1,4 @@
-import { NativeModules, PermissionsAndroid, Platform } from 'react-native';
+import { DeviceEventEmitter, NativeModules, PermissionsAndroid, Platform } from 'react-native';
 
 export interface PickedFile {
   path: string;
@@ -163,6 +163,16 @@ export const pickSendFolder = () => native.pickSendFolder();
 export const zipTreeToCache = (uri: string) => native.zipTreeToCache(uri);
 export const zipUrisToCache = (uris: string[], names: string[]) =>
   native.zipUrisToCache(uris, names);
+/** Bytes packed of the total while `zipTreeToCache` or `zipUrisToCache`
+ * runs, every half percent. A bundle whose files' sizes are not all known
+ * reports nothing. Returns the unsubscribe. */
+export const onPackProgress = (cb: (done: number, total: number) => void) => {
+  const sub = DeviceEventEmitter.addListener(
+    'pgPackProgress',
+    (ev: { done: number; total: number }) => cb(ev.done, ev.total)
+  );
+  return () => sub.remove();
+};
 export const saveFolderToDownloads = (srcDirPath: string, folderName: string) =>
   native.saveFolderToDownloads(srcDirPath, folderName);
 export const saveFolderToDownloadDir = (

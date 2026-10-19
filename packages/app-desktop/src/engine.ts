@@ -8,7 +8,9 @@ import { createRequire } from 'node:module';
 import * as path from 'node:path';
 
 export interface NativeTransferEvent {
-  event: 'code' | 'transit' | 'progress';
+  /// "packing" reports bytes packed of the total while a folder or a
+  /// selection is prepared; "progress" is the transfer itself.
+  event: 'code' | 'transit' | 'progress' | 'packing';
   code?: string;
   info?: string;
   done?: number;
@@ -34,6 +36,12 @@ export interface FileOffer {
   /// Set when the sender offered text. It has already been acknowledged, so
   /// there is nothing to accept or reject and fileName/fileSize mean nothing.
   text?: string | null;
+}
+
+/// What a prepared archive will be offered as.
+export interface PreparedArchive {
+  numFiles: number;
+  numBytes: number;
 }
 
 /// Which servers a transfer should use; empty/missing fields fall back to the
@@ -71,6 +79,27 @@ interface NativeAddon {
     id: number,
     paths: string[],
     bundleName: string,
+    code: string | null,
+    server: ServerConfig,
+    cb: (ev: NativeTransferEvent) => void
+  ): Promise<void>;
+  /// Pack a folder, or several files and folders as one loose bundle, and
+  /// hold the archive under `id` until `sendPrepared`. Nothing is offered
+  /// and no code claimed before that, so the code can be chosen once the
+  /// packing - which for a large folder takes minutes - is over.
+  prepareFolder(
+    id: number,
+    path: string,
+    cb: (ev: NativeTransferEvent) => void
+  ): Promise<PreparedArchive>;
+  prepareFiles(
+    id: number,
+    paths: string[],
+    bundleName: string,
+    cb: (ev: NativeTransferEvent) => void
+  ): Promise<PreparedArchive>;
+  sendPrepared(
+    id: number,
     code: string | null,
     server: ServerConfig,
     cb: (ev: NativeTransferEvent) => void

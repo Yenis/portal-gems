@@ -3,7 +3,7 @@ import type { Selection } from './selection';
 
 export interface PgEvent {
   id: number;
-  event: 'code' | 'transit' | 'progress';
+  event: 'code' | 'transit' | 'progress' | 'packing';
   code?: string;
   info?: string;
   done?: number;
@@ -46,20 +46,21 @@ contextBridge.exposeInMainWorld('portalgems', {
     code?: string,
     server?: ServerConfig
   ): Promise<void> => ipcRenderer.invoke('pg:send', id, path, code, server),
-  sendFolder: (
+  // A folder or a bundle: pack it ("packing" events), then send what was
+  // packed under the same id.
+  prepareFolder: (
     id: number,
-    path: string,
-    code?: string,
-    server?: ServerConfig
-  ): Promise<void> => ipcRenderer.invoke('pg:sendFolder', id, path, code, server),
-  sendFiles: (
+    path: string
+  ): Promise<{ numFiles: number; numBytes: number }> =>
+    ipcRenderer.invoke('pg:prepareFolder', id, path),
+  prepareFiles: (
     id: number,
     paths: string[],
-    bundleName: string,
-    code?: string,
-    server?: ServerConfig
-  ): Promise<void> =>
-    ipcRenderer.invoke('pg:sendFiles', id, paths, bundleName, code, server),
+    bundleName: string
+  ): Promise<{ numFiles: number; numBytes: number }> =>
+    ipcRenderer.invoke('pg:prepareFiles', id, paths, bundleName),
+  sendPrepared: (id: number, code?: string, server?: ServerConfig): Promise<void> =>
+    ipcRenderer.invoke('pg:sendPrepared', id, code, server),
   sendText: (
     id: number,
     text: string,

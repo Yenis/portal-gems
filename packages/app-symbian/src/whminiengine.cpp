@@ -557,6 +557,38 @@ extern "C" int WhminiZipOut(void* aCtx, const unsigned char* aBuf,
 /* Walk `aDir`, adding everything beneath it. Entry paths are relative with
  * no top-level component and directories are recorded so empty ones
  * survive, matching what the engine produces. */
+/* The bytes ZipTree will read from aDir: the same walk, sizes only. Too
+ * deep a tree counts what it reached; ZipTree refuses it anyway. */
+static TUint TreeBytes(RFs& aFs, const TDesC& aDir, TInt aDepth)
+    {
+    CDir* dir = NULL;
+    TUint total = 0;
+    TInt i;
+
+    if (aDepth > KMaxZipDepth) return 0;
+    if (aFs.GetDir(aDir, KEntryAttNormal | KEntryAttDir, ESortNone, dir) != KErrNone)
+        return 0;
+    for (i = 0; i < dir->Count(); i++)
+        {
+        const TEntry& e = (*dir)[i];
+        if (e.IsDir())
+            {
+            TFileName path;
+            if (aDir.Length() + e.iName.Length() + 2 > path.MaxLength()) continue;
+            path.Copy(aDir);
+            path.Append(e.iName);
+            path.Append('\\');
+            total += TreeBytes(aFs, path, aDepth + 1);
+            }
+        else
+            {
+            total += (TUint)e.iSize;
+            }
+        }
+    delete dir;
+    return total;
+    }
+
 static TInt ZipTree(wh_zipw& aW, RFs& aFs, const TDesC& aDir,
                     const TDesC8& aPrefix, TInt aDepth,
                     TUint& aFiles, TUint& aBytes)
@@ -646,6 +678,7 @@ static TInt ZipTree(wh_zipw& aW, RFs& aFs, const TDesC& aDir,
                     break;
                     }
                 aBytes += (TUint)gCopyBuf.Length();
+                if (gJob) gJob->iDone = aBytes;
                 }
             f.Close();
             if (err != KErrNone) { delete dir; return err; }
@@ -1373,8 +1406,14 @@ static void RunSendJob(TJob* aJob)
             Finish(aJob, EJobFailed, "Cannot stage the archive");
             return;
         }
+        /* Measured first, so building the archive - minutes for a large
+         * folder on this phone - can show how far it has got. */
+        aJob->iDone = 0;
+        aJob->iTotal = TreeBytes(fs, path, 0);
         wh_zipw_init(&w, WhminiZipOut, &zsink, gZipDir, sizeof(gZipDir));
         err = ZipTree(w, fs, path, KNullDesC8, 0, numFiles, numBytes);
+        /* Sending counts again from nothing, against the archive's size. */
+        aJob->iDone = 0;
         if (err == KErrNone && wh_zipw_finish(&w) != WH_ZIPW_OK) err = KErrGeneral;
         zsink.iFile.Close();
 

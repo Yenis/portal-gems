@@ -19,14 +19,20 @@ use napi_derive::napi;
 use once_cell::sync::Lazy;
 use tokio::sync::oneshot;
 
-use wormhole_core::PendingReceive;
+use wormhole_core::{PendingReceive, StagedArchive};
 
 static CANCELS: Lazy<Mutex<HashMap<u32, oneshot::Sender<()>>>> =
     Lazy::new(|| Mutex::new(HashMap::new()));
 static RECEIVES: Lazy<Mutex<HashMap<u32, PendingReceive>>> =
     Lazy::new(|| Mutex::new(HashMap::new()));
+/// Archives packed by `prepare_folder` / `prepare_files`, waiting for
+/// `send_prepared` under the same id. Dropping one removes its workspace.
+static STAGED: Lazy<Mutex<HashMap<u32, StagedArchive>>> =
+    Lazy::new(|| Mutex::new(HashMap::new()));
 
-/// One transfer event; `event` is "code" | "transit" | "progress".
+/// One transfer event; `event` is "code" | "transit" | "progress" |
+/// "packing" (bytes packed of the total, while a folder or a selection is
+/// being prepared).
 #[napi(object)]
 #[derive(Clone)]
 pub struct TransferEvent {
@@ -117,6 +123,23 @@ fn progress_event(done: u64, total: u64) -> TransferEvent {
     }
 }
 
+fn packing_event(done: u64, total: u64) -> TransferEvent {
+    TransferEvent {
+        event: "packing".into(),
+        code: None,
+        info: None,
+        done: Some(done as f64),
+        total: Some(total as f64),
+    }
+}
+
+/// What a prepared archive will be offered as.
+#[napi(object)]
+pub struct PreparedArchive {
+    pub num_files: f64,
+    pub num_bytes: f64,
+}
+
 fn to_napi_err(e: wormhole_core::Error) -> Error {
     Error::from_reason(e.to_string())
 }
@@ -138,12 +161,14 @@ fn clear_cancel(id: u32) {
     CANCELS.lock().unwrap().remove(&id);
 }
 
-/// Cancel the transfer registered under `id` (send, request or accept phase).
+/// Cancel the transfer registered under `id` (prepare, send, request or
+/// accept phase). An archive prepared and not yet sent is discarded.
 #[napi]
 pub fn cancel_transfer(id: u32) {
     if let Some(tx) = CANCELS.lock().unwrap().remove(&id) {
         let _ = tx.send(());
     }
+    STAGED.lock().unwrap().remove(&id);
 }
 
 #[napi]
@@ -245,6 +270,90 @@ pub async fn send_folder(
     let cancel = cancel_future(id);
     let result = wormhole_core::send_folder(
         &path,
+        code.as_deref(),
+        &server.into(),
+        move |c| emit(&on_code, code_event(c)),
+        move |i| emit(&on_transit, transit_event(i)),
+        move |d, t| emit(&on_progress, progress_event(d, t)),
+        cancel,
+    )
+    .await;
+    clear_cancel(id);
+    result.map_err(to_napi_err)
+}
+
+fn park_staged(
+    id: u32,
+    result: std::result::Result<StagedArchive, wormhole_core::Error>,
+) -> Result<PreparedArchive> {
+    let staged = result.map_err(to_napi_err)?;
+    let stats = staged.stats();
+    STAGED.lock().unwrap().insert(id, staged);
+    Ok(PreparedArchive {
+        num_files: stats.num_files as f64,
+        num_bytes: stats.num_bytes as f64,
+    })
+}
+
+/// Pack the folder at `path` and park the archive under `id` for
+/// `send_prepared`. "packing" events say how far it has got. Nothing is
+/// offered, and no code claimed, until `send_prepared` - so the app can show
+/// the packing and choose the code only once it is done.
+#[napi]
+pub async fn prepare_folder(id: u32, path: String, callback: Callback) -> Result<PreparedArchive> {
+    let cancel = cancel_future(id);
+    let result = wormhole_core::stage_folder(
+        &path,
+        move |d, t| emit(&callback, packing_event(d, t)),
+        cancel,
+    )
+    .await;
+    clear_cancel(id);
+    park_staged(id, result)
+}
+
+/// Pack several files and folders as one loose bundle (see `send_files`)
+/// and park the archive under `id` for `send_prepared`.
+#[napi]
+pub async fn prepare_files(
+    id: u32,
+    paths: Vec<String>,
+    bundle_name: String,
+    callback: Callback,
+) -> Result<PreparedArchive> {
+    let cancel = cancel_future(id);
+    let paths: Vec<std::path::PathBuf> = paths.into_iter().map(Into::into).collect();
+    let result = wormhole_core::stage_files(
+        &paths,
+        &bundle_name,
+        move |d, t| emit(&callback, packing_event(d, t)),
+        cancel,
+    )
+    .await;
+    clear_cancel(id);
+    park_staged(id, result)
+}
+
+/// Send the archive parked under `id` by `prepare_folder` / `prepare_files`.
+/// Its workspace is removed when this returns, whatever the outcome.
+#[napi]
+pub async fn send_prepared(
+    id: u32,
+    code: Option<String>,
+    server: ServerConfig,
+    callback: Callback,
+) -> Result<()> {
+    let staged = STAGED
+        .lock()
+        .unwrap()
+        .remove(&id)
+        .ok_or_else(|| to_napi_err(wormhole_core::Error::Cancelled))?;
+    let on_code = callback.clone();
+    let on_transit = callback.clone();
+    let on_progress = callback;
+    let cancel = cancel_future(id);
+    let result = wormhole_core::send_staged(
+        staged,
         code.as_deref(),
         &server.into(),
         move |c| emit(&on_code, code_event(c)),

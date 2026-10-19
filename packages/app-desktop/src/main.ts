@@ -219,22 +219,23 @@ ipcMain.handle(
     engine.sendText(id, text, code ?? null, server ?? {}, forward(id))
 );
 
-ipcMain.handle(
-  'pg:sendFolder',
-  (_e, id: number, folderPath: string, code?: string, server?: ServerConfig) =>
-    engine.sendFolder(id, folderPath, code ?? null, server ?? {}, forward(id))
+// A folder or a bundle goes in two steps: pack it, then send what was packed
+// under the same id. The renderer shows the packing and only then decides
+// which code to send on.
+ipcMain.handle('pg:prepareFolder', (_e, id: number, folderPath: string) =>
+  engine.prepareFolder(id, folderPath, forward(id))
 );
 
 ipcMain.handle(
-  'pg:sendFiles',
-  (
-    _e,
-    id: number,
-    paths: string[],
-    bundleName: string,
-    code?: string,
-    server?: ServerConfig
-  ) => engine.sendFiles(id, paths, bundleName, code ?? null, server ?? {}, forward(id))
+  'pg:prepareFiles',
+  (_e, id: number, paths: string[], bundleName: string) =>
+    engine.prepareFiles(id, paths, bundleName, forward(id))
+);
+
+ipcMain.handle(
+  'pg:sendPrepared',
+  (_e, id: number, code?: string, server?: ServerConfig) =>
+    engine.sendPrepared(id, code ?? null, server ?? {}, forward(id))
 );
 
 // Receives whose offer was a loose bundle. `pg:acceptDownload` unpacks those

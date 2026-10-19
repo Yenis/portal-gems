@@ -27,6 +27,7 @@ import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.bridge.ReadableArray
 import com.facebook.react.bridge.WritableNativeArray
 import com.facebook.react.bridge.WritableNativeMap
+import com.facebook.react.modules.core.DeviceEventManagerModule
 import com.google.zxing.integration.android.IntentIntegrator
 import java.io.File
 
@@ -46,6 +47,8 @@ class PortalGemsNativeModule(reactContext: ReactApplicationContext) :
     private const val FINISHED_CHANNEL_ID = "finished"
     // TransferService holds 4242 for as long as a transfer runs.
     private const val FIRST_FINISHED_ID = 5000
+    // How far the packing of an outgoing folder or bundle has got.
+    private const val PACK_PROGRESS_EVENT = "pgPackProgress"
   }
 
   private var scanPromise: Promise? = null
@@ -587,6 +590,37 @@ class PortalGemsNativeModule(reactContext: ReactApplicationContext) :
     }
   }
 
+  /** Tells JavaScript how far the packing of an outgoing archive has got:
+   *  bytes packed of the total, every half percent rather than every
+   *  buffer. A file that grows while it is read is reported as the total. */
+  private inner class PackProgress(private val total: Long) {
+    private var next = 0L
+
+    fun update(done: Long) {
+      if (done < next) return
+      next = done + maxOf(total / 200, 1L)
+      reactApplicationContext
+        .getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
+        .emit(
+          PACK_PROGRESS_EVENT,
+          WritableNativeMap().apply {
+            putDouble("done", minOf(done, total).toDouble())
+            putDouble("total", total.toDouble())
+          }
+        )
+    }
+  }
+
+  /** What a provider says a shared file's size is, or null when it does
+   *  not say. */
+  private fun reportedSize(uri: Uri): Long? =
+    reactApplicationContext.contentResolver.query(
+      uri, arrayOf(OpenableColumns.SIZE), null, null, null
+    )?.use { cursor ->
+      val idx = cursor.getColumnIndex(OpenableColumns.SIZE)
+      if (idx >= 0 && cursor.moveToFirst() && !cursor.isNull(idx)) cursor.getLong(idx) else null
+    }
+
   // ---- Send-folder support ----
   //
   // Rust cannot read content:// trees, so folder sending is staged app-side:
@@ -621,7 +655,10 @@ class PortalGemsNativeModule(reactContext: ReactApplicationContext) :
   /** Zip the picked SAF tree into the cache. Entry paths are relative to the
    *  folder root (no top-level folder-name component), directories are stored
    *  so empty ones survive, and file count + total bytes are counted in the
-   *  same pass. Returns { path, name, fileCount, totalBytes }. */
+   *  same pass. The tree is listed first and read second: the listing brings
+   *  the sizes, so packing progress has a total from the start, and listing
+   *  each folder once is all the walk costs. Returns { path, name,
+   *  fileCount, totalBytes }. */
   @ReactMethod
   fun zipTreeToCache(uriString: String, promise: Promise) {
     Thread {
@@ -636,36 +673,47 @@ class PortalGemsNativeModule(reactContext: ReactApplicationContext) :
         var n = 1
         while (zipFile.exists()) zipFile = File(outDir, "$name ($n).zip").also { n++ }
 
-        var fileCount = 0L
-        var totalBytes = 0L
-        val resolver = reactApplicationContext.contentResolver
-        java.util.zip.ZipOutputStream(zipFile.outputStream().buffered()).use { zip ->
-          fun walk(dir: DocumentFile, prefix: String) {
-            for (child in dir.listFiles()) {
-              val childName = child.name ?: continue
-              val rel = if (prefix.isEmpty()) childName else "$prefix/$childName"
-              if (child.isDirectory) {
-                zip.putNextEntry(java.util.zip.ZipEntry("$rel/"))
-                zip.closeEntry()
-                walk(child, rel)
-              } else if (child.isFile) {
-                zip.putNextEntry(java.util.zip.ZipEntry(rel))
-                resolver.openInputStream(child.uri).use { input ->
-                  requireNotNull(input) { "could not read $rel" }
-                  val buf = ByteArray(64 * 1024)
-                  while (true) {
-                    val read = input.read(buf)
-                    if (read < 0) break
-                    zip.write(buf, 0, read)
-                    totalBytes += read
-                  }
-                }
-                zip.closeEntry()
-                fileCount++
-              }
+        // Folders as "rel/" with no document to read, files as "rel".
+        val entries = ArrayList<Pair<String, DocumentFile?>>()
+        var expected = 0L
+        fun list(dir: DocumentFile, prefix: String) {
+          for (child in dir.listFiles()) {
+            val childName = child.name ?: continue
+            val rel = if (prefix.isEmpty()) childName else "$prefix/$childName"
+            if (child.isDirectory) {
+              entries.add("$rel/" to null)
+              list(child, rel)
+            } else if (child.isFile) {
+              entries.add(rel to child)
+              expected += child.length()
             }
           }
-          walk(root, "")
+        }
+        list(root, "")
+
+        var fileCount = 0L
+        var totalBytes = 0L
+        val progress = PackProgress(expected)
+        val resolver = reactApplicationContext.contentResolver
+        java.util.zip.ZipOutputStream(zipFile.outputStream().buffered()).use { zip ->
+          val buf = ByteArray(64 * 1024)
+          for ((rel, doc) in entries) {
+            zip.putNextEntry(java.util.zip.ZipEntry(rel))
+            if (doc != null) {
+              resolver.openInputStream(doc.uri).use { input ->
+                requireNotNull(input) { "could not read $rel" }
+                while (true) {
+                  val read = input.read(buf)
+                  if (read < 0) break
+                  zip.write(buf, 0, read)
+                  totalBytes += read
+                  progress.update(totalBytes)
+                }
+              }
+              fileCount++
+            }
+            zip.closeEntry()
+          }
         }
 
         promise.resolve(
@@ -706,6 +754,12 @@ class PortalGemsNativeModule(reactContext: ReactApplicationContext) :
 
         var fileCount = 0L
         var totalBytes = 0L
+        // Progress only when every provider says how big its file is: a
+        // total that is a guess would stall the bar or run it past the end.
+        val sizes = (0 until uris.size()).map { i ->
+          uris.getString(i)?.let { reportedSize(sendableUri(it)) }
+        }
+        val progress = if (sizes.all { it != null }) PackProgress(sizes.sumOf { it!! }) else null
         val resolver = reactApplicationContext.contentResolver
         java.util.zip.ZipOutputStream(target.outputStream().buffered()).use { zip ->
           // Photos and videos are already compressed; spend little on trying.
@@ -722,6 +776,7 @@ class PortalGemsNativeModule(reactContext: ReactApplicationContext) :
                 if (read < 0) break
                 zip.write(buf, 0, read)
                 totalBytes += read
+                progress?.update(totalBytes)
               }
             }
             zip.closeEntry()

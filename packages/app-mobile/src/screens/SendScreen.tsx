@@ -39,6 +39,7 @@ import {
   deleteFile,
   formatSize,
   getSetting,
+  onPackProgress,
   setSetting,
   withTransferService,
   zipTreeToCache,
@@ -88,6 +89,9 @@ export default function SendScreen({
   const [code, setCode] = useState('');
   const [direct, setDirect] = useState<boolean | null>(null);
   const [pct, setPct] = useState(0);
+  // Null until packing has said how far it has got - a bundle whose sizes
+  // are unknown never does, and then shows no bar.
+  const [packPct, setPackPct] = useState<number | null>(null);
   const [folderStats, setFolderStats] = useState<ZippedFolder | null>(null);
   const [bundleStats, setBundleStats] = useState<ZippedBundle | null>(null);
   const [error, setError] = useState('');
@@ -135,6 +139,10 @@ export default function SendScreen({
         setPct(total === 0n ? 100 : Number((done * 100n) / total));
       },
     };
+
+    const stopPackProgress = onPackProgress((done, total) =>
+      setPackPct(total > 0 ? Math.floor((done / total) * 100) : 100)
+    );
 
     void (async () => {
     const server = await currentServer();
@@ -264,6 +272,7 @@ export default function SendScreen({
     return () => {
       cancelled = true;
       controller.abort();
+      stopPackProgress();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -303,9 +312,17 @@ export default function SendScreen({
       <Card>
         {phase === 'starting' ? <Muted>{t('receive.connecting')}</Muted> : null}
         {phase === 'preparing' ? (
-          <Muted>
-            {item.kind === 'bundle' ? t('files.preparing') : t('send.preparingFolder')}
-          </Muted>
+          <>
+            <Muted>
+              {item.kind === 'bundle' ? t('files.preparing') : t('send.preparingFolder')}
+            </Muted>
+            {packPct !== null ? (
+              <>
+                <ProgressBar pct={packPct} />
+                <Muted>{t('transfer.progress', { pct: packPct })}</Muted>
+              </>
+            ) : null}
+          </>
         ) : null}
 
         {phase === 'waiting' ? (
