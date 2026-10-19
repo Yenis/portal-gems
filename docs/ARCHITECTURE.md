@@ -53,7 +53,8 @@ cancel must cover more than the transfer phase):
   primitive.
 - `send_folder(path, ...)` - zips the tree into a temp workspace (deflate,
   entries relative to the folder root, empty dirs kept, symlinks skipped,
-  cancellable via an abort flag) and sends it as a directory offer.
+  each file's Unix mode recorded, cancellable via an abort flag) and sends
+  it as a directory offer.
 - `send_files(paths, bundle_name, ...)` - several files and folders in one
   transfer. Zips the selection (each path a top-level entry, a folder as a
   tree, same-name items told apart as `name (1).ext`, compared without
@@ -85,6 +86,12 @@ cancel must cover more than the transfer phase):
   16 MiB) against zip bombs, and at `entry_cap(num_files)` entries (twice
   the claim + 10,000) against an archive of empty files, which the byte
   cap cannot see and which is refused before anything is created.
+  Of an entry's Unix mode only the executable bit is applied, as git does:
+  the file keeps the mode this system gives a new file and gains execute
+  where it is readable (`mark_executable`, best effort). A sender's
+  world-writable or unreadable mode never arrives, and neither can setuid.
+  Before 1.4.6 no mode travelled in either direction, so a toolchain sent as
+  a folder arrived with nothing executable.
   `wh_unpack_cap` and `wh_entry_cap` in `native/wormhole-mini` are the same
   two rules, with the same test tables. A transfer that does not complete leaves nothing
   staged: the partial file, and a half-unpacked folder, are removed by a

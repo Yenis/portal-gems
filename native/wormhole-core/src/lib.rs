@@ -953,15 +953,28 @@ impl ZipSink {
         Ok(())
     }
 
-    fn add_file(&mut self, path: &Path, entry_name: &str, len: u64) -> Result<(), Error> {
+    /// The file's mode goes into the archive as it is - the reference CLI
+    /// applies it on receive, and [`unzip_into_sync`] takes the executable
+    /// bit from it. Where there is no Unix mode the zip default stands.
+    fn add_file(
+        &mut self,
+        path: &Path,
+        entry_name: &str,
+        meta: &std::fs::Metadata,
+    ) -> Result<(), Error> {
         use std::io::{Read, Write};
         const ZIP64_THRESHOLD: u64 = 0xFFFF_FFFF;
 
-        let opts = if len >= ZIP64_THRESHOLD {
+        let mut opts = if meta.len() >= ZIP64_THRESHOLD {
             Self::options().large_file(true)
         } else {
             Self::options()
         };
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            opts = opts.unix_permissions(meta.permissions().mode());
+        }
         self.writer.start_file(entry_name, opts)?;
         let mut src = std::fs::File::open(path)?;
         loop {
@@ -1012,7 +1025,7 @@ impl ZipSink {
                     self.add_dir(&entry_rel)?;
                     stack.push((entry.path(), entry_rel));
                 } else if meta.is_file() {
-                    self.add_file(&entry.path(), &entry_rel, meta.len())?;
+                    self.add_file(&entry.path(), &entry_rel, &meta)?;
                 }
             }
         }
@@ -1094,7 +1107,7 @@ pub(crate) fn zip_items_sync(
             bundle.folders += 1;
         } else if meta.is_file() {
             let entry_name = unique_entry_name(&mut taken, &name, false);
-            sink.add_file(item, &entry_name, meta.len())?;
+            sink.add_file(item, &entry_name, &meta)?;
             bundle.files += 1;
         }
         // Anything else - a socket, a device - is nothing that can be sent.
@@ -1187,9 +1200,30 @@ pub(crate) fn unzip_into_sync(
             ));
         }
         written += copied;
+        if entry.unix_mode().is_some_and(|mode| mode & 0o111 != 0) {
+            mark_executable(&target);
+        }
     }
     Ok(())
 }
+
+/// Make a received file executable, as it was where it came from. Only the
+/// executable bit travels, as in git: the file keeps the mode this system
+/// gave it, and gains execute for whoever can already read it. A sender's
+/// world-writable or unreadable mode is never applied, and setuid cannot
+/// arrive at all. Best effort - a memory card or a Windows disk may hold no
+/// such bit, and that is no reason to fail a transfer that has arrived.
+#[cfg(unix)]
+fn mark_executable(file: &std::fs::File) {
+    use std::os::unix::fs::PermissionsExt;
+    if let Ok(meta) = file.metadata() {
+        let mode = meta.permissions().mode();
+        let _ = file.set_permissions(std::fs::Permissions::from_mode(mode | (mode & 0o444) >> 2));
+    }
+}
+
+#[cfg(not(unix))]
+fn mark_executable(_file: &std::fs::File) {}
 
 /// Create `dir/name` as a new directory without clobbering: falls back to
 /// `name (1)`, `name (2)`, … if the name is taken (by anything).
@@ -1408,6 +1442,60 @@ mod tests {
         assert_eq!(std::fs::read(out.join("sub/b.bin")).unwrap(), [0u8; 70_000]);
         assert_eq!(std::fs::read(out.join("sub/deeper/c")).unwrap(), b"");
         assert!(out.join("empty-dir").is_dir());
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn zip_roundtrip_keeps_the_executable_bit() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = scratch("zip-exec");
+        let src = root.join("src");
+        write(&src.join("bin/tool"), b"#!/bin/sh\n");
+        write(&src.join("readme.txt"), b"text");
+        let mode = |p: &Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
+        let set = |p: &Path, m: u32| {
+            std::fs::set_permissions(p, std::fs::Permissions::from_mode(m)).unwrap()
+        };
+        set(&src.join("bin/tool"), 0o755);
+        set(&src.join("readme.txt"), 0o644);
+
+        let zip = root.join("out.zip");
+        let stats = zip_folder_sync(&src, &zip, &no_abort()).unwrap();
+        let out = root.join("out");
+        std::fs::create_dir_all(&out).unwrap();
+        unzip_into_sync(&zip, &out, unpack_cap(stats.num_bytes), entry_cap(stats.num_files)).unwrap();
+
+        assert_ne!(mode(&out.join("bin/tool")) & 0o100, 0, "the tool must stay executable");
+        assert_eq!(mode(&out.join("readme.txt")) & 0o111, 0, "text must not become executable");
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    /// Only the executable bit comes from the archive. A sender's 0o777
+    /// must not leave the file writable by everyone here; the write bits
+    /// are the ones any new file on this system gets.
+    #[test]
+    fn unzip_takes_only_the_executable_bit() {
+        use std::io::Write;
+        use std::os::unix::fs::PermissionsExt;
+        let root = scratch("zip-mode");
+        let zip_path = root.join("modes.zip");
+        let mut w = zip::ZipWriter::new(std::fs::File::create(&zip_path).unwrap());
+        let opts = |m| zip::write::SimpleFileOptions::default().unix_permissions(m);
+        w.start_file("open", opts(0o777)).unwrap();
+        w.write_all(b"x").unwrap();
+        w.start_file("locked", opts(0o000)).unwrap();
+        w.write_all(b"y").unwrap();
+        w.finish().unwrap();
+
+        let out = root.join("out");
+        std::fs::create_dir_all(&out).unwrap();
+        unzip_into_sync(&zip_path, &out, u64::MAX, u64::MAX).unwrap();
+
+        let mode = |p: &Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
+        write(&root.join("fresh"), b"");
+        let fresh = mode(&root.join("fresh"));
+        assert_eq!(mode(&out.join("open")), fresh | (fresh & 0o444) >> 2);
+        assert_eq!(mode(&out.join("locked")), fresh, "an unreadable mode is not applied");
         std::fs::remove_dir_all(&root).ok();
     }
 

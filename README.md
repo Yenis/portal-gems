@@ -105,7 +105,7 @@ PortalGems takes a different approach, inherited from magic-wormhole:
 | | |
 |---|---|
 | Send & receive files | Between any two magic-wormhole clients, any direction |
-| Send whole folders | Pick a folder and it arrives as a folder - subfolders and all, using the standard wormhole directory transfer (CLI-compatible) |
+| Send whole folders | Pick a folder and it arrives as a folder - subfolders and all, and on Linux and macOS a program in it can still be run - using the standard wormhole directory transfer (CLI-compatible) |
 | Send several files at once | Select as many as you like and they go as one transfer: the receiver accepts once, and every file lands directly in their receive folder - not in a folder of its own. See [Several files, one transfer](#several-files-one-transfer) |
 | Send a text message | Type a message instead of picking a file; it travels inside the handshake, so no relay and no direct connection is ever involved |
 | Receive confirmation | See the file name and size - or the folder name, file count, and total size - and accept or decline before a byte flows |
