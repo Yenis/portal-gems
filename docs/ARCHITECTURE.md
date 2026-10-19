@@ -241,6 +241,12 @@ Consumed by both apps as **npm `file:` symlinks** (see §5 build gotchas).
   (`SEND_ATTEMPTS_KEY`, `nextSendAttempt`/`withSendStarted`/
   `withSendFinished`) written before a paired send and cleared only when one
   completes - so a crash, a cancel and a timeout all step the next send on.
+  A sender chooses its code, and writes the marker, only when it is about
+  to claim it: after packing, for a folder or a bundle. Before 1.4.6 the
+  code came from the moment Send was pressed, and since a receiver looks
+  one bucket back at most, a folder that took more than five to ten minutes
+  to pack went out on a code nobody looked for. Symbian always chose after
+  building the archive.
   `candidateCodes()` is the receiver's side of that: every bucket × attempt,
   likeliest first. Attempt 0 staying byte-identical is what lets an updated
   device still meet one that knows nothing of attempts.

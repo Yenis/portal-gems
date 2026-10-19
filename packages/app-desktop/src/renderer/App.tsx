@@ -861,13 +861,19 @@ function Send({
     // code.
     let attempts: SendAttempts = {};
     let pairedCode: string | undefined;
-    if (device) {
+    // The code is chosen just before it is claimed - after packing, for a
+    // folder or a bundle - and not when the screen opens. A paired code
+    // belongs to a five-minute bucket and a receiver looks one bucket back
+    // at most, so a code chosen before a long packing could be one nobody
+    // looks for any more by the time it is claimed.
+    const choosePairedCode = () => {
+      if (!device) return;
       attempts = parseSendAttempts(localStorage.getItem(SEND_ATTEMPTS_KEY));
       const attempt = nextSendAttempt(attempts, device.id);
       pairedCode = deriveCode(device.secret, currentBucket(), attempt);
       attempts = withSendStarted(attempts, device.id, attempt);
       localStorage.setItem(SEND_ATTEMPTS_KEY, JSON.stringify(attempts));
-    }
+    };
     // The wait for a paired device starts when there is something for it to
     // pick up - when the code is claimed - and not before. A folder or a
     // bundle is zipped first, and for a large one that alone can outlast the
@@ -882,11 +888,6 @@ function Send({
         }
       }, PAIRED_SEND_TIMEOUT_MS);
     };
-    // A message has no path and no transit, so it gets its own call; the
-    // rest of the screen's lifecycle is identical. A paired text send has no
-    // transit event to mark it "connected", so the timeout above stands for
-    // "the other device never picked this up" - which is what it should mean,
-    // since delivery is one mailbox round-trip once the peer joins.
     // A folder or a bundle is packed first - for a large one that takes
     // minutes, so it is a phase of its own with its own progress - and then
     // sent from the archive.
@@ -895,8 +896,15 @@ function Send({
       setSkippedLinks((await prepare()).skippedLinks);
       if (cancelledRef.current) throw new Error('cancelled');
       setPhase('starting');
+      choosePairedCode();
       await window.portalgems.sendPrepared(id, pairedCode, currentServer());
     };
+    // A message has no path and no transit, so it gets its own call; the
+    // rest of the screen's lifecycle is identical. A paired text send has no
+    // transit event to mark it "connected", so the timeout above stands for
+    // "the other device never picked this up" - which is what it should mean,
+    // since delivery is one mailbox round-trip once the peer joins.
+    if (item.kind === 'text' || item.kind === 'file') choosePairedCode();
     const started =
       item.kind === 'text'
         ? window.portalgems.sendText(id, item.text, pairedCode, currentServer())

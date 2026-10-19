@@ -31522,13 +31522,14 @@
       });
       let attempts = {};
       let pairedCode;
-      if (device) {
+      const choosePairedCode = () => {
+        if (!device) return;
         attempts = parseSendAttempts(localStorage.getItem(SEND_ATTEMPTS_KEY));
         const attempt = nextSendAttempt(attempts, device.id);
         pairedCode = deriveCode(device.secret, currentBucket(), attempt);
         attempts = withSendStarted(attempts, device.id, attempt);
         localStorage.setItem(SEND_ATTEMPTS_KEY, JSON.stringify(attempts));
-      }
+      };
       let timer = null;
       armPairedTimeout = () => {
         if (!device || timer) return;
@@ -31544,8 +31545,10 @@
         setSkippedLinks((await prepare()).skippedLinks);
         if (cancelledRef.current) throw new Error("cancelled");
         setPhase("starting");
+        choosePairedCode();
         await window.portalgems.sendPrepared(id, pairedCode, currentServer());
       };
+      if (item.kind === "text" || item.kind === "file") choosePairedCode();
       const started = item.kind === "text" ? window.portalgems.sendText(id, item.text, pairedCode, currentServer()) : item.kind === "bundle" ? prepareThenSend(
         () => window.portalgems.prepareFiles(
           id,

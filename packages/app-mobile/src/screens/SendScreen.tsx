@@ -111,8 +111,8 @@ export default function SendScreen({
     // The timer is armed when the wormhole work starts - for folders that is
     // AFTER zipping, so a slow zip cannot eat into the peer's window.
     //
-    // Which of the bucket's codes to use is decided below, once the marker
-    // left by the previous send has been read.
+    // Which of the bucket's codes to use is decided in `choosePairedCode`,
+    // once the marker left by the previous send has been read.
     let pairedCode: string | undefined;
     let timer: ReturnType<typeof setTimeout> | null = null;
     const armPairedTimeout = () => {
@@ -164,7 +164,13 @@ export default function SendScreen({
     // completes, so a crash, a cancel and a timeout all push the next send on
     // to the following code.
     let attempts: SendAttempts = {};
-    if (device) {
+    // The code is chosen just before it is claimed - after zipping, for a
+    // folder or a bundle - and not when the screen opens. A paired code
+    // belongs to a five-minute bucket and a receiver looks one bucket back
+    // at most, so a code chosen before a long zip could be one nobody looks
+    // for any more by the time it is claimed.
+    const choosePairedCode = async () => {
+      if (!device) return;
       attempts = parseSendAttempts(await getSetting(SEND_ATTEMPTS_KEY).catch(() => null));
       const attempt = nextSendAttempt(attempts, device.id);
       pairedCode = deriveCode(device.secret, currentBucket(), attempt);
@@ -172,7 +178,7 @@ export default function SendScreen({
       await setSetting(SEND_ATTEMPTS_KEY, JSON.stringify(attempts)).catch(
         () => undefined
       );
-    }
+    };
     const work = async () => {
       if (item.kind === 'text') {
         // Text rides inside the offer itself - no transit, no progress, so
@@ -181,6 +187,7 @@ export default function SendScreen({
         // timeout stands for "the other device never picked this up", which
         // is what it should mean, since delivery is one mailbox round-trip
         // once the peer joins.
+        await choosePairedCode();
         armPairedTimeout();
         await sendText(item.text, pairedCode, server, listener, {
           signal: controller.signal,
@@ -197,6 +204,7 @@ export default function SendScreen({
           await deleteFile(zipped.path).catch(() => undefined);
           throw new Error('cancelled');
         }
+        await choosePairedCode();
         armPairedTimeout();
         try {
           await sendZipAsFolder(
@@ -224,6 +232,7 @@ export default function SendScreen({
           await deleteFile(zipped.path).catch(() => undefined);
           throw new Error('cancelled');
         }
+        await choosePairedCode();
         armPairedTimeout();
         try {
           await sendZipAsFolder(
@@ -242,6 +251,7 @@ export default function SendScreen({
           await deleteFile(zipped.path).catch(() => undefined);
         }
       } else {
+        await choosePairedCode();
         armPairedTimeout();
         await sendFile(item.path, pairedCode, server, listener, {
           signal: controller.signal,
