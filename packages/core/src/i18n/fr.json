@@ -126,7 +126,7 @@
     "oneTimeCode": "Quelqu'un d'autre - utiliser un code à usage unique"
   },
   "paired": {
-    "sendWaiting": "En attente de {{name}} - vérifiez que PortalGems y est ouvert…",
+    "sendWaiting": "Prêt - sur {{name}}, ouvrez PortalGems et appuyez sur Recevoir à côté de cet appareil.",
     "notOpen": "{{name}} ne semble pas avoir PortalGems ouvert. Demandez de l'ouvrir, puis réessayez.",
     "receiveWaiting": "Recherche d'un transfert depuis {{name}}…",
     "nothingFound": "Rien n'est arrivé de {{name}}. Vérifiez qu'Envoyer y a bien été touché, puis réessayez."
@@ -167,7 +167,7 @@
     },
     "notifications": {
       "title": "Notifications",
-      "hint": "Vous prévenir quand un transfert se termine ou échoue pendant que PortalGems est en arrière-plan.",
+      "hint": "Vous prévenir quand un transfert se termine ou échoue, et quand un dossier est prêt à envoyer, pendant que PortalGems est en arrière-plan.",
       "on": "Activées",
       "off": "Désactivées"
     },
@@ -197,13 +197,13 @@
     "dropTitle": "Glisser-déposer",
     "dropBody": "Déposez des fichiers ou des dossiers sur un appareil associé de la liste pour les lui envoyer aussitôt. Plusieurs éléments déposés ensemble partent en un seul transfert, et chacun arrive sous son propre nom.",
     "settingsTitle": "À votre façon",
-    "settingsBody": "Dans Paramètres, vous pouvez changer le nom que cet appareil donne lors de l'association, l'emplacement des fichiers reçus, la langue et le thème de couleur. PortalGems vous prévient par une notification quand un transfert se termine ou échoue en arrière-plan ; vous pouvez aussi la désactiver ici. Vous pouvez aussi y changer de serveur de connexion - les deux appareils doivent utiliser le même.",
+    "settingsBody": "Dans Paramètres, vous pouvez changer le nom que cet appareil donne lors de l'association, l'emplacement des fichiers reçus, la langue et le thème de couleur. PortalGems vous prévient par une notification quand un transfert se termine ou échoue en arrière-plan, et quand un dossier est prêt à envoyer ; vous pouvez aussi la désactiver ici. Vous pouvez aussi y changer de serveur de connexion - les deux appareils doivent utiliser le même.",
     "serverTitle": "À propos du serveur de connexion",
     "serverBody": "Pour démarrer un transfert, les deux appareils se retrouvent d'abord sur un serveur de connexion. Il les aide seulement à se trouver : tout est chiffré sur votre appareil, le serveur ne voit donc jamais vos fichiers ni vos messages. Paramètres > Serveur de connexion en propose trois : le serveur PortalGems (par défaut, que nous nous efforçons de garder fiable et toujours en service), le serveur public magic-wormhole géré par la communauté et un serveur personnalisé que vous hébergez. Les deux appareils doivent utiliser le même serveur, sinon ils ne se trouveront jamais. Si les transferts échouent sans cesse, essayez-en un autre sur les deux.",
     "wormholeTitle": "Utiliser avec d'autres applications magic-wormhole",
     "wormholeBody": "PortalGems parle le protocole standard magic-wormhole et fonctionne donc avec le programme en ligne de commande wormhole et les autres applications magic-wormhole. Celles-ci utilisent le serveur public : passez d'abord à Serveur public dans Paramètres > Serveur de connexion. Envoyez ensuite comme d'habitude et lancez wormhole receive sur l'ordinateur avec le code affiché ici - ou lancez-y wormhole send et saisissez son code sous Recevoir un fichier. Fichiers, dossiers et messages fonctionnent tous. L'association est une fonction de PortalGems : avec les autres applications, utilisez des codes à usage unique. Revenez ensuite au serveur PortalGems si vos autres appareils l'utilisent.",
     "troubleTitle": "Si un transfert ne démarre pas",
-    "troubleBody": "Vérifiez que PortalGems est ouvert sur les deux appareils et que tous deux sont en ligne. Entre appareils associés, assurez-vous que les deux horloges sont à l'heure - les appareils s'en servent pour se retrouver. Un code à usage unique ne fonctionne qu'une fois : en cas de problème, relancez l'envoi pour en obtenir un nouveau."
+    "troubleBody": "Vérifiez que PortalGems est ouvert sur les deux appareils et que tous deux sont en ligne. Un grand dossier est préparé avant l'envoi : appuyez sur Recevoir sur l'autre appareil quand celui qui envoie indique qu'il est prêt. Entre appareils associés, assurez-vous que les deux horloges sont à l'heure - les appareils s'en servent pour se retrouver. Un code à usage unique ne fonctionne qu'une fois : en cas de problème, relancez l'envoi pour en obtenir un nouveau."
   },
   "explain": {
     "title": "Comment ça marche",
@@ -274,7 +274,9 @@
     "received": "Transfert reçu",
     "sent": "Transfert envoyé",
     "receiveFailed": "Échec de la réception",
-    "sendFailed": "Échec de l'envoi"
+    "sendFailed": "Échec de l'envoi",
+    "ready": "Prêt à envoyer",
+    "readyCode": "Le code est prêt - transmettez-le au destinataire."
   },
   "text": {
     "title": "Message",

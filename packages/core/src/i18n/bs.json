@@ -126,7 +126,7 @@
     "oneTimeCode": "Neko drugi - koristi jednokratni kod"
   },
   "paired": {
-    "sendWaiting": "Čekam {{name}} - provjeri da li je PortalGems tamo otvoren…",
+    "sendWaiting": "Spremno - na uređaju {{name}} otvori PortalGems i dodirni Primi pored ovog uređaja.",
     "notOpen": "Izgleda da {{name}} nema otvoren PortalGems. Zamoli da se aplikacija otvori pa pokušaj ponovo.",
     "receiveWaiting": "Tražim prijenos od {{name}}…",
     "nothingFound": "Ništa nije stiglo od {{name}}. Provjeri da li je tamo pritisnuto Pošalji, pa pokušaj ponovo."
@@ -167,7 +167,7 @@
     },
     "notifications": {
       "title": "Obavijesti",
-      "hint": "Javi kada se prijenos završi ili ne uspije dok je PortalGems u pozadini.",
+      "hint": "Javi kada se prijenos završi ili ne uspije, i kada je folder spakovan i spreman za slanje, dok je PortalGems u pozadini.",
       "on": "Uključeno",
       "off": "Isključeno"
     },
@@ -197,13 +197,13 @@
     "dropTitle": "Prevuci i pusti",
     "dropBody": "Prevuci datoteke ili foldere na upareni uređaj u listi da ih odmah pošalješ tamo. Više njih prevučenih zajedno ide kao jedan prijenos, i svaka stavka stiže pod svojim nazivom.",
     "settingsTitle": "Prilagodi sebi",
-    "settingsBody": "U Postavkama možeš promijeniti ime koje ovaj uređaj daje pri uparivanju, gdje se spremaju primljene datoteke, jezik i temu boja. PortalGems te obavijesti kada se prijenos završi ili ne uspije dok je u pozadini; i to možeš tamo isključiti. Tamo možeš promijeniti i server za povezivanje - oba uređaja moraju koristiti isti.",
+    "settingsBody": "U Postavkama možeš promijeniti ime koje ovaj uređaj daje pri uparivanju, gdje se spremaju primljene datoteke, jezik i temu boja. PortalGems te obavijesti kada se prijenos završi ili ne uspije, i kada je folder spakovan i spreman za slanje, dok je u pozadini; i to možeš tamo isključiti. Tamo možeš promijeniti i server za povezivanje - oba uređaja moraju koristiti isti.",
     "serverTitle": "O serveru za povezivanje",
     "serverBody": "Da bi prijenos počeo, dva uređaja se prvo nađu na serveru za povezivanje. On im samo pomaže da se pronađu: sve se šifrira na tvom uređaju, pa server nikada ne vidi tvoje datoteke ni poruke. Postavke > Server za povezivanje nudi tri: PortalGems server (zadani, za koji se trudimo da bude pouzdan i uvijek dostupan), javni magic-wormhole server koji vodi zajednica i prilagođeni server koji sam hostuješ. Oba uređaja moraju koristiti isti server, inače se nikada neće naći. Ako prijenosi stalno ne uspijevaju, probaj drugi server na oba uređaja.",
     "wormholeTitle": "Korištenje s drugim magic-wormhole aplikacijama",
     "wormholeBody": "PortalGems koristi standardni magic-wormhole protokol, pa radi s terminalskim programom wormhole i drugim magic-wormhole aplikacijama. One koriste javni server, zato prvo odaberi Javni server u Postavke > Server za povezivanje. Zatim šalji kao i obično i na računaru pokreni wormhole receive s kodom prikazanim ovdje - ili tamo pokreni wormhole send i upiši njegov kod pod Primi datoteku. Rade datoteke, folderi i poruke. Uparivanje je funkcija PortalGemsa, pa s drugim aplikacijama koristi jednokratne kodove. Poslije se vrati na PortalGems server ako ga koriste tvoji drugi uređaji.",
     "troubleTitle": "Ako prijenos ne počne",
-    "troubleBody": "Provjeri da je PortalGems otvoren na oba uređaja i da su oba na mreži. Kod uparenih uređaja provjeri da oba sata pokazuju tačno vrijeme - uređaji se pomoću njega pronalaze. Jednokratni kod vrijedi samo jednom: ako nešto pođe po zlu, pokreni slanje ponovo da dobiješ novi."
+    "troubleBody": "Provjeri da je PortalGems otvoren na oba uređaja i da su oba na mreži. Veliki folder se prvo spakuje: dodirni Primi na drugom uređaju kada uređaj koji šalje javi da je spreman. Kod uparenih uređaja provjeri da oba sata pokazuju tačno vrijeme - uređaji se pomoću njega pronalaze. Jednokratni kod vrijedi samo jednom: ako nešto pođe po zlu, pokreni slanje ponovo da dobiješ novi."
   },
   "explain": {
     "title": "Kako radi",
@@ -274,7 +274,9 @@
     "received": "Prijenos primljen",
     "sent": "Prijenos poslan",
     "receiveFailed": "Primanje nije uspjelo",
-    "sendFailed": "Slanje nije uspjelo"
+    "sendFailed": "Slanje nije uspjelo",
+    "ready": "Spremno za slanje",
+    "readyCode": "Kod je spreman - podijeli ga s primaocem."
   },
   "text": {
     "title": "Poruka",

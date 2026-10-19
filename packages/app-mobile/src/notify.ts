@@ -15,8 +15,9 @@ export function saveNotificationsEnabled(enabled: boolean): Promise<void> {
 }
 
 /**
- * Tell the user a transfer ended - only while the app is not on screen, which
- * is the case this is for: a transfer started and left running. The screen
+ * Tell the user a transfer ended, or that a packed folder is ready to go -
+ * only while the app is not on screen, which is the case this is for: a
+ * transfer started and left running. The screen
  * itself says it otherwise. Tapping the notification opens the app and does
  * nothing else; no action in it opens a received file. Never the reason a
  * transfer fails.

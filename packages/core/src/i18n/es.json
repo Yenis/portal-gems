@@ -126,7 +126,7 @@
     "oneTimeCode": "Otra persona - usar un código de un solo uso"
   },
   "paired": {
-    "sendWaiting": "Esperando a {{name}} - asegúrate de que PortalGems esté abierto allí…",
+    "sendWaiting": "Listo - en {{name}}, abre PortalGems y pulsa Recibir junto a este dispositivo.",
     "notOpen": "Parece que {{name}} no tiene PortalGems abierto. Pide que abran la aplicación e inténtalo de nuevo.",
     "receiveWaiting": "Buscando una transferencia de {{name}}…",
     "nothingFound": "No llegó nada de {{name}}. Asegúrate de que hayan pulsado Enviar e inténtalo de nuevo."
@@ -167,7 +167,7 @@
     },
     "notifications": {
       "title": "Notificaciones",
-      "hint": "Avisarte cuando una transferencia termina o falla mientras PortalGems está en segundo plano.",
+      "hint": "Avisarte cuando una transferencia termina o falla, y cuando una carpeta está empaquetada y lista para enviar, mientras PortalGems está en segundo plano.",
       "on": "Activadas",
       "off": "Desactivadas"
     },
@@ -197,13 +197,13 @@
     "dropTitle": "Arrastrar y soltar",
     "dropBody": "Suelta archivos o carpetas sobre un dispositivo emparejado de la lista para enviarlos allí al instante. Varios soltados juntos van en una sola transferencia, y cada uno llega con su propio nombre.",
     "settingsTitle": "Hazlo tuyo",
-    "settingsBody": "En Ajustes puedes cambiar el nombre que este dispositivo da al emparejarse, dónde se guardan los archivos recibidos, el idioma y el tema de color. PortalGems te avisa con una notificación cuando una transferencia termina o falla en segundo plano; también puedes desactivarlo allí. También puedes cambiar allí el servidor de conexión: ambos dispositivos deben usar el mismo.",
+    "settingsBody": "En Ajustes puedes cambiar el nombre que este dispositivo da al emparejarse, dónde se guardan los archivos recibidos, el idioma y el tema de color. PortalGems te avisa con una notificación cuando una transferencia termina o falla en segundo plano, y cuando una carpeta está empaquetada y lista para enviar; también puedes desactivarlo allí. También puedes cambiar allí el servidor de conexión: ambos dispositivos deben usar el mismo.",
     "serverTitle": "Sobre el servidor de conexión",
     "serverBody": "Para iniciar una transferencia, los dos dispositivos se encuentran primero en un servidor de conexión. Solo les ayuda a encontrarse: todo se cifra en tu dispositivo, así que el servidor nunca ve tus archivos ni tus mensajes. Ajustes > Servidor de conexión ofrece tres: el servidor de PortalGems (el predeterminado, que nos esforzamos por mantener fiable y siempre en marcha), el servidor público de magic-wormhole gestionado por la comunidad y un servidor personalizado que alojas tú. Ambos dispositivos deben usar el mismo servidor o nunca se encontrarán. Si las transferencias siguen fallando, prueba otro en los dos.",
     "wormholeTitle": "Usar con otras apps de magic-wormhole",
     "wormholeBody": "PortalGems habla el protocolo estándar de magic-wormhole, así que funciona con el programa de terminal wormhole y con otras apps de magic-wormhole. Estas usan el servidor público, así que primero cambia a Servidor público en Ajustes > Servidor de conexión. Luego envía como siempre y ejecuta wormhole receive en el ordenador con el código que aparece aquí, o ejecuta allí wormhole send y escribe su código en Recibir un archivo. Funcionan archivos, carpetas y mensajes. El emparejamiento es una función de PortalGems, así que con otras apps usa códigos de un solo uso. Después vuelve al servidor de PortalGems si tus otros dispositivos lo usan.",
     "troubleTitle": "Si una transferencia no empieza",
-    "troubleBody": "Comprueba que PortalGems está abierto en ambos dispositivos y que los dos tienen conexión. Entre dispositivos emparejados, asegúrate de que ambos relojes marcan la hora correcta: los dispositivos la usan para encontrarse. Un código de un solo uso funciona una única vez: si algo salió mal, vuelve a iniciar el envío para obtener uno nuevo."
+    "troubleBody": "Comprueba que PortalGems está abierto en ambos dispositivos y que los dos tienen conexión. Una carpeta grande se empaqueta antes de enviarse: pulsa Recibir en el otro dispositivo cuando el que envía diga que está listo. Entre dispositivos emparejados, asegúrate de que ambos relojes marcan la hora correcta: los dispositivos la usan para encontrarse. Un código de un solo uso funciona una única vez: si algo salió mal, vuelve a iniciar el envío para obtener uno nuevo."
   },
   "explain": {
     "title": "Cómo funciona",
@@ -274,7 +274,9 @@
     "received": "Transferencia recibida",
     "sent": "Transferencia enviada",
     "receiveFailed": "Error al recibir",
-    "sendFailed": "Error al enviar"
+    "sendFailed": "Error al enviar",
+    "ready": "Listo para enviar",
+    "readyCode": "El código está listo - compártelo con quien recibe."
   },
   "text": {
     "title": "Mensaje",

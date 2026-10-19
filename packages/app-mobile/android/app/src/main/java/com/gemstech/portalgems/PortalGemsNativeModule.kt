@@ -1017,7 +1017,7 @@ class PortalGemsNativeModule(reactContext: ReactApplicationContext) :
         ctx.getSystemService(NotificationManager::class.java).createNotificationChannel(
           NotificationChannel(
             FINISHED_CHANNEL_ID,
-            "Finished transfers",
+            "Transfer updates",
             NotificationManager.IMPORTANCE_DEFAULT
           )
         )

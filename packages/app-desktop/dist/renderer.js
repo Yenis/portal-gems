@@ -28690,7 +28690,7 @@
       oneTimeCode: "Neko drugi - koristi jednokratni kod"
     },
     paired: {
-      sendWaiting: "\u010Cekam {{name}} - provjeri da li je PortalGems tamo otvoren\u2026",
+      sendWaiting: "Spremno - na ure\u0111aju {{name}} otvori PortalGems i dodirni Primi pored ovog ure\u0111aja.",
       notOpen: "Izgleda da {{name}} nema otvoren PortalGems. Zamoli da se aplikacija otvori pa poku\u0161aj ponovo.",
       receiveWaiting: "Tra\u017Eim prijenos od {{name}}\u2026",
       nothingFound: "Ni\u0161ta nije stiglo od {{name}}. Provjeri da li je tamo pritisnuto Po\u0161alji, pa poku\u0161aj ponovo."
@@ -28731,7 +28731,7 @@
       },
       notifications: {
         title: "Obavijesti",
-        hint: "Javi kada se prijenos zavr\u0161i ili ne uspije dok je PortalGems u pozadini.",
+        hint: "Javi kada se prijenos zavr\u0161i ili ne uspije, i kada je folder spakovan i spreman za slanje, dok je PortalGems u pozadini.",
         on: "Uklju\u010Deno",
         off: "Isklju\u010Deno"
       },
@@ -28761,13 +28761,13 @@
       dropTitle: "Prevuci i pusti",
       dropBody: "Prevuci datoteke ili foldere na upareni ure\u0111aj u listi da ih odmah po\u0161alje\u0161 tamo. Vi\u0161e njih prevu\u010Denih zajedno ide kao jedan prijenos, i svaka stavka sti\u017Ee pod svojim nazivom.",
       settingsTitle: "Prilagodi sebi",
-      settingsBody: "U Postavkama mo\u017Ee\u0161 promijeniti ime koje ovaj ure\u0111aj daje pri uparivanju, gdje se spremaju primljene datoteke, jezik i temu boja. PortalGems te obavijesti kada se prijenos zavr\u0161i ili ne uspije dok je u pozadini; i to mo\u017Ee\u0161 tamo isklju\u010Diti. Tamo mo\u017Ee\u0161 promijeniti i server za povezivanje - oba ure\u0111aja moraju koristiti isti.",
+      settingsBody: "U Postavkama mo\u017Ee\u0161 promijeniti ime koje ovaj ure\u0111aj daje pri uparivanju, gdje se spremaju primljene datoteke, jezik i temu boja. PortalGems te obavijesti kada se prijenos zavr\u0161i ili ne uspije, i kada je folder spakovan i spreman za slanje, dok je u pozadini; i to mo\u017Ee\u0161 tamo isklju\u010Diti. Tamo mo\u017Ee\u0161 promijeniti i server za povezivanje - oba ure\u0111aja moraju koristiti isti.",
       serverTitle: "O serveru za povezivanje",
       serverBody: "Da bi prijenos po\u010Deo, dva ure\u0111aja se prvo na\u0111u na serveru za povezivanje. On im samo poma\u017Ee da se prona\u0111u: sve se \u0161ifrira na tvom ure\u0111aju, pa server nikada ne vidi tvoje datoteke ni poruke. Postavke > Server za povezivanje nudi tri: PortalGems server (zadani, za koji se trudimo da bude pouzdan i uvijek dostupan), javni magic-wormhole server koji vodi zajednica i prilago\u0111eni server koji sam hostuje\u0161. Oba ure\u0111aja moraju koristiti isti server, ina\u010De se nikada ne\u0107e na\u0107i. Ako prijenosi stalno ne uspijevaju, probaj drugi server na oba ure\u0111aja.",
       wormholeTitle: "Kori\u0161tenje s drugim magic-wormhole aplikacijama",
       wormholeBody: "PortalGems koristi standardni magic-wormhole protokol, pa radi s terminalskim programom wormhole i drugim magic-wormhole aplikacijama. One koriste javni server, zato prvo odaberi Javni server u Postavke > Server za povezivanje. Zatim \u0161alji kao i obi\u010Dno i na ra\u010Dunaru pokreni wormhole receive s kodom prikazanim ovdje - ili tamo pokreni wormhole send i upi\u0161i njegov kod pod Primi datoteku. Rade datoteke, folderi i poruke. Uparivanje je funkcija PortalGemsa, pa s drugim aplikacijama koristi jednokratne kodove. Poslije se vrati na PortalGems server ako ga koriste tvoji drugi ure\u0111aji.",
       troubleTitle: "Ako prijenos ne po\u010Dne",
-      troubleBody: "Provjeri da je PortalGems otvoren na oba ure\u0111aja i da su oba na mre\u017Ei. Kod uparenih ure\u0111aja provjeri da oba sata pokazuju ta\u010Dno vrijeme - ure\u0111aji se pomo\u0107u njega pronalaze. Jednokratni kod vrijedi samo jednom: ako ne\u0161to po\u0111e po zlu, pokreni slanje ponovo da dobije\u0161 novi."
+      troubleBody: "Provjeri da je PortalGems otvoren na oba ure\u0111aja i da su oba na mre\u017Ei. Veliki folder se prvo spakuje: dodirni Primi na drugom ure\u0111aju kada ure\u0111aj koji \u0161alje javi da je spreman. Kod uparenih ure\u0111aja provjeri da oba sata pokazuju ta\u010Dno vrijeme - ure\u0111aji se pomo\u0107u njega pronalaze. Jednokratni kod vrijedi samo jednom: ako ne\u0161to po\u0111e po zlu, pokreni slanje ponovo da dobije\u0161 novi."
     },
     explain: {
       title: "Kako radi",
@@ -28838,7 +28838,9 @@
       received: "Prijenos primljen",
       sent: "Prijenos poslan",
       receiveFailed: "Primanje nije uspjelo",
-      sendFailed: "Slanje nije uspjelo"
+      sendFailed: "Slanje nije uspjelo",
+      ready: "Spremno za slanje",
+      readyCode: "Kod je spreman - podijeli ga s primaocem."
     },
     text: {
       title: "Poruka",
@@ -28981,7 +28983,7 @@
       oneTimeCode: "Jemand anderes - Einmalcode verwenden"
     },
     paired: {
-      sendWaiting: "Warte auf {{name}} - stelle sicher, dass PortalGems dort ge\xF6ffnet ist\u2026",
+      sendWaiting: "Bereit - \xF6ffne PortalGems auf {{name}} und tippe neben diesem Ger\xE4t auf Empfangen.",
       notOpen: "{{name}} scheint PortalGems nicht ge\xF6ffnet zu haben. Bitte dort die App \xF6ffnen und erneut versuchen.",
       receiveWaiting: "Suche nach einer \xDCbertragung von {{name}}\u2026",
       nothingFound: "Von {{name}} ist nichts angekommen. Stelle sicher, dass dort auf Senden getippt wurde, und versuche es erneut."
@@ -29022,7 +29024,7 @@
       },
       notifications: {
         title: "Benachrichtigungen",
-        hint: "Melden, wenn eine \xDCbertragung fertig ist oder fehlschl\xE4gt, w\xE4hrend PortalGems im Hintergrund ist.",
+        hint: "Melden, wenn eine \xDCbertragung fertig ist oder fehlschl\xE4gt und wenn ein Ordner gepackt und bereit zum Senden ist, w\xE4hrend PortalGems im Hintergrund ist.",
         on: "An",
         off: "Aus"
       },
@@ -29052,13 +29054,13 @@
       dropTitle: "Ziehen und Ablegen",
       dropBody: "Ziehe Dateien oder Ordner auf ein gekoppeltes Ger\xE4t in der Liste, um sie sofort dorthin zu senden. Mehrere zusammen abgelegte gehen als eine \xDCbertragung, und jedes kommt unter seinem eigenen Namen an.",
       settingsTitle: "Nach deinem Geschmack",
-      settingsBody: "In den Einstellungen \xE4nderst du den Namen, den dieses Ger\xE4t beim Koppeln nennt, den Speicherort f\xFCr empfangene Dateien, die Sprache und das Farbschema. PortalGems meldet per Benachrichtigung, wenn eine \xDCbertragung im Hintergrund fertig wird oder fehlschl\xE4gt; auch das l\xE4sst sich dort abschalten. Dort kannst du auch den Verbindungsserver wechseln - beide Ger\xE4te m\xFCssen denselben verwenden.",
+      settingsBody: "In den Einstellungen \xE4nderst du den Namen, den dieses Ger\xE4t beim Koppeln nennt, den Speicherort f\xFCr empfangene Dateien, die Sprache und das Farbschema. PortalGems meldet per Benachrichtigung, wenn eine \xDCbertragung im Hintergrund fertig wird oder fehlschl\xE4gt und wenn ein Ordner gepackt und bereit zum Senden ist; auch das l\xE4sst sich dort abschalten. Dort kannst du auch den Verbindungsserver wechseln - beide Ger\xE4te m\xFCssen denselben verwenden.",
       serverTitle: "\xDCber den Verbindungsserver",
       serverBody: "Um eine \xDCbertragung zu starten, treffen sich die beiden Ger\xE4te zuerst auf einem Verbindungsserver. Er hilft ihnen nur, einander zu finden: Alles wird auf deinem Ger\xE4t verschl\xFCsselt, der Server sieht deine Dateien und Nachrichten also nie. Einstellungen > Verbindungsserver bietet drei: den PortalGems-Server (Standard; wir bem\xFChen uns, ihn zuverl\xE4ssig und stets erreichbar zu halten), den \xF6ffentlichen magic-wormhole-Server der Community und einen eigenen Server, den du selbst betreibst. Beide Ger\xE4te m\xFCssen denselben Server verwenden, sonst finden sie sich nie. Wenn \xDCbertragungen immer wieder scheitern, probiere auf beiden einen anderen.",
       wormholeTitle: "Mit anderen magic-wormhole-Apps verwenden",
       wormholeBody: "PortalGems spricht das Standardprotokoll von magic-wormhole und funktioniert daher mit dem Terminalprogramm wormhole und anderen magic-wormhole-Apps. Diese nutzen den \xF6ffentlichen Server, wechsle also zuerst unter Einstellungen > Verbindungsserver zu \xD6ffentlicher Server. Sende dann wie gewohnt und f\xFChre am Computer wormhole receive mit dem hier angezeigten Code aus - oder f\xFChre dort wormhole send aus und gib dessen Code unter Datei empfangen ein. Dateien, Ordner und Nachrichten funktionieren alle. Koppeln ist eine PortalGems-Funktion, verwende mit anderen Apps also Einmalcodes. Wechsle danach zur\xFCck zum PortalGems-Server, wenn deine anderen Ger\xE4te ihn nutzen.",
       troubleTitle: "Wenn eine \xDCbertragung nicht startet",
-      troubleBody: "Pr\xFCfe, ob PortalGems auf beiden Ger\xE4ten ge\xF6ffnet ist und beide online sind. Bei gekoppelten Ger\xE4ten m\xFCssen beide Uhren richtig gehen - die Ger\xE4te finden einander dar\xFCber. Ein Einmalcode funktioniert nur einmal: Ist etwas schiefgegangen, starte das Senden neu, um einen frischen zu bekommen."
+      troubleBody: "Pr\xFCfe, ob PortalGems auf beiden Ger\xE4ten ge\xF6ffnet ist und beide online sind. Ein gro\xDFer Ordner wird vor dem Senden gepackt: Tippe auf dem anderen Ger\xE4t erst auf Empfangen, wenn das sendende meldet, dass es bereit ist. Bei gekoppelten Ger\xE4ten m\xFCssen beide Uhren richtig gehen - die Ger\xE4te finden einander dar\xFCber. Ein Einmalcode funktioniert nur einmal: Ist etwas schiefgegangen, starte das Senden neu, um einen frischen zu bekommen."
     },
     explain: {
       title: "So funktioniert's",
@@ -29129,7 +29131,9 @@
       received: "\xDCbertragung empfangen",
       sent: "\xDCbertragung gesendet",
       receiveFailed: "Empfang fehlgeschlagen",
-      sendFailed: "Senden fehlgeschlagen"
+      sendFailed: "Senden fehlgeschlagen",
+      ready: "Bereit zum Senden",
+      readyCode: "Der Code ist bereit - gib ihn an den Empf\xE4nger weiter."
     },
     text: {
       title: "Nachricht",
@@ -29272,7 +29276,7 @@
       oneTimeCode: "Someone else - use a one-time code"
     },
     paired: {
-      sendWaiting: "Waiting for {{name}} - make sure PortalGems is open there\u2026",
+      sendWaiting: "Ready - on {{name}}, open PortalGems and tap Receive next to this device.",
       notOpen: "{{name}} doesn't seem to have PortalGems open. Ask them to open it, then try again.",
       receiveWaiting: "Looking for a transfer from {{name}}\u2026",
       nothingFound: "Nothing arrived from {{name}}. Make sure they tapped Send, then try again."
@@ -29332,7 +29336,7 @@
       },
       notifications: {
         title: "Notifications",
-        hint: "Tell you when a transfer finishes or fails while PortalGems is in the background.",
+        hint: "Tell you when a transfer finishes or fails, and when a folder is packed and ready to send, while PortalGems is in the background.",
         on: "On",
         off: "Off"
       },
@@ -29362,13 +29366,13 @@
       dropTitle: "Drag and drop",
       dropBody: "Drop files or folders onto a paired device in the list to send them there straight away. Several dropped together go as one transfer, and each arrives under its own name.",
       settingsTitle: "Make it yours",
-      settingsBody: "In Settings you can change the name this device gives when pairing, where received files are saved, the language and the color theme. PortalGems tells you with a notification when a transfer finishes or fails while it is in the background; you can turn that off there too. You can also switch the connection server there - both devices must use the same one.",
+      settingsBody: "In Settings you can change the name this device gives when pairing, where received files are saved, the language and the color theme. PortalGems tells you with a notification when a transfer finishes or fails, and when a folder is packed and ready to send, while it is in the background; you can turn that off there too. You can also switch the connection server there - both devices must use the same one.",
       serverTitle: "About the connection server",
       serverBody: "To start a transfer, the two devices first meet on a connection server. It only helps them find each other: everything is encrypted on your device, so the server never sees your files or messages. Settings > Connection server offers three: the PortalGems server (the default, which we work to keep reliable and always running), the public magic-wormhole server run by the community, and a custom server you host yourself. Both devices must use the same server, or they will never meet. If transfers keep failing, try a different one on both.",
       wormholeTitle: "Use with other magic-wormhole apps",
       wormholeBody: "PortalGems speaks the standard magic-wormhole protocol, so it works with the wormhole terminal program and other magic-wormhole apps. Those use the public server, so first switch to Public server in Settings > Connection server. Then send as usual and run wormhole receive on the computer with the code shown here - or run wormhole send there and type its code under Receive a file. Files, folders and messages all work. Pairing is a PortalGems feature, so use one-time codes with other apps. Switch back to the PortalGems server afterwards if your other devices use it.",
       troubleTitle: "If a transfer does not start",
-      troubleBody: "Check that PortalGems is open on both devices and that both are online. Between paired devices, make sure both clocks show the right time - the devices use it to find each other. A one-time code works only once: if something went wrong, start the send again to get a fresh one."
+      troubleBody: "Check that PortalGems is open on both devices and that both are online. A large folder is packed before it goes: tap Receive on the other device once the sending one says it is ready. Between paired devices, make sure both clocks show the right time - the devices use it to find each other. A one-time code works only once: if something went wrong, start the send again to get a fresh one."
     },
     explain: {
       title: "How it works",
@@ -29420,7 +29424,9 @@
       received: "Transfer received",
       sent: "Transfer sent",
       receiveFailed: "Receiving failed",
-      sendFailed: "Sending failed"
+      sendFailed: "Sending failed",
+      ready: "Ready to send",
+      readyCode: "The code is ready - share it with the receiver."
     },
     text: {
       title: "Message",
@@ -29563,7 +29569,7 @@
       oneTimeCode: "Otra persona - usar un c\xF3digo de un solo uso"
     },
     paired: {
-      sendWaiting: "Esperando a {{name}} - aseg\xFArate de que PortalGems est\xE9 abierto all\xED\u2026",
+      sendWaiting: "Listo - en {{name}}, abre PortalGems y pulsa Recibir junto a este dispositivo.",
       notOpen: "Parece que {{name}} no tiene PortalGems abierto. Pide que abran la aplicaci\xF3n e int\xE9ntalo de nuevo.",
       receiveWaiting: "Buscando una transferencia de {{name}}\u2026",
       nothingFound: "No lleg\xF3 nada de {{name}}. Aseg\xFArate de que hayan pulsado Enviar e int\xE9ntalo de nuevo."
@@ -29604,7 +29610,7 @@
       },
       notifications: {
         title: "Notificaciones",
-        hint: "Avisarte cuando una transferencia termina o falla mientras PortalGems est\xE1 en segundo plano.",
+        hint: "Avisarte cuando una transferencia termina o falla, y cuando una carpeta est\xE1 empaquetada y lista para enviar, mientras PortalGems est\xE1 en segundo plano.",
         on: "Activadas",
         off: "Desactivadas"
       },
@@ -29634,13 +29640,13 @@
       dropTitle: "Arrastrar y soltar",
       dropBody: "Suelta archivos o carpetas sobre un dispositivo emparejado de la lista para enviarlos all\xED al instante. Varios soltados juntos van en una sola transferencia, y cada uno llega con su propio nombre.",
       settingsTitle: "Hazlo tuyo",
-      settingsBody: "En Ajustes puedes cambiar el nombre que este dispositivo da al emparejarse, d\xF3nde se guardan los archivos recibidos, el idioma y el tema de color. PortalGems te avisa con una notificaci\xF3n cuando una transferencia termina o falla en segundo plano; tambi\xE9n puedes desactivarlo all\xED. Tambi\xE9n puedes cambiar all\xED el servidor de conexi\xF3n: ambos dispositivos deben usar el mismo.",
+      settingsBody: "En Ajustes puedes cambiar el nombre que este dispositivo da al emparejarse, d\xF3nde se guardan los archivos recibidos, el idioma y el tema de color. PortalGems te avisa con una notificaci\xF3n cuando una transferencia termina o falla en segundo plano, y cuando una carpeta est\xE1 empaquetada y lista para enviar; tambi\xE9n puedes desactivarlo all\xED. Tambi\xE9n puedes cambiar all\xED el servidor de conexi\xF3n: ambos dispositivos deben usar el mismo.",
       serverTitle: "Sobre el servidor de conexi\xF3n",
       serverBody: "Para iniciar una transferencia, los dos dispositivos se encuentran primero en un servidor de conexi\xF3n. Solo les ayuda a encontrarse: todo se cifra en tu dispositivo, as\xED que el servidor nunca ve tus archivos ni tus mensajes. Ajustes > Servidor de conexi\xF3n ofrece tres: el servidor de PortalGems (el predeterminado, que nos esforzamos por mantener fiable y siempre en marcha), el servidor p\xFAblico de magic-wormhole gestionado por la comunidad y un servidor personalizado que alojas t\xFA. Ambos dispositivos deben usar el mismo servidor o nunca se encontrar\xE1n. Si las transferencias siguen fallando, prueba otro en los dos.",
       wormholeTitle: "Usar con otras apps de magic-wormhole",
       wormholeBody: "PortalGems habla el protocolo est\xE1ndar de magic-wormhole, as\xED que funciona con el programa de terminal wormhole y con otras apps de magic-wormhole. Estas usan el servidor p\xFAblico, as\xED que primero cambia a Servidor p\xFAblico en Ajustes > Servidor de conexi\xF3n. Luego env\xEDa como siempre y ejecuta wormhole receive en el ordenador con el c\xF3digo que aparece aqu\xED, o ejecuta all\xED wormhole send y escribe su c\xF3digo en Recibir un archivo. Funcionan archivos, carpetas y mensajes. El emparejamiento es una funci\xF3n de PortalGems, as\xED que con otras apps usa c\xF3digos de un solo uso. Despu\xE9s vuelve al servidor de PortalGems si tus otros dispositivos lo usan.",
       troubleTitle: "Si una transferencia no empieza",
-      troubleBody: "Comprueba que PortalGems est\xE1 abierto en ambos dispositivos y que los dos tienen conexi\xF3n. Entre dispositivos emparejados, aseg\xFArate de que ambos relojes marcan la hora correcta: los dispositivos la usan para encontrarse. Un c\xF3digo de un solo uso funciona una \xFAnica vez: si algo sali\xF3 mal, vuelve a iniciar el env\xEDo para obtener uno nuevo."
+      troubleBody: "Comprueba que PortalGems est\xE1 abierto en ambos dispositivos y que los dos tienen conexi\xF3n. Una carpeta grande se empaqueta antes de enviarse: pulsa Recibir en el otro dispositivo cuando el que env\xEDa diga que est\xE1 listo. Entre dispositivos emparejados, aseg\xFArate de que ambos relojes marcan la hora correcta: los dispositivos la usan para encontrarse. Un c\xF3digo de un solo uso funciona una \xFAnica vez: si algo sali\xF3 mal, vuelve a iniciar el env\xEDo para obtener uno nuevo."
     },
     explain: {
       title: "C\xF3mo funciona",
@@ -29711,7 +29717,9 @@
       received: "Transferencia recibida",
       sent: "Transferencia enviada",
       receiveFailed: "Error al recibir",
-      sendFailed: "Error al enviar"
+      sendFailed: "Error al enviar",
+      ready: "Listo para enviar",
+      readyCode: "El c\xF3digo est\xE1 listo - comp\xE1rtelo con quien recibe."
     },
     text: {
       title: "Mensaje",
@@ -29854,7 +29862,7 @@
       oneTimeCode: "Quelqu'un d'autre - utiliser un code \xE0 usage unique"
     },
     paired: {
-      sendWaiting: "En attente de {{name}} - v\xE9rifiez que PortalGems y est ouvert\u2026",
+      sendWaiting: "Pr\xEAt - sur {{name}}, ouvrez PortalGems et appuyez sur Recevoir \xE0 c\xF4t\xE9 de cet appareil.",
       notOpen: "{{name}} ne semble pas avoir PortalGems ouvert. Demandez de l'ouvrir, puis r\xE9essayez.",
       receiveWaiting: "Recherche d'un transfert depuis {{name}}\u2026",
       nothingFound: "Rien n'est arriv\xE9 de {{name}}. V\xE9rifiez qu'Envoyer y a bien \xE9t\xE9 touch\xE9, puis r\xE9essayez."
@@ -29895,7 +29903,7 @@
       },
       notifications: {
         title: "Notifications",
-        hint: "Vous pr\xE9venir quand un transfert se termine ou \xE9choue pendant que PortalGems est en arri\xE8re-plan.",
+        hint: "Vous pr\xE9venir quand un transfert se termine ou \xE9choue, et quand un dossier est pr\xEAt \xE0 envoyer, pendant que PortalGems est en arri\xE8re-plan.",
         on: "Activ\xE9es",
         off: "D\xE9sactiv\xE9es"
       },
@@ -29925,13 +29933,13 @@
       dropTitle: "Glisser-d\xE9poser",
       dropBody: "D\xE9posez des fichiers ou des dossiers sur un appareil associ\xE9 de la liste pour les lui envoyer aussit\xF4t. Plusieurs \xE9l\xE9ments d\xE9pos\xE9s ensemble partent en un seul transfert, et chacun arrive sous son propre nom.",
       settingsTitle: "\xC0 votre fa\xE7on",
-      settingsBody: "Dans Param\xE8tres, vous pouvez changer le nom que cet appareil donne lors de l'association, l'emplacement des fichiers re\xE7us, la langue et le th\xE8me de couleur. PortalGems vous pr\xE9vient par une notification quand un transfert se termine ou \xE9choue en arri\xE8re-plan ; vous pouvez aussi la d\xE9sactiver ici. Vous pouvez aussi y changer de serveur de connexion - les deux appareils doivent utiliser le m\xEAme.",
+      settingsBody: "Dans Param\xE8tres, vous pouvez changer le nom que cet appareil donne lors de l'association, l'emplacement des fichiers re\xE7us, la langue et le th\xE8me de couleur. PortalGems vous pr\xE9vient par une notification quand un transfert se termine ou \xE9choue en arri\xE8re-plan, et quand un dossier est pr\xEAt \xE0 envoyer ; vous pouvez aussi la d\xE9sactiver ici. Vous pouvez aussi y changer de serveur de connexion - les deux appareils doivent utiliser le m\xEAme.",
       serverTitle: "\xC0 propos du serveur de connexion",
       serverBody: "Pour d\xE9marrer un transfert, les deux appareils se retrouvent d'abord sur un serveur de connexion. Il les aide seulement \xE0 se trouver : tout est chiffr\xE9 sur votre appareil, le serveur ne voit donc jamais vos fichiers ni vos messages. Param\xE8tres > Serveur de connexion en propose trois : le serveur PortalGems (par d\xE9faut, que nous nous effor\xE7ons de garder fiable et toujours en service), le serveur public magic-wormhole g\xE9r\xE9 par la communaut\xE9 et un serveur personnalis\xE9 que vous h\xE9bergez. Les deux appareils doivent utiliser le m\xEAme serveur, sinon ils ne se trouveront jamais. Si les transferts \xE9chouent sans cesse, essayez-en un autre sur les deux.",
       wormholeTitle: "Utiliser avec d'autres applications magic-wormhole",
       wormholeBody: "PortalGems parle le protocole standard magic-wormhole et fonctionne donc avec le programme en ligne de commande wormhole et les autres applications magic-wormhole. Celles-ci utilisent le serveur public : passez d'abord \xE0 Serveur public dans Param\xE8tres > Serveur de connexion. Envoyez ensuite comme d'habitude et lancez wormhole receive sur l'ordinateur avec le code affich\xE9 ici - ou lancez-y wormhole send et saisissez son code sous Recevoir un fichier. Fichiers, dossiers et messages fonctionnent tous. L'association est une fonction de PortalGems : avec les autres applications, utilisez des codes \xE0 usage unique. Revenez ensuite au serveur PortalGems si vos autres appareils l'utilisent.",
       troubleTitle: "Si un transfert ne d\xE9marre pas",
-      troubleBody: "V\xE9rifiez que PortalGems est ouvert sur les deux appareils et que tous deux sont en ligne. Entre appareils associ\xE9s, assurez-vous que les deux horloges sont \xE0 l'heure - les appareils s'en servent pour se retrouver. Un code \xE0 usage unique ne fonctionne qu'une fois : en cas de probl\xE8me, relancez l'envoi pour en obtenir un nouveau."
+      troubleBody: "V\xE9rifiez que PortalGems est ouvert sur les deux appareils et que tous deux sont en ligne. Un grand dossier est pr\xE9par\xE9 avant l'envoi : appuyez sur Recevoir sur l'autre appareil quand celui qui envoie indique qu'il est pr\xEAt. Entre appareils associ\xE9s, assurez-vous que les deux horloges sont \xE0 l'heure - les appareils s'en servent pour se retrouver. Un code \xE0 usage unique ne fonctionne qu'une fois : en cas de probl\xE8me, relancez l'envoi pour en obtenir un nouveau."
     },
     explain: {
       title: "Comment \xE7a marche",
@@ -30002,7 +30010,9 @@
       received: "Transfert re\xE7u",
       sent: "Transfert envoy\xE9",
       receiveFailed: "\xC9chec de la r\xE9ception",
-      sendFailed: "\xC9chec de l'envoi"
+      sendFailed: "\xC9chec de l'envoi",
+      ready: "Pr\xEAt \xE0 envoyer",
+      readyCode: "Le code est pr\xEAt - transmettez-le au destinataire."
     },
     text: {
       title: "Message",
@@ -30145,7 +30155,7 @@
       oneTimeCode: "\u041A\u043E\u043C\u0443-\u0442\u043E \u0434\u0440\u0443\u0433\u043E\u043C\u0443 - \u043E\u0434\u043D\u043E\u0440\u0430\u0437\u043E\u0432\u044B\u0439 \u043A\u043E\u0434"
     },
     paired: {
-      sendWaiting: "\u041E\u0436\u0438\u0434\u0430\u043D\u0438\u0435 {{name}} - \u0443\u0431\u0435\u0434\u0438\u0442\u0435\u0441\u044C, \u0447\u0442\u043E \u0442\u0430\u043C \u043E\u0442\u043A\u0440\u044B\u0442 PortalGems\u2026",
+      sendWaiting: "\u0413\u043E\u0442\u043E\u0432\u043E - \u043D\u0430 {{name}} \u043E\u0442\u043A\u0440\u043E\u0439\u0442\u0435 PortalGems \u0438 \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \xAB\u041F\u043E\u043B\u0443\u0447\u0438\u0442\u044C\xBB \u0440\u044F\u0434\u043E\u043C \u0441 \u044D\u0442\u0438\u043C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E\u043C.",
       notOpen: "\u041F\u043E\u0445\u043E\u0436\u0435, \u043D\u0430 {{name}} \u043D\u0435 \u043E\u0442\u043A\u0440\u044B\u0442 PortalGems. \u041F\u043E\u043F\u0440\u043E\u0441\u0438\u0442\u0435 \u043E\u0442\u043A\u0440\u044B\u0442\u044C \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435 \u0438 \u043F\u043E\u043F\u0440\u043E\u0431\u0443\u0439\u0442\u0435 \u0441\u043D\u043E\u0432\u0430.",
       receiveWaiting: "\u0418\u0449\u0443 \u043F\u0435\u0440\u0435\u0434\u0430\u0447\u0443 \u043E\u0442 {{name}}\u2026",
       nothingFound: "\u041E\u0442 {{name}} \u043D\u0438\u0447\u0435\u0433\u043E \u043D\u0435 \u043F\u0440\u0438\u0448\u043B\u043E. \u0423\u0431\u0435\u0434\u0438\u0442\u0435\u0441\u044C, \u0447\u0442\u043E \u0442\u0430\u043C \u043D\u0430\u0436\u0430\u043B\u0438 \xAB\u041E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C\xBB, \u0438 \u043F\u043E\u043F\u0440\u043E\u0431\u0443\u0439\u0442\u0435 \u0441\u043D\u043E\u0432\u0430."
@@ -30186,7 +30196,7 @@
       },
       notifications: {
         title: "\u0423\u0432\u0435\u0434\u043E\u043C\u043B\u0435\u043D\u0438\u044F",
-        hint: "\u0421\u043E\u043E\u0431\u0449\u0430\u0442\u044C, \u043A\u043E\u0433\u0434\u0430 \u043F\u0435\u0440\u0435\u0434\u0430\u0447\u0430 \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043D\u0430 \u0438\u043B\u0438 \u043D\u0435 \u0443\u0434\u0430\u043B\u0430\u0441\u044C, \u043F\u043E\u043A\u0430 PortalGems \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u0432 \u0444\u043E\u043D\u0435.",
+        hint: "\u0421\u043E\u043E\u0431\u0449\u0430\u0442\u044C, \u043A\u043E\u0433\u0434\u0430 \u043F\u0435\u0440\u0435\u0434\u0430\u0447\u0430 \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043D\u0430 \u0438\u043B\u0438 \u043D\u0435 \u0443\u0434\u0430\u043B\u0430\u0441\u044C, \u0430 \u0442\u0430\u043A\u0436\u0435 \u043A\u043E\u0433\u0434\u0430 \u043F\u0430\u043F\u043A\u0430 \u0443\u043F\u0430\u043A\u043E\u0432\u0430\u043D\u0430 \u0438 \u0433\u043E\u0442\u043E\u0432\u0430 \u043A \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u0435, \u043F\u043E\u043A\u0430 PortalGems \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u0432 \u0444\u043E\u043D\u0435.",
         on: "\u0412\u043A\u043B.",
         off: "\u0412\u044B\u043A\u043B."
       },
@@ -30216,13 +30226,13 @@
       dropTitle: "\u041F\u0435\u0440\u0435\u0442\u0430\u0441\u043A\u0438\u0432\u0430\u043D\u0438\u0435",
       dropBody: "\u041F\u0435\u0440\u0435\u0442\u0430\u0449\u0438\u0442\u0435 \u0444\u0430\u0439\u043B\u044B \u0438\u043B\u0438 \u043F\u0430\u043F\u043A\u0438 \u043D\u0430 \u0441\u0432\u044F\u0437\u0430\u043D\u043D\u043E\u0435 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E \u0432 \u0441\u043F\u0438\u0441\u043A\u0435, \u0447\u0442\u043E\u0431\u044B \u0441\u0440\u0430\u0437\u0443 \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C. \u041D\u0435\u0441\u043A\u043E\u043B\u044C\u043A\u043E \u044D\u043B\u0435\u043C\u0435\u043D\u0442\u043E\u0432, \u043F\u0435\u0440\u0435\u0442\u0430\u0449\u0435\u043D\u043D\u044B\u0445 \u0432\u043C\u0435\u0441\u0442\u0435, \u0438\u0434\u0443\u0442 \u043E\u0434\u043D\u043E\u0439 \u043F\u0435\u0440\u0435\u0434\u0430\u0447\u0435\u0439, \u0438 \u043A\u0430\u0436\u0434\u044B\u0439 \u043F\u0440\u0438\u0445\u043E\u0434\u0438\u0442 \u043F\u043E\u0434 \u0441\u0432\u043E\u0438\u043C \u0438\u043C\u0435\u043D\u0435\u043C.",
       settingsTitle: "\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u0442\u0435 \u043F\u043E\u0434 \u0441\u0435\u0431\u044F",
-      settingsBody: "\u0412 \xAB\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0430\u0445\xBB \u043C\u043E\u0436\u043D\u043E \u0438\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u0438\u043C\u044F, \u043A\u043E\u0442\u043E\u0440\u044B\u043C \u044D\u0442\u043E \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E \u043D\u0430\u0437\u044B\u0432\u0430\u0435\u0442\u0441\u044F \u043F\u0440\u0438 \u0441\u0432\u044F\u0437\u044B\u0432\u0430\u043D\u0438\u0438, \u043C\u0435\u0441\u0442\u043E \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F \u043F\u043E\u043B\u0443\u0447\u0435\u043D\u043D\u044B\u0445 \u0444\u0430\u0439\u043B\u043E\u0432, \u044F\u0437\u044B\u043A \u0438 \u0446\u0432\u0435\u0442\u043E\u0432\u0443\u044E \u0442\u0435\u043C\u0443. PortalGems \u0441\u043E\u043E\u0431\u0449\u0430\u0435\u0442 \u0443\u0432\u0435\u0434\u043E\u043C\u043B\u0435\u043D\u0438\u0435\u043C, \u043A\u043E\u0433\u0434\u0430 \u043F\u0435\u0440\u0435\u0434\u0430\u0447\u0430 \u0437\u0430\u0432\u0435\u0440\u0448\u0430\u0435\u0442\u0441\u044F \u0438\u043B\u0438 \u043D\u0435 \u0443\u0434\u0430\u0451\u0442\u0441\u044F \u0432 \u0444\u043E\u043D\u0435; \u044D\u0442\u043E \u0442\u043E\u0436\u0435 \u043C\u043E\u0436\u043D\u043E \u043E\u0442\u043A\u043B\u044E\u0447\u0438\u0442\u044C \u0442\u0430\u043C. \u0422\u0430\u043C \u0436\u0435 \u043C\u043E\u0436\u043D\u043E \u0441\u043C\u0435\u043D\u0438\u0442\u044C \u0441\u0435\u0440\u0432\u0435\u0440 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u044F - \u043E\u0431\u0430 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u0434\u043E\u043B\u0436\u043D\u044B \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u044C \u043E\u0434\u0438\u043D \u0438 \u0442\u043E\u0442 \u0436\u0435.",
+      settingsBody: "\u0412 \xAB\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0430\u0445\xBB \u043C\u043E\u0436\u043D\u043E \u0438\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u0438\u043C\u044F, \u043A\u043E\u0442\u043E\u0440\u044B\u043C \u044D\u0442\u043E \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E \u043D\u0430\u0437\u044B\u0432\u0430\u0435\u0442\u0441\u044F \u043F\u0440\u0438 \u0441\u0432\u044F\u0437\u044B\u0432\u0430\u043D\u0438\u0438, \u043C\u0435\u0441\u0442\u043E \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F \u043F\u043E\u043B\u0443\u0447\u0435\u043D\u043D\u044B\u0445 \u0444\u0430\u0439\u043B\u043E\u0432, \u044F\u0437\u044B\u043A \u0438 \u0446\u0432\u0435\u0442\u043E\u0432\u0443\u044E \u0442\u0435\u043C\u0443. PortalGems \u0441\u043E\u043E\u0431\u0449\u0430\u0435\u0442 \u0443\u0432\u0435\u0434\u043E\u043C\u043B\u0435\u043D\u0438\u0435\u043C, \u043A\u043E\u0433\u0434\u0430 \u043F\u0435\u0440\u0435\u0434\u0430\u0447\u0430 \u0437\u0430\u0432\u0435\u0440\u0448\u0430\u0435\u0442\u0441\u044F \u0438\u043B\u0438 \u043D\u0435 \u0443\u0434\u0430\u0451\u0442\u0441\u044F \u0432 \u0444\u043E\u043D\u0435, \u0430 \u0442\u0430\u043A\u0436\u0435 \u043A\u043E\u0433\u0434\u0430 \u043F\u0430\u043F\u043A\u0430 \u0443\u043F\u0430\u043A\u043E\u0432\u0430\u043D\u0430 \u0438 \u0433\u043E\u0442\u043E\u0432\u0430 \u043A \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u0435; \u044D\u0442\u043E \u0442\u043E\u0436\u0435 \u043C\u043E\u0436\u043D\u043E \u043E\u0442\u043A\u043B\u044E\u0447\u0438\u0442\u044C \u0442\u0430\u043C. \u0422\u0430\u043C \u0436\u0435 \u043C\u043E\u0436\u043D\u043E \u0441\u043C\u0435\u043D\u0438\u0442\u044C \u0441\u0435\u0440\u0432\u0435\u0440 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u044F - \u043E\u0431\u0430 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u0434\u043E\u043B\u0436\u043D\u044B \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u044C \u043E\u0434\u0438\u043D \u0438 \u0442\u043E\u0442 \u0436\u0435.",
       serverTitle: "\u041E \u0441\u0435\u0440\u0432\u0435\u0440\u0435 \u0441\u043E\u0435\u0434\u0438\u043D\u0435\u043D\u0438\u044F",
       serverBody: "\u0427\u0442\u043E\u0431\u044B \u043D\u0430\u0447\u0430\u0442\u044C \u043F\u0435\u0440\u0435\u0434\u0430\u0447\u0443, \u0434\u0432\u0430 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u0441\u043D\u0430\u0447\u0430\u043B\u0430 \u0432\u0441\u0442\u0440\u0435\u0447\u0430\u044E\u0442\u0441\u044F \u043D\u0430 \u0441\u0435\u0440\u0432\u0435\u0440\u0435 \u0441\u043E\u0435\u0434\u0438\u043D\u0435\u043D\u0438\u044F. \u041E\u043D \u0442\u043E\u043B\u044C\u043A\u043E \u043F\u043E\u043C\u043E\u0433\u0430\u0435\u0442 \u0438\u043C \u043D\u0430\u0439\u0442\u0438 \u0434\u0440\u0443\u0433 \u0434\u0440\u0443\u0433\u0430: \u0432\u0441\u0451 \u0448\u0438\u0444\u0440\u0443\u0435\u0442\u0441\u044F \u043D\u0430 \u0432\u0430\u0448\u0435\u043C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0435, \u043F\u043E\u044D\u0442\u043E\u043C\u0443 \u0441\u0435\u0440\u0432\u0435\u0440 \u043D\u0438\u043A\u043E\u0433\u0434\u0430 \u043D\u0435 \u0432\u0438\u0434\u0438\u0442 \u0432\u0430\u0448\u0438 \u0444\u0430\u0439\u043B\u044B \u0438 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F. \u0412 \u0440\u0430\u0437\u0434\u0435\u043B\u0435 \u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 > \u0421\u0435\u0440\u0432\u0435\u0440 \u0441\u043E\u0435\u0434\u0438\u043D\u0435\u043D\u0438\u044F \u0438\u0445 \u0442\u0440\u0438: \u0441\u0435\u0440\u0432\u0435\u0440 PortalGems (\u043F\u043E \u0443\u043C\u043E\u043B\u0447\u0430\u043D\u0438\u044E; \u043C\u044B \u0441\u0442\u0430\u0440\u0430\u0435\u043C\u0441\u044F, \u0447\u0442\u043E\u0431\u044B \u043E\u043D \u0431\u044B\u043B \u043D\u0430\u0434\u0451\u0436\u043D\u044B\u043C \u0438 \u0432\u0441\u0435\u0433\u0434\u0430 \u0440\u0430\u0431\u043E\u0442\u0430\u043B), \u043F\u0443\u0431\u043B\u0438\u0447\u043D\u044B\u0439 \u0441\u0435\u0440\u0432\u0435\u0440 magic-wormhole, \u043A\u043E\u0442\u043E\u0440\u044B\u0439 \u0432\u0435\u0434\u0451\u0442 \u0441\u043E\u043E\u0431\u0449\u0435\u0441\u0442\u0432\u043E, \u0438 \u0441\u0432\u043E\u0439 \u0441\u0435\u0440\u0432\u0435\u0440, \u043A\u043E\u0442\u043E\u0440\u044B\u0439 \u0432\u044B \u0440\u0430\u0437\u043C\u0435\u0449\u0430\u0435\u0442\u0435 \u0441\u0430\u043C\u0438. \u041E\u0431\u0430 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u0434\u043E\u043B\u0436\u043D\u044B \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u044C \u043E\u0434\u0438\u043D \u0438 \u0442\u043E\u0442 \u0436\u0435 \u0441\u0435\u0440\u0432\u0435\u0440, \u0438\u043D\u0430\u0447\u0435 \u043E\u043D\u0438 \u043D\u0435 \u0432\u0441\u0442\u0440\u0435\u0442\u044F\u0442\u0441\u044F. \u0415\u0441\u043B\u0438 \u043F\u0435\u0440\u0435\u0434\u0430\u0447\u0438 \u043F\u043E\u0441\u0442\u043E\u044F\u043D\u043D\u043E \u043D\u0435 \u0443\u0434\u0430\u044E\u0442\u0441\u044F, \u043F\u043E\u043F\u0440\u043E\u0431\u0443\u0439\u0442\u0435 \u0434\u0440\u0443\u0433\u043E\u0439 \u0441\u0435\u0440\u0432\u0435\u0440 \u043D\u0430 \u043E\u0431\u043E\u0438\u0445.",
       wormholeTitle: "\u0420\u0430\u0431\u043E\u0442\u0430 \u0441 \u0434\u0440\u0443\u0433\u0438\u043C\u0438 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044F\u043C\u0438 magic-wormhole",
       wormholeBody: "PortalGems \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u0435\u0442 \u0441\u0442\u0430\u043D\u0434\u0430\u0440\u0442\u043D\u044B\u0439 \u043F\u0440\u043E\u0442\u043E\u043A\u043E\u043B magic-wormhole, \u043F\u043E\u044D\u0442\u043E\u043C\u0443 \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u0441 \u043A\u043E\u043D\u0441\u043E\u043B\u044C\u043D\u043E\u0439 \u043F\u0440\u043E\u0433\u0440\u0430\u043C\u043C\u043E\u0439 wormhole \u0438 \u0434\u0440\u0443\u0433\u0438\u043C\u0438 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044F\u043C\u0438 magic-wormhole. \u041E\u043D\u0438 \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u044E\u0442 \u043F\u0443\u0431\u043B\u0438\u0447\u043D\u044B\u0439 \u0441\u0435\u0440\u0432\u0435\u0440, \u043F\u043E\u044D\u0442\u043E\u043C\u0443 \u0441\u043D\u0430\u0447\u0430\u043B\u0430 \u0432\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u041F\u0443\u0431\u043B\u0438\u0447\u043D\u044B\u0439 \u0441\u0435\u0440\u0432\u0435\u0440 \u0432 \u0440\u0430\u0437\u0434\u0435\u043B\u0435 \u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 > \u0421\u0435\u0440\u0432\u0435\u0440 \u0441\u043E\u0435\u0434\u0438\u043D\u0435\u043D\u0438\u044F. \u0417\u0430\u0442\u0435\u043C \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u044F\u0439\u0442\u0435 \u043A\u0430\u043A \u043E\u0431\u044B\u0447\u043D\u043E \u0438 \u0437\u0430\u043F\u0443\u0441\u0442\u0438\u0442\u0435 \u043D\u0430 \u043A\u043E\u043C\u043F\u044C\u044E\u0442\u0435\u0440\u0435 wormhole receive \u0441 \u043A\u043E\u0434\u043E\u043C, \u043F\u043E\u043A\u0430\u0437\u0430\u043D\u043D\u044B\u043C \u0437\u0434\u0435\u0441\u044C, - \u0438\u043B\u0438 \u0437\u0430\u043F\u0443\u0441\u0442\u0438\u0442\u0435 \u0442\u0430\u043C wormhole send \u0438 \u0432\u0432\u0435\u0434\u0438\u0442\u0435 \u0435\u0433\u043E \u043A\u043E\u0434 \u0432 \u0440\u0430\u0437\u0434\u0435\u043B\u0435 \u041F\u043E\u043B\u0443\u0447\u0438\u0442\u044C \u0444\u0430\u0439\u043B. \u0420\u0430\u0431\u043E\u0442\u0430\u044E\u0442 \u0444\u0430\u0439\u043B\u044B, \u043F\u0430\u043F\u043A\u0438 \u0438 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F. \u0421\u0432\u044F\u0437\u044B\u0432\u0430\u043D\u0438\u0435 - \u0444\u0443\u043D\u043A\u0446\u0438\u044F PortalGems, \u043F\u043E\u044D\u0442\u043E\u043C\u0443 \u0441 \u0434\u0440\u0443\u0433\u0438\u043C\u0438 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044F\u043C\u0438 \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u0439\u0442\u0435 \u043E\u0434\u043D\u043E\u0440\u0430\u0437\u043E\u0432\u044B\u0435 \u043A\u043E\u0434\u044B. \u041F\u043E\u0441\u043B\u0435 \u044D\u0442\u043E\u0433\u043E \u0432\u0435\u0440\u043D\u0438\u0442\u0435\u0441\u044C \u043D\u0430 \u0441\u0435\u0440\u0432\u0435\u0440 PortalGems, \u0435\u0441\u043B\u0438 \u0438\u043C \u043F\u043E\u043B\u044C\u0437\u0443\u044E\u0442\u0441\u044F \u0434\u0440\u0443\u0433\u0438\u0435 \u0432\u0430\u0448\u0438 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430.",
       troubleTitle: "\u0415\u0441\u043B\u0438 \u043F\u0435\u0440\u0435\u0434\u0430\u0447\u0430 \u043D\u0435 \u043D\u0430\u0447\u0438\u043D\u0430\u0435\u0442\u0441\u044F",
-      troubleBody: "\u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435, \u0447\u0442\u043E PortalGems \u043E\u0442\u043A\u0440\u044B\u0442 \u043D\u0430 \u043E\u0431\u043E\u0438\u0445 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430\u0445 \u0438 \u043E\u0431\u0430 \u0432 \u0441\u0435\u0442\u0438. \u0414\u043B\u044F \u0441\u0432\u044F\u0437\u0430\u043D\u043D\u044B\u0445 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432 \u0443\u0431\u0435\u0434\u0438\u0442\u0435\u0441\u044C, \u0447\u0442\u043E \u0447\u0430\u0441\u044B \u043D\u0430 \u043E\u0431\u043E\u0438\u0445 \u0438\u0434\u0443\u0442 \u0432\u0435\u0440\u043D\u043E - \u043F\u043E \u043D\u0438\u043C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u043D\u0430\u0445\u043E\u0434\u044F\u0442 \u0434\u0440\u0443\u0433 \u0434\u0440\u0443\u0433\u0430. \u041E\u0434\u043D\u043E\u0440\u0430\u0437\u043E\u0432\u044B\u0439 \u043A\u043E\u0434 \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u043E\u0434\u0438\u043D \u0440\u0430\u0437: \u0435\u0441\u043B\u0438 \u0447\u0442\u043E-\u0442\u043E \u043F\u043E\u0448\u043B\u043E \u043D\u0435 \u0442\u0430\u043A, \u043D\u0430\u0447\u043D\u0438\u0442\u0435 \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u0443 \u0437\u0430\u043D\u043E\u0432\u043E, \u0447\u0442\u043E\u0431\u044B \u043F\u043E\u043B\u0443\u0447\u0438\u0442\u044C \u043D\u043E\u0432\u044B\u0439."
+      troubleBody: "\u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435, \u0447\u0442\u043E PortalGems \u043E\u0442\u043A\u0440\u044B\u0442 \u043D\u0430 \u043E\u0431\u043E\u0438\u0445 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430\u0445 \u0438 \u043E\u0431\u0430 \u0432 \u0441\u0435\u0442\u0438. \u0411\u043E\u043B\u044C\u0448\u0430\u044F \u043F\u0430\u043F\u043A\u0430 \u0441\u043D\u0430\u0447\u0430\u043B\u0430 \u0443\u043F\u0430\u043A\u043E\u0432\u044B\u0432\u0430\u0435\u0442\u0441\u044F: \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \xAB\u041F\u043E\u043B\u0443\u0447\u0438\u0442\u044C\xBB \u043D\u0430 \u0434\u0440\u0443\u0433\u043E\u043C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0435, \u043A\u043E\u0433\u0434\u0430 \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u044F\u044E\u0449\u0435\u0435 \u0441\u043E\u043E\u0431\u0449\u0438\u0442, \u0447\u0442\u043E \u0433\u043E\u0442\u043E\u0432\u043E. \u0414\u043B\u044F \u0441\u0432\u044F\u0437\u0430\u043D\u043D\u044B\u0445 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432 \u0443\u0431\u0435\u0434\u0438\u0442\u0435\u0441\u044C, \u0447\u0442\u043E \u0447\u0430\u0441\u044B \u043D\u0430 \u043E\u0431\u043E\u0438\u0445 \u0438\u0434\u0443\u0442 \u0432\u0435\u0440\u043D\u043E - \u043F\u043E \u043D\u0438\u043C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u043D\u0430\u0445\u043E\u0434\u044F\u0442 \u0434\u0440\u0443\u0433 \u0434\u0440\u0443\u0433\u0430. \u041E\u0434\u043D\u043E\u0440\u0430\u0437\u043E\u0432\u044B\u0439 \u043A\u043E\u0434 \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u043E\u0434\u0438\u043D \u0440\u0430\u0437: \u0435\u0441\u043B\u0438 \u0447\u0442\u043E-\u0442\u043E \u043F\u043E\u0448\u043B\u043E \u043D\u0435 \u0442\u0430\u043A, \u043D\u0430\u0447\u043D\u0438\u0442\u0435 \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u0443 \u0437\u0430\u043D\u043E\u0432\u043E, \u0447\u0442\u043E\u0431\u044B \u043F\u043E\u043B\u0443\u0447\u0438\u0442\u044C \u043D\u043E\u0432\u044B\u0439."
     },
     explain: {
       title: "\u041A\u0430\u043A \u044D\u0442\u043E \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442",
@@ -30293,7 +30303,9 @@
       received: "\u041F\u0435\u0440\u0435\u0434\u0430\u0447\u0430 \u043F\u043E\u043B\u0443\u0447\u0435\u043D\u0430",
       sent: "\u041F\u0435\u0440\u0435\u0434\u0430\u0447\u0430 \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u0430",
       receiveFailed: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u043E\u043B\u0443\u0447\u0438\u0442\u044C",
-      sendFailed: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C"
+      sendFailed: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C",
+      ready: "\u0413\u043E\u0442\u043E\u0432\u043E \u043A \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u0435",
+      readyCode: "\u041A\u043E\u0434 \u0433\u043E\u0442\u043E\u0432 - \u043F\u0435\u0440\u0435\u0434\u0430\u0439\u0442\u0435 \u0435\u0433\u043E \u043F\u043E\u043B\u0443\u0447\u0430\u0442\u0435\u043B\u044E."
     },
     text: {
       title: "\u0421\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435",
@@ -31485,6 +31497,12 @@
           setCode(ev.code ?? "");
           armPairedTimeout();
           setPhase("waiting");
+          if (item.kind === "folder" || item.kind === "bundle") {
+            notify(
+              t2("notify.ready"),
+              device ? t2("paired.sendWaiting", { name: deviceLabel(device) }) : t2("notify.readyCode")
+            );
+          }
         } else if (ev.event === "transit") {
           connected = true;
           setDirect((ev.info ?? "").startsWith("Direct"));

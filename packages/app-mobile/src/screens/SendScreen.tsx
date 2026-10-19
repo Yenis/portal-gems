@@ -129,6 +129,18 @@ export default function SendScreen({
       onCode: (value: string) => {
         setCode(value);
         setPhase('waiting');
+        // Packing a large folder takes long enough to switch to another
+        // app - or to the other device, where Receive must be tapped only
+        // now that there is something to receive. Shown only while this
+        // app is in the background, like every notification.
+        if (item.kind === 'folder' || item.kind === 'bundle') {
+          notify(
+            t('notify.ready'),
+            device
+              ? t('paired.sendWaiting', { name: deviceLabel(device) })
+              : t('notify.readyCode')
+          );
+        }
       },
       onTransit: (info: string) => {
         connected = true;

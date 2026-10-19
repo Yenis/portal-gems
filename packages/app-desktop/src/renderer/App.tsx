@@ -823,6 +823,18 @@ function Send({
         setCode(ev.code ?? '');
         armPairedTimeout();
         setPhase('waiting');
+        // Packing a large folder takes long enough to look elsewhere - at
+        // the other device, say, where Receive must be tapped only now that
+        // there is something to receive. Shown only while the window is
+        // not focused, like every notification.
+        if (item.kind === 'folder' || item.kind === 'bundle') {
+          notify(
+            t('notify.ready'),
+            device
+              ? t('paired.sendWaiting', { name: deviceLabel(device) })
+              : t('notify.readyCode')
+          );
+        }
       } else if (ev.event === 'transit') {
         connected = true;
         setDirect((ev.info ?? '').startsWith('Direct'));

@@ -126,7 +126,7 @@
     "oneTimeCode": "Jemand anderes - Einmalcode verwenden"
   },
   "paired": {
-    "sendWaiting": "Warte auf {{name}} - stelle sicher, dass PortalGems dort geöffnet ist…",
+    "sendWaiting": "Bereit - öffne PortalGems auf {{name}} und tippe neben diesem Gerät auf Empfangen.",
     "notOpen": "{{name}} scheint PortalGems nicht geöffnet zu haben. Bitte dort die App öffnen und erneut versuchen.",
     "receiveWaiting": "Suche nach einer Übertragung von {{name}}…",
     "nothingFound": "Von {{name}} ist nichts angekommen. Stelle sicher, dass dort auf Senden getippt wurde, und versuche es erneut."
@@ -167,7 +167,7 @@
     },
     "notifications": {
       "title": "Benachrichtigungen",
-      "hint": "Melden, wenn eine Übertragung fertig ist oder fehlschlägt, während PortalGems im Hintergrund ist.",
+      "hint": "Melden, wenn eine Übertragung fertig ist oder fehlschlägt und wenn ein Ordner gepackt und bereit zum Senden ist, während PortalGems im Hintergrund ist.",
       "on": "An",
       "off": "Aus"
     },
@@ -197,13 +197,13 @@
     "dropTitle": "Ziehen und Ablegen",
     "dropBody": "Ziehe Dateien oder Ordner auf ein gekoppeltes Gerät in der Liste, um sie sofort dorthin zu senden. Mehrere zusammen abgelegte gehen als eine Übertragung, und jedes kommt unter seinem eigenen Namen an.",
     "settingsTitle": "Nach deinem Geschmack",
-    "settingsBody": "In den Einstellungen änderst du den Namen, den dieses Gerät beim Koppeln nennt, den Speicherort für empfangene Dateien, die Sprache und das Farbschema. PortalGems meldet per Benachrichtigung, wenn eine Übertragung im Hintergrund fertig wird oder fehlschlägt; auch das lässt sich dort abschalten. Dort kannst du auch den Verbindungsserver wechseln - beide Geräte müssen denselben verwenden.",
+    "settingsBody": "In den Einstellungen änderst du den Namen, den dieses Gerät beim Koppeln nennt, den Speicherort für empfangene Dateien, die Sprache und das Farbschema. PortalGems meldet per Benachrichtigung, wenn eine Übertragung im Hintergrund fertig wird oder fehlschlägt und wenn ein Ordner gepackt und bereit zum Senden ist; auch das lässt sich dort abschalten. Dort kannst du auch den Verbindungsserver wechseln - beide Geräte müssen denselben verwenden.",
     "serverTitle": "Über den Verbindungsserver",
     "serverBody": "Um eine Übertragung zu starten, treffen sich die beiden Geräte zuerst auf einem Verbindungsserver. Er hilft ihnen nur, einander zu finden: Alles wird auf deinem Gerät verschlüsselt, der Server sieht deine Dateien und Nachrichten also nie. Einstellungen > Verbindungsserver bietet drei: den PortalGems-Server (Standard; wir bemühen uns, ihn zuverlässig und stets erreichbar zu halten), den öffentlichen magic-wormhole-Server der Community und einen eigenen Server, den du selbst betreibst. Beide Geräte müssen denselben Server verwenden, sonst finden sie sich nie. Wenn Übertragungen immer wieder scheitern, probiere auf beiden einen anderen.",
     "wormholeTitle": "Mit anderen magic-wormhole-Apps verwenden",
     "wormholeBody": "PortalGems spricht das Standardprotokoll von magic-wormhole und funktioniert daher mit dem Terminalprogramm wormhole und anderen magic-wormhole-Apps. Diese nutzen den öffentlichen Server, wechsle also zuerst unter Einstellungen > Verbindungsserver zu Öffentlicher Server. Sende dann wie gewohnt und führe am Computer wormhole receive mit dem hier angezeigten Code aus - oder führe dort wormhole send aus und gib dessen Code unter Datei empfangen ein. Dateien, Ordner und Nachrichten funktionieren alle. Koppeln ist eine PortalGems-Funktion, verwende mit anderen Apps also Einmalcodes. Wechsle danach zurück zum PortalGems-Server, wenn deine anderen Geräte ihn nutzen.",
     "troubleTitle": "Wenn eine Übertragung nicht startet",
-    "troubleBody": "Prüfe, ob PortalGems auf beiden Geräten geöffnet ist und beide online sind. Bei gekoppelten Geräten müssen beide Uhren richtig gehen - die Geräte finden einander darüber. Ein Einmalcode funktioniert nur einmal: Ist etwas schiefgegangen, starte das Senden neu, um einen frischen zu bekommen."
+    "troubleBody": "Prüfe, ob PortalGems auf beiden Geräten geöffnet ist und beide online sind. Ein großer Ordner wird vor dem Senden gepackt: Tippe auf dem anderen Gerät erst auf Empfangen, wenn das sendende meldet, dass es bereit ist. Bei gekoppelten Geräten müssen beide Uhren richtig gehen - die Geräte finden einander darüber. Ein Einmalcode funktioniert nur einmal: Ist etwas schiefgegangen, starte das Senden neu, um einen frischen zu bekommen."
   },
   "explain": {
     "title": "So funktioniert's",
@@ -274,7 +274,9 @@
     "received": "Übertragung empfangen",
     "sent": "Übertragung gesendet",
     "receiveFailed": "Empfang fehlgeschlagen",
-    "sendFailed": "Senden fehlgeschlagen"
+    "sendFailed": "Senden fehlgeschlagen",
+    "ready": "Bereit zum Senden",
+    "readyCode": "Der Code ist bereit - gib ihn an den Empfänger weiter."
   },
   "text": {
     "title": "Nachricht",

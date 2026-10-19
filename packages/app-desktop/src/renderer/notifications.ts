@@ -13,7 +13,8 @@ export function saveNotificationsEnabled(enabled: boolean): void {
   else localStorage.setItem(KEY, '0');
 }
 
-/** Tell the user a transfer ended. Never the reason a transfer fails. */
+/** Tell the user a transfer ended, or that a packed folder is ready to go.
+ * Never the reason a transfer fails. */
 export function notify(title: string, body: string): void {
   if (!loadNotificationsEnabled()) return;
   window.portalgems.notify(title, body).catch(() => undefined);
