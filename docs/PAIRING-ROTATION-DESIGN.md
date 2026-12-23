@@ -2,9 +2,9 @@
 
 Status: **design agreed 2026-10-12, nothing built.** The rules in section
 6 are a draft and have not been verified; section 10 says how they are to
-be. Section 14 records what
-was decided after this draft was written and takes precedence over the
-sections it names.
+be. Sections 14 and 15 record what
+was decided after this draft was written and take precedence over the
+sections they name.
 
 ## 1. The problem
 
@@ -329,3 +329,37 @@ Nothing in this design is undecided now. What remains is to verify it:
 the model first, and that other wormhole clients ignore the extra field
 in the version record.
 
+## 15. Decided on 2026-12-23, before work started
+
+Reviewed again after 1.4.7, an audit of pairing on all three apps. The
+order of work (section 13) and everything in section 14 stand. Added:
+
+- **Two prerequisites, each its own commit, before the model:**
+  1. The `todo!()` in the vendored crate (section 14). Done: the fifth
+     patch in `native/magic-wormhole/PORTALGEMS-PATCH.md`. It came with
+     `native/wormhole-core/src/test_mailbox.rs`, an in-process mailbox
+     server for the engine's tests, which step 2 below builds on: the
+     split calls and the nameplate list can be tested without a network.
+  2. **Pairing storage that cannot lose a write.** Two gaps that are
+     harmless today and would break pairings once a write carries a
+     secret. The desktop overwrites `paired-devices.bin` in place
+     (section 9.3 asked for a temporary file and a rename). And every
+     save on the desktop and Android reads the whole list and writes it
+     back with nothing ordering the saves, so a rename, `markDeviceUsed`
+     and the 1.4.7 "same device?" replacement can overwrite each other;
+     today that loses a rename, with rotation it could lose a secret.
+     Writes become atomic and one at a time first, so the model can take
+     them as given.
+- **A nameplate list in the engine** (section 9.5), in step 2. Three
+  secrets with nine codes each are 27 server connections per pass on the
+  desktop and Android, where every code is a fresh connection. Symbian
+  already asks for the server's nameplate list once on one connection and
+  joins only codes that exist; the Rust engine gains the same, while its
+  paired calls are being split anyway.
+- **No device identity on the wire.** Pairing the same device again is
+  handled by the 1.4.7 question (the name the device gave, confirmed by
+  the user), and that is how re-pairings for chat (section 14: pairings
+  made before this work have no role) will avoid leaving dead entries.
+- **Before the model is written,** its events and the exact checks it
+  makes are agreed first, so that "it passes" means the same thing to
+  both of us.
