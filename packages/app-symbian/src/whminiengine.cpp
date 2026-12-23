@@ -1621,70 +1621,96 @@ static int MemSinkWrite(void* aCtx, const unsigned char* aData, unsigned long aL
     return 0;
 }
 
-/* Wait on the codes derived from `aSecret` for the other device's handshake,
- * and return its name. Finishes the job on failure. */
-static TInt ReceiveHandshake(TJob* aJob, const unsigned char aSecret[32],
-                             char* aName, TInt aCap)
+/* Read the handshake from a device just met on a derived code, and close
+ * the mailbox. Returns 0 with its name in `aName`, or -1 with what went wrong
+ * in `aFailure`. */
+static TInt TakeHandshake(wh_mailbox* aMailbox, char* aName, TInt aCap,
+                          const char** aFailure)
 {
     static unsigned char data[1024];
-    wh_mailbox mailbox;
     wh_offer offer;
-    wh_paired_server srv;
-    char code[WH_PAIR_CODE_MAX];
     TMemSink sink;
-    TInt rc;
 
-    ServerOf(srv);
-    wh_mailbox_init(&mailbox, &gMailboxBufs);
-    rc = wh_paired_open_receiver(&mailbox, &srv, aSecret, code);
-    if (rc != 0) {
-        Finish(aJob, EJobFailed,
-               rc == -3 ? "The other device did not finish - check both clocks" :
-               wh_net_cancelled() ? "Cancelled" : "Could not reach the server");
-        return -1;
-    }
-    if (wh_xfer_await_offer(&mailbox, gSettings.iRelayHost, gSettings.iRelayPort,
+    if (wh_xfer_await_offer(aMailbox, gSettings.iRelayHost, gSettings.iRelayPort,
                             &offer) != 0) {
-        Finish(aJob, EJobFailed, "That was not a pairing handshake");
-        wh_mailbox_close(&mailbox, "errory");
+        *aFailure = "That was not a pairing handshake";
+        wh_mailbox_close(aMailbox, "errory");
         return -1;
     }
     /* A handshake sent as a message is already here - the offer carried it,
      * and there is no transit and nothing to accept. That is the form a
      * device gets when its invitation said it could read one. */
     if (offer.is_text) {
-        wh_mailbox_close(&mailbox, "happy");
+        wh_mailbox_close(aMailbox, "happy");
         if (wh_pair_handshake_decode(offer.text,
                                      (unsigned long)User::StringLength(
                                          (const TUint8*)offer.text),
                                      aName, (unsigned long)aCap) != 0) {
-            Finish(aJob, EJobFailed, "Malformed pairing handshake");
+            *aFailure = "Malformed pairing handshake";
             return -1;
         }
         return 0;
     }
     if (offer.is_directory || offer.filesize > sizeof(data)) {
-        Finish(aJob, EJobFailed, "That was not a pairing handshake");
-        wh_mailbox_close(&mailbox, "errory");
+        *aFailure = "That was not a pairing handshake";
+        wh_mailbox_close(aMailbox, "errory");
         return -1;
     }
     sink.iData = data;
     sink.iCap = sizeof(data);
     sink.iLen = 0;
-    if (wh_xfer_accept(&mailbox, KAppId, &offer, gSettings.iRelayHost,
+    if (wh_xfer_accept(aMailbox, KAppId, &offer, gSettings.iRelayHost,
                        gSettings.iRelayPort, &gXferBufs, MemSinkWrite, &sink,
                        NULL, NULL) != 0) {
-        Finish(aJob, EJobFailed, "The handshake did not arrive intact");
-        wh_mailbox_close(&mailbox, "errory");
+        *aFailure = "The handshake did not arrive intact";
+        wh_mailbox_close(aMailbox, "errory");
         return -1;
     }
-    wh_mailbox_close(&mailbox, "happy");
+    wh_mailbox_close(aMailbox, "happy");
     if (wh_pair_handshake_decode((const char*)data, sink.iLen, aName,
                                  (unsigned long)aCap) != 0) {
-        Finish(aJob, EJobFailed, "Malformed pairing handshake");
+        *aFailure = "Malformed pairing handshake";
         return -1;
     }
     return 0;
+}
+
+/* Wait on the codes derived from `aSecret` for the other device's handshake,
+ * and return its name. Finishes the job on failure.
+ *
+ * One failed handshake is not the end. A device that sends the handshake as
+ * a file - anything before PortalGems 1.4.0 - needs transit for it, and when
+ * that does not come up the code it was on is spent, so it moves to the
+ * bucket's next code and tries again. The apps keep looking for it there,
+ * and so does this: once for each code a bucket holds. */
+static TInt ReceiveHandshake(TJob* aJob, const unsigned char aSecret[32],
+                             char* aName, TInt aCap)
+{
+    wh_mailbox mailbox;
+    wh_paired_server srv;
+    char code[WH_PAIR_CODE_MAX];
+    const char* failure = NULL;   /* the last failure after meeting the peer */
+    TInt meetings;
+    TInt rc;
+
+    ServerOf(srv);
+    for (meetings = 0; meetings < WH_PAIR_CODE_ATTEMPTS; meetings++) {
+        wh_mailbox_init(&mailbox, &gMailboxBufs);
+        rc = wh_paired_open_receiver(&mailbox, &srv, aSecret, code);
+        if (rc != 0) {
+            /* Having met the other device and failed says more than
+             * failing to meet it again afterwards. */
+            Finish(aJob, EJobFailed,
+                   wh_net_cancelled() ? "Cancelled" :
+                   failure ? failure :
+                   rc == -3 ? "The other device did not finish - check both clocks" :
+                   "Could not reach the server");
+            return -1;
+        }
+        if (TakeHandshake(&mailbox, aName, aCap, &failure) == 0) return 0;
+    }
+    Finish(aJob, EJobFailed, failure);
+    return -1;
 }
 
 /* Pair by showing a code: allocate an ordinary wormhole code and send the
@@ -1770,6 +1796,8 @@ static void RunPairJoinJob(TJob* aJob)
     char dcode[WH_PAIR_CODE_MAX];
     TMemSource src;
     long hslen;
+    unsigned long started;
+    unsigned int attempt;
     TInt rc;
 
     aJob->iState = EJobConnecting;
@@ -1821,40 +1849,52 @@ static void RunPairJoinJob(TJob* aJob)
      * the secret we were just given. */
     aJob->iState = EJobPairing;
     aJob->iStep = EStepSendName;
-    ServerOf(srv);
-    wh_mailbox_init(&mailbox, &gMailboxBufs);
-    rc = wh_paired_open_sender(&mailbox, &srv, p.secret, 0, dcode);
-    if (rc != 0) {
-        Finish(aJob, EJobFailed,
-               rc == -3 ? "The other device stopped waiting - check both clocks" :
-               wh_net_cancelled() ? "Cancelled" : "Could not reach the other device");
-        return;
-    }
     hslen = wh_pair_handshake_encode(gSettings.iDeviceName, handshake, sizeof(handshake));
     if (hslen < 0) {
         Finish(aJob, EJobFailed, "Could not build the handshake");
-        wh_mailbox_close(&mailbox, "errory");
         return;
     }
-    /* As a message where the other side said it can read one: that needs no
-     * transit, which is the step most likely to fail between two devices
-     * meeting for the first time. Anything older is sent the file it
-     * expects. */
-    if (p.wants_message) {
-        rc = wh_xfer_send_text(&mailbox, handshake);
-    } else {
-        src.iData = (const unsigned char*)handshake;
-        src.iLen = (unsigned long)hslen;
-        src.iOff = 0;
-        rc = wh_xfer_send_file(&mailbox, KAppId, WH_PAIR_HANDSHAKE_FILE,
-                               (unsigned long)hslen, gSettings.iRelayHost,
-                               gSettings.iRelayPort, &gXferBufs, MemSourceRead,
-                               &src, NULL, NULL);
-    }
-    if (rc != 0) {
-        Finish(aJob, EJobFailed, "The handshake was not delivered");
+    ServerOf(srv);
+    started = wh_net_unix_time();
+    for (attempt = 0; ; attempt++) {
+        wh_mailbox_init(&mailbox, &gMailboxBufs);
+        rc = wh_paired_open_sender(&mailbox, &srv, p.secret, attempt, dcode);
+        if (rc != 0) {
+            Finish(aJob, EJobFailed,
+                   rc == -3 ? "The other device stopped waiting - check both clocks" :
+                   wh_net_cancelled() ? "Cancelled" : "Could not reach the other device");
+            return;
+        }
+        /* As a message where the other side said it can read one: that needs
+         * no transit, which is the step most likely to fail between two
+         * devices meeting for the first time. Anything older is sent the
+         * file it expects. */
+        if (p.wants_message) {
+            rc = wh_xfer_send_text(&mailbox, handshake);
+        } else {
+            src.iData = (const unsigned char*)handshake;
+            src.iLen = (unsigned long)hslen;
+            src.iOff = 0;
+            rc = wh_xfer_send_file(&mailbox, KAppId, WH_PAIR_HANDSHAKE_FILE,
+                                   (unsigned long)hslen, gSettings.iRelayHost,
+                                   gSettings.iRelayPort, &gXferBufs, MemSourceRead,
+                                   &src, NULL, NULL);
+        }
+        if (rc == 0) break;
         wh_mailbox_close(&mailbox, "errory");
-        return;
+        /* A file that did not get through - transit, most often - spent the
+         * code it was on: the two sides met there, and the nameplate is gone.
+         * The other device is already looking on the bucket's next code, as
+         * the apps do, so try there while it is still looking. A message has
+         * no transit to fail, and a refusal (-2) or a checksum that disagrees
+         * (-3) will not go better a second time. */
+        if (p.wants_message || rc != -1 || wh_net_cancelled() ||
+            attempt + 1 >= WH_PAIR_CODE_ATTEMPTS ||
+            wh_net_unix_time() - started >= WH_PAIRED_RECEIVE_TIMEOUT_S) {
+            Finish(aJob, EJobFailed, wh_net_cancelled() ? "Cancelled"
+                                                        : "The handshake was not delivered");
+            return;
+        }
     }
     wh_mailbox_close(&mailbox, "happy");
     if (WhminiAddPair(p.name, p.secret) != KErrNone) {

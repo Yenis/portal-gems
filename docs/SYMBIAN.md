@@ -845,6 +845,19 @@ Things worth knowing:
   that died while waiting leaves its nameplate listed, and a receiver that
   joins it would otherwise wait out the full read timeout - three minutes
   on this phone.
+- **A failed handshake is tried again on the next code.** A handshake sent
+  as a file - to or from PortalGems before 1.4.0 - needs transit, and when
+  that does not come up the code it was on is spent. The joining side
+  (`RunPairJoinJob`) then sends again on the bucket's next attempt, up to
+  `WH_PAIR_CODE_ATTEMPTS` and within a minute of the first; the showing
+  side (`ReceiveHandshake`) goes back to looking instead of giving up, once
+  for each code a bucket holds, and reports the failure it met if the other
+  device does not come back. Both are what the apps already did. A message
+  handshake has no transit to fail and is not retried.
+- **A full list is found out before pairing starts.** `pairs.txt` holds
+  `KMaxPairs` (16) pairings. Both pairing commands check that first
+  (`RoomForPairingL`): finding out afterwards meant the other device had
+  already saved its end, and kept a pairing this phone could not.
 - **Choosing a server.** Options > Settings > Server offers PortalGems,
   public, or custom, the same three the other apps have, but with cleartext
   `ws://host:4000/v1` addresses because this phone cannot do `wss://`. The

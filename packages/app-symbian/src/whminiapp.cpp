@@ -133,6 +133,7 @@ private:
     void ShowHelpL();
     void DynInitMenuPaneL(TInt aResourceId, CEikMenuPane* aMenuPane);
     void LaunchJobL();
+    TBool RoomForPairingL();
     void StartPairHostL();
     void StartPairJoinL();
     void StartPairedSendL(TInt aIndex);
@@ -1054,8 +1055,24 @@ TBool CWhminiAppUi::UsePairL(TInt aIndex)
     return ETrue;
     }
 
+/* Pairing fills a slot on both devices, and the other device saves its end
+ * before this one can. A full list has to be found out before anything is
+ * sent: afterwards the other device would keep a pairing this phone had no
+ * room for. */
+TBool CWhminiAppUi::RoomForPairingL()
+    {
+    iPairCount = WhminiLoadPairs(iPairs, KMaxPairs);
+    if (iPairCount < KMaxPairs) return ETrue;
+    TBuf<96> text;
+    text.Format(_L("%d devices are paired already. Remove one first."), KMaxPairs);
+    CAknInformationNote* note = new (ELeave) CAknInformationNote(ETrue);
+    note->ExecuteLD(text);
+    return EFalse;
+    }
+
 void CWhminiAppUi::StartPairHostL()
     {
+    if (!RoomForPairingL()) return;
     if (!PrepareJobL()) return;
     iJob.iKind = EJobKindPairHost;
     LaunchJobL();
@@ -1063,6 +1080,7 @@ void CWhminiAppUi::StartPairHostL()
 
 void CWhminiAppUi::StartPairJoinL()
     {
+    if (!RoomForPairingL()) return;
     if (!PrepareJobL()) return;
 
     TBuf<64> code;
