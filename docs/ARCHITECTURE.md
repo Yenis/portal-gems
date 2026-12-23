@@ -284,7 +284,9 @@ Consumed by both apps as **npm `file:` symlinks** (see §5 build gotchas).
   the invitation has been delivered. Past the first minute a wait pauses
   `PAIRED_POLL_SLOW_PAUSE_MS` (2 s) between passes instead of 500 ms
   (`pollPauseMs`), so a long wait does not cost the server thousands of
-  connections. A wait nobody turned up for throws `PAIRING_TIMED_OUT`, which
+  connections. Paired receive pauses between passes the same way; it used
+  not to, and opened several connections a second for its whole
+  minute. A wait nobody turned up for throws `PAIRING_TIMED_OUT`, which
   `friendlyError` maps to `pair.timedOut` (the other device never got through,
   or the clocks disagree) rather than to a network problem; the joining
   side's own timeout says `pair.peerStoppedWaiting`. A frozen test vector pins the

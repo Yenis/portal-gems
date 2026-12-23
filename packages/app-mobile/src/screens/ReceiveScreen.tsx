@@ -13,6 +13,7 @@ import {
   savedBundleText,
   spacing,
   PAIRED_RECEIVE_TIMEOUT_MS,
+  pollPauseMs,
   type BundleCounts,
   type PairedDevice,
 } from '@portalgems/core';
@@ -162,7 +163,8 @@ export default function ReceiveScreen({
       // send that did not finish.
       (async () => {
         const server = await currentServer();
-        const deadline = Date.now() + PAIRED_RECEIVE_TIMEOUT_MS;
+        const started = Date.now();
+        const deadline = started + PAIRED_RECEIVE_TIMEOUT_MS;
         let lastError: unknown = new Error(t('paired.nothingFound', { name: deviceLabel(device) }));
         while (Date.now() < deadline && !controller.signal.aborted) {
           for (const derived of candidateCodes(device.secret)) {
@@ -177,6 +179,13 @@ export default function ReceiveScreen({
               lastError = e;
             }
           }
+          // Every candidate is a fresh connection to the server, and an
+          // unclaimed one fails in milliseconds: without a pause this loop
+          // opens several a second for the whole wait.
+          if (controller.signal.aborted) break;
+          await new Promise<void>((resolve) => {
+            setTimeout(() => resolve(), pollPauseMs(Date.now() - started));
+          });
         }
         if (!controller.signal.aborted) {
           failed(new Error(t('paired.nothingFound', { name: deviceLabel(device) })));

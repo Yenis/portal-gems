@@ -30,6 +30,7 @@ import {
   type SendAttempts,
   PAIRED_RECEIVE_TIMEOUT_MS,
   PAIRED_SEND_TIMEOUT_MS,
+  pollPauseMs,
   PAIRING_SHOW_TIMEOUT_MS,
   SEND_ATTEMPTS_KEY,
   availableServerChoices,
@@ -1157,7 +1158,8 @@ function Receive({
     };
     if (device) {
       (async () => {
-        const deadline = Date.now() + PAIRED_RECEIVE_TIMEOUT_MS;
+        const started = Date.now();
+        const deadline = started + PAIRED_RECEIVE_TIMEOUT_MS;
         while (Date.now() < deadline && !cancelledRef.current) {
           for (const derived of candidateCodes(device.secret)) {
             if (cancelledRef.current) break;
@@ -1169,6 +1171,13 @@ function Receive({
               // from a sender that died): either way, try the next code.
             }
           }
+          // Every candidate is a fresh connection to the server, and an
+          // unclaimed one fails in milliseconds: without a pause this loop
+          // opens several a second for the whole wait.
+          if (cancelledRef.current) break;
+          await new Promise<void>((resolve) => {
+            setTimeout(() => resolve(), pollPauseMs(Date.now() - started));
+          });
         }
         failed(new Error(t('paired.nothingFound', { name: deviceLabel(device) })));
       })();

@@ -31696,7 +31696,8 @@
       };
       if (device) {
         (async () => {
-          const deadline = Date.now() + PAIRED_RECEIVE_TIMEOUT_MS;
+          const started = Date.now();
+          const deadline = started + PAIRED_RECEIVE_TIMEOUT_MS;
           while (Date.now() < deadline && !cancelledRef.current) {
             for (const derived of candidateCodes(device.secret)) {
               if (cancelledRef.current) break;
@@ -31706,6 +31707,10 @@
               } catch {
               }
             }
+            if (cancelledRef.current) break;
+            await new Promise((resolve) => {
+              setTimeout(() => resolve(), pollPauseMs(Date.now() - started));
+            });
           }
           failed(new Error(t2("paired.nothingFound", { name: deviceLabel(device) })));
         })();
