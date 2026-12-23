@@ -29,6 +29,10 @@ import {
   PAIRING_BUCKET_SECONDS,
   deviceLabel,
   sanitizeDeviceName,
+  receivedDeviceName,
+  UNNAMED_DEVICE,
+  encodeHandshake,
+  parseHandshake,
   DEVICE_NAME_MAX_BYTES,
   sortByRecent,
   withDeviceUsed,
@@ -383,6 +387,27 @@ describe('device names and local renames', () => {
 
     const fits = sanitizeDeviceName('x'.repeat(DEVICE_NAME_MAX_BYTES - 4) + '🙂');
     expect(fits.endsWith('🙂')).toBe(true);
+  });
+
+  it('cleans up a name that arrives, whoever sent it', () => {
+    const secret = toBase64Url(new Uint8Array(32).fill(7));
+    const invite = (name: string) =>
+      parsePairingPayload(
+        `PGPAIR1:${toBase64Url(utf8Encode(JSON.stringify({ v: 1, name, secret })))}`
+      );
+    expect(invite('Nokia\nE72\t')?.name).toBe('Nokia E72');
+    expect(invite('a'.repeat(5000))?.name).toBe('a'.repeat(DEVICE_NAME_MAX_BYTES));
+    expect(invite('   ')?.name).toBe(UNNAMED_DEVICE);
+
+    // The handshake is the other way a name arrives.
+    expect(parseHandshake(JSON.stringify({ v: 1, name: 'Pixel\r\n6a' }))?.name).toBe('Pixel  6a');
+    expect(parseHandshake(JSON.stringify({ v: 1, name: '' }))?.name).toBe(UNNAMED_DEVICE);
+  });
+
+  it('leaves a name that was already clean exactly as it was', () => {
+    const name = 'Nokia E72 čćž';
+    expect(receivedDeviceName(name)).toBe(name);
+    expect(parseHandshake(encodeHandshake(name))?.name).toBe(name);
   });
 
   it('a sanitized name survives the payload round trip', () => {

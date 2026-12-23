@@ -296,7 +296,7 @@ export function parsePairingPayload(raw: string): PairingPayload | null {
     const payload: PairingPayload = {
       t: 'portalgems-pair',
       v: 1,
-      name: json.name,
+      name: receivedDeviceName(json.name),
       secret: json.secret,
     };
     // Unknown values are treated as absent: a future form this build cannot
@@ -501,6 +501,27 @@ export function sanitizeDeviceName(raw: string): string {
 }
 
 /**
+ * What a device is called when the name it gave is empty once cleaned up -
+ * the same words the Symbian client falls back to.
+ */
+export const UNNAMED_DEVICE = 'PortalGems device';
+
+/**
+ * A name as it arrives from the other device, in an invitation or a
+ * handshake, cleaned up the way this device cleans its own.
+ *
+ * Every platform cleans the name it sends, but what arrives is whatever the
+ * other end put there: a build from before the rule, a hand-edited settings
+ * file, or someone who holds the invitation and wants a name that breaks
+ * the list. Stored as it came, a line break or a name of a megabyte would sit
+ * in the paired-devices list for good. Both parsers run names through this,
+ * so nothing that reaches storage has skipped it.
+ */
+export function receivedDeviceName(raw: string): string {
+  return sanitizeDeviceName(raw) || UNNAMED_DEVICE;
+}
+
+/**
  * What to call a paired device on screen: the local rename if there is one,
  * otherwise the name it gave at pairing. Every screen goes through this, so
  * a renamed device reads the same everywhere.
@@ -550,7 +571,7 @@ export function parseHandshake(raw: string): HandshakeMessage | null {
   try {
     const json = JSON.parse(raw);
     if (json?.v !== 1 || typeof json.name !== 'string') return null;
-    return { v: 1, name: json.name };
+    return { v: 1, name: receivedDeviceName(json.name) };
   } catch {
     return null;
   }

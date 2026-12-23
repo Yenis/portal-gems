@@ -202,8 +202,11 @@ static void ApplySetting(TWhminiSettings& aS, const char* aKey, const char* aVal
         else aS.iServerChoice = EWhminiServerCustom;
     }
     else if (SameStr(aKey, "device_name")) {
+        /* Cleaned as the other apps clean theirs, which also covers a
+         * server.txt edited by hand: the name is sent to every device this
+         * phone pairs with. */
         CopyCStr(aS.iDeviceName, sizeof(aS.iDeviceName), aValue);
-        TrimInPlace(aS.iDeviceName);
+        wh_pair_clean_name(aS.iDeviceName);
         if (aS.iDeviceName[0] == '\0')
             CopyCStr(aS.iDeviceName, sizeof(aS.iDeviceName), "Symbian phone");
     }

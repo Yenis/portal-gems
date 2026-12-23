@@ -19,6 +19,13 @@ extern "C" {
 
 #define WH_PAIR_SECRET_LEN     32
 #define WH_PAIR_NAME_MAX       128   /* bytes of UTF-8, with the NUL */
+/* The longest name kept or sent, in bytes and without the NUL:
+ * DEVICE_NAME_MAX_BYTES in core. Below WH_PAIR_NAME_MAX, and below the
+ * 64-byte buffer this phone keeps its own name in. */
+#define WH_PAIR_NAME_KEEP      60
+/* What a device whose name cleans up to nothing is called: UNNAMED_DEVICE
+ * in core. */
+#define WH_PAIR_UNNAMED        "PortalGems device"
 /* "NNNNNNNN-xxxxxxxxxx-xxxxxxxxxx" and its NUL. */
 #define WH_PAIR_CODE_MAX       32
 #define WH_PAIR_PAYLOAD_MAX    1024
@@ -106,6 +113,15 @@ long wh_pair_handshake_encode(const char *name, char *out, unsigned long cap);
 /* Read a handshake. Returns 0 with the sender's name in `name`, or -1. */
 int wh_pair_handshake_decode(const char *json, unsigned long len,
                              char *name, unsigned long cap);
+
+/* Clean up a device name in place, as core's sanitizeDeviceName: control
+ * characters and line breaks become spaces, surrounding spaces go, and the
+ * rest is cut to WH_PAIR_NAME_KEEP bytes on a character boundary. Leaves an
+ * empty string for a name that was only blanks; the caller decides what that
+ * means. Both decoders run received names through it, and the phone runs its
+ * own. The one difference from core: JavaScript's trim also removes Unicode
+ * blanks such as a no-break space, and this removes only the ASCII ones. */
+void wh_pair_clean_name(char *name);
 
 /* The file name the handshake travels under; PAIRING_HANDSHAKE_FILE in core. */
 #define WH_PAIR_HANDSHAKE_FILE "pg-pair-handshake.json"

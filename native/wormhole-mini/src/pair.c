@@ -139,6 +139,46 @@ static void copy_str(char *dst, unsigned long cap, const char *src)
     dst[i] = '\0';
 }
 
+static int is_blank(char c)
+{
+    return c == ' ';
+}
+
+void wh_pair_clean_name(char *name)
+{
+    unsigned long i, start = 0, len;
+
+    for (i = 0; name[i]; i++) {
+        unsigned char c = (unsigned char)name[i];
+        if (c < 0x20 || c == 0x7f) name[i] = ' ';
+    }
+    while (is_blank(name[start])) start++;
+    len = 0;
+    while (name[start + len]) {
+        name[len] = name[start + len];
+        len++;
+    }
+    name[len] = '\0';
+
+    if (len > WH_PAIR_NAME_KEEP) {
+        /* A byte of the form 10xxxxxx continues the character before it, so
+         * a cut there would split that character: back up to where it began,
+         * and leave all of it out. */
+        unsigned long cut = WH_PAIR_NAME_KEEP;
+        while (cut > 0 && ((unsigned char)name[cut] & 0xc0) == 0x80) cut--;
+        name[cut] = '\0';
+        len = cut;
+    }
+    while (len > 0 && is_blank(name[len - 1])) name[--len] = '\0';
+}
+
+/* A received name: cleaned, and never empty. */
+static void clean_received(char *name, unsigned long cap)
+{
+    wh_pair_clean_name(name);
+    if (name[0] == '\0') copy_str(name, cap, WH_PAIR_UNNAMED);
+}
+
 int wh_pair_decode(const char *text, unsigned long len, wh_pair_payload *out)
 {
     char json[WH_PAIR_JSON_MAX];
@@ -174,8 +214,9 @@ int wh_pair_decode(const char *text, unsigned long len, wh_pair_payload *out)
     if (wh_json_get(json, (unsigned long)n, "name", &v) != 0) return -1;
     if (v.type != WH_JSON_STRING) return -1;
     if (wh_json_str(&v, out->name, sizeof(out->name)) < 0) {
-        copy_str(out->name, sizeof(out->name), "PortalGems device");
+        copy_str(out->name, sizeof(out->name), WH_PAIR_UNNAMED);
     }
+    clean_received(out->name, sizeof(out->name));
 
     /* Absent, or anything this build does not know, reads as "send a file":
      * a form it cannot produce must not stop it pairing the way it can. */
@@ -216,7 +257,8 @@ int wh_pair_handshake_decode(const char *json, unsigned long len,
     if (wh_json_get(json, len, "name", &v) != 0) return -1;
     if (v.type != WH_JSON_STRING) return -1;
     if (wh_json_str(&v, name, cap) < 0) {
-        copy_str(name, cap, "PortalGems device");
+        copy_str(name, cap, WH_PAIR_UNNAMED);
     }
+    clean_received(name, cap);
     return 0;
 }

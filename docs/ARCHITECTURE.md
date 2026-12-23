@@ -306,7 +306,13 @@ Consumed by both apps as **npm `file:` symlinks** (see §5 build gotchas).
     over Android's, Symbian `device_name` in server.txt. All three run typed
     names through `sanitizeDeviceName` (no control characters, capped at
     `DEVICE_NAME_MAX_BYTES` = 60 **bytes** on a character boundary), because
-    a name crosses the wire into fixed C buffers. Renaming later reaches
+    a name crosses the wire into fixed C buffers - Symbian through
+    `wh_pair_clean_name`, the same rule in C, on what is typed and on what
+    server.txt holds. **What arrives is cleaned too**: `parsePairingPayload`
+    and `parseHandshake` pass the peer's name through `receivedDeviceName`
+    (a blank one becomes `UNNAMED_DEVICE`), and `wh_pair_decode` and
+    `wh_pair_handshake_decode` do the same, because a peer on an older build
+    or with a hand-edited file can send anything, and the list keeps it. Renaming later reaches
     nobody: the peer keeps the name it learned, and renames its own end.
   - **Most recently used first.** `PairedDevice.lastUsedAt` is set by each
     app's `markDeviceUsed` when a transfer with that device completes, in
@@ -343,7 +349,7 @@ Consumed by both apps as **npm `file:` symlinks** (see §5 build gotchas).
     follows the outer signal.
 - `errors.ts` - engine-string → i18n-key mapping.
 
-Tests: `cd packages/core && npm test` (vitest, 173 tests).
+Tests: `cd packages/core && npm test` (vitest, 175 tests).
 
 ## 4. The apps
 

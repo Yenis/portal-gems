@@ -32,6 +32,7 @@
 extern "C" {
 #include "../../../native/wormhole-mini/src/net.h"
 #include "../../../native/wormhole-mini/src/xfer.h"
+#include "../../../native/wormhole-mini/src/pair.h"
 }
 
 /* Implemented in the Symbian platform layer: raises the cancel flag the
@@ -1211,16 +1212,22 @@ void CWhminiAppUi::EditDeviceNameL()
     dlg->SetPromptL(_L("Device name"));
     if (!dlg->ExecuteLD(R_AVKON_DIALOG_QUERY_VALUE_TEXT)) return;
 
-    TBuf8<64> utf8;
+    /* Room for all forty characters in UTF-8, so a long name in Cyrillic is
+     * shortened rather than refused without a word, and then the same rule
+     * the other apps apply: no control characters, at most
+     * WH_PAIR_NAME_KEEP bytes, cut on a character boundary. */
+    TBuf8<160> utf8;
+    char clean[161];
     if (value.Length() == 0 ||
-        CnvUtfConverter::ConvertFromUnicodeToUtf8(utf8, value) != 0 ||
-        utf8.Length() >= (TInt)sizeof(iSettings.iDeviceName))
+        CnvUtfConverter::ConvertFromUnicodeToUtf8(utf8, value) != 0)
         {
         return;
         }
-    Mem::Copy(iSettings.iDeviceName, utf8.Ptr(), utf8.Length());
-    iSettings.iDeviceName[utf8.Length()] = '\0';
-    WhminiTrim(iSettings.iDeviceName);
+    Mem::Copy(clean, utf8.Ptr(), utf8.Length());
+    clean[utf8.Length()] = '\0';
+    wh_pair_clean_name(clean);
+    if (clean[0] == '\0') return;
+    Mem::Copy(iSettings.iDeviceName, clean, User::StringLength((const TUint8*)clean) + 1);
     WhminiSaveSettings(iSettings);
     }
 

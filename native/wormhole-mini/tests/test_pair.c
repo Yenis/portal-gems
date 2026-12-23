@@ -220,6 +220,73 @@ int main(void)
               wh_pair_handshake_decode("{\"v\":2,\"name\":\"x\"}", 19, name, sizeof(name)) == -1);
     }
 
+    /* Names: the same cases as core's sanitizeDeviceName tests, because a
+     * name cleaned differently on each side reads differently in each list. */
+    {
+        char name[WH_PAIR_NAME_MAX];
+        char want[WH_PAIR_NAME_MAX];
+        int i;
+
+        strcpy(name, "  Nokia E72  ");
+        wh_pair_clean_name(name);
+        check("name: surrounding blanks go", strcmp(name, "Nokia E72") == 0);
+        strcpy(name, "Nokia\nE72");
+        wh_pair_clean_name(name);
+        check("name: a line break becomes a space", strcmp(name, "Nokia E72") == 0);
+        strcpy(name, "Nokia\tE72\x7f");
+        wh_pair_clean_name(name);
+        check("name: a tab and DEL become spaces", strcmp(name, "Nokia E72") == 0);
+        strcpy(name, "   ");
+        wh_pair_clean_name(name);
+        check("name: only blanks is empty", name[0] == '\0');
+
+        memset(name, 'a', 100);
+        name[100] = '\0';
+        wh_pair_clean_name(name);
+        check("name: capped in bytes", strlen(name) == WH_PAIR_NAME_KEEP);
+
+        /* Two bytes each, so thirty survive. */
+        for (i = 0; i < 50; i++) { name[2 * i] = (char)0xc5; name[2 * i + 1] = (char)0xbe; }
+        name[100] = '\0';
+        wh_pair_clean_name(name);
+        check("name: a two-byte letter is never halved",
+              strlen(name) == WH_PAIR_NAME_KEEP &&
+              (unsigned char)name[WH_PAIR_NAME_KEEP - 2] == 0xc5);
+
+        /* An emoji is four bytes: after 58 bytes of x it does not fit. */
+        memset(name, 'x', WH_PAIR_NAME_KEEP - 2);
+        strcpy(name + WH_PAIR_NAME_KEEP - 2, "\xf0\x9f\x99\x82");
+        wh_pair_clean_name(name);
+        memset(want, 'x', WH_PAIR_NAME_KEEP - 2);
+        want[WH_PAIR_NAME_KEEP - 2] = '\0';
+        check("name: a character that does not fit is left out whole",
+              strcmp(name, want) == 0);
+        memset(name, 'x', WH_PAIR_NAME_KEEP - 4);
+        strcpy(name + WH_PAIR_NAME_KEEP - 4, "\xf0\x9f\x99\x82");
+        wh_pair_clean_name(name);
+        check("name: one that fits is kept",
+              strlen(name) == WH_PAIR_NAME_KEEP &&
+              strcmp(name + WH_PAIR_NAME_KEEP - 4, "\xf0\x9f\x99\x82") == 0);
+
+        /* And on the way in: what the other device sent is cleaned. */
+        {
+            static const char HS[] = "{\"v\":1,\"name\":\"Pixel\\r\\n6a \"}";
+            static const char BLANK[] = "{\"v\":1,\"name\":\"  \"}";
+            check("name: a received handshake is cleaned",
+                  wh_pair_handshake_decode(HS, strlen(HS), name, sizeof(name)) == 0 &&
+                  strcmp(name, "Pixel  6a") == 0);
+            check("name: a blank one gets the stand-in",
+                  wh_pair_handshake_decode(BLANK, strlen(BLANK), name, sizeof(name)) == 0 &&
+                  strcmp(name, WH_PAIR_UNNAMED) == 0);
+        }
+        strcpy(p.name, "Nokia\tE72");
+        p.wants_message = 0;
+        n = wh_pair_encode(&p, buf, sizeof(buf));
+        check("name: a received invitation is cleaned",
+              n > 0 && wh_pair_decode(buf, (unsigned long)n, &back) == 0 &&
+              strcmp(back.name, "Nokia E72") == 0);
+    }
+
     printf("\n%d checks, %d failures\n", checks, failures);
     return failures == 0 ? 0 : 1;
 }

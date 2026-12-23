@@ -24323,7 +24323,7 @@
       const payload = {
         t: "portalgems-pair",
         v: 1,
-        name: json.name,
+        name: receivedDeviceName(json.name),
         secret: json.secret
       };
       if (json.hs === "msg") payload.hs = "msg";
@@ -24412,6 +24412,10 @@
     }
     return out.trim();
   }
+  var UNNAMED_DEVICE = "PortalGems device";
+  function receivedDeviceName(raw) {
+    return sanitizeDeviceName(raw) || UNNAMED_DEVICE;
+  }
   function deviceLabel(device) {
     const label = device.label?.trim();
     return label && label.length > 0 ? label : device.name;
@@ -24433,7 +24437,7 @@
     try {
       const json = JSON.parse(raw);
       if (json?.v !== 1 || typeof json.name !== "string") return null;
-      return { v: 1, name: json.name };
+      return { v: 1, name: receivedDeviceName(json.name) };
     } catch {
       return null;
     }

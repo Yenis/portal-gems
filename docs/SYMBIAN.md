@@ -896,7 +896,13 @@ Things worth knowing:
   itself when pairing (default "Symbian phone"), and Options > Rename paired
   device relabels one that is already paired - a local label only, cleared by
   answering with an empty name. Both are the same model as the other
-  platforms; see "Names and renames" in `docs/ARCHITECTURE.md`.
+  platforms; see "Names and renames" in `docs/ARCHITECTURE.md`. The phone's
+  own name goes through `wh_pair_clean_name` when it is typed and when
+  server.txt is read: no control characters, at most 60 bytes, cut on a
+  character boundary. The device-name query used to hold the UTF-8 in 64
+  bytes and quietly refused a longer name, which forty Cyrillic letters
+  are; it now shortens it instead. Names that arrive are cleaned by the
+  decoders the same way.
 - **Pairings live in `C:\private\e1000001\pairs.txt`.** Platform security
   keeps every other application out of an app's private directory, which
   is the closest S60 3rd edition comes to a keystore. One line per pairing:
