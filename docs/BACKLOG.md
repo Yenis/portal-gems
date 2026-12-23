@@ -2,7 +2,7 @@
 
 Things worth doing that are not done yet, and what has been decided about
 them. Each entry says what the problem actually is, so the next person does
-not have to rediscover it. Reviewed against the code at 1.4.6 (2026-10-19).
+not have to rediscover it. Reviewed against the code at 1.4.7 (2026-12-23).
 
 ## Open gaps, in the order they are to be worked
 
@@ -27,6 +27,12 @@ The first is under "Paired send" below, with the findings it comes from.
   the "ready" notification on either, the Android `pgPackProgress` events
   on a phone (the Kotlin compiles), and Symbian's "Building archive..."
   percentage on the E72 (it builds).
+- The 1.4.7 pairing changes, on any device. Covered by core's tests and
+  `test_pair.c`, and the apps type-check and build; not yet seen: a QR code
+  scanned after more than a minute on screen, the two timeout messages,
+  the "same device?" question on all three apps, and on the E72 the
+  16-pairing note, a long Cyrillic device name, and a file handshake
+  retried against a build older than 1.4.0.
 
 Android has one Jest file and the desktop two test files, so the UI on both
 is covered by hand and by the smoke harness. That Jest file is the React
@@ -98,11 +104,12 @@ written down so that they are not forgotten:
   Code signing for Windows and macOS is a separate matter and costs money
   every year.
 
-**Done since, and released in 1.4.6** (PortalGems Mini 0.13.3): folder
-sends keep the executable bit, show how far packing has got, say when to
-tap Receive, report the symbolic links they left out, and choose the paired
-code after packing rather than before. Found by sending a 1.6 GB SDK folder
-between two laptops.
+**Done since, and released in 1.4.7** (PortalGems Mini 0.13.4): an audit
+of pairing across the three apps. A shown invitation waits ten minutes,
+a timeout says what went wrong, paired receive paces its polling, names
+that arrive are cleaned up, pairing the same device again offers to drop
+the old entry, and Symbian checks its pairing limit first and retries a
+file handshake. No change to the wire format or the code derivation.
 
 **Standing notes:**
 

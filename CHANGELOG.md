@@ -5,6 +5,69 @@ All notable changes to PortalGems are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.7] - 2026-12-23
+
+Pairing: more time to finish it, clearer words when it does not, and no
+dead entries left behind.
+
+### Added
+
+- **Pairing a device again offers to remove the earlier pairing.** Every
+  pairing makes a new secret, so pairing the same two devices twice used
+  to leave the old entry in the list - looking just like the new one, and
+  no longer working. When the new pairing has the same name as exactly one
+  earlier one, the success screen now asks whether it is the same device.
+  Yes removes the earlier pairing and keeps the name you gave it; No keeps
+  both, since two devices can share a name. PortalGems Mini (Symbian) asks
+  the same.
+
+### Fixed
+
+- **A QR code waits for you.** The device showing a pairing QR code, or
+  the text to copy, gave up after one minute - counted from the moment
+  the code appeared, not from when the other device scanned it. A slow
+  scan, or pasting the text after sending it to yourself, failed on both
+  devices. It now waits ten minutes. Pairing with a typed code was not
+  affected.
+
+- **A pairing that did not finish says why.** It used to say "Network
+  problem", which sent people to check a connection that was fine. Now the
+  device that showed the code says the other device never got through,
+  and the one that joined says the other stopped waiting - and both say
+  to check that the two clocks agree to within a few minutes, which is
+  the usual cause.
+
+- **Receiving from a paired device is easier on the server.** While it
+  looked for the sender, the receiving device opened a new connection to
+  the server several times a second, for a whole minute. It now pauses
+  between rounds, which costs at most half a second before the transfer
+  starts.
+
+- **A device name that arrives is cleaned up.** A name sent by the other
+  device was stored exactly as it came, so a line break or a very long
+  name - from an older build, or a hand-edited settings file - stayed in
+  your list. It is now cleaned up the way a name you type is: no control
+  characters, and at most 60 bytes.
+
+- **PortalGems Mini says when its pairing list is full before pairing.**
+  It holds 16 pairings and found out it was full only after the other
+  device had already saved its end, which left that device paired with a
+  phone that was not paired with it. It now says so before anything is
+  sent.
+
+- **PortalGems Mini tries a failed pairing handshake again.** With a
+  PortalGems older than 1.4.0, the last step of pairing needs a direct
+  connection, and when that failed the phone gave up at once while the
+  other device was still trying. Both sides of a pairing on the phone now
+  try again, as the other apps do.
+
+- **PortalGems Mini keeps a long device name.** A device name of more than
+  about 32 Cyrillic letters was refused without a word. It is now
+  shortened to fit, and like the other apps the phone keeps its own name
+  to 60 bytes.
+
+[1.4.7]: https://github.com/Yenis/portal-gems/releases/tag/v1.4.7
+
 ## [1.4.6] - 2026-10-19
 
 Large folders: they arrive working, and sending one no longer has to be
