@@ -35,6 +35,8 @@ import {
   parseHandshake,
   DEVICE_NAME_MAX_BYTES,
   sortByRecent,
+  earlierPairingNamedLike,
+  withEarlierReplaced,
   withDeviceUsed,
 } from '../pairing';
 
@@ -415,6 +417,48 @@ describe('device names and local renames', () => {
     const payload = createPairingPayload(name);
     const back = parsePairingPayload(encodePairingPayload(payload));
     expect(back?.name).toBe(name);
+  });
+});
+
+describe('pairing the same device again', () => {
+  const dev = (id: string, name: string, label?: string) => ({
+    id,
+    name,
+    label,
+    secret: id,
+    addedAt: 1,
+  });
+
+  it('finds the one earlier entry with the same name', () => {
+    const list = [dev('old', 'Pixel 6a', 'Work phone'), dev('x', 'Nokia E72'), dev('new', 'Pixel 6a')];
+    expect(earlierPairingNamedLike(list, list[2])?.id).toBe('old');
+  });
+
+  it('goes by the name the device gave, not by a rename', () => {
+    const list = [dev('old', 'Pixel 6a', 'Nokia E72'), dev('new', 'Nokia E72')];
+    expect(earlierPairingNamedLike(list, list[1])).toBeNull();
+  });
+
+  it('offers nothing when two earlier entries share the name', () => {
+    const list = [dev('a', 'Pixel 6a'), dev('b', 'Pixel 6a'), dev('new', 'Pixel 6a')];
+    expect(earlierPairingNamedLike(list, list[2])).toBeNull();
+  });
+
+  it('never offers the new entry itself', () => {
+    expect(earlierPairingNamedLike([dev('new', 'Pixel 6a')], dev('new', 'Pixel 6a'))).toBeNull();
+  });
+
+  it('replaces the earlier entry and carries its rename over', () => {
+    const list = [dev('old', 'Pixel 6a', 'Work phone'), dev('x', 'Nokia E72'), dev('new', 'Pixel 6a')];
+    const out = withEarlierReplaced(list, 'new', 'old');
+    expect(out.map((d) => d.id)).toEqual(['x', 'new']);
+    expect(out[1].label).toBe('Work phone');
+    expect(out[1].secret).toBe('new');
+  });
+
+  it('keeps a rename the new entry was already given', () => {
+    const list = [dev('old', 'Pixel 6a', 'Work phone'), dev('new', 'Pixel 6a', 'Home phone')];
+    expect(withEarlierReplaced(list, 'new', 'old')[0].label).toBe('Home phone');
   });
 });
 

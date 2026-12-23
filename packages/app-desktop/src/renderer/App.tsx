@@ -51,6 +51,8 @@ import {
 } from '@portalgems/core';
 import {
   completePairingAsScanner,
+  earlierPairingFor,
+  replaceEarlierPairing,
   loadDevices,
   markDeviceUsed,
   removeDevice,
@@ -1450,9 +1452,13 @@ function Pair({
     []
   );
 
+  // An earlier pairing that may be this same device, paired again: asked
+  // about on the success card, since only the user can tell.
+  const [earlier, setEarlier] = useState<PairedDevice | null>(null);
   const succeed = (device: PairedDevice) => {
     setPeer(device);
     setPhase('done');
+    earlierPairingFor(device).then(setEarlier, () => undefined);
   };
 
   // The rename offered on the success card is saved as it is typed, so every
@@ -1474,6 +1480,19 @@ function Pair({
     return (await loadDevices()).find((d) => d.id === device.id) ?? device;
   };
   const shownName = peer ? label.trim() || peer.name : '';
+
+  // Chained behind the renames, so a name typed a moment ago is stored
+  // before the earlier entry is dropped - and wins over the one it carried.
+  const replaceEarlier = () => {
+    if (!peer || !earlier) return;
+    const { id } = peer;
+    const carried = earlier.label?.trim() ?? '';
+    setEarlier(null);
+    saving.current = saving.current
+      .then(() => replaceEarlierPairing(id, earlier.id))
+      .catch(() => undefined);
+    if (label.trim().length === 0 && carried.length > 0) setLabel(carried);
+  };
 
   const sendFirst = async (device: PairedDevice) => {
     const picked = await window.portalgems.pickFiles(loadLastSendDir());
@@ -1701,6 +1720,13 @@ function Pair({
               monospace={false}
             />
           </Card>
+          {earlier ? (
+            <Card c={c}>
+              <Muted c={c}>{t('pair.sameName', { name: deviceLabel(earlier) })}</Muted>
+              <GhostButton c={c} label={t('pair.sameNameReplace')} onClick={replaceEarlier} />
+              <GhostButton c={c} label={t('pair.sameNameKeep')} onClick={() => setEarlier(null)} />
+            </Card>
+          ) : null}
           <Card c={c}>
             <Muted c={c}>{t('pair.firstHint')}</Muted>
             <PrimaryButton

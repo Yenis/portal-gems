@@ -105,7 +105,10 @@
     "receiveFirst": "Recevoir de {{name}}",
     "firstHint": "Pour essayer maintenant, l'un appuie sur Envoyer et l'autre sur Recevoir.",
     "timedOut": "L'association n'a pas abouti - l'autre appareil ne s'est jamais manifesté. S'il a bien scanné ou saisi le code, vérifiez que les deux appareils sont à l'heure : ils ne doivent pas avoir plus de quelques minutes d'écart.",
-    "peerStoppedWaiting": "{{name}} a cessé d'attendre avant la fin de l'association. Recommencez sur les deux appareils et vérifiez qu'ils sont à l'heure : ils ne doivent pas avoir plus de quelques minutes d'écart."
+    "peerStoppedWaiting": "{{name}} a cessé d'attendre avant la fin de l'association. Recommencez sur les deux appareils et vérifiez qu'ils sont à l'heure : ils ne doivent pas avoir plus de quelques minutes d'écart.",
+    "sameName": "Vous étiez déjà associé à un appareil nommé {{name}}. S'il s'agit du même appareil, cette association précédente ne fonctionne plus.",
+    "sameNameReplace": "Même appareil - supprimer l'association précédente",
+    "sameNameKeep": "Autre appareil - garder les deux"
   },
   "devices": {
     "title": "Appareils",
@@ -192,7 +195,7 @@
     "receiveTitle": "Recevoir avec un code",
     "receiveBody": "Saisissez le code donné par l'expéditeur et appuyez sur Recevoir. Vous voyez d'abord le nom et la taille, et pouvez accepter ou refuser. Si un élément du même nom existe déjà, vous choisissez de l'écraser ou de garder les deux. Un message est simplement affiché, prêt à être copié.",
     "pairTitle": "Associer les appareils que vous utilisez souvent",
-    "pairBody": "Associer un nouvel appareil relie deux appareils une fois pour toutes, pour ne plus jamais saisir de code entre eux. Affichez un code QR sur l'un et scannez-le avec l'autre, ou utilisez un code d'association s'il n'y a pas de caméra. Juste après l'association, vous pouvez donner à l'appareil le nom de votre choix et essayer un premier transfert.",
+    "pairBody": "Associer un nouvel appareil relie deux appareils une fois pour toutes, pour ne plus jamais saisir de code entre eux. Affichez un code QR sur l'un et scannez-le avec l'autre, ou utilisez un code d'association s'il n'y a pas de caméra. Juste après l'association, vous pouvez donner à l'appareil le nom de votre choix et essayer un premier transfert. Vous associez à nouveau un appareil ? PortalGems propose de supprimer l'association précédente, qui ne fonctionne plus.",
     "devicesTitle": "Envoyer à un appareil associé",
     "devicesBody": "Chaque appareil associé a des boutons Envoyer et Recevoir : l'un appuie sur Envoyer, l'autre sur Recevoir à côté du nom de l'expéditeur. PortalGems doit être ouvert sur les deux. Appuyez sur le nom de l'appareil pour en voir plus - envoyer un dossier, envoyer un message, le renommer ou le retirer. Le dernier appareil utilisé est en haut.",
     "shareTitle": "Partager depuis d'autres applications",

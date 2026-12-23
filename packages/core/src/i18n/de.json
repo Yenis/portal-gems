@@ -105,7 +105,10 @@
     "receiveFirst": "Von {{name}} empfangen",
     "firstHint": "Zum Ausprobieren tippt einer von euch auf Senden und der andere auf Empfangen.",
     "timedOut": "Die Kopplung wurde nicht abgeschlossen - das andere Gerät ist nicht durchgekommen. Falls es den Code gescannt oder eingegeben hat, prüfe, ob beide Geräte die richtige Uhrzeit anzeigen: Sie dürfen höchstens ein paar Minuten auseinanderliegen.",
-    "peerStoppedWaiting": "{{name}} hat aufgehört zu warten, bevor die Kopplung abgeschlossen war. Fang auf beiden Geräten neu an und prüfe, ob beide die richtige Uhrzeit anzeigen: Sie dürfen höchstens ein paar Minuten auseinanderliegen."
+    "peerStoppedWaiting": "{{name}} hat aufgehört zu warten, bevor die Kopplung abgeschlossen war. Fang auf beiden Geräten neu an und prüfe, ob beide die richtige Uhrzeit anzeigen: Sie dürfen höchstens ein paar Minuten auseinanderliegen.",
+    "sameName": "Du warst schon mit einem Gerät namens {{name}} gekoppelt. Wenn es dasselbe Gerät ist, funktioniert die frühere Kopplung nicht mehr.",
+    "sameNameReplace": "Dasselbe Gerät - frühere Kopplung entfernen",
+    "sameNameKeep": "Anderes Gerät - beide behalten"
   },
   "devices": {
     "title": "Geräte",
@@ -192,7 +195,7 @@
     "receiveTitle": "Mit einem Code empfangen",
     "receiveBody": "Gib den Code ein, den du vom Absender bekommen hast, und tippe auf Empfangen. Du siehst zuerst Name und Größe und kannst annehmen oder ablehnen. Gibt es schon etwas mit diesem Namen, entscheidest du, ob es überschrieben wird oder beides bleibt. Eine Nachricht wird einfach angezeigt und lässt sich kopieren.",
     "pairTitle": "Geräte koppeln, die du oft nutzt",
-    "pairBody": "Neues Gerät koppeln verbindet zwei Geräte einmalig, sodass du zwischen ihnen nie wieder einen Code eintippen musst. Zeige auf einem Gerät einen QR-Code und scanne ihn mit dem anderen, oder nutze einen Kopplungscode, wenn keine Kamera vorhanden ist. Direkt nach dem Koppeln kannst du dem Gerät einen eigenen Namen geben und eine erste Übertragung ausprobieren.",
+    "pairBody": "Neues Gerät koppeln verbindet zwei Geräte einmalig, sodass du zwischen ihnen nie wieder einen Code eintippen musst. Zeige auf einem Gerät einen QR-Code und scanne ihn mit dem anderen, oder nutze einen Kopplungscode, wenn keine Kamera vorhanden ist. Direkt nach dem Koppeln kannst du dem Gerät einen eigenen Namen geben und eine erste Übertragung ausprobieren. Koppelst du ein Gerät erneut, bietet PortalGems an, die frühere Kopplung zu entfernen, denn sie funktioniert nicht mehr.",
     "devicesTitle": "An ein gekoppeltes Gerät senden",
     "devicesBody": "Jedes gekoppelte Gerät hat die Schaltflächen Senden und Empfangen: Einer tippt auf Senden, der andere auf Empfangen neben dem Namen des Absenders. PortalGems muss auf beiden geöffnet sein. Tippe auf den Gerätenamen für mehr - Ordner senden, Nachricht senden, umbenennen oder entfernen. Das zuletzt genutzte Gerät steht oben.",
     "shareTitle": "Aus anderen Apps teilen",

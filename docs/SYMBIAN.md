@@ -875,6 +875,12 @@ Things worth knowing:
   do, in the scrolling dialog a received message uses. It is this phone's
   version of the other apps' User guide and has to be kept up with the menus
   by hand.
+- **Pairing the same device again** asks first, in `AskAboutEarlierPairingL`,
+  just before the next step is offered: when exactly one earlier pairing has
+  the name the new one gave, a yes/no query asks whether it is the same
+  device, and Yes removes it and moves its rename to the new pairing. The
+  same rule as core's `earlierPairingNamedLike`; see "Names and renames" in
+  `docs/ARCHITECTURE.md` for why it asks rather than decides.
 - **A finished pairing offers the next step.** When a pairing job ends, the
   polling timer shows a list query once (`OfferFirstStepL`): Send to it,
   Receive from it, Rename it. Cancelling changes nothing - the same three

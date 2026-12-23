@@ -264,7 +264,9 @@ devices effortless - with no server involved:
    with, which is a label kept on your device alone: renaming a phone to
    "Kitchen tablet" changes nothing on the phone itself. The moment a
    pairing succeeds you are offered exactly that rename, along with a first
-   transfer to try the pairing out.
+   transfer to try the pairing out. Pair a device you were already paired
+   with, and PortalGems asks whether it is the same one, so the old pairing
+   does not linger in the list.
 3. **Transfer forever after:** when you tap *Send* / *Receive* on a paired
    device, both sides independently derive the same one-time wormhole code from
    the shared secret and the current time window - and connect automatically.

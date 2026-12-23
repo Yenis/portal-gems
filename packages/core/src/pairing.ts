@@ -531,6 +531,48 @@ export function deviceLabel(device: Pick<PairedDevice, 'name' | 'label'>): strin
   return label && label.length > 0 ? label : device.name;
 }
 
+/**
+ * The earlier pairing that may be the device just paired again, or null.
+ *
+ * Every pairing makes a new secret, so nothing on the wire says two pairings
+ * are the same device; pairing again used to leave the old entry in the
+ * list, looking the same and no longer working. The name the device gave is
+ * the only clue, and names are not unique - two phones can both be "Pixel
+ * 6a" - so this only finds a candidate for the user to confirm, and never
+ * removes anything itself.
+ *
+ * It looks at `name`, never at a local rename, and finds a candidate only
+ * when exactly one earlier entry matches. With two or more, someone has
+ * already said they are different devices, and there is no telling which
+ * one this would be.
+ */
+export function earlierPairingNamedLike(
+  devices: PairedDevice[],
+  added: Pick<PairedDevice, 'id' | 'name'>
+): PairedDevice | null {
+  const same = devices.filter((d) => d.id !== added.id && d.name === added.name);
+  return same.length === 1 ? same[0] : null;
+}
+
+/**
+ * The list once the user has said `earlierId` is the device just paired as
+ * `addedId`: the earlier entry goes, and its rename moves to the new one,
+ * unless the new one has been given a rename of its own already.
+ */
+export function withEarlierReplaced(
+  devices: PairedDevice[],
+  addedId: string,
+  earlierId: string
+): PairedDevice[] {
+  const earlier = devices.find((d) => d.id === earlierId);
+  const carried = earlier?.label?.trim();
+  return devices
+    .filter((d) => d.id !== earlierId)
+    .map((d) =>
+      d.id === addedId && carried && !d.label?.trim() ? { ...d, label: carried } : d
+    );
+}
+
 /** The list with one device marked as used just now. */
 export function withDeviceUsed(
   devices: PairedDevice[],

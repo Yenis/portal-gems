@@ -105,7 +105,10 @@
     "receiveFirst": "Receive from {{name}}",
     "firstHint": "To try it now, one of you taps Send and the other taps Receive.",
     "timedOut": "Pairing didn't finish - the other device never got through. If it did scan or enter the code, check that both devices show the right time: they must agree to within a few minutes.",
-    "peerStoppedWaiting": "{{name}} stopped waiting before pairing finished. Start again on both devices, and check that both show the right time: they must agree to within a few minutes."
+    "peerStoppedWaiting": "{{name}} stopped waiting before pairing finished. Start again on both devices, and check that both show the right time: they must agree to within a few minutes.",
+    "sameName": "You were already paired with a device called {{name}}. If this is the same device, that earlier pairing no longer works.",
+    "sameNameReplace": "Same device - remove the earlier pairing",
+    "sameNameKeep": "Different device - keep both"
   },
   "devices": {
     "title": "Devices",
@@ -211,7 +214,7 @@
     "receiveTitle": "Receive with a code",
     "receiveBody": "Type the code the sender gave you and tap Receive. You see the name and size first, and can accept or decline. If something with that name already exists, you choose whether to overwrite it or keep both. A message is simply shown, ready to copy.",
     "pairTitle": "Pair the devices you use often",
-    "pairBody": "Pair a new device links two devices once, so you never type a code between them again. Show a QR code on one and scan it with the other, or use a pairing code when there is no camera. Right after pairing you can give the device a name of your own and try a first transfer.",
+    "pairBody": "Pair a new device links two devices once, so you never type a code between them again. Show a QR code on one and scan it with the other, or use a pairing code when there is no camera. Right after pairing you can give the device a name of your own and try a first transfer. Pairing a device again? PortalGems offers to remove the earlier pairing, which no longer works.",
     "devicesTitle": "Send to a paired device",
     "devicesBody": "Every paired device has Send and Receive buttons: one of you taps Send, the other taps Receive next to the sender's name. PortalGems must be open on both. Tap the device's name for more - send a folder, send a message, rename it or remove it. The device you used last is at the top.",
     "shareTitle": "Share from other apps",

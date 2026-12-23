@@ -105,7 +105,10 @@
     "receiveFirst": "Recibir de {{name}}",
     "firstHint": "Para probarlo ahora, uno pulsa Enviar y el otro pulsa Recibir.",
     "timedOut": "El emparejamiento no terminó: el otro dispositivo nunca llegó a conectar. Si escaneó o introdujo el código, comprueba que ambos dispositivos marcan la hora correcta: no pueden diferir en más de unos minutos.",
-    "peerStoppedWaiting": "{{name}} dejó de esperar antes de que terminara el emparejamiento. Vuelve a empezar en ambos dispositivos y comprueba que los dos marcan la hora correcta: no pueden diferir en más de unos minutos."
+    "peerStoppedWaiting": "{{name}} dejó de esperar antes de que terminara el emparejamiento. Vuelve a empezar en ambos dispositivos y comprueba que los dos marcan la hora correcta: no pueden diferir en más de unos minutos.",
+    "sameName": "Ya estabas emparejado con un dispositivo llamado {{name}}. Si es el mismo dispositivo, ese emparejamiento anterior ya no funciona.",
+    "sameNameReplace": "El mismo dispositivo - quitar el emparejamiento anterior",
+    "sameNameKeep": "Otro dispositivo - conservar ambos"
   },
   "devices": {
     "title": "Dispositivos",
@@ -192,7 +195,7 @@
     "receiveTitle": "Recibir con un código",
     "receiveBody": "Escribe el código que te dio quien envía y pulsa Recibir. Primero ves el nombre y el tamaño, y puedes aceptar o rechazar. Si ya existe algo con ese nombre, eliges entre sobrescribirlo o conservar ambos. Un mensaje simplemente se muestra, listo para copiar.",
     "pairTitle": "Empareja los dispositivos que usas a menudo",
-    "pairBody": "Emparejar un dispositivo nuevo vincula dos dispositivos una sola vez, para no volver a escribir códigos entre ellos. Muestra un código QR en uno y escanéalo con el otro, o usa un código de emparejamiento si no hay cámara. Justo después de emparejar puedes darle al dispositivo un nombre a tu gusto y probar una primera transferencia.",
+    "pairBody": "Emparejar un dispositivo nuevo vincula dos dispositivos una sola vez, para no volver a escribir códigos entre ellos. Muestra un código QR en uno y escanéalo con el otro, o usa un código de emparejamiento si no hay cámara. Justo después de emparejar puedes darle al dispositivo un nombre a tu gusto y probar una primera transferencia. ¿Vuelves a emparejar un dispositivo? PortalGems ofrece quitar el emparejamiento anterior, que ya no funciona.",
     "devicesTitle": "Enviar a un dispositivo emparejado",
     "devicesBody": "Cada dispositivo emparejado tiene los botones Enviar y Recibir: uno pulsa Enviar y el otro pulsa Recibir junto al nombre de quien envía. PortalGems debe estar abierto en ambos. Pulsa el nombre del dispositivo para ver más: enviar una carpeta, enviar un mensaje, cambiarle el nombre o quitarlo. El último que usaste aparece arriba.",
     "shareTitle": "Compartir desde otras apps",

@@ -7,6 +7,7 @@ import { sendText } from 'wormhole-rn';
 import {
   classifyPairingInput,
   createPairingPayload,
+  deviceLabel,
   PAIRING_SHOW_TIMEOUT_MS,
   encodePairingPayload,
   fontSize,
@@ -30,10 +31,12 @@ import { scanQr, type SendItem } from '../native';
 import { myDeviceName } from '../devicename';
 import {
   completePairingAsScanner,
+  earlierPairingFor,
   loadDevices,
   NotAnInvitationError,
   receivePairingInvitation,
   renameDevice,
+  replaceEarlierPairing,
   waitForPairingAsDisplayer,
 } from '../pairing';
 import { currentServer } from '../server';
@@ -71,9 +74,13 @@ export default function PairScreen({
   const [copied, setCopied] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
 
+  // An earlier pairing that may be this same device, paired again: asked
+  // about on the success card, since only the user can tell.
+  const [earlier, setEarlier] = useState<PairedDevice | null>(null);
   const succeed = (device: PairedDevice) => {
     setPeer(device);
     setPhase('done');
+    earlierPairingFor(device).then(setEarlier, () => undefined);
   };
 
   // The rename offered on the success card is saved as it is typed, so every
@@ -95,6 +102,19 @@ export default function PairScreen({
     return (await loadDevices()).find((d) => d.id === device.id) ?? device;
   };
   const shownName = peer ? label.trim() || peer.name : '';
+
+  // Chained behind the renames, so a name typed a moment ago is stored
+  // before the earlier entry is dropped - and wins over the one it carried.
+  const replaceEarlier = () => {
+    if (!peer || !earlier) return;
+    const { id } = peer;
+    const carried = earlier.label?.trim() ?? '';
+    setEarlier(null);
+    saving.current = saving.current
+      .then(() => replaceEarlierPairing(id, earlier.id))
+      .catch(() => undefined);
+    if (label.trim().length === 0 && carried.length > 0) setLabel(carried);
+  };
 
   const sendFirst = async (device: PairedDevice) => {
     setPicking(true);
@@ -351,6 +371,13 @@ export default function PairScreen({
               autoCorrect={false}
             />
           </Card>
+          {earlier ? (
+            <Card>
+              <Muted>{t('pair.sameName', { name: deviceLabel(earlier) })}</Muted>
+              <GhostButton label={t('pair.sameNameReplace')} onPress={replaceEarlier} />
+              <GhostButton label={t('pair.sameNameKeep')} onPress={() => setEarlier(null)} />
+            </Card>
+          ) : null}
           <Card>
             <Muted>{t('pair.firstHint')}</Muted>
             <PrimaryButton

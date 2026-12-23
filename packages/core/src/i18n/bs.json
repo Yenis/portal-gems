@@ -105,7 +105,10 @@
     "receiveFirst": "Primi sa {{name}}",
     "firstHint": "Da probaš odmah, jedno od vas dodirne Pošalji, a drugo Primi.",
     "timedOut": "Uparivanje nije završeno - drugi uređaj se nije javio. Ako je skenirao ili unio kod, provjeri da oba uređaja pokazuju tačno vrijeme: smiju se razlikovati najviše nekoliko minuta.",
-    "peerStoppedWaiting": "{{name}} je prestao čekati prije nego što je uparivanje završeno. Počni ponovo na oba uređaja i provjeri da oba pokazuju tačno vrijeme: smiju se razlikovati najviše nekoliko minuta."
+    "peerStoppedWaiting": "{{name}} je prestao čekati prije nego što je uparivanje završeno. Počni ponovo na oba uređaja i provjeri da oba pokazuju tačno vrijeme: smiju se razlikovati najviše nekoliko minuta.",
+    "sameName": "Već si bio uparen s uređajem pod imenom {{name}}. Ako je to isti uređaj, ranije uparivanje više ne radi.",
+    "sameNameReplace": "Isti uređaj - ukloni ranije uparivanje",
+    "sameNameKeep": "Drugi uređaj - zadrži oba"
   },
   "devices": {
     "title": "Uređaji",
@@ -192,7 +195,7 @@
     "receiveTitle": "Primi pomoću koda",
     "receiveBody": "Upiši kod koji ti je dao pošiljalac i dodirni Primi. Prvo vidiš naziv i veličinu, pa možeš prihvatiti ili odbiti. Ako nešto s tim nazivom već postoji, biraš hoćeš li ga prepisati ili zadržati oboje. Poruka se jednostavno prikaže, spremna za kopiranje.",
     "pairTitle": "Upari uređaje koje često koristiš",
-    "pairBody": "Upari novi uređaj povezuje dva uređaja jednom zauvijek, pa između njih više nikad ne kucaš kod. Prikaži QR kod na jednom i skeniraj ga drugim, ili koristi kod za uparivanje kad nema kamere. Odmah nakon uparivanja možeš uređaju dati svoje ime i isprobati prvi prijenos.",
+    "pairBody": "Upari novi uređaj povezuje dva uređaja jednom zauvijek, pa između njih više nikad ne kucaš kod. Prikaži QR kod na jednom i skeniraj ga drugim, ili koristi kod za uparivanje kad nema kamere. Odmah nakon uparivanja možeš uređaju dati svoje ime i isprobati prvi prijenos. Ako ponovo upariš isti uređaj, PortalGems nudi da ukloni ranije uparivanje, jer ono više ne radi.",
     "devicesTitle": "Pošalji na upareni uređaj",
     "devicesBody": "Svaki upareni uređaj ima dugmad Pošalji i Primi: jedno od vas dodirne Pošalji, a drugo Primi pored imena pošiljaoca. PortalGems mora biti otvoren na oba. Dodirni ime uređaja za više - pošalji folder, pošalji poruku, preimenuj ga ili ukloni. Uređaj koji si zadnji koristio je na vrhu.",
     "shareTitle": "Dijeli iz drugih aplikacija",

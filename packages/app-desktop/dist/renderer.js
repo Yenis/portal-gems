@@ -24420,6 +24420,17 @@
     const label = device.label?.trim();
     return label && label.length > 0 ? label : device.name;
   }
+  function earlierPairingNamedLike(devices, added) {
+    const same = devices.filter((d) => d.id !== added.id && d.name === added.name);
+    return same.length === 1 ? same[0] : null;
+  }
+  function withEarlierReplaced(devices, addedId, earlierId) {
+    const earlier = devices.find((d) => d.id === earlierId);
+    const carried = earlier?.label?.trim();
+    return devices.filter((d) => d.id !== earlierId).map(
+      (d) => d.id === addedId && carried && !d.label?.trim() ? { ...d, label: carried } : d
+    );
+  }
   function withDeviceUsed(devices, id, nowMs = Date.now()) {
     return devices.map((d) => d.id === id ? { ...d, lastUsedAt: nowMs } : d);
   }
@@ -28680,7 +28691,10 @@
       receiveFirst: "Primi sa {{name}}",
       firstHint: "Da proba\u0161 odmah, jedno od vas dodirne Po\u0161alji, a drugo Primi.",
       timedOut: "Uparivanje nije zavr\u0161eno - drugi ure\u0111aj se nije javio. Ako je skenirao ili unio kod, provjeri da oba ure\u0111aja pokazuju ta\u010Dno vrijeme: smiju se razlikovati najvi\u0161e nekoliko minuta.",
-      peerStoppedWaiting: "{{name}} je prestao \u010Dekati prije nego \u0161to je uparivanje zavr\u0161eno. Po\u010Dni ponovo na oba ure\u0111aja i provjeri da oba pokazuju ta\u010Dno vrijeme: smiju se razlikovati najvi\u0161e nekoliko minuta."
+      peerStoppedWaiting: "{{name}} je prestao \u010Dekati prije nego \u0161to je uparivanje zavr\u0161eno. Po\u010Dni ponovo na oba ure\u0111aja i provjeri da oba pokazuju ta\u010Dno vrijeme: smiju se razlikovati najvi\u0161e nekoliko minuta.",
+      sameName: "Ve\u0107 si bio uparen s ure\u0111ajem pod imenom {{name}}. Ako je to isti ure\u0111aj, ranije uparivanje vi\u0161e ne radi.",
+      sameNameReplace: "Isti ure\u0111aj - ukloni ranije uparivanje",
+      sameNameKeep: "Drugi ure\u0111aj - zadr\u017Ei oba"
     },
     devices: {
       title: "Ure\u0111aji",
@@ -28767,7 +28781,7 @@
       receiveTitle: "Primi pomo\u0107u koda",
       receiveBody: "Upi\u0161i kod koji ti je dao po\u0161iljalac i dodirni Primi. Prvo vidi\u0161 naziv i veli\u010Dinu, pa mo\u017Ee\u0161 prihvatiti ili odbiti. Ako ne\u0161to s tim nazivom ve\u0107 postoji, bira\u0161 ho\u0107e\u0161 li ga prepisati ili zadr\u017Eati oboje. Poruka se jednostavno prika\u017Ee, spremna za kopiranje.",
       pairTitle: "Upari ure\u0111aje koje \u010Desto koristi\u0161",
-      pairBody: "Upari novi ure\u0111aj povezuje dva ure\u0111aja jednom zauvijek, pa izme\u0111u njih vi\u0161e nikad ne kuca\u0161 kod. Prika\u017Ei QR kod na jednom i skeniraj ga drugim, ili koristi kod za uparivanje kad nema kamere. Odmah nakon uparivanja mo\u017Ee\u0161 ure\u0111aju dati svoje ime i isprobati prvi prijenos.",
+      pairBody: "Upari novi ure\u0111aj povezuje dva ure\u0111aja jednom zauvijek, pa izme\u0111u njih vi\u0161e nikad ne kuca\u0161 kod. Prika\u017Ei QR kod na jednom i skeniraj ga drugim, ili koristi kod za uparivanje kad nema kamere. Odmah nakon uparivanja mo\u017Ee\u0161 ure\u0111aju dati svoje ime i isprobati prvi prijenos. Ako ponovo upari\u0161 isti ure\u0111aj, PortalGems nudi da ukloni ranije uparivanje, jer ono vi\u0161e ne radi.",
       devicesTitle: "Po\u0161alji na upareni ure\u0111aj",
       devicesBody: "Svaki upareni ure\u0111aj ima dugmad Po\u0161alji i Primi: jedno od vas dodirne Po\u0161alji, a drugo Primi pored imena po\u0161iljaoca. PortalGems mora biti otvoren na oba. Dodirni ime ure\u0111aja za vi\u0161e - po\u0161alji folder, po\u0161alji poruku, preimenuj ga ili ukloni. Ure\u0111aj koji si zadnji koristio je na vrhu.",
       shareTitle: "Dijeli iz drugih aplikacija",
@@ -28976,7 +28990,10 @@
       receiveFirst: "Von {{name}} empfangen",
       firstHint: "Zum Ausprobieren tippt einer von euch auf Senden und der andere auf Empfangen.",
       timedOut: "Die Kopplung wurde nicht abgeschlossen - das andere Ger\xE4t ist nicht durchgekommen. Falls es den Code gescannt oder eingegeben hat, pr\xFCfe, ob beide Ger\xE4te die richtige Uhrzeit anzeigen: Sie d\xFCrfen h\xF6chstens ein paar Minuten auseinanderliegen.",
-      peerStoppedWaiting: "{{name}} hat aufgeh\xF6rt zu warten, bevor die Kopplung abgeschlossen war. Fang auf beiden Ger\xE4ten neu an und pr\xFCfe, ob beide die richtige Uhrzeit anzeigen: Sie d\xFCrfen h\xF6chstens ein paar Minuten auseinanderliegen."
+      peerStoppedWaiting: "{{name}} hat aufgeh\xF6rt zu warten, bevor die Kopplung abgeschlossen war. Fang auf beiden Ger\xE4ten neu an und pr\xFCfe, ob beide die richtige Uhrzeit anzeigen: Sie d\xFCrfen h\xF6chstens ein paar Minuten auseinanderliegen.",
+      sameName: "Du warst schon mit einem Ger\xE4t namens {{name}} gekoppelt. Wenn es dasselbe Ger\xE4t ist, funktioniert die fr\xFChere Kopplung nicht mehr.",
+      sameNameReplace: "Dasselbe Ger\xE4t - fr\xFChere Kopplung entfernen",
+      sameNameKeep: "Anderes Ger\xE4t - beide behalten"
     },
     devices: {
       title: "Ger\xE4te",
@@ -29063,7 +29080,7 @@
       receiveTitle: "Mit einem Code empfangen",
       receiveBody: "Gib den Code ein, den du vom Absender bekommen hast, und tippe auf Empfangen. Du siehst zuerst Name und Gr\xF6\xDFe und kannst annehmen oder ablehnen. Gibt es schon etwas mit diesem Namen, entscheidest du, ob es \xFCberschrieben wird oder beides bleibt. Eine Nachricht wird einfach angezeigt und l\xE4sst sich kopieren.",
       pairTitle: "Ger\xE4te koppeln, die du oft nutzt",
-      pairBody: "Neues Ger\xE4t koppeln verbindet zwei Ger\xE4te einmalig, sodass du zwischen ihnen nie wieder einen Code eintippen musst. Zeige auf einem Ger\xE4t einen QR-Code und scanne ihn mit dem anderen, oder nutze einen Kopplungscode, wenn keine Kamera vorhanden ist. Direkt nach dem Koppeln kannst du dem Ger\xE4t einen eigenen Namen geben und eine erste \xDCbertragung ausprobieren.",
+      pairBody: "Neues Ger\xE4t koppeln verbindet zwei Ger\xE4te einmalig, sodass du zwischen ihnen nie wieder einen Code eintippen musst. Zeige auf einem Ger\xE4t einen QR-Code und scanne ihn mit dem anderen, oder nutze einen Kopplungscode, wenn keine Kamera vorhanden ist. Direkt nach dem Koppeln kannst du dem Ger\xE4t einen eigenen Namen geben und eine erste \xDCbertragung ausprobieren. Koppelst du ein Ger\xE4t erneut, bietet PortalGems an, die fr\xFChere Kopplung zu entfernen, denn sie funktioniert nicht mehr.",
       devicesTitle: "An ein gekoppeltes Ger\xE4t senden",
       devicesBody: "Jedes gekoppelte Ger\xE4t hat die Schaltfl\xE4chen Senden und Empfangen: Einer tippt auf Senden, der andere auf Empfangen neben dem Namen des Absenders. PortalGems muss auf beiden ge\xF6ffnet sein. Tippe auf den Ger\xE4tenamen f\xFCr mehr - Ordner senden, Nachricht senden, umbenennen oder entfernen. Das zuletzt genutzte Ger\xE4t steht oben.",
       shareTitle: "Aus anderen Apps teilen",
@@ -29272,7 +29289,10 @@
       receiveFirst: "Receive from {{name}}",
       firstHint: "To try it now, one of you taps Send and the other taps Receive.",
       timedOut: "Pairing didn't finish - the other device never got through. If it did scan or enter the code, check that both devices show the right time: they must agree to within a few minutes.",
-      peerStoppedWaiting: "{{name}} stopped waiting before pairing finished. Start again on both devices, and check that both show the right time: they must agree to within a few minutes."
+      peerStoppedWaiting: "{{name}} stopped waiting before pairing finished. Start again on both devices, and check that both show the right time: they must agree to within a few minutes.",
+      sameName: "You were already paired with a device called {{name}}. If this is the same device, that earlier pairing no longer works.",
+      sameNameReplace: "Same device - remove the earlier pairing",
+      sameNameKeep: "Different device - keep both"
     },
     devices: {
       title: "Devices",
@@ -29378,7 +29398,7 @@
       receiveTitle: "Receive with a code",
       receiveBody: "Type the code the sender gave you and tap Receive. You see the name and size first, and can accept or decline. If something with that name already exists, you choose whether to overwrite it or keep both. A message is simply shown, ready to copy.",
       pairTitle: "Pair the devices you use often",
-      pairBody: "Pair a new device links two devices once, so you never type a code between them again. Show a QR code on one and scan it with the other, or use a pairing code when there is no camera. Right after pairing you can give the device a name of your own and try a first transfer.",
+      pairBody: "Pair a new device links two devices once, so you never type a code between them again. Show a QR code on one and scan it with the other, or use a pairing code when there is no camera. Right after pairing you can give the device a name of your own and try a first transfer. Pairing a device again? PortalGems offers to remove the earlier pairing, which no longer works.",
       devicesTitle: "Send to a paired device",
       devicesBody: "Every paired device has Send and Receive buttons: one of you taps Send, the other taps Receive next to the sender's name. PortalGems must be open on both. Tap the device's name for more - send a folder, send a message, rename it or remove it. The device you used last is at the top.",
       shareTitle: "Share from other apps",
@@ -29568,7 +29588,10 @@
       receiveFirst: "Recibir de {{name}}",
       firstHint: "Para probarlo ahora, uno pulsa Enviar y el otro pulsa Recibir.",
       timedOut: "El emparejamiento no termin\xF3: el otro dispositivo nunca lleg\xF3 a conectar. Si escane\xF3 o introdujo el c\xF3digo, comprueba que ambos dispositivos marcan la hora correcta: no pueden diferir en m\xE1s de unos minutos.",
-      peerStoppedWaiting: "{{name}} dej\xF3 de esperar antes de que terminara el emparejamiento. Vuelve a empezar en ambos dispositivos y comprueba que los dos marcan la hora correcta: no pueden diferir en m\xE1s de unos minutos."
+      peerStoppedWaiting: "{{name}} dej\xF3 de esperar antes de que terminara el emparejamiento. Vuelve a empezar en ambos dispositivos y comprueba que los dos marcan la hora correcta: no pueden diferir en m\xE1s de unos minutos.",
+      sameName: "Ya estabas emparejado con un dispositivo llamado {{name}}. Si es el mismo dispositivo, ese emparejamiento anterior ya no funciona.",
+      sameNameReplace: "El mismo dispositivo - quitar el emparejamiento anterior",
+      sameNameKeep: "Otro dispositivo - conservar ambos"
     },
     devices: {
       title: "Dispositivos",
@@ -29655,7 +29678,7 @@
       receiveTitle: "Recibir con un c\xF3digo",
       receiveBody: "Escribe el c\xF3digo que te dio quien env\xEDa y pulsa Recibir. Primero ves el nombre y el tama\xF1o, y puedes aceptar o rechazar. Si ya existe algo con ese nombre, eliges entre sobrescribirlo o conservar ambos. Un mensaje simplemente se muestra, listo para copiar.",
       pairTitle: "Empareja los dispositivos que usas a menudo",
-      pairBody: "Emparejar un dispositivo nuevo vincula dos dispositivos una sola vez, para no volver a escribir c\xF3digos entre ellos. Muestra un c\xF3digo QR en uno y escan\xE9alo con el otro, o usa un c\xF3digo de emparejamiento si no hay c\xE1mara. Justo despu\xE9s de emparejar puedes darle al dispositivo un nombre a tu gusto y probar una primera transferencia.",
+      pairBody: "Emparejar un dispositivo nuevo vincula dos dispositivos una sola vez, para no volver a escribir c\xF3digos entre ellos. Muestra un c\xF3digo QR en uno y escan\xE9alo con el otro, o usa un c\xF3digo de emparejamiento si no hay c\xE1mara. Justo despu\xE9s de emparejar puedes darle al dispositivo un nombre a tu gusto y probar una primera transferencia. \xBFVuelves a emparejar un dispositivo? PortalGems ofrece quitar el emparejamiento anterior, que ya no funciona.",
       devicesTitle: "Enviar a un dispositivo emparejado",
       devicesBody: "Cada dispositivo emparejado tiene los botones Enviar y Recibir: uno pulsa Enviar y el otro pulsa Recibir junto al nombre de quien env\xEDa. PortalGems debe estar abierto en ambos. Pulsa el nombre del dispositivo para ver m\xE1s: enviar una carpeta, enviar un mensaje, cambiarle el nombre o quitarlo. El \xFAltimo que usaste aparece arriba.",
       shareTitle: "Compartir desde otras apps",
@@ -29864,7 +29887,10 @@
       receiveFirst: "Recevoir de {{name}}",
       firstHint: "Pour essayer maintenant, l'un appuie sur Envoyer et l'autre sur Recevoir.",
       timedOut: "L'association n'a pas abouti - l'autre appareil ne s'est jamais manifest\xE9. S'il a bien scann\xE9 ou saisi le code, v\xE9rifiez que les deux appareils sont \xE0 l'heure : ils ne doivent pas avoir plus de quelques minutes d'\xE9cart.",
-      peerStoppedWaiting: "{{name}} a cess\xE9 d'attendre avant la fin de l'association. Recommencez sur les deux appareils et v\xE9rifiez qu'ils sont \xE0 l'heure : ils ne doivent pas avoir plus de quelques minutes d'\xE9cart."
+      peerStoppedWaiting: "{{name}} a cess\xE9 d'attendre avant la fin de l'association. Recommencez sur les deux appareils et v\xE9rifiez qu'ils sont \xE0 l'heure : ils ne doivent pas avoir plus de quelques minutes d'\xE9cart.",
+      sameName: "Vous \xE9tiez d\xE9j\xE0 associ\xE9 \xE0 un appareil nomm\xE9 {{name}}. S'il s'agit du m\xEAme appareil, cette association pr\xE9c\xE9dente ne fonctionne plus.",
+      sameNameReplace: "M\xEAme appareil - supprimer l'association pr\xE9c\xE9dente",
+      sameNameKeep: "Autre appareil - garder les deux"
     },
     devices: {
       title: "Appareils",
@@ -29951,7 +29977,7 @@
       receiveTitle: "Recevoir avec un code",
       receiveBody: "Saisissez le code donn\xE9 par l'exp\xE9diteur et appuyez sur Recevoir. Vous voyez d'abord le nom et la taille, et pouvez accepter ou refuser. Si un \xE9l\xE9ment du m\xEAme nom existe d\xE9j\xE0, vous choisissez de l'\xE9craser ou de garder les deux. Un message est simplement affich\xE9, pr\xEAt \xE0 \xEAtre copi\xE9.",
       pairTitle: "Associer les appareils que vous utilisez souvent",
-      pairBody: "Associer un nouvel appareil relie deux appareils une fois pour toutes, pour ne plus jamais saisir de code entre eux. Affichez un code QR sur l'un et scannez-le avec l'autre, ou utilisez un code d'association s'il n'y a pas de cam\xE9ra. Juste apr\xE8s l'association, vous pouvez donner \xE0 l'appareil le nom de votre choix et essayer un premier transfert.",
+      pairBody: "Associer un nouvel appareil relie deux appareils une fois pour toutes, pour ne plus jamais saisir de code entre eux. Affichez un code QR sur l'un et scannez-le avec l'autre, ou utilisez un code d'association s'il n'y a pas de cam\xE9ra. Juste apr\xE8s l'association, vous pouvez donner \xE0 l'appareil le nom de votre choix et essayer un premier transfert. Vous associez \xE0 nouveau un appareil ? PortalGems propose de supprimer l'association pr\xE9c\xE9dente, qui ne fonctionne plus.",
       devicesTitle: "Envoyer \xE0 un appareil associ\xE9",
       devicesBody: "Chaque appareil associ\xE9 a des boutons Envoyer et Recevoir : l'un appuie sur Envoyer, l'autre sur Recevoir \xE0 c\xF4t\xE9 du nom de l'exp\xE9diteur. PortalGems doit \xEAtre ouvert sur les deux. Appuyez sur le nom de l'appareil pour en voir plus - envoyer un dossier, envoyer un message, le renommer ou le retirer. Le dernier appareil utilis\xE9 est en haut.",
       shareTitle: "Partager depuis d'autres applications",
@@ -30160,7 +30186,10 @@
       receiveFirst: "\u041F\u043E\u043B\u0443\u0447\u0438\u0442\u044C \u043E\u0442 {{name}}",
       firstHint: "\u0427\u0442\u043E\u0431\u044B \u043F\u043E\u043F\u0440\u043E\u0431\u043E\u0432\u0430\u0442\u044C \u0441\u0435\u0439\u0447\u0430\u0441, \u043E\u0434\u0438\u043D \u043D\u0430\u0436\u0438\u043C\u0430\u0435\u0442 \xAB\u041E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C\xBB, \u0430 \u0434\u0440\u0443\u0433\u043E\u0439 - \xAB\u041F\u043E\u043B\u0443\u0447\u0438\u0442\u044C\xBB.",
       timedOut: "\u0421\u0432\u044F\u0437\u044B\u0432\u0430\u043D\u0438\u0435 \u043D\u0435 \u0437\u0430\u0432\u0435\u0440\u0448\u0438\u043B\u043E\u0441\u044C - \u0434\u0440\u0443\u0433\u043E\u0435 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E \u0442\u0430\u043A \u0438 \u043D\u0435 \u043E\u0442\u043A\u043B\u0438\u043A\u043D\u0443\u043B\u043E\u0441\u044C. \u0415\u0441\u043B\u0438 \u043E\u043D\u043E \u043E\u0442\u0441\u043A\u0430\u043D\u0438\u0440\u043E\u0432\u0430\u043B\u043E \u0438\u043B\u0438 \u0432\u0432\u0435\u043B\u043E \u043A\u043E\u0434, \u0443\u0431\u0435\u0434\u0438\u0442\u0435\u0441\u044C, \u0447\u0442\u043E \u0432\u0440\u0435\u043C\u044F \u043D\u0430 \u043E\u0431\u043E\u0438\u0445 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430\u0445 \u0432\u0435\u0440\u043D\u043E\u0435: \u043E\u043D\u043E \u0434\u043E\u043B\u0436\u043D\u043E \u0441\u043E\u0432\u043F\u0430\u0434\u0430\u0442\u044C \u0441 \u0442\u043E\u0447\u043D\u043E\u0441\u0442\u044C\u044E \u0434\u043E \u043D\u0435\u0441\u043A\u043E\u043B\u044C\u043A\u0438\u0445 \u043C\u0438\u043D\u0443\u0442.",
-      peerStoppedWaiting: "{{name}} \u043F\u0435\u0440\u0435\u0441\u0442\u0430\u043B\u043E \u0436\u0434\u0430\u0442\u044C \u0434\u043E \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043D\u0438\u044F \u0441\u0432\u044F\u0437\u044B\u0432\u0430\u043D\u0438\u044F. \u041D\u0430\u0447\u043D\u0438\u0442\u0435 \u0437\u0430\u043D\u043E\u0432\u043E \u043D\u0430 \u043E\u0431\u043E\u0438\u0445 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430\u0445 \u0438 \u0443\u0431\u0435\u0434\u0438\u0442\u0435\u0441\u044C, \u0447\u0442\u043E \u0432\u0440\u0435\u043C\u044F \u043D\u0430 \u043E\u0431\u043E\u0438\u0445 \u0432\u0435\u0440\u043D\u043E\u0435: \u043E\u043D\u043E \u0434\u043E\u043B\u0436\u043D\u043E \u0441\u043E\u0432\u043F\u0430\u0434\u0430\u0442\u044C \u0441 \u0442\u043E\u0447\u043D\u043E\u0441\u0442\u044C\u044E \u0434\u043E \u043D\u0435\u0441\u043A\u043E\u043B\u044C\u043A\u0438\u0445 \u043C\u0438\u043D\u0443\u0442."
+      peerStoppedWaiting: "{{name}} \u043F\u0435\u0440\u0435\u0441\u0442\u0430\u043B\u043E \u0436\u0434\u0430\u0442\u044C \u0434\u043E \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043D\u0438\u044F \u0441\u0432\u044F\u0437\u044B\u0432\u0430\u043D\u0438\u044F. \u041D\u0430\u0447\u043D\u0438\u0442\u0435 \u0437\u0430\u043D\u043E\u0432\u043E \u043D\u0430 \u043E\u0431\u043E\u0438\u0445 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430\u0445 \u0438 \u0443\u0431\u0435\u0434\u0438\u0442\u0435\u0441\u044C, \u0447\u0442\u043E \u0432\u0440\u0435\u043C\u044F \u043D\u0430 \u043E\u0431\u043E\u0438\u0445 \u0432\u0435\u0440\u043D\u043E\u0435: \u043E\u043D\u043E \u0434\u043E\u043B\u0436\u043D\u043E \u0441\u043E\u0432\u043F\u0430\u0434\u0430\u0442\u044C \u0441 \u0442\u043E\u0447\u043D\u043E\u0441\u0442\u044C\u044E \u0434\u043E \u043D\u0435\u0441\u043A\u043E\u043B\u044C\u043A\u0438\u0445 \u043C\u0438\u043D\u0443\u0442.",
+      sameName: "\u0423 \u0432\u0430\u0441 \u0443\u0436\u0435 \u0435\u0441\u0442\u044C \u0441\u0432\u044F\u0437\u044C \u0441 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E\u043C {{name}}. \u0415\u0441\u043B\u0438 \u044D\u0442\u043E \u0442\u043E \u0436\u0435 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E, \u043F\u0440\u0435\u0436\u043D\u044F\u044F \u0441\u0432\u044F\u0437\u044C \u0431\u043E\u043B\u044C\u0448\u0435 \u043D\u0435 \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442.",
+      sameNameReplace: "\u0422\u043E \u0436\u0435 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E - \u0443\u0434\u0430\u043B\u0438\u0442\u044C \u043F\u0440\u0435\u0436\u043D\u044E\u044E \u0441\u0432\u044F\u0437\u044C",
+      sameNameKeep: "\u0414\u0440\u0443\u0433\u043E\u0435 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E - \u043E\u0441\u0442\u0430\u0432\u0438\u0442\u044C \u043E\u0431\u0435"
     },
     devices: {
       title: "\u0423\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430",
@@ -30247,7 +30276,7 @@
       receiveTitle: "\u041F\u043E\u043B\u0443\u0447\u0438\u0442\u044C \u043F\u043E \u043A\u043E\u0434\u0443",
       receiveBody: "\u0412\u0432\u0435\u0434\u0438\u0442\u0435 \u043A\u043E\u0434, \u043A\u043E\u0442\u043E\u0440\u044B\u0439 \u0434\u0430\u043B \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u0435\u043B\u044C, \u0438 \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \xAB\u041F\u043E\u043B\u0443\u0447\u0438\u0442\u044C\xBB. \u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u0432\u044B \u0443\u0432\u0438\u0434\u0438\u0442\u0435 \u0438\u043C\u044F \u0438 \u0440\u0430\u0437\u043C\u0435\u0440 \u0438 \u0441\u043C\u043E\u0436\u0435\u0442\u0435 \u043F\u0440\u0438\u043D\u044F\u0442\u044C \u0438\u043B\u0438 \u043E\u0442\u043A\u043B\u043E\u043D\u0438\u0442\u044C. \u0415\u0441\u043B\u0438 \u0447\u0442\u043E-\u0442\u043E \u0441 \u0442\u0430\u043A\u0438\u043C \u0438\u043C\u0435\u043D\u0435\u043C \u0443\u0436\u0435 \u0435\u0441\u0442\u044C, \u0432\u044B \u0432\u044B\u0431\u0438\u0440\u0430\u0435\u0442\u0435: \u0437\u0430\u043C\u0435\u043D\u0438\u0442\u044C \u0438\u043B\u0438 \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u043E\u0431\u0430. \u0421\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u043F\u0440\u043E\u0441\u0442\u043E \u043F\u043E\u043A\u0430\u0437\u044B\u0432\u0430\u0435\u0442\u0441\u044F, \u0435\u0433\u043E \u043C\u043E\u0436\u043D\u043E \u0441\u043A\u043E\u043F\u0438\u0440\u043E\u0432\u0430\u0442\u044C.",
       pairTitle: "\u0421\u0432\u044F\u0436\u0438\u0442\u0435 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430, \u043A\u043E\u0442\u043E\u0440\u044B\u043C\u0438 \u0447\u0430\u0441\u0442\u043E \u043F\u043E\u043B\u044C\u0437\u0443\u0435\u0442\u0435\u0441\u044C",
-      pairBody: "\xAB\u0421\u0432\u044F\u0437\u0430\u0442\u044C \u043D\u043E\u0432\u043E\u0435 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E\xBB \u0441\u0432\u044F\u0437\u044B\u0432\u0430\u0435\u0442 \u0434\u0432\u0430 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u043E\u0434\u0438\u043D \u0440\u0430\u0437, \u0438 \u0431\u043E\u043B\u044C\u0448\u0435 \u0432\u0432\u043E\u0434\u0438\u0442\u044C \u043A\u043E\u0434\u044B \u043C\u0435\u0436\u0434\u0443 \u043D\u0438\u043C\u0438 \u043D\u0435 \u043D\u0443\u0436\u043D\u043E. \u041F\u043E\u043A\u0430\u0436\u0438\u0442\u0435 QR-\u043A\u043E\u0434 \u043D\u0430 \u043E\u0434\u043D\u043E\u043C \u0438 \u043E\u0442\u0441\u043A\u0430\u043D\u0438\u0440\u0443\u0439\u0442\u0435 \u0434\u0440\u0443\u0433\u0438\u043C, \u043B\u0438\u0431\u043E \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u0439\u0442\u0435 \u043A\u043E\u0434 \u0441\u0432\u044F\u0437\u044B\u0432\u0430\u043D\u0438\u044F, \u0435\u0441\u043B\u0438 \u043A\u0430\u043C\u0435\u0440\u044B \u043D\u0435\u0442. \u0421\u0440\u0430\u0437\u0443 \u043F\u043E\u0441\u043B\u0435 \u0441\u0432\u044F\u0437\u044B\u0432\u0430\u043D\u0438\u044F \u043C\u043E\u0436\u043D\u043E \u0434\u0430\u0442\u044C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0443 \u0441\u0432\u043E\u0451 \u0438\u043C\u044F \u0438 \u043F\u043E\u043F\u0440\u043E\u0431\u043E\u0432\u0430\u0442\u044C \u043F\u0435\u0440\u0432\u0443\u044E \u043F\u0435\u0440\u0435\u0434\u0430\u0447\u0443.",
+      pairBody: "\xAB\u0421\u0432\u044F\u0437\u0430\u0442\u044C \u043D\u043E\u0432\u043E\u0435 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E\xBB \u0441\u0432\u044F\u0437\u044B\u0432\u0430\u0435\u0442 \u0434\u0432\u0430 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u043E\u0434\u0438\u043D \u0440\u0430\u0437, \u0438 \u0431\u043E\u043B\u044C\u0448\u0435 \u0432\u0432\u043E\u0434\u0438\u0442\u044C \u043A\u043E\u0434\u044B \u043C\u0435\u0436\u0434\u0443 \u043D\u0438\u043C\u0438 \u043D\u0435 \u043D\u0443\u0436\u043D\u043E. \u041F\u043E\u043A\u0430\u0436\u0438\u0442\u0435 QR-\u043A\u043E\u0434 \u043D\u0430 \u043E\u0434\u043D\u043E\u043C \u0438 \u043E\u0442\u0441\u043A\u0430\u043D\u0438\u0440\u0443\u0439\u0442\u0435 \u0434\u0440\u0443\u0433\u0438\u043C, \u043B\u0438\u0431\u043E \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u0439\u0442\u0435 \u043A\u043E\u0434 \u0441\u0432\u044F\u0437\u044B\u0432\u0430\u043D\u0438\u044F, \u0435\u0441\u043B\u0438 \u043A\u0430\u043C\u0435\u0440\u044B \u043D\u0435\u0442. \u0421\u0440\u0430\u0437\u0443 \u043F\u043E\u0441\u043B\u0435 \u0441\u0432\u044F\u0437\u044B\u0432\u0430\u043D\u0438\u044F \u043C\u043E\u0436\u043D\u043E \u0434\u0430\u0442\u044C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0443 \u0441\u0432\u043E\u0451 \u0438\u043C\u044F \u0438 \u043F\u043E\u043F\u0440\u043E\u0431\u043E\u0432\u0430\u0442\u044C \u043F\u0435\u0440\u0432\u0443\u044E \u043F\u0435\u0440\u0435\u0434\u0430\u0447\u0443. \u0415\u0441\u043B\u0438 \u0441\u0432\u044F\u0437\u0430\u0442\u044C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E \u043F\u043E\u0432\u0442\u043E\u0440\u043D\u043E, PortalGems \u043F\u0440\u0435\u0434\u043B\u043E\u0436\u0438\u0442 \u0443\u0434\u0430\u043B\u0438\u0442\u044C \u043F\u0440\u0435\u0436\u043D\u044E\u044E \u0441\u0432\u044F\u0437\u044C, \u043A\u043E\u0442\u043E\u0440\u0430\u044F \u0431\u043E\u043B\u044C\u0448\u0435 \u043D\u0435 \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442.",
       devicesTitle: "\u041E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u043D\u0430 \u0441\u0432\u044F\u0437\u0430\u043D\u043D\u043E\u0435 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E",
       devicesBody: "\u0423 \u043A\u0430\u0436\u0434\u043E\u0433\u043E \u0441\u0432\u044F\u0437\u0430\u043D\u043D\u043E\u0433\u043E \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u0435\u0441\u0442\u044C \u043A\u043D\u043E\u043F\u043A\u0438 \xAB\u041E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C\xBB \u0438 \xAB\u041F\u043E\u043B\u0443\u0447\u0438\u0442\u044C\xBB: \u043E\u0434\u0438\u043D \u043D\u0430\u0436\u0438\u043C\u0430\u0435\u0442 \xAB\u041E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C\xBB, \u0434\u0440\u0443\u0433\u043E\u0439 - \xAB\u041F\u043E\u043B\u0443\u0447\u0438\u0442\u044C\xBB \u0440\u044F\u0434\u043E\u043C \u0441 \u0438\u043C\u0435\u043D\u0435\u043C \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u0435\u043B\u044F. PortalGems \u0434\u043E\u043B\u0436\u0435\u043D \u0431\u044B\u0442\u044C \u043E\u0442\u043A\u0440\u044B\u0442 \u043D\u0430 \u043E\u0431\u043E\u0438\u0445. \u041D\u0430\u0436\u043C\u0438\u0442\u0435 \u043D\u0430 \u0438\u043C\u044F \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430, \u0447\u0442\u043E\u0431\u044B \u0443\u0432\u0438\u0434\u0435\u0442\u044C \u0431\u043E\u043B\u044C\u0448\u0435: \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u043F\u0430\u043F\u043A\u0443, \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435, \u043F\u0435\u0440\u0435\u0438\u043C\u0435\u043D\u043E\u0432\u0430\u0442\u044C \u0438\u043B\u0438 \u0443\u0434\u0430\u043B\u0438\u0442\u044C. \u041F\u043E\u0441\u043B\u0435\u0434\u043D\u0435\u0435 \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u043D\u043D\u043E\u0435 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E \u0441\u0442\u043E\u0438\u0442 \u043F\u0435\u0440\u0432\u044B\u043C.",
       shareTitle: "\u041F\u043E\u0434\u0435\u043B\u0438\u0442\u044C\u0441\u044F \u0438\u0437 \u0434\u0440\u0443\u0433\u0438\u0445 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0439",
@@ -30456,6 +30485,12 @@
   }
   async function markDeviceUsed(id) {
     await saveDevices(withDeviceUsed(await loadDevices(), id));
+  }
+  async function earlierPairingFor(device) {
+    return earlierPairingNamedLike(await loadDevices(), device);
+  }
+  async function replaceEarlierPairing(addedId, earlierId) {
+    await saveDevices(withEarlierReplaced(await loadDevices(), addedId, earlierId));
   }
   async function removeDevice(id) {
     const devices = await loadDevices();
@@ -31854,9 +31889,11 @@
       },
       []
     );
+    const [earlier, setEarlier] = (0, import_react14.useState)(null);
     const succeed = (device) => {
       setPeer(device);
       setPhase("done");
+      earlierPairingFor(device).then(setEarlier, () => void 0);
     };
     const saving = (0, import_react14.useRef)(Promise.resolve());
     const rename = (value) => {
@@ -31870,6 +31907,14 @@
       return (await loadDevices()).find((d) => d.id === device.id) ?? device;
     };
     const shownName = peer ? label.trim() || peer.name : "";
+    const replaceEarlier = () => {
+      if (!peer || !earlier) return;
+      const { id } = peer;
+      const carried = earlier.label?.trim() ?? "";
+      setEarlier(null);
+      saving.current = saving.current.then(() => replaceEarlierPairing(id, earlier.id)).catch(() => void 0);
+      if (label.trim().length === 0 && carried.length > 0) setLabel(carried);
+    };
     const sendFirst = async (device) => {
       const picked = await window.portalgems.pickFiles(loadLastSendDir());
       if (!picked) return;
@@ -32037,7 +32082,7 @@
         placeholder: peer.name,
         monospace: false
       }
-    )), /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("pair.firstHint")), /* @__PURE__ */ import_react14.default.createElement(
+    )), earlier ? /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("pair.sameName", { name: deviceLabel(earlier) })), /* @__PURE__ */ import_react14.default.createElement(GhostButton, { c, label: t2("pair.sameNameReplace"), onClick: replaceEarlier }), /* @__PURE__ */ import_react14.default.createElement(GhostButton, { c, label: t2("pair.sameNameKeep"), onClick: () => setEarlier(null) })) : null, /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("pair.firstHint")), /* @__PURE__ */ import_react14.default.createElement(
       PrimaryButton,
       {
         c,

@@ -146,6 +146,7 @@ private:
     TBool PickFileL();
     TBool PickFolderL();
     TBool AskTextL();
+    void AskAboutEarlierPairingL();
     void OfferFirstStepL();
     TInt StartWorker();
     TBool PrepareJobL();
@@ -591,7 +592,8 @@ _LIT(KHelpText,
     "sends one file or one folder at a time.\n\n"
     "PAIR\n"
     "Options > Pair a device. One device shows a code and the other enters "
-    "it. After that the two need no codes.\n\n"
+    "it. After that the two need no codes. Pairing a device again? Say "
+    "it is the same device, and the old pairing goes.\n\n"
     "PAIRED DEVICES\n"
     "Options > Send to paired device, pick the device, then File, Folder or "
     "Message; the other side chooses Receive from you. To get something, "
@@ -632,6 +634,49 @@ void CWhminiAppUi::ShowHelpL()
     CleanupStack::PopAndDestroy(text);
     }
 
+/* Pairing the same device again used to leave the earlier pairing in the
+ * list, looking the same and no longer working: every pairing makes a new
+ * secret, and nothing on the wire says two of them are one device. The name
+ * it gave is the only clue, and names are not unique, so this asks - and only
+ * when exactly one earlier pairing has that name, as earlierPairingNamedLike
+ * does in core. With two or more, someone already said they are different
+ * devices. Yes removes the earlier one, and its rename moves to the new one. */
+void CWhminiAppUi::AskAboutEarlierPairingL()
+    {
+    iPairCount = WhminiLoadPairs(iPairs, KMaxPairs);
+    TPtrC8 added((const TUint8*)iPairs[0].iName);
+    TInt earlier = -1;
+    TInt i;
+    for (i = 1; i < iPairCount; i++)
+        {
+        if (TPtrC8((const TUint8*)iPairs[i].iName).Compare(added) != 0) continue;
+        if (earlier >= 0) return;   /* more than one: no telling which */
+        earlier = i;
+        }
+    if (earlier < 0) return;
+
+    TBuf<40> name;
+    TBuf<128> prompt;
+    Utf8ToDes(WhminiPairLabel(iPairs[earlier]), name);
+    prompt.Format(_L("Already paired with %S. Same device? Yes removes the old pairing."),
+                  &name);
+    CAknQueryDialog* dlg = CAknQueryDialog::NewL();
+    dlg->SetPromptL(prompt);
+    if (!dlg->ExecuteLD(R_WHMINI_CONFIRM_QUERY)) return;
+
+    /* The engine works on its own copy of the list, so these labels are
+     * still the ones just loaded. */
+    if (iPairs[earlier].iLabel[0] && !iPairs[0].iLabel[0])
+        WhminiRenamePair(0, iPairs[earlier].iLabel);
+    TInt err = WhminiRemovePair(earlier);
+    iPairCount = WhminiLoadPairs(iPairs, KMaxPairs);
+    if (err != KErrNone)
+        {
+        CAknErrorNote* note = new (ELeave) CAknErrorNote(ETrue);
+        note->ExecuteLD(_L("Could not remove it"));
+        }
+    }
+
 /* What to do with the device that was just paired. The order of the cases is
  * the order of r_whmini_paired_next_items; cancelling leaves everything where
  * the menu has always had it. */
@@ -640,6 +685,8 @@ void CWhminiAppUi::OfferFirstStepL()
     iPairCount = WhminiLoadPairs(iPairs, KMaxPairs);
     if (iPairCount == 0) return;
     TInt index = 0;   /* WhminiAddPair puts a new pairing first */
+
+    AskAboutEarlierPairingL();
 
     TInt what = 0;
     CAknListQueryDialog* dlg = new (ELeave) CAknListQueryDialog(&what);

@@ -312,8 +312,21 @@ Consumed by both apps as **npm `file:` symlinks** (see §5 build gotchas).
     and `parseHandshake` pass the peer's name through `receivedDeviceName`
     (a blank one becomes `UNNAMED_DEVICE`), and `wh_pair_decode` and
     `wh_pair_handshake_decode` do the same, because a peer on an older build
-    or with a hand-edited file can send anything, and the list keeps it. Renaming later reaches
-    nobody: the peer keeps the name it learned, and renames its own end.
+    or with a hand-edited file can send anything, and the list keeps it.
+    Renaming later reaches nobody: the peer keeps the name it learned, and
+    renames its own end.
+  - **Pairing the same device again.** Every pairing makes a new secret, and
+    nothing on the wire says two pairings are one device, so pairing again
+    used to leave the old entry in the list, looking the same and no longer
+    working. The name it gave is the only clue, and names are not unique,
+    so the apps ask rather than decide: `earlierPairingNamedLike` finds an
+    earlier entry with the same `name` (never a rename), only when exactly
+    one matches, and the success card asks whether it is the same device.
+    Yes runs `withEarlierReplaced`: the old entry goes and its rename moves
+    to the new one, unless the new one was given its own. Symbian asks the
+    same with a yes/no query (`AskAboutEarlierPairingL`). A device identity
+    sent at pairing would make the question unnecessary for new builds; it
+    is not built, and would change the pairing record.
   - **Most recently used first.** `PairedDevice.lastUsedAt` is set by each
     app's `markDeviceUsed` when a transfer with that device completes, in
     either direction (a received message counts at the offer, which is when
@@ -349,7 +362,7 @@ Consumed by both apps as **npm `file:` symlinks** (see §5 build gotchas).
     follows the outer signal.
 - `errors.ts` - engine-string → i18n-key mapping.
 
-Tests: `cd packages/core && npm test` (vitest, 175 tests).
+Tests: `cd packages/core && npm test` (vitest, 181 tests).
 
 ## 4. The apps
 

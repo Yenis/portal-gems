@@ -22,6 +22,8 @@ import {
   wantsMessageHandshake,
   sortByRecent,
   withDeviceUsed,
+  earlierPairingNamedLike,
+  withEarlierReplaced,
   type PairedDevice,
   type PairingPayload,
 } from '@portalgems/core';
@@ -82,6 +84,19 @@ export async function renameDevice(id: string, label: string): Promise<void> {
 /** Note that a transfer with this device has just completed. */
 export async function markDeviceUsed(id: string): Promise<void> {
   await saveDevices(withDeviceUsed(await loadDevices(), id));
+}
+
+/**
+ * The earlier pairing that may be this same device paired again, for the
+ * success card to ask about (see earlierPairingNamedLike).
+ */
+export async function earlierPairingFor(device: PairedDevice): Promise<PairedDevice | null> {
+  return earlierPairingNamedLike(await loadDevices(), device);
+}
+
+/** The user said the earlier pairing is this device: drop it, keep its rename. */
+export async function replaceEarlierPairing(addedId: string, earlierId: string): Promise<void> {
+  await saveDevices(withEarlierReplaced(await loadDevices(), addedId, earlierId));
 }
 
 export async function removeDevice(id: string): Promise<void> {
