@@ -276,7 +276,18 @@ Consumed by both apps as **npm `file:` symlinks** (see §5 build gotchas).
     and ignores the rest. All four version combinations are exercised in
     core's tests and were checked against a live mailbox.
   Timeouts: sender 45 s, receiver poll 60 s, **each poll attempt 10 s**
-  (`PAIRED_ATTEMPT_TIMEOUT_MS`). A frozen test vector pins the
+  (`PAIRED_ATTEMPT_TIMEOUT_MS`). A device showing a pairing invitation (QR
+  code or text to copy) waits `PAIRING_SHOW_TIMEOUT_MS` (10 min) instead,
+  because its wait starts when the invitation appears, not when the other
+  device acts; before that it gave up after 60 s and took the other side down
+  with it. Pairing over a code keeps 60 s, since there the wait starts once
+  the invitation has been delivered. Past the first minute a wait pauses
+  `PAIRED_POLL_SLOW_PAUSE_MS` (2 s) between passes instead of 500 ms
+  (`pollPauseMs`), so a long wait does not cost the server thousands of
+  connections. A wait nobody turned up for throws `PAIRING_TIMED_OUT`, which
+  `friendlyError` maps to `pair.timedOut` (the other device never got through,
+  or the clocks disagree) rather than to a network problem; the joining
+  side's own timeout says `pair.peerStoppedWaiting`. A frozen test vector pins the
   derivation - **changing it breaks pairing between app versions**. The
   literals are pinned in core's tests and in `native/wormhole-mini`'s
   `test_pair.c`, and were checked against an independent Python
@@ -330,7 +341,7 @@ Consumed by both apps as **npm `file:` symlinks** (see §5 build gotchas).
     follows the outer signal.
 - `errors.ts` - engine-string → i18n-key mapping.
 
-Tests: `cd packages/core && npm test` (vitest, 169 tests).
+Tests: `cd packages/core && npm test` (vitest, 173 tests).
 
 ## 4. The apps
 

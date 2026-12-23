@@ -103,7 +103,9 @@
     "renamePrompt": "Želiš ga nazvati drugačije? Ime se koristi samo na ovom uređaju.",
     "sendFirst": "Pošalji datoteku na {{name}}",
     "receiveFirst": "Primi sa {{name}}",
-    "firstHint": "Da probaš odmah, jedno od vas dodirne Pošalji, a drugo Primi."
+    "firstHint": "Da probaš odmah, jedno od vas dodirne Pošalji, a drugo Primi.",
+    "timedOut": "Uparivanje nije završeno - drugi uređaj se nije javio. Ako je skenirao ili unio kod, provjeri da oba uređaja pokazuju tačno vrijeme: smiju se razlikovati najviše nekoliko minuta.",
+    "peerStoppedWaiting": "{{name}} je prestao čekati prije nego što je uparivanje završeno. Počni ponovo na oba uređaja i provjeri da oba pokazuju tačno vrijeme: smiju se razlikovati najviše nekoliko minuta."
   },
   "devices": {
     "title": "Uređaji",

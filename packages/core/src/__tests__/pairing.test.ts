@@ -11,6 +11,12 @@ import {
   withSendFinished,
   withSendStarted,
   PAIRED_CODE_ATTEMPTS,
+  PAIRED_POLL_FAST_FOR_MS,
+  PAIRED_POLL_PAUSE_MS,
+  PAIRED_POLL_SLOW_PAUSE_MS,
+  PAIRED_RECEIVE_TIMEOUT_MS,
+  PAIRING_SHOW_TIMEOUT_MS,
+  pollPauseMs,
   isHandshakeOffer,
   PAIRING_HANDSHAKE_MAX_BYTES,
   encodePairingPayload,
@@ -252,6 +258,27 @@ describe('in-flight send markers', () => {
     expect(parseSendAttempts('[1,2]')).toEqual({});
     expect(parseSendAttempts('{"dev-1":{"bucket":"x"}}')).toEqual({});
     expect(parseSendAttempts('{"dev-1":null}')).toEqual({});
+  });
+});
+
+describe('waiting for the other device', () => {
+  it('waits far longer for an invitation on screen than for an answer', () => {
+    // The QR wait starts when the code appears, before anyone has scanned
+    // it; a minute was not enough.
+    expect(PAIRING_SHOW_TIMEOUT_MS).toBeGreaterThanOrEqual(5 * PAIRED_RECEIVE_TIMEOUT_MS);
+  });
+
+  it('polls quickly at first, then backs off', () => {
+    expect(pollPauseMs(0)).toBe(PAIRED_POLL_PAUSE_MS);
+    expect(pollPauseMs(PAIRED_POLL_FAST_FOR_MS - 1)).toBe(PAIRED_POLL_PAUSE_MS);
+    expect(pollPauseMs(PAIRED_POLL_FAST_FOR_MS)).toBe(PAIRED_POLL_SLOW_PAUSE_MS);
+    expect(pollPauseMs(PAIRING_SHOW_TIMEOUT_MS)).toBe(PAIRED_POLL_SLOW_PAUSE_MS);
+  });
+
+  it('keeps every ordinary wait on the short pause throughout', () => {
+    // A paired receive lasts PAIRED_RECEIVE_TIMEOUT_MS, and someone is
+    // watching it: it should never take the slow pause.
+    expect(PAIRED_POLL_FAST_FOR_MS).toBeGreaterThanOrEqual(PAIRED_RECEIVE_TIMEOUT_MS);
   });
 });
 

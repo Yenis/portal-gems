@@ -30,6 +30,7 @@ import {
   type SendAttempts,
   PAIRED_RECEIVE_TIMEOUT_MS,
   PAIRED_SEND_TIMEOUT_MS,
+  PAIRING_SHOW_TIMEOUT_MS,
   SEND_ATTEMPTS_KEY,
   availableServerChoices,
   isCustomServerUsable,
@@ -1482,11 +1483,12 @@ function Pair({
 
   // Once the other device holds the payload - however it got there - this
   // side waits for its handshake on the codes derived from the secret. The
-  // same wait serves the QR path and the code path.
-  const awaitHandshake = (payload: PairingPayload) => {
+  // same wait serves the QR path and the code path; only how long it lasts
+  // differs (see PAIRING_SHOW_TIMEOUT_MS).
+  const awaitHandshake = (payload: PairingPayload, timeoutMs?: number) => {
     const id = nextId++;
     idRef.current = id;
-    waitForPairingAsDisplayer(payload, id, () => cancelledRef.current).then(
+    waitForPairingAsDisplayer(payload, id, () => cancelledRef.current, timeoutMs).then(
       (device) => succeed(device),
       (e) => {
         if (!cancelledRef.current) fail(e);
@@ -1531,7 +1533,9 @@ function Pair({
     setPayloadText(encoded);
     setQrDataUrl(await QRCodeLib.toDataURL(encoded, { margin: 1, width: 260 }));
     setPhase('showing');
-    awaitHandshake(payload);
+    // The wait starts as the invitation appears, so it has to allow for the
+    // other device taking its time to scan it, or to get the text across.
+    awaitHandshake(payload, PAIRING_SHOW_TIMEOUT_MS);
   };
 
   // The payload is in hand - pasted, or received over a code. Send our name
@@ -1550,7 +1554,7 @@ function Pair({
       .then(
         (device) => succeed(device),
         (e) => {
-          if (timedOut) fail(new Error(t('paired.notOpen', { name: payload.name })));
+          if (timedOut) failWith(t('pair.peerStoppedWaiting', { name: payload.name }));
           else if (!cancelledRef.current) fail(e);
         }
       )

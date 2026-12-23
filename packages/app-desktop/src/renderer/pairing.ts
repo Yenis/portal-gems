@@ -13,7 +13,8 @@ import {
   PAIRING_HANDSHAKE_FILE,
   PAIRED_ATTEMPT_TIMEOUT_MS,
   PAIRED_CODE_ATTEMPTS,
-  PAIRED_POLL_PAUSE_MS,
+  PAIRING_TIMED_OUT,
+  pollPauseMs,
   PAIRED_RECEIVE_TIMEOUT_MS,
   sanitizeDeviceName,
   wantsMessageHandshake,
@@ -143,10 +144,12 @@ export async function completePairingAsScanner(
 export async function waitForPairingAsDisplayer(
   payload: PairingPayload,
   transferId: number,
-  isCancelled: () => boolean
+  isCancelled: () => boolean,
+  timeoutMs: number = PAIRED_RECEIVE_TIMEOUT_MS
 ): Promise<PairedDevice> {
   const tempDir = await pg().tempDir();
-  const deadline = Date.now() + PAIRED_RECEIVE_TIMEOUT_MS;
+  const started = Date.now();
+  const deadline = started + timeoutMs;
   // Only a failure from after the peer was found is worth reporting. The
   // rest of the loop is unclaimed codes, which only ever mean "not yet".
   let realError: unknown = null;
@@ -195,8 +198,8 @@ export async function waitForPairingAsDisplayer(
     }
     if (isCancelled()) break;
     await new Promise<void>((resolve) => {
-      setTimeout(() => resolve(), PAIRED_POLL_PAUSE_MS);
+      setTimeout(() => resolve(), pollPauseMs(Date.now() - started));
     });
   }
-  throw realError ?? new Error('pairing timed out');
+  throw realError ?? new Error(PAIRING_TIMED_OUT);
 }

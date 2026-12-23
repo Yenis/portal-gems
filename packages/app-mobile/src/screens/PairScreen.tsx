@@ -7,6 +7,7 @@ import { sendText } from 'wormhole-rn';
 import {
   classifyPairingInput,
   createPairingPayload,
+  PAIRING_SHOW_TIMEOUT_MS,
   encodePairingPayload,
   fontSize,
   parsePairingPayload,
@@ -113,8 +114,14 @@ export default function PairScreen({
 
   // Once the other device holds the payload - scanned, pasted or received
   // over a code - this side waits for its handshake on the derived codes.
-  const awaitHandshake = (p: PairingPayload, controller: AbortController) => {
-    waitForPairingAsDisplayer(p, controller.signal).then(
+  // How long it lasts differs between the two ways the invitation travels
+  // (see PAIRING_SHOW_TIMEOUT_MS).
+  const awaitHandshake = (
+    p: PairingPayload,
+    controller: AbortController,
+    timeoutMs?: number
+  ) => {
+    waitForPairingAsDisplayer(p, controller.signal, timeoutMs).then(
       (device) => succeed(device),
       (e) => {
         if (!controller.signal.aborted) fail(e);
@@ -128,7 +135,9 @@ export default function PairScreen({
     setPhase('showing');
     const controller = new AbortController();
     abortRef.current = controller;
-    awaitHandshake(p, controller);
+    // The wait starts as the QR code appears, so it has to allow for the
+    // other device taking its time to scan it, or to get the text across.
+    awaitHandshake(p, controller, PAIRING_SHOW_TIMEOUT_MS);
   };
 
   // The alternative for a peer without a camera: allocate an ordinary
@@ -173,8 +182,10 @@ export default function PairScreen({
       .then(
         (device) => succeed(device),
         (e) => {
-          if (timedOut) fail(new Error(t('paired.notOpen', { name: p.name })));
-          else if (!controller.signal.aborted) fail(e);
+          if (timedOut) {
+            setError(t('pair.peerStoppedWaiting', { name: p.name }));
+            setPhase('error');
+          } else if (!controller.signal.aborted) fail(e);
         }
       )
       .finally(() => clearTimeout(timer));

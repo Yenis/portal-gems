@@ -71,6 +71,29 @@ export const PAIRED_SEND_TIMEOUT_MS = 45_000;
 export const PAIRED_RECEIVE_TIMEOUT_MS = 60_000;
 
 /**
+ * How long a device showing a pairing invitation - as a QR code, or as text
+ * to copy - waits for the other device to use it.
+ *
+ * Far longer than PAIRED_RECEIVE_TIMEOUT_MS, because the wait starts the
+ * moment the invitation appears, not when the other device acts: scanning
+ * takes a while, and pasting can mean sending the text to the other device
+ * some other way first. A wait of one minute expired under people who were
+ * doing nothing wrong, and then the other device failed too. It still ends,
+ * because the invitation is a live secret on screen, and an unattended
+ * screen should not offer it forever.
+ *
+ * Pairing over a code does not use this: there the wait starts once the
+ * other device holds the invitation, and it sends its answer at once.
+ */
+export const PAIRING_SHOW_TIMEOUT_MS = 10 * 60_000;
+
+/**
+ * What a pairing wait throws when nobody turned up in time, as opposed to a
+ * failure after the other device was found. `friendlyError` recognises it.
+ */
+export const PAIRING_TIMED_OUT = 'pairing timed out';
+
+/**
  * How long a single attempt on one candidate code may take before it is
  * abandoned and the next candidate tried.
  *
@@ -107,6 +130,23 @@ export const PAIRED_CODE_ATTEMPTS = 3;
  * little latency on the pass that finds the sender and nothing else.
  */
 export const PAIRED_POLL_PAUSE_MS = 500;
+
+/**
+ * The pause once a wait has gone on for a minute. Every pass is a fresh
+ * connection per candidate code, and a pairing invitation can be on screen
+ * for ten minutes: at the short pause that is thousands of connections to the
+ * server for one pairing. By then nobody is counting the seconds, so a longer
+ * pause costs nothing anyone notices.
+ */
+export const PAIRED_POLL_SLOW_PAUSE_MS = 2_000;
+
+/** How long a wait keeps the short pause before it takes the long one. */
+export const PAIRED_POLL_FAST_FOR_MS = 60_000;
+
+/** The pause before the next pass over the candidate codes. */
+export function pollPauseMs(elapsedMs: number): number {
+  return elapsedMs < PAIRED_POLL_FAST_FOR_MS ? PAIRED_POLL_PAUSE_MS : PAIRED_POLL_SLOW_PAUSE_MS;
+}
 
 /** Where both apps keep their in-flight send markers. */
 export const SEND_ATTEMPTS_KEY = 'pg-paired-send-attempts';

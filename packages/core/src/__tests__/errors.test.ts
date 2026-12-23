@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TFunction } from 'i18next';
 import { friendlyError, isServerUnreachableError, isTransitFailure } from '../errors';
+import { PAIRING_TIMED_OUT } from '../pairing';
 
 // Returns the key, so each case reads as "this engine message -> that string".
 const t = ((key: string) => key) as unknown as TFunction;
@@ -29,6 +30,14 @@ describe('friendlyError', () => {
     expect(friendlyError(t, `Exception.Crowded: ${crowded}`)).toBe('errors.codeUnusable');
     expect(isServerUnreachableError(new Error(crowded))).toBe(false);
     expect(isTransitFailure(new Error(crowded))).toBe(false);
+  });
+
+  it('does not call a pairing nobody finished a network problem', () => {
+    // "timed out" is in the network pattern, which used to claim this one.
+    expect(friendlyError(t, new Error(PAIRING_TIMED_OUT))).toBe('pair.timedOut');
+    expect(isServerUnreachableError(new Error(PAIRING_TIMED_OUT))).toBe(false);
+    // Only the exact error: an engine time-out is still the network's.
+    expect(friendlyError(t, 'operation timed out')).toBe('errors.network');
   });
 
   it('keeps the messages it already had', () => {

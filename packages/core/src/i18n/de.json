@@ -103,7 +103,9 @@
     "renamePrompt": "Soll es anders heißen? Der Name wird nur auf diesem Gerät verwendet.",
     "sendFirst": "Datei an {{name}} senden",
     "receiveFirst": "Von {{name}} empfangen",
-    "firstHint": "Zum Ausprobieren tippt einer von euch auf Senden und der andere auf Empfangen."
+    "firstHint": "Zum Ausprobieren tippt einer von euch auf Senden und der andere auf Empfangen.",
+    "timedOut": "Die Kopplung wurde nicht abgeschlossen - das andere Gerät ist nicht durchgekommen. Falls es den Code gescannt oder eingegeben hat, prüfe, ob beide Geräte die richtige Uhrzeit anzeigen: Sie dürfen höchstens ein paar Minuten auseinanderliegen.",
+    "peerStoppedWaiting": "{{name}} hat aufgehört zu warten, bevor die Kopplung abgeschlossen war. Fang auf beiden Geräten neu an und prüfe, ob beide die richtige Uhrzeit anzeigen: Sie dürfen höchstens ein paar Minuten auseinanderliegen."
   },
   "devices": {
     "title": "Geräte",

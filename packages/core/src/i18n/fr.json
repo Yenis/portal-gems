@@ -103,7 +103,9 @@
     "renamePrompt": "Envie de lui donner un autre nom ? Il n'est utilisé que sur cet appareil.",
     "sendFirst": "Envoyer un fichier à {{name}}",
     "receiveFirst": "Recevoir de {{name}}",
-    "firstHint": "Pour essayer maintenant, l'un appuie sur Envoyer et l'autre sur Recevoir."
+    "firstHint": "Pour essayer maintenant, l'un appuie sur Envoyer et l'autre sur Recevoir.",
+    "timedOut": "L'association n'a pas abouti - l'autre appareil ne s'est jamais manifesté. S'il a bien scanné ou saisi le code, vérifiez que les deux appareils sont à l'heure : ils ne doivent pas avoir plus de quelques minutes d'écart.",
+    "peerStoppedWaiting": "{{name}} a cessé d'attendre avant la fin de l'association. Recommencez sur les deux appareils et vérifiez qu'ils sont à l'heure : ils ne doivent pas avoir plus de quelques minutes d'écart."
   },
   "devices": {
     "title": "Appareils",

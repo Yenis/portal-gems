@@ -24205,9 +24205,16 @@
   var PAIRING_BUCKET_SECONDS = 300;
   var PAIRED_SEND_TIMEOUT_MS = 45e3;
   var PAIRED_RECEIVE_TIMEOUT_MS = 6e4;
+  var PAIRING_SHOW_TIMEOUT_MS = 10 * 6e4;
+  var PAIRING_TIMED_OUT = "pairing timed out";
   var PAIRED_ATTEMPT_TIMEOUT_MS = 1e4;
   var PAIRED_CODE_ATTEMPTS = 3;
   var PAIRED_POLL_PAUSE_MS = 500;
+  var PAIRED_POLL_SLOW_PAUSE_MS = 2e3;
+  var PAIRED_POLL_FAST_FOR_MS = 6e4;
+  function pollPauseMs(elapsedMs) {
+    return elapsedMs < PAIRED_POLL_FAST_FOR_MS ? PAIRED_POLL_PAUSE_MS : PAIRED_POLL_SLOW_PAUSE_MS;
+  }
   var SEND_ATTEMPTS_KEY = "pg-paired-send-attempts";
   var PAIRING_HANDSHAKE_FILE = "pg-pair-handshake.json";
   var PAIRING_HANDSHAKE_MAX_BYTES = 4096;
@@ -28667,7 +28674,9 @@
       renamePrompt: "\u017Deli\u0161 ga nazvati druga\u010Dije? Ime se koristi samo na ovom ure\u0111aju.",
       sendFirst: "Po\u0161alji datoteku na {{name}}",
       receiveFirst: "Primi sa {{name}}",
-      firstHint: "Da proba\u0161 odmah, jedno od vas dodirne Po\u0161alji, a drugo Primi."
+      firstHint: "Da proba\u0161 odmah, jedno od vas dodirne Po\u0161alji, a drugo Primi.",
+      timedOut: "Uparivanje nije zavr\u0161eno - drugi ure\u0111aj se nije javio. Ako je skenirao ili unio kod, provjeri da oba ure\u0111aja pokazuju ta\u010Dno vrijeme: smiju se razlikovati najvi\u0161e nekoliko minuta.",
+      peerStoppedWaiting: "{{name}} je prestao \u010Dekati prije nego \u0161to je uparivanje zavr\u0161eno. Po\u010Dni ponovo na oba ure\u0111aja i provjeri da oba pokazuju ta\u010Dno vrijeme: smiju se razlikovati najvi\u0161e nekoliko minuta."
     },
     devices: {
       title: "Ure\u0111aji",
@@ -28961,7 +28970,9 @@
       renamePrompt: "Soll es anders hei\xDFen? Der Name wird nur auf diesem Ger\xE4t verwendet.",
       sendFirst: "Datei an {{name}} senden",
       receiveFirst: "Von {{name}} empfangen",
-      firstHint: "Zum Ausprobieren tippt einer von euch auf Senden und der andere auf Empfangen."
+      firstHint: "Zum Ausprobieren tippt einer von euch auf Senden und der andere auf Empfangen.",
+      timedOut: "Die Kopplung wurde nicht abgeschlossen - das andere Ger\xE4t ist nicht durchgekommen. Falls es den Code gescannt oder eingegeben hat, pr\xFCfe, ob beide Ger\xE4te die richtige Uhrzeit anzeigen: Sie d\xFCrfen h\xF6chstens ein paar Minuten auseinanderliegen.",
+      peerStoppedWaiting: "{{name}} hat aufgeh\xF6rt zu warten, bevor die Kopplung abgeschlossen war. Fang auf beiden Ger\xE4ten neu an und pr\xFCfe, ob beide die richtige Uhrzeit anzeigen: Sie d\xFCrfen h\xF6chstens ein paar Minuten auseinanderliegen."
     },
     devices: {
       title: "Ger\xE4te",
@@ -29255,7 +29266,9 @@
       renamePrompt: "Want to call it something else? The name is only used on this device.",
       sendFirst: "Send a file to {{name}}",
       receiveFirst: "Receive from {{name}}",
-      firstHint: "To try it now, one of you taps Send and the other taps Receive."
+      firstHint: "To try it now, one of you taps Send and the other taps Receive.",
+      timedOut: "Pairing didn't finish - the other device never got through. If it did scan or enter the code, check that both devices show the right time: they must agree to within a few minutes.",
+      peerStoppedWaiting: "{{name}} stopped waiting before pairing finished. Start again on both devices, and check that both show the right time: they must agree to within a few minutes."
     },
     devices: {
       title: "Devices",
@@ -29549,7 +29562,9 @@
       renamePrompt: "\xBFQuieres llamarlo de otra forma? El nombre solo se usa en este dispositivo.",
       sendFirst: "Enviar un archivo a {{name}}",
       receiveFirst: "Recibir de {{name}}",
-      firstHint: "Para probarlo ahora, uno pulsa Enviar y el otro pulsa Recibir."
+      firstHint: "Para probarlo ahora, uno pulsa Enviar y el otro pulsa Recibir.",
+      timedOut: "El emparejamiento no termin\xF3: el otro dispositivo nunca lleg\xF3 a conectar. Si escane\xF3 o introdujo el c\xF3digo, comprueba que ambos dispositivos marcan la hora correcta: no pueden diferir en m\xE1s de unos minutos.",
+      peerStoppedWaiting: "{{name}} dej\xF3 de esperar antes de que terminara el emparejamiento. Vuelve a empezar en ambos dispositivos y comprueba que los dos marcan la hora correcta: no pueden diferir en m\xE1s de unos minutos."
     },
     devices: {
       title: "Dispositivos",
@@ -29843,7 +29858,9 @@
       renamePrompt: "Envie de lui donner un autre nom ? Il n'est utilis\xE9 que sur cet appareil.",
       sendFirst: "Envoyer un fichier \xE0 {{name}}",
       receiveFirst: "Recevoir de {{name}}",
-      firstHint: "Pour essayer maintenant, l'un appuie sur Envoyer et l'autre sur Recevoir."
+      firstHint: "Pour essayer maintenant, l'un appuie sur Envoyer et l'autre sur Recevoir.",
+      timedOut: "L'association n'a pas abouti - l'autre appareil ne s'est jamais manifest\xE9. S'il a bien scann\xE9 ou saisi le code, v\xE9rifiez que les deux appareils sont \xE0 l'heure : ils ne doivent pas avoir plus de quelques minutes d'\xE9cart.",
+      peerStoppedWaiting: "{{name}} a cess\xE9 d'attendre avant la fin de l'association. Recommencez sur les deux appareils et v\xE9rifiez qu'ils sont \xE0 l'heure : ils ne doivent pas avoir plus de quelques minutes d'\xE9cart."
     },
     devices: {
       title: "Appareils",
@@ -30137,7 +30154,9 @@
       renamePrompt: "\u0425\u043E\u0442\u0438\u0442\u0435 \u043D\u0430\u0437\u0432\u0430\u0442\u044C \u0435\u0433\u043E \u0438\u043D\u0430\u0447\u0435? \u0418\u043C\u044F \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u0435\u0442\u0441\u044F \u0442\u043E\u043B\u044C\u043A\u043E \u043D\u0430 \u044D\u0442\u043E\u043C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0435.",
       sendFirst: "\u041E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u0444\u0430\u0439\u043B \u043D\u0430 {{name}}",
       receiveFirst: "\u041F\u043E\u043B\u0443\u0447\u0438\u0442\u044C \u043E\u0442 {{name}}",
-      firstHint: "\u0427\u0442\u043E\u0431\u044B \u043F\u043E\u043F\u0440\u043E\u0431\u043E\u0432\u0430\u0442\u044C \u0441\u0435\u0439\u0447\u0430\u0441, \u043E\u0434\u0438\u043D \u043D\u0430\u0436\u0438\u043C\u0430\u0435\u0442 \xAB\u041E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C\xBB, \u0430 \u0434\u0440\u0443\u0433\u043E\u0439 - \xAB\u041F\u043E\u043B\u0443\u0447\u0438\u0442\u044C\xBB."
+      firstHint: "\u0427\u0442\u043E\u0431\u044B \u043F\u043E\u043F\u0440\u043E\u0431\u043E\u0432\u0430\u0442\u044C \u0441\u0435\u0439\u0447\u0430\u0441, \u043E\u0434\u0438\u043D \u043D\u0430\u0436\u0438\u043C\u0430\u0435\u0442 \xAB\u041E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C\xBB, \u0430 \u0434\u0440\u0443\u0433\u043E\u0439 - \xAB\u041F\u043E\u043B\u0443\u0447\u0438\u0442\u044C\xBB.",
+      timedOut: "\u0421\u0432\u044F\u0437\u044B\u0432\u0430\u043D\u0438\u0435 \u043D\u0435 \u0437\u0430\u0432\u0435\u0440\u0448\u0438\u043B\u043E\u0441\u044C - \u0434\u0440\u0443\u0433\u043E\u0435 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E \u0442\u0430\u043A \u0438 \u043D\u0435 \u043E\u0442\u043A\u043B\u0438\u043A\u043D\u0443\u043B\u043E\u0441\u044C. \u0415\u0441\u043B\u0438 \u043E\u043D\u043E \u043E\u0442\u0441\u043A\u0430\u043D\u0438\u0440\u043E\u0432\u0430\u043B\u043E \u0438\u043B\u0438 \u0432\u0432\u0435\u043B\u043E \u043A\u043E\u0434, \u0443\u0431\u0435\u0434\u0438\u0442\u0435\u0441\u044C, \u0447\u0442\u043E \u0432\u0440\u0435\u043C\u044F \u043D\u0430 \u043E\u0431\u043E\u0438\u0445 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430\u0445 \u0432\u0435\u0440\u043D\u043E\u0435: \u043E\u043D\u043E \u0434\u043E\u043B\u0436\u043D\u043E \u0441\u043E\u0432\u043F\u0430\u0434\u0430\u0442\u044C \u0441 \u0442\u043E\u0447\u043D\u043E\u0441\u0442\u044C\u044E \u0434\u043E \u043D\u0435\u0441\u043A\u043E\u043B\u044C\u043A\u0438\u0445 \u043C\u0438\u043D\u0443\u0442.",
+      peerStoppedWaiting: "{{name}} \u043F\u0435\u0440\u0435\u0441\u0442\u0430\u043B\u043E \u0436\u0434\u0430\u0442\u044C \u0434\u043E \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043D\u0438\u044F \u0441\u0432\u044F\u0437\u044B\u0432\u0430\u043D\u0438\u044F. \u041D\u0430\u0447\u043D\u0438\u0442\u0435 \u0437\u0430\u043D\u043E\u0432\u043E \u043D\u0430 \u043E\u0431\u043E\u0438\u0445 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430\u0445 \u0438 \u0443\u0431\u0435\u0434\u0438\u0442\u0435\u0441\u044C, \u0447\u0442\u043E \u0432\u0440\u0435\u043C\u044F \u043D\u0430 \u043E\u0431\u043E\u0438\u0445 \u0432\u0435\u0440\u043D\u043E\u0435: \u043E\u043D\u043E \u0434\u043E\u043B\u0436\u043D\u043E \u0441\u043E\u0432\u043F\u0430\u0434\u0430\u0442\u044C \u0441 \u0442\u043E\u0447\u043D\u043E\u0441\u0442\u044C\u044E \u0434\u043E \u043D\u0435\u0441\u043A\u043E\u043B\u044C\u043A\u0438\u0445 \u043C\u0438\u043D\u0443\u0442."
     },
     devices: {
       title: "\u0423\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430",
@@ -30378,6 +30397,7 @@
     if (CONNECT_TIMEOUT_RE.test(raw)) return t2("errors.connectTimeout");
     if (isServerUnreachableError(raw)) return t2("errors.serverUnreachable");
     if (isTransitFailure(raw)) return t2("errors.transit");
+    if (raw === PAIRING_TIMED_OUT) return t2("pair.timedOut");
     if (/peer|reset by peer|connection was lost|closed the connection/i.test(raw))
       return t2("errors.peerGone");
     if (/websocket|dns|network|timed? ?out|unreachable|io error/i.test(raw))
@@ -30465,9 +30485,10 @@
       if (path !== null) pg().deleteFile(path).catch(() => void 0);
     }
   }
-  async function waitForPairingAsDisplayer(payload, transferId, isCancelled) {
+  async function waitForPairingAsDisplayer(payload, transferId, isCancelled, timeoutMs = PAIRED_RECEIVE_TIMEOUT_MS) {
     const tempDir = await pg().tempDir();
-    const deadline = Date.now() + PAIRED_RECEIVE_TIMEOUT_MS;
+    const started = Date.now();
+    const deadline = started + timeoutMs;
     let realError = null;
     while (Date.now() < deadline && !isCancelled()) {
       for (const code of candidateCodes(payload.secret)) {
@@ -30501,10 +30522,10 @@
       }
       if (isCancelled()) break;
       await new Promise((resolve) => {
-        setTimeout(() => resolve(), PAIRED_POLL_PAUSE_MS);
+        setTimeout(() => resolve(), pollPauseMs(Date.now() - started));
       });
     }
-    throw realError ?? new Error("pairing timed out");
+    throw realError ?? new Error(PAIRING_TIMED_OUT);
   }
 
   // src/renderer/devicename.ts
@@ -31854,10 +31875,10 @@
       setError(message);
       setPhase("error");
     };
-    const awaitHandshake = (payload) => {
+    const awaitHandshake = (payload, timeoutMs) => {
       const id = nextId++;
       idRef.current = id;
-      waitForPairingAsDisplayer(payload, id, () => cancelledRef.current).then(
+      waitForPairingAsDisplayer(payload, id, () => cancelledRef.current, timeoutMs).then(
         (device) => succeed(device),
         (e2) => {
           if (!cancelledRef.current) fail(e2);
@@ -31897,7 +31918,7 @@
       setPayloadText(encoded);
       setQrDataUrl(await import_qrcode.default.toDataURL(encoded, { margin: 1, width: 260 }));
       setPhase("showing");
-      awaitHandshake(payload);
+      awaitHandshake(payload, PAIRING_SHOW_TIMEOUT_MS);
     };
     const completeWith = async (payload) => {
       const myName = await myDeviceName();
@@ -31911,7 +31932,7 @@
       completePairingAsScanner(payload, myName, id).then(
         (device) => succeed(device),
         (e2) => {
-          if (timedOut) fail(new Error(t2("paired.notOpen", { name: payload.name })));
+          if (timedOut) failWith(t2("pair.peerStoppedWaiting", { name: payload.name }));
           else if (!cancelledRef.current) fail(e2);
         }
       ).finally(() => clearTimeout(timer));

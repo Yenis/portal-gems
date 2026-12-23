@@ -1,4 +1,5 @@
 import type { TFunction } from 'i18next';
+import { PAIRING_TIMED_OUT } from './pairing';
 
 const rawMessage = (error: unknown): string =>
   String((error as { message?: unknown } | null | undefined)?.message ?? error ?? '');
@@ -63,6 +64,10 @@ export function friendlyError(t: TFunction, error: unknown): string {
   // Transit failing says nothing about the code or the server, so it gets its
   // own message rather than one about either.
   if (isTransitFailure(raw)) return t('errors.transit');
+  // Nobody came to finish a pairing. Not a network problem - the network
+  // pattern below would claim it for its "timed out" - but the other device
+  // never getting through, or two clocks too far apart for the codes to meet.
+  if (raw === PAIRING_TIMED_OUT) return t('pair.timedOut');
   if (/peer|reset by peer|connection was lost|closed the connection/i.test(raw))
     return t('errors.peerGone');
   if (/websocket|dns|network|timed? ?out|unreachable|io error/i.test(raw))

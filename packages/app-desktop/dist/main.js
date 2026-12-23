@@ -2221,6 +2221,7 @@ var sha256 = /* @__PURE__ */ createHasher(
 
 // ../core/src/pairing.ts
 var PAIRING_BUCKET_SECONDS = 300;
+var PAIRING_SHOW_TIMEOUT_MS = 10 * 6e4;
 var PAIRED_CODE_ATTEMPTS = 3;
 var B64URL = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 function utf8Encode(s) {

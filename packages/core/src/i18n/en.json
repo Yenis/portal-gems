@@ -103,7 +103,9 @@
     "renamePrompt": "Want to call it something else? The name is only used on this device.",
     "sendFirst": "Send a file to {{name}}",
     "receiveFirst": "Receive from {{name}}",
-    "firstHint": "To try it now, one of you taps Send and the other taps Receive."
+    "firstHint": "To try it now, one of you taps Send and the other taps Receive.",
+    "timedOut": "Pairing didn't finish - the other device never got through. If it did scan or enter the code, check that both devices show the right time: they must agree to within a few minutes.",
+    "peerStoppedWaiting": "{{name}} stopped waiting before pairing finished. Start again on both devices, and check that both show the right time: they must agree to within a few minutes."
   },
   "devices": {
     "title": "Devices",

@@ -247,7 +247,8 @@ random one. PortalGems uses this to make repeat transfers between your own
 devices effortless - with no server involved:
 
 1. **Pair once,** whichever way suits the two devices. One shows a QR code and
-   the other scans it; or one shows a one-time pairing code and you type it on
+   the other scans it - it waits up to ten minutes for that, so there is no
+   rush; or one shows a one-time pairing code and you type it on
    the other, which is how two computers pair when there is no camera between
    them. Either way the same thing crosses - a device name and a random
    256-bit secret - and both devices store it locally (Keystore/keychain). A
