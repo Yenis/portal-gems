@@ -170,7 +170,12 @@ cancel must cover more than the transfer phase):
   with "rendezvous server connection". Verified E2E against a real `wss://` server
   (desktop + mobile, incl. transit-relay fallback).
 
-Tests: `cargo test` (unit) · `cargo test -- --ignored` (network round-trip).
+Tests: `cargo test` (unit, plus exchanges through `src/test_mailbox.rs`, an
+in-process mailbox server that needs no network) · `cargo test -- --ignored`
+(network round-trip against a real server). The in-process server can also
+put messages in a mailbox that a real one would only send when something is
+wrong, which is how the fifth patch in `native/magic-wormhole/PORTALGEMS-PATCH.md`
+is tested.
 
 CI runs every suite that needs neither a network nor a device on each push
 to master and each pull request (`.github/workflows/test.yml`): core, the

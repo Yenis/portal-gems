@@ -160,6 +160,34 @@ its reasoning are in `docs/MULTI-FILE-DESIGN.md`.
   a marked offer (`test_offer_directory_loose_is_ignored_by_old_receivers`) -
   the proof that an old receiver degrades to a folder instead of failing.
 
+## The fifth patch: a message in an unknown phase
+
+`src/core.rs`, in `Wormhole::receive`:
+
+```rust
+if peer_message.phase.to_num().is_none() {
+    // TODO: log and ignore, for future expansion
+    todo!("log and ignore, for future expansion");
+}
+```
+
+became a warning and `continue`, through a new `Phase::is_application()`
+(the phase is a number, as every application message's is).
+
+Stock 0.8.1 panics on any peer message whose phase is not a number and has
+not been seen before - a phase that is merely repeated is dropped earlier,
+as a duplicate, by `MailboxMachine::receive_message`. Whoever can put a
+message in the mailbox can do it: a hostile or broken server, or a peer on a
+later protocol that adds a named phase. The panic ends the engine's task and
+crosses the FFI as `Panic in async function`. Skipping the message is what
+the TODO itself says.
+
+Tested in the engine rather than here, because CI runs `wormhole-core`'s
+tests and not this crate's: `a_message_in_an_unknown_phase_is_skipped_not_a_crash`
+in `native/wormhole-core/src/lib.rs` puts such a message ahead of a sender's
+offer through the in-process mailbox (`src/test_mailbox.rs`), and fails
+with this crate's original `todo!()` in place.
+
 ## Upgrading
 
 To move to a newer upstream release: re-vendor the new version and re-apply

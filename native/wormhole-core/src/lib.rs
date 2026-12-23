@@ -12,6 +12,8 @@ use futures_lite::future::pending;
 uniffi::setup_scaffolding!();
 
 mod ffi;
+#[cfg(test)]
+mod test_mailbox;
 pub use ffi::{
     create_test_file, FolderOfferInfo, IncomingFile, LooseBundleInfo, TransferListener,
 };
@@ -1449,6 +1451,63 @@ mod tests {
         assert_eq!(sanitize_file_name(""), "received.bin");
         assert_eq!(sanitize_file_name(".."), "received.bin");
         assert_eq!(sanitize_file_name("."), "received.bin");
+    }
+
+    /// Run `fut`, failing the test rather than hanging it if it never ends.
+    fn within<T>(secs: u64, fut: impl std::future::Future<Output = T>) -> T {
+        futures_lite::future::block_on(futures_lite::future::or(fut, async move {
+            async_io::Timer::after(std::time::Duration::from_secs(secs)).await;
+            panic!("did not finish within {secs} s");
+        }))
+    }
+
+    /// Send `text` on `code` and receive it on the other side, through
+    /// `server`. The receiver starts a moment later, because it only joins a
+    /// nameplate that is already listed.
+    fn text_round_trip(server: &ServerConfig, code: &str, text: &str) -> Result<String, Error> {
+        within(20, async {
+            let sending = send_text(text, Some(code), server, |_| {}, pending::<()>());
+            let receiving = async {
+                async_io::Timer::after(std::time::Duration::from_millis(300)).await;
+                request_receive(code, server, pending::<()>()).await
+            };
+            let (sent, received) = futures_lite::future::zip(sending, receiving).await;
+            sent?;
+            Ok(received?.text.unwrap_or_default())
+        })
+    }
+
+    #[test]
+    fn a_message_crosses_the_test_mailbox() {
+        // The fake server is only worth its other tests if an ordinary
+        // exchange gets through it untouched.
+        let mailbox = test_mailbox::TestMailbox::start();
+        let got = text_round_trip(&mailbox.server, "4-purple-sausages", "hello").unwrap();
+        assert_eq!(got, "hello");
+    }
+
+    #[test]
+    fn a_message_in_an_unknown_phase_is_skipped_not_a_crash() {
+        // The vendored crate used to `todo!()` - panic - on a peer message
+        // whose phase is not a number. Put one in the mailbox ahead of the
+        // sender's offer, as a newer protocol or a hostile server might, and
+        // the receiver must skip it and still read the offer behind it.
+        let mut injected = false;
+        let mailbox = test_mailbox::TestMailbox::start_with(Some(Box::new(move |message| {
+            if injected || message["phase"] != "0" {
+                return Vec::new();
+            }
+            injected = true;
+            vec![serde_json::json!({
+                "type": "message",
+                "side": message["side"],
+                "phase": "from-the-future",
+                "body": "00",
+                "id": null,
+            })]
+        })));
+        let got = text_round_trip(&mailbox.server, "5-crossover-clockwork", "still here").unwrap();
+        assert_eq!(got, "still here");
     }
 
     /// A server that takes the connection and then says nothing: what a

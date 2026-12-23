@@ -376,9 +376,19 @@ impl Wormhole {
                 Some(peer_message) => peer_message,
                 None => continue,
             };
-            if peer_message.phase.to_num().is_none() {
-                // TODO: log and ignore, for future expansion
-                todo!("log and ignore, for future expansion");
+            // PortalGems patch: this was `todo!()`, a panic that whoever can
+            // put a message in the mailbox - the server, or the peer - could
+            // trigger with a phase that is not a number and has not been seen
+            // before (a repeated one is dropped as a duplicate upstream of
+            // here): a phase a later protocol adds, or one a hostile server
+            // makes up. Skipped, as the TODO always meant; see
+            // PORTALGEMS-PATCH.md, "The fifth patch".
+            if !peer_message.phase.is_application() {
+                tracing::warn!(
+                    "Ignoring a peer message in phase {:?}, which is not a number",
+                    peer_message.phase.as_ref()
+                );
+                continue;
             }
 
             // TODO maybe reorder incoming messages by phase numeral?
@@ -643,6 +653,13 @@ impl Phase {
 
     pub fn to_num(&self) -> Option<u64> {
         self.0.parse().ok()
+    }
+
+    /// Whether a message in this phase belongs to the application, which
+    /// numbers its phases from 0. The handshake's phases have names, and
+    /// anything else is from a later protocol or from nobody friendly.
+    pub fn is_application(&self) -> bool {
+        self.to_num().is_some()
     }
 }
 

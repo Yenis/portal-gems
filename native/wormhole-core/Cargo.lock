@@ -2897,13 +2897,16 @@ name = "wormhole-core"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "async-channel",
  "async-fs",
  "async-io",
  "async-tungstenite",
  "blocking",
+ "futures",
  "futures-lite",
  "magic-wormhole",
  "rustls",
+ "serde_json",
  "thiserror",
  "uniffi",
  "zip",
