@@ -99,10 +99,13 @@ jobs:
 
       # ARMv5 soft-float with a 32-bit long is the data model the phone uses,
       # so this catches width and alignment mistakes the host build cannot.
+      # qemu-user, not qemu-user-static: Ubuntu 26.04 (ubuntu-latest since
+      # December 2026) has no qemu-user-static to install, only a virtual
+      # name for it. The Makefile picks up qemu-arm from qemu-user.
       - name: Install the ARM cross compiler and qemu
         run: |
           sudo apt-get update
-          sudo apt-get install -y gcc-arm-linux-gnueabi libc6-dev-armel-cross qemu-user-static
+          sudo apt-get install -y gcc-arm-linux-gnueabi libc6-dev-armel-cross qemu-user
 
       - name: Test on 32-bit ARM under qemu
         working-directory: native/wormhole-mini

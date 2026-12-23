@@ -29,7 +29,11 @@ BUILD = build
 # and alignment mistakes that a 64-bit host build cannot. Static linking
 # keeps qemu from needing an ARM sysroot at run time.
 ARM_CC ?= arm-linux-gnueabi-gcc
-QEMU ?= qemu-arm-static
+# Whichever qemu is installed: qemu-user-static ships qemu-arm-static, and
+# Ubuntu 26.04 dropped that package, so there only qemu-user's qemu-arm
+# exists. The test binaries are static, so either runs them. With neither,
+# the missing name is the one in the error.
+QEMU ?= $(or $(shell command -v qemu-arm-static 2>/dev/null || command -v qemu-arm 2>/dev/null),qemu-arm-static)
 
 .PHONY: all test test-arm clean vectors inflate-vectors zip-vectors wordlist cli cli-arm
 
