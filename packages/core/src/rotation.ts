@@ -35,7 +35,13 @@
 
 import { hmac } from '@noble/hashes/hmac.js';
 import { sha256 } from '@noble/hashes/sha2.js';
-import { fromBase64Url, utf8Encode } from './pairing';
+import {
+  candidateCodes,
+  fromBase64Url,
+  toBase64Url,
+  utf8Encode,
+  type PairedDevice,
+} from './pairing';
 
 /** A pairing's secrets, as rotation keeps them. */
 export interface RotationSlots<S> {
@@ -164,4 +170,125 @@ export function secretForFingerprint<S>(
   fingerprintOf: (secret: S) => string
 ): S | undefined {
   return lookSecrets(slots).find((s) => fingerprintOf(s) === fingerprint);
+}
+
+// ---------------------------------------------------------------------------
+// On the stored record
+//
+// A `PairedDevice` keeps the slots as `secret` (the base), `candidate` and
+// `old`, so a pairing made before rotation is simply one with only a base.
+// The `with*` functions are changes for `deviceStore.update`: the store runs
+// them one at a time, so each sees the list as the previous one left it.
+
+/** What a device says about rotation in a paired connection's version record. */
+export interface RotationHello {
+  /** Whether it asks for a rotation in this exchange. Transfers always do. */
+  wants: boolean;
+  /** `baseFingerprint` of the secret it sends on. */
+  base: string;
+}
+
+/** This device's hello for an exchange with `device`. */
+export function helloFor(device: Pick<PairedDevice, 'secret'>, wants: boolean): RotationHello {
+  return { wants, base: baseFingerprint(device.secret) };
+}
+
+/**
+ * Whether an exchange rotates: the other device sent a hello (so it knows
+ * rotation), and at least one of the two asked for one. Both devices see
+ * both hellos, so they come to the same answer.
+ */
+export function rotationAgreed(ours: RotationHello, peer: RotationHello | null | undefined): boolean {
+  return peer != null && (ours.wants || peer.wants);
+}
+
+const ROTATE_LABEL = utf8Encode('portalgems-rotate-v1');
+
+/**
+ * The secret after an exchange on `met` (base64url), from the value both
+ * sides derived from that exchange's session key (base64url, as the engine
+ * hands it over): HMAC-SHA256(met, "portalgems-rotate-v1" || value).
+ */
+export function nextSecret(met: string, rotationValue: string): string {
+  const value = fromBase64Url(rotationValue);
+  const message = new Uint8Array(ROTATE_LABEL.length + value.length);
+  message.set(ROTATE_LABEL);
+  message.set(value, ROTATE_LABEL.length);
+  return toBase64Url(hmac(sha256, fromBase64Url(met), message));
+}
+
+/** A device's secrets as the rules see them. */
+export function deviceSlots(device: Pick<PairedDevice, 'secret' | 'candidate' | 'old'>): RotationSlots<string> {
+  return { base: device.secret, candidate: device.candidate, old: device.old };
+}
+
+function withSlots(device: PairedDevice, slots: RotationSlots<string>): PairedDevice {
+  const { candidate: _c, old: _o, ...rest } = device;
+  return {
+    ...rest,
+    secret: slots.base,
+    ...(slots.candidate !== undefined ? { candidate: slots.candidate } : {}),
+    ...(slots.old !== undefined ? { old: slots.old } : {}),
+  };
+}
+
+/** Store a rotating handshake with device `id` (see `afterHandshake`). */
+export function withHandshakeStored(
+  devices: PairedDevice[],
+  id: string,
+  facts: HandshakeFacts<string>
+): PairedDevice[] {
+  return devices.map((d) => (d.id === id ? withSlots(d, afterHandshake(deviceSlots(d), facts)) : d));
+}
+
+/** Store a completed rotating transfer with device `id` (see `afterCompletion`). */
+export function withCompletionStored(
+  devices: PairedDevice[],
+  id: string,
+  met: string,
+  next: string
+): PairedDevice[] {
+  return devices.map((d) =>
+    d.id === id ? withSlots(d, afterCompletion(deviceSlots(d), met, next)) : d
+  );
+}
+
+/**
+ * Sender side: which of this device's secrets the receiver's fingerprint
+ * names. `undefined` means stop the exchange before storing anything.
+ */
+export function peerBaseFor(device: PairedDevice, fingerprint: string): string | undefined {
+  return secretForFingerprint(deviceSlots(device), fingerprint, baseFingerprint);
+}
+
+/**
+ * Receiver side: a sender always sends on its base, so its fingerprint must
+ * name the secret the two met on. Anything else - a thief, a bug - and the
+ * receiver stops before storing anything.
+ */
+export function senderFingerprintMatches(met: string, fingerprint: string): boolean {
+  return baseFingerprint(met) === fingerprint;
+}
+
+/** A code for a receiver to look on, with the secret it was derived from. */
+export interface CodeToTry {
+  code: string;
+  /** The secret to pass as `met` if the two devices meet on `code`. */
+  met: string;
+}
+
+/**
+ * Every code a receiver looks for `device` on, in order: each of its
+ * secrets (`lookSecrets`: base, candidate, old), and within each the codes
+ * `candidateCodes` gives, in its order.
+ */
+export function codesToLookFor(device: PairedDevice, nowMs: number = Date.now()): CodeToTry[] {
+  return lookSecrets(deviceSlots(device)).flatMap((met) =>
+    candidateCodes(met, nowMs).map((code) => ({ code, met }))
+  );
+}
+
+/** The nameplate of a code: what `listNameplates` lists. */
+export function nameplateOf(code: string): string {
+  return code.split('-')[0];
 }

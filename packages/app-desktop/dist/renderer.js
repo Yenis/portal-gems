@@ -24202,6 +24202,10 @@
   );
 
   // ../core/src/pairing.ts
+  var MAX_TEXT_BYTES = 2e3;
+  function readMaxText(value) {
+    return typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? value : void 0;
+  }
   var PAIRING_BUCKET_SECONDS = 300;
   var PAIRED_SEND_TIMEOUT_MS = 45e3;
   var PAIRED_RECEIVE_TIMEOUT_MS = 6e4;
@@ -24299,16 +24303,21 @@
       v: 1,
       name: myDeviceName2,
       secret: toBase64Url(randomBytes(32)),
-      hs: "msg"
+      hs: "msg",
+      mt: MAX_TEXT_BYTES
     };
   }
   function wantsMessageHandshake(payload) {
     return payload.hs === "msg";
   }
   function encodePairingPayload(p) {
-    const json = JSON.stringify(
-      p.hs ? { v: p.v, name: p.name, secret: p.secret, hs: p.hs } : { v: p.v, name: p.name, secret: p.secret }
-    );
+    const json = JSON.stringify({
+      v: p.v,
+      name: p.name,
+      secret: p.secret,
+      ...p.hs ? { hs: p.hs } : {},
+      ...p.mt !== void 0 ? { mt: p.mt } : {}
+    });
     return `PGPAIR1:${toBase64Url(utf8Encode(json))}`;
   }
   function parsePairingPayload(raw) {
@@ -24327,6 +24336,8 @@
         secret: json.secret
       };
       if (json.hs === "msg") payload.hs = "msg";
+      const mt = readMaxText(json.mt);
+      if (mt !== void 0) payload.mt = mt;
       return payload;
     } catch {
       return null;
@@ -24442,13 +24453,18 @@
     return toBase64Url(randomBytes(9));
   }
   function encodeHandshake(myDeviceName2) {
-    return JSON.stringify({ v: 1, name: myDeviceName2 });
+    return JSON.stringify({
+      v: 1,
+      name: myDeviceName2,
+      mt: MAX_TEXT_BYTES
+    });
   }
   function parseHandshake(raw) {
     try {
       const json = JSON.parse(raw);
       if (json?.v !== 1 || typeof json.name !== "string") return null;
-      return { v: 1, name: receivedDeviceName(json.name) };
+      const mt = readMaxText(json.mt);
+      return mt === void 0 ? { v: 1, name: receivedDeviceName(json.name) } : { v: 1, name: receivedDeviceName(json.name), mt };
     } catch {
       return null;
     }
@@ -24489,6 +24505,7 @@
 
   // ../core/src/rotation.ts
   var FINGERPRINT_LABEL = utf8Encode("portalgems-base-v1");
+  var ROTATE_LABEL = utf8Encode("portalgems-rotate-v1");
 
   // ../core/src/licenses.json
   var licenses_default = { desktop: [

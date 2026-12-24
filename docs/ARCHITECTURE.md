@@ -324,6 +324,20 @@ Consumed by both apps as **npm `file:` symlinks** (see §5 build gotchas).
     `wh_pair_decode` in `native/wormhole-mini` - looks up the keys it knows
     and ignores the rest. All four version combinations are exercised in
     core's tests and were checked against a live mailbox.
+  - **Each side announces the longest text it can receive** as `mt` -
+    in the payload (the displayer's) and in the handshake (the joiner's),
+    `MAX_TEXT_BYTES` (2,000) here and 1,000 on Symbian once it sends it -
+    for a later chat feature. Written the same way as `hs`; `wh_pair_decode`
+    and `wh_pair_handshake_decode` ignore it, which `test_pair.c` checks
+    against a pinned payload. Read back with `readMaxText` (a positive
+    whole number or nothing).
+  - **The stored record** (`PairedDevice`): `id`, `name`, `label?`,
+    `addedAt`, `lastUsedAt?`, and for rotation `secret` - the secret this
+    device sends on, the rules' `base` - with `candidate?` and `old?`
+    beside it. A pairing made before rotation is one with only `secret`,
+    so nothing was migrated. `role?` (`'first'` for the device that showed
+    the code or QR) and `peerMaxText?` (the other side's `mt`) are fixed at
+    pairing and absent from pairings made before them.
   Timeouts: sender 45 s, receiver poll 60 s, **each poll attempt 10 s**
   (`PAIRED_ATTEMPT_TIMEOUT_MS`). A device showing a pairing invitation (QR
   code or text to copy) waits `PAIRING_SHOW_TIMEOUT_MS` (10 min) instead,
@@ -423,14 +437,23 @@ Consumed by both apps as **npm `file:` symlinks** (see §5 build gotchas).
 - `rotation.ts` - the rules for rotating a pairing's secret
   (`docs/PAIRING-ROTATION-DESIGN.md`, section 16): `old`/`base`/`candidate`
   slots, `afterHandshake`, `afterCompletion`, `lookSecrets`, and
-  `baseFingerprint` for the handshake's version record. Not used by the
-  apps yet. `__tests__/rotation-model.test.ts` plays every sequence of
+  `baseFingerprint` for the handshake's version record. On the stored
+  record: `nextSecret(met, rotationValue)` (HMAC-SHA256(met,
+  "portalgems-rotate-v1" + value), pinned against Python), `helloFor`,
+  `rotationAgreed` (the peer sent a hello and either side wants one),
+  `withHandshakeStored` / `withCompletionStored` (changes for
+  `deviceStore.update`), `peerBaseFor` (sender: the receiver's secret from
+  its fingerprint, or stop), `senderFingerprintMatches` (receiver: the
+  sender must be on the secret they met on, or stop), and
+  `codesToLookFor` (every code of every secret, each tagged with the
+  secret it came from, base first) with `nameplateOf` for
+  `listNameplates`. Not used by the apps yet. `__tests__/rotation-model.test.ts` plays every sequence of
   events through these same functions until no new state appears, and
   checks the agreed properties after each step; it also runs broken rules
   to show each check can fail.
 - `errors.ts` - engine-string → i18n-key mapping.
 
-Tests: `cd packages/core && npm test` (vitest, 210 tests).
+Tests: `cd packages/core && npm test` (vitest, 226 tests).
 
 ## 4. The apps
 

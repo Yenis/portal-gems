@@ -4,6 +4,7 @@ import {
   candidateCodes,
   classifyPairingInput,
   createPairingPayload,
+  MAX_TEXT_BYTES,
   currentBucket,
   deriveCode,
   nextSendAttempt,
@@ -129,6 +130,47 @@ describe('code derivation', () => {
         'FBRUNBd1FGQmdjSUNRb0xEQTBPRHhBUkVoTVVGUllYR0JrYUd4d2RIaDgiLCJocyI6' +
         'Im1zZyJ9'
     );
+  });
+
+  // Pinned on both sides like the one above: test_pair.c decodes this
+  // string and must ignore `mt`, which it does not know yet.
+  it('pins the encoding of a payload that announces its text ceiling', () => {
+    expect(
+      encodePairingPayload({
+        t: 'portalgems-pair',
+        v: 1,
+        name: 'Nokia E72 čćž',
+        secret,
+        hs: 'msg',
+        mt: 2000,
+      })
+    ).toBe(
+      'PGPAIR1:eyJ2IjoxLCJuYW1lIjoiTm9raWEgRTcyIMSNxIfFviIsInNlY3JldCI6IkFB' +
+        'RUNBd1FGQmdjSUNRb0xEQTBPRHhBUkVoTVVGUllYR0JrYUd4d2RIaDgiLCJocyI6Im1z' +
+        'ZyIsIm10IjoyMDAwfQ'
+    );
+  });
+
+  it('announces this device\'s text ceiling in new payloads and handshakes', () => {
+    const fresh = createPairingPayload('Laptop');
+    expect(fresh.mt).toBe(MAX_TEXT_BYTES);
+    expect(parsePairingPayload(encodePairingPayload(fresh))!.mt).toBe(MAX_TEXT_BYTES);
+    expect(JSON.parse(encodeHandshake('Laptop'))).toEqual({ v: 1, name: 'Laptop', mt: 2000 });
+    expect(parseHandshake(encodeHandshake('Laptop'))).toEqual({ v: 1, name: 'Laptop', mt: 2000 });
+  });
+
+  it('reads a missing or unusable ceiling as none', () => {
+    const payloadWith = (mt: unknown) =>
+      parsePairingPayload(
+        `PGPAIR1:${toBase64Url(utf8Encode(JSON.stringify({ v: 1, name: 'x', secret, mt })))}`
+      )!;
+    expect(payloadWith(1000).mt).toBe(1000);
+    for (const bad of [undefined, 0, -5, 1.5, '2000', null, 1e300]) {
+      expect(payloadWith(bad).mt).toBeUndefined();
+      expect('mt' in payloadWith(bad)).toBe(false);
+    }
+    expect(parseHandshake('{"v":1,"name":"Old"}')).toEqual({ v: 1, name: 'Old' });
+    expect(parseHandshake('{"v":1,"name":"Odd","mt":"lots"}')).toEqual({ v: 1, name: 'Odd' });
   });
 
   it('treats a payload without the capability as wanting a file', () => {

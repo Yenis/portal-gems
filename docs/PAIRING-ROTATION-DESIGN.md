@@ -481,3 +481,26 @@ first. The next secret itself, HMAC-SHA256(the secret met on,
 `pairedSendFile`, `pairedRequest`, `pairedClose` and the rest in the
 desktop addon (`native/wormhole-node`). The rotation value crosses both as
 unpadded base64url, the encoding core keeps secrets in.
+
+**Core, step 3.** The stored record keeps `secret` as the secret a device
+sends on (the rules' `base`) and gains `candidate` and `old`, so a pairing
+made before rotation needs no migration: it is one with only a base. It
+also gains the role (`'first'` for the device that showed the code or QR)
+and `peerMaxText`, the other side's text ceiling, which both sides now
+announce while pairing as `mt` (2,000 bytes here). The record-level
+functions are in `packages/core/src/rotation.ts`: `nextSecret`, the hello,
+`rotationAgreed`, the two stores, both fingerprint checks, and the codes
+a receiver looks on, tagged with their secret. Decided with it:
+
+- **The pairing handshake rotates without an extra store.** Neither side
+  stores a pairing until its handshake completes, so there is nothing to
+  keep in step before that. When both support rotation, each side stores
+  the new pairing already rotated - `secret` the next secret, no `old` -
+  and a photo of the QR code is useless once pairing completes. A
+  handshake that fails partway leaves one side with the pairing and the
+  other without, as before rotation, and both pair again either way.
+- **The receiver checks the sender's fingerprint** against the secret they
+  met on, and stops before storing anything if it does not match.
+- **Older app versions are not designed around.** There are few users so
+  far; a device moved back to a version without rotation may need pairing
+  again.

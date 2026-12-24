@@ -41,6 +41,14 @@ static const char VECTOR_PAYLOAD_MSG[] =
     "FBRUNBd1FGQmdjSUNRb0xEQTBPRHhBUkVoTVVGUllYR0JrYUd4d2RIaDgiLCJocyI6"
     "Im1zZyJ9";
 
+/* The same again from a device that also announces the longest text it can
+ * receive ("mt"). This client does not read it yet and
+ * must pair exactly as before. Pinned in core's pairing.test.ts. */
+static const char VECTOR_PAYLOAD_MT[] =
+    "PGPAIR1:eyJ2IjoxLCJuYW1lIjoiTm9raWEgRTcyIMSNxIfFviIsInNlY3JldCI6IkFB"
+    "RUNBd1FGQmdjSUNRb0xEQTBPRHhBUkVoTVVGUllYR0JrYUd4d2RIaDgiLCJocyI6Im1z"
+    "ZyIsIm10IjoyMDAwfQ";
+
 /* "Nokia E72 " followed by c-caron, c-acute, z-caron in UTF-8. */
 static const char VECTOR_NAME[] = "Nokia E72 \304\215\304\207\305\276";
 
@@ -150,6 +158,13 @@ int main(void)
           memcmp(back.secret, secret, 32) == 0);
 
     memset(&back, 0, sizeof(back));
+    check("a payload announcing a text ceiling decodes as before",
+          wh_pair_decode(VECTOR_PAYLOAD_MT, strlen(VECTOR_PAYLOAD_MT), &back) == 0 &&
+          back.wants_message == 1 &&
+          strcmp(back.name, VECTOR_NAME) == 0 &&
+          memcmp(back.secret, secret, 32) == 0);
+
+    memset(&back, 0, sizeof(back));
     check("a payload without it asks for a file",
           wh_pair_decode(VECTOR_PAYLOAD, strlen(VECTOR_PAYLOAD), &back) == 0 &&
           back.wants_message == 0);
@@ -215,6 +230,10 @@ int main(void)
         static const char FROM_CORE[] = "{\"v\":1,\"name\":\"xollow\"}";
         check("core's handshake decodes",
               wh_pair_handshake_decode(FROM_CORE, strlen(FROM_CORE), name, sizeof(name)) == 0 &&
+              strcmp(name, "xollow") == 0);
+        check("a handshake announcing a text ceiling decodes as before",
+              wh_pair_handshake_decode("{\"v\":1,\"name\":\"xollow\",\"mt\":2000}", 33,
+                                       name, sizeof(name)) == 0 &&
               strcmp(name, "xollow") == 0);
         check("a handshake of another version is refused",
               wh_pair_handshake_decode("{\"v\":2,\"name\":\"x\"}", 19, name, sizeof(name)) == -1);

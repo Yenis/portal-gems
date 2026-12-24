@@ -2292,6 +2292,7 @@ function deriveCode(secretB64, bucket, attempt = 0) {
 
 // ../core/src/rotation.ts
 var FINGERPRINT_LABEL = utf8Encode("portalgems-base-v1");
+var ROTATE_LABEL = utf8Encode("portalgems-rotate-v1");
 
 // ../core/src/files.ts
 function planSend(items) {

@@ -27,8 +27,30 @@ export interface PairedDevice {
    * this. Absent, empty or blank means "use the name they gave".
    */
   label?: string;
-  /** shared 32-byte secret, base64url */
+  /**
+   * The shared 32-byte secret this device sends on, base64url: the rules'
+   * `base` in rotation.ts. Rotation replaces it as transfers complete; a
+   * pairing made before rotation holds only this.
+   */
   secret: string;
+  /**
+   * The next secret, stored at a rotating handshake and moved to when the
+   * transfer completes (rotation.ts). Absent between exchanges.
+   */
+  candidate?: string;
+  /** A secret the other device may still be sending on (rotation.ts). */
+  old?: string;
+  /**
+   * 'first' if this device showed the pairing code or QR, 'second' if it
+   * joined. Fixed at pairing, for features that need the two directions
+   * told apart. Absent for pairings made before it was recorded.
+   */
+  role?: 'first' | 'second';
+  /**
+   * The longest text, in bytes, the other device said at pairing that it
+   * can receive. Absent for pairings made before it was announced.
+   */
+  peerMaxText?: number;
   /** ms epoch when paired */
   addedAt: number;
   /**
@@ -59,6 +81,24 @@ export interface PairingPayload {
    * field left every existing version able to read it.
    */
   hs?: 'msg';
+  /**
+   * The longest text, in bytes, the device that made the payload can
+   * receive (`MAX_TEXT_BYTES`). Absent from payloads made before it was
+   * announced; like `hs`, a reader that does not know it ignores it.
+   */
+  mt?: number;
+}
+
+/**
+ * The longest text, in bytes, this device can receive, announced at
+ * pairing (`mt` in the payload and the handshake). The Symbian client's
+ * is 1,000.
+ */
+export const MAX_TEXT_BYTES = 2000;
+
+/** An announced text ceiling: a positive whole number, or nothing. */
+export function readMaxText(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : undefined;
 }
 
 /** Codes are derived per time bucket; adjacent buckets tolerate clock skew. */
@@ -261,6 +301,7 @@ export function createPairingPayload(myDeviceName: string): PairingPayload {
     name: myDeviceName,
     secret: toBase64Url(randomBytes(32)),
     hs: 'msg',
+    mt: MAX_TEXT_BYTES,
   };
 }
 
@@ -274,13 +315,15 @@ export function wantsMessageHandshake(payload: PairingPayload): boolean {
 
 /** Compact string form: shown in QR codes and usable via copy/paste. */
 export function encodePairingPayload(p: PairingPayload): string {
-  // `hs` is written only when set, so a payload without it encodes to exactly
-  // the bytes every earlier version produced.
-  const json = JSON.stringify(
-    p.hs
-      ? { v: p.v, name: p.name, secret: p.secret, hs: p.hs }
-      : { v: p.v, name: p.name, secret: p.secret }
-  );
+  // `hs` and `mt` are written only when set, so a payload without them
+  // encodes to exactly the bytes every earlier version produced.
+  const json = JSON.stringify({
+    v: p.v,
+    name: p.name,
+    secret: p.secret,
+    ...(p.hs ? { hs: p.hs } : {}),
+    ...(p.mt !== undefined ? { mt: p.mt } : {}),
+  });
   return `PGPAIR1:${toBase64Url(utf8Encode(json))}`;
 }
 
@@ -302,6 +345,8 @@ export function parsePairingPayload(raw: string): PairingPayload | null {
     // Unknown values are treated as absent: a future form this build cannot
     // send must not stop it pairing the way it knows.
     if (json.hs === 'msg') payload.hs = 'msg';
+    const mt = readMaxText(json.mt);
+    if (mt !== undefined) payload.mt = mt;
     return payload;
   } catch {
     return null;
@@ -603,17 +648,26 @@ export function newDeviceId(): string {
 export interface HandshakeMessage {
   v: 1;
   name: string;
+  /** The joiner's text ceiling, as `mt` in the payload. */
+  mt?: number;
 }
 
 export function encodeHandshake(myDeviceName: string): string {
-  return JSON.stringify({ v: 1, name: myDeviceName } satisfies HandshakeMessage);
+  return JSON.stringify({
+    v: 1,
+    name: myDeviceName,
+    mt: MAX_TEXT_BYTES,
+  } satisfies HandshakeMessage);
 }
 
 export function parseHandshake(raw: string): HandshakeMessage | null {
   try {
     const json = JSON.parse(raw);
     if (json?.v !== 1 || typeof json.name !== 'string') return null;
-    return { v: 1, name: receivedDeviceName(json.name) };
+    const mt = readMaxText(json.mt);
+    return mt === undefined
+      ? { v: 1, name: receivedDeviceName(json.name) }
+      : { v: 1, name: receivedDeviceName(json.name), mt };
   } catch {
     return null;
   }
