@@ -2290,6 +2290,9 @@ function deriveCode(secretB64, bucket, attempt = 0) {
   return `${nameplate}-${hex.slice(0, 10)}-${hex.slice(10, 20)}`;
 }
 
+// ../core/src/rotation.ts
+var FINGERPRINT_LABEL = utf8Encode("portalgems-base-v1");
+
 // ../core/src/files.ts
 function planSend(items) {
   if (items.length === 0) return "nothing";

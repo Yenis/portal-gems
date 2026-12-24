@@ -1,6 +1,7 @@
 export * from './tokens';
 export * from './pairing';
 export * from './devicestore';
+export * from './rotation';
 export * from './about';
 export * from './files';
 export * from './servers';

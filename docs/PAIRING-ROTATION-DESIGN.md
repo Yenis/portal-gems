@@ -1,10 +1,9 @@
 # Rotating the pairing secret - design
 
-Status: **design agreed 2026-10-12, nothing built.** The rules in section
-6 are a draft and have not been verified; section 10 says how they are to
-be. Sections 14 and 15 record what
-was decided after this draft was written and take precedence over the
-sections they name.
+Status: **design agreed 2026-10-12; the rules verified by the model
+2026-12-24** (section 16). Sections 14, 15 and 16 record what was decided
+after the first draft and take precedence over the sections they name. The
+rules in section 6 are the draft; the verified ones are in section 16.
 
 ## 1. The problem
 
@@ -366,3 +365,99 @@ order of work (section 13) and everything in section 14 stand. Added:
 - **Before the model is written,** its events and the exact checks it
   makes are agreed first, so that "it passes" means the same thing to
   both of us.
+
+## 16. The model, and the rules it verified (2026-12-24)
+
+Built as section 10 asked: `packages/core/src/rotation.ts` holds the rules,
+as the functions the apps will call, and
+`packages/core/src/__tests__/rotation-model.test.ts` plays them. The events
+and checks were agreed before it was written.
+
+**How it works.** Secrets are small numbers; a new candidate is a number
+not used before, standing for "derived from a session key nobody else
+has". The test applies every event in every state, renumbering secrets so
+that equal states are recognised, until no new state appears. So every
+sequence of any length is covered, not a fixed depth: about 4,800 states
+for each receiving order, four in five of them after a thief's exchange.
+
+**Events.** One exchange at a time, sender X and receiver Y, in either
+direction. X sends on its base; Y meets it if it looks for that secret.
+Then, each step optional (stopping anywhere is a crash, a lost message, a
+cancel or a decline) and in any order the prerequisites allow: X stores
+the handshake, Y stores the handshake, the payload arrives (only after X
+stored), Y stores the completion, the acknowledgement arrives, X stores the
+completion (only after the acknowledgement). Both receiving orders are
+played: the completion stored before the acknowledgement, and after it. At
+any point a copy of either device's secrets can be taken; when no exchange
+runs, the thief can take part in one with either device, as sender or
+receiver, on any secret it holds, claiming any fingerprint it can make.
+
+**Checks.**
+
+1. Both directions work: each device's base is among the secrets the other
+   looks for. Section 10 asked for one direction; one would let a
+   device's sends fail until the other happened to send, and trip the
+   pair-again hint of section 14 for no reason.
+2. An exchange that completes on both devices leaves them holding the
+   same secrets, whatever failed before it.
+3. A copy dies. Counting exchanges that complete on both devices and
+   whose handshake came after the copy: after one, neither device sends on
+   a copied secret; after two, neither looks for one.
+4. A thief who uses the copy does not stay in: either the two devices can
+   no longer meet (out of step, the accepted outcome), or once they have
+   completed two exchanges with each other, check 3 holds again.
+5. No device holds more than three secrets.
+
+Each check is shown able to fail: the same test runs rules broken on
+purpose (the draft's handshake, a sender that forgets the receiver's
+secret, a receiver that moves early, a payload before the store, a
+completion that never moves) and requires each to be caught.
+
+**The draft failed check 1.** A sends to B; B completes and moves on, but
+its acknowledgement is lost, so A keeps the candidate B moved to. A sends
+again, meets B on B's `old`, and at the handshake replaces that candidate
+with a new one; B crashes before storing anything. B now sends on a secret
+A no longer looks for. No rule can fix this with what the sender knows:
+from its side, "B moved on" and "B did not" look the same. Keeping every
+candidate instead grows without limit over a run of failed transfers.
+
+**The fix: the receiver says where it is.** Each device puts in the
+handshake's version record a fingerprint of the secret it sends on: the
+first 8 bytes of HMAC-SHA256(secret, "portalgems-base-v1"), 16 hex digits
+(`baseFingerprint`, vector in `rotation.test.ts`). It goes encrypted, after
+the key exchange, to a device that has just shown it holds one of the
+pairing's secrets, and gives nothing away. The sender uses the receiver's;
+the receiver needs none, because it knows the sender is on the secret they
+met on.
+
+**The rules** (approach A, store before proceeding):
+
+- Send on `base`. Look on `base`, then `candidate`, then `old`.
+- Handshake, sender: `old` is the receiver's secret (none if it is the
+  one they met on), `base` the secret they met on, `candidate` the new
+  one. Stored before the payload goes.
+- Handshake, receiver: `base` the secret they met on, `candidate` the new
+  one, no `old`. Stored before acknowledging.
+- Completion, on either side: `base` the candidate, `old` the secret they
+  met on, no `candidate`. Only if the stored `base` and `candidate` are
+  still this exchange's; otherwise nothing changes.
+- A receiver's fingerprint that matches none of the sender's secrets: the
+  sender stops the exchange before storing anything. The model shows two
+  devices in step never cause it; a thief or a restored folder can.
+- An exchange that does not rotate calls none of this.
+- One paired exchange per pairing at a time, enforced by the apps: two at
+  once would let one handshake replace the candidate the other completes
+  onto.
+
+**Decided with it.**
+
+- **Acknowledge, then store** on the receiving side. Both orders pass, and
+  this one needs the engine to pause only between the handshake and the
+  payload (step 2), not inside the file transfer before its final
+  acknowledgement.
+- **A restored app folder** from before the last transfer is out of step
+  and must pair again (section 9.2): it can still reach the other device
+  on that device's `old`, but cannot be reached, and its sends stop at the
+  fingerprint. `rotation.test.ts` pins this.
+- The named cases in `rotation.test.ts` are the vectors for the C
+  implementation (step 5).

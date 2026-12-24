@@ -376,9 +376,17 @@ Consumed by both apps as **npm `file:` symlinks** (see §5 build gotchas).
   change and nothing is written; only `load()` falls back to an empty list,
   for display. The platform storage below it writes atomically (desktop:
   temporary file, fsync, rename; Android: `commit()`).
+- `rotation.ts` - the rules for rotating a pairing's secret
+  (`docs/PAIRING-ROTATION-DESIGN.md`, section 16): `old`/`base`/`candidate`
+  slots, `afterHandshake`, `afterCompletion`, `lookSecrets`, and
+  `baseFingerprint` for the handshake's version record. Not used by the
+  apps yet. `__tests__/rotation-model.test.ts` plays every sequence of
+  events through these same functions until no new state appears, and
+  checks the agreed properties after each step; it also runs broken rules
+  to show each check can fail.
 - `errors.ts` - engine-string → i18n-key mapping.
 
-Tests: `cd packages/core && npm test` (vitest, 189 tests).
+Tests: `cd packages/core && npm test` (vitest, 210 tests).
 
 ## 4. The apps
 

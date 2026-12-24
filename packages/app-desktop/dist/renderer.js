@@ -24487,6 +24487,9 @@
     };
   }
 
+  // ../core/src/rotation.ts
+  var FINGERPRINT_LABEL = utf8Encode("portalgems-base-v1");
+
   // ../core/src/licenses.json
   var licenses_default = { desktop: [
     ["@babel/runtime", "7.29.7", "MIT"],
