@@ -203,13 +203,17 @@ pub async fn request_receive(
     server: ServerConfig,
 ) -> Result<Arc<IncomingFile>, Error> {
     let pending_receive = crate::request_receive(&code, &server, pending::<()>()).await?;
-    Ok(Arc::new(IncomingFile {
+    Ok(incoming(pending_receive))
+}
+
+fn incoming(pending_receive: PendingReceive) -> Arc<IncomingFile> {
+    Arc::new(IncomingFile {
         name: pending_receive.file_name.clone(),
         size: pending_receive.file_size,
         folder: pending_receive.folder.clone(),
         text: pending_receive.text.clone(),
         request: Mutex::new(Some(pending_receive)),
-    }))
+    })
 }
 
 #[uniffi::export]
@@ -303,4 +307,175 @@ pub async fn receive_file(
     )
     .await?;
     Ok(path.to_string_lossy().into_owned())
+}
+
+// ---- Paired connections (src/paired.rs) ----
+//
+// Opened in two steps so the app can store the next pairing secret between
+// the handshake and the payload: `paired_connect_send` / `_receive` return
+// once the version records have crossed, and one call on the object they
+// return finishes it. Each object is used once: a second call fails with
+// `AlreadyConsumed`. An object dropped without being finished leaves the
+// other side waiting until its own timeout; `close` tells it at once.
+
+/// What the handshake of a paired connection told this side.
+#[derive(Clone, uniffi::Record)]
+pub struct PairedHandshakeInfo {
+    /// The other device's hello; `None` when it does not know rotation.
+    pub peer: Option<crate::RotationHello>,
+    /// 32 bytes both sides derive from the session key, as unpadded
+    /// base64url: the input to the next secret.
+    pub rotation_value: String,
+}
+
+fn handshake_info(h: &crate::PairedHandshake) -> PairedHandshakeInfo {
+    PairedHandshakeInfo {
+        peer: h.peer.clone(),
+        rotation_value: h.rotation_value_base64url(),
+    }
+}
+
+/// Claim `code` as the sender of a paired transfer and wait for the
+/// receiver, up to the end of the handshake. Nothing is offered yet.
+#[uniffi::export]
+pub async fn paired_connect_send(
+    code: String,
+    server: ServerConfig,
+    hello: crate::RotationHello,
+) -> Result<Arc<PairedSendConnection>, Error> {
+    let sender = crate::paired_connect_send(&code, &server, &hello, pending::<()>()).await?;
+    Ok(Arc::new(PairedSendConnection {
+        handshake: handshake_info(sender.handshake()),
+        inner: Mutex::new(Some(sender)),
+    }))
+}
+
+/// Join `code` as the receiver of a paired transfer, up to the end of the
+/// handshake. Nothing has been read or acknowledged yet, a text included.
+#[uniffi::export]
+pub async fn paired_connect_receive(
+    code: String,
+    server: ServerConfig,
+    hello: crate::RotationHello,
+) -> Result<Arc<PairedReceiveConnection>, Error> {
+    let receiver = crate::paired_connect_receive(&code, &server, &hello, pending::<()>()).await?;
+    Ok(Arc::new(PairedReceiveConnection {
+        handshake: handshake_info(receiver.handshake()),
+        inner: Mutex::new(Some(receiver)),
+    }))
+}
+
+/// The nameplates claimed on the server, asked once on one connection.
+#[uniffi::export]
+pub async fn list_nameplates(server: ServerConfig) -> Result<Vec<String>, Error> {
+    crate::list_nameplates(&server).await
+}
+
+/// The sending side of a paired connection, between handshake and payload.
+#[derive(uniffi::Object)]
+pub struct PairedSendConnection {
+    handshake: PairedHandshakeInfo,
+    inner: Mutex<Option<crate::PairedSender>>,
+}
+
+impl PairedSendConnection {
+    fn take(&self) -> Result<crate::PairedSender, Error> {
+        self.inner.lock().unwrap().take().ok_or(Error::AlreadyConsumed)
+    }
+}
+
+#[uniffi::export]
+impl PairedSendConnection {
+    pub fn handshake(&self) -> PairedHandshakeInfo {
+        self.handshake.clone()
+    }
+
+    /// Offer one file and send it; returns once the receiver acknowledged it.
+    pub async fn send_file(
+        &self,
+        path: String,
+        listener: Arc<dyn TransferListener>,
+    ) -> Result<(), Error> {
+        let sender = self.take()?;
+        let transit_listener = listener.clone();
+        sender
+            .send_file(
+                &path,
+                move |info| transit_listener.on_transit(info),
+                move |done, total| listener.on_progress(done, total),
+                pending::<()>(),
+            )
+            .await
+    }
+
+    /// Send an app-zipped folder or selection (see `send_zip_as_folder`).
+    pub async fn send_zip_as_folder(
+        &self,
+        zip_path: String,
+        dir_name: String,
+        num_files: u64,
+        num_bytes: u64,
+        loose: Option<LooseBundleInfo>,
+        listener: Arc<dyn TransferListener>,
+    ) -> Result<(), Error> {
+        let sender = self.take()?;
+        let transit_listener = listener.clone();
+        sender
+            .send_zip_as_folder(
+                &zip_path,
+                &dir_name,
+                num_files,
+                num_bytes,
+                loose.map(|b| crate::LooseBundle {
+                    files: b.files,
+                    folders: b.folders,
+                }),
+                move |info| transit_listener.on_transit(info),
+                move |done, total| listener.on_progress(done, total),
+                pending::<()>(),
+            )
+            .await
+    }
+
+    /// Send a text; returns once the receiver acknowledged it.
+    pub async fn send_text(&self, text: String) -> Result<(), Error> {
+        self.take()?.send_text(&text, pending::<()>()).await
+    }
+
+    /// End the connection without offering anything; the receiver fails.
+    pub async fn close(&self) -> Result<(), Error> {
+        self.take()?.close().await
+    }
+}
+
+/// The receiving side of a paired connection, between handshake and offer.
+#[derive(uniffi::Object)]
+pub struct PairedReceiveConnection {
+    handshake: PairedHandshakeInfo,
+    inner: Mutex<Option<crate::PairedReceiver>>,
+}
+
+impl PairedReceiveConnection {
+    fn take(&self) -> Result<crate::PairedReceiver, Error> {
+        self.inner.lock().unwrap().take().ok_or(Error::AlreadyConsumed)
+    }
+}
+
+#[uniffi::export]
+impl PairedReceiveConnection {
+    pub fn handshake(&self) -> PairedHandshakeInfo {
+        self.handshake.clone()
+    }
+
+    /// Read the sender's offer, as `request_receive` does: a text arrives
+    /// complete (and is acknowledged here), a file waits for `accept`.
+    pub async fn request(&self) -> Result<Arc<IncomingFile>, Error> {
+        let pending_receive = self.take()?.request(pending::<()>()).await?;
+        Ok(incoming(pending_receive))
+    }
+
+    /// End the connection without reading the offer; the sender fails.
+    pub async fn close(&self) -> Result<(), Error> {
+        self.take()?.close().await
+    }
 }

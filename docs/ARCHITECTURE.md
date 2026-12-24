@@ -219,6 +219,14 @@ the host and under qemu-arm. The `--ignored` round trips stay manual.
   folderOffer()/accept()/reject()`; `folderOffer()` returns the
   `FolderOfferInfo` record - `undefined` for plain files), callback trait
   `TransferListener { on_code, on_transit, on_progress }`.
+- Paired connections (not used by the app yet): `pairedConnectSend(code,
+  server, hello)` / `pairedConnectReceive(...)` return a
+  `PairedSendConnection` / `PairedReceiveConnection` once the handshake is
+  done; `handshake()` gives `{ peer?: RotationHello, rotationValue }` (the
+  value as base64url). The sender finishes with `sendFile` /
+  `sendZipAsFolder` / `sendText`, the receiver with `request()`, which
+  returns an `IncomingFile`; either can `close()`. Each object is used
+  once (a second call fails with `AlreadyConsumed`). `listNameplates(server)`.
 - TS signatures generated in `src/generated/wormhole_core.ts`: u64 → `bigint`,
   async fns take `{ signal: AbortSignal }` (abort = drop the Rust future =
   cancellation; this is how mobile cancel works).
@@ -245,6 +253,15 @@ the host and under qemu-arm. The `--ignored` round trips stay manual.
   numFiles, numBytes}}`, `acceptReceive(id, destDir)` (returns a folder path
   for directory offers), `rejectReceive(id)`, `cancelTransfer(id)` (tokio
   oneshot → engine cancel future).
+- Paired connections, one id throughout (not used by the app yet):
+  `pairedConnectSend(id, code, server, hello)` /
+  `pairedConnectReceive(...)` → `{ peer?, rotationValue }` and park the
+  connection; then `pairedSendFile(id, path)`, `pairedSendPrepared(id)`
+  (the archive `prepareFolder`/`prepareFiles` parked under the same id),
+  `pairedSendText(id, text)` or `pairedRequest(id)` → the offer, parked
+  for `acceptReceive`/`rejectReceive` like `requestReceive`'s;
+  `pairedClose(id)` ends it and tells the other side. `cancelTransfer(id)`
+  drops a parked connection silently. `listNameplates(server)`.
 - Loaded in the Electron **main** process (`src/engine.ts`); renderer talks
   via IPC (`pg:*` handlers in `src/main.ts`, exposed by `src/preload.ts`,
   events streamed on `pg:event {id, event, ...}`).

@@ -53,6 +53,22 @@ export interface ServerConfig {
   transitUrl?: string;
 }
 
+/// What a device says about rotation in a paired connection: whether it
+/// asks for one now, and the fingerprint of the secret it sends on
+/// (`baseFingerprint` in core).
+export interface RotationHello {
+  wants: boolean;
+  base: string;
+}
+
+/// What the handshake of a paired connection told this side: the other
+/// device's hello (absent if it does not know rotation) and the 32-byte
+/// value both sides derived from the session key, as base64url.
+export interface PairedHandshake {
+  peer?: RotationHello | null;
+  rotationValue: string;
+}
+
 interface NativeAddon {
   sendFile(
     id: number,
@@ -117,6 +133,34 @@ interface NativeAddon {
     cb: (ev: NativeTransferEvent) => void
   ): Promise<string>;
   rejectReceive(id: number): Promise<void>;
+  /// Paired connections (native/wormhole-core/src/paired.rs), opened in two
+  /// steps so the next pairing secret can be stored between the handshake
+  /// and the payload. One id throughout: `pairedConnectSend` /
+  /// `pairedConnectReceive` stop after the handshake and park the
+  /// connection; one of the calls below finishes it. Not used yet.
+  pairedConnectSend(
+    id: number,
+    code: string,
+    server: ServerConfig,
+    hello: RotationHello
+  ): Promise<PairedHandshake>;
+  pairedConnectReceive(
+    id: number,
+    code: string,
+    server: ServerConfig,
+    hello: RotationHello
+  ): Promise<PairedHandshake>;
+  pairedSendFile(id: number, path: string, cb: (ev: NativeTransferEvent) => void): Promise<void>;
+  /// The archive `prepareFolder` / `prepareFiles` parked under the same id.
+  pairedSendPrepared(id: number, cb: (ev: NativeTransferEvent) => void): Promise<void>;
+  pairedSendText(id: number, text: string): Promise<void>;
+  /// Reads the offer and parks it for `acceptReceive` / `rejectReceive`; a
+  /// text arrives complete, acknowledged here.
+  pairedRequest(id: number): Promise<FileOffer>;
+  /// Ends a parked connection without a transfer, telling the other side.
+  pairedClose(id: number): Promise<void>;
+  /// The nameplates claimed on the server, asked once.
+  listNameplates(server: ServerConfig): Promise<string[]>;
   cancelTransfer(id: number): void;
   createTestFile(dir: string, sizeKb: number): string;
 }

@@ -473,3 +473,11 @@ before the receiver asks for it, which is what lets the receiver store
 first. The next secret itself, HMAC-SHA256(the secret met on,
 "portalgems-rotate-v1" + the rotation value), is computed in
 `packages/core` (step 3), so the formula lives beside the code derivation.
+
+**The bindings, step 2b.** The same calls for the apps: UniFFI objects
+`PairedSendConnection` / `PairedReceiveConnection` for Android
+(`native/wormhole-core/src/ffi.rs`, regenerated into
+`packages/wormhole-rn`), and id-registry functions `pairedConnectSend`,
+`pairedSendFile`, `pairedRequest`, `pairedClose` and the rest in the
+desktop addon (`native/wormhole-node`). The rotation value crosses both as
+unpadded base64url, the encoding core keeps secrets in.

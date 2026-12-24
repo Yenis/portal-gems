@@ -172,6 +172,22 @@ interface NativeModuleInterface {
     ptr: bigint,
     uniffi_out_err: UniffiRustCallStatus
   ): void;
+  ubrn_uniffi_wormhole_core_fn_clone_pairedreceiveconnection(
+    ptr: bigint,
+    uniffi_out_err: UniffiRustCallStatus
+  ): bigint;
+  ubrn_uniffi_wormhole_core_fn_free_pairedreceiveconnection(
+    ptr: bigint,
+    uniffi_out_err: UniffiRustCallStatus
+  ): void;
+  ubrn_uniffi_wormhole_core_fn_clone_pairedsendconnection(
+    ptr: bigint,
+    uniffi_out_err: UniffiRustCallStatus
+  ): bigint;
+  ubrn_uniffi_wormhole_core_fn_free_pairedsendconnection(
+    ptr: bigint,
+    uniffi_out_err: UniffiRustCallStatus
+  ): void;
   ubrn_uniffi_wormhole_core_fn_clone_transferlistener(
     ptr: bigint,
     uniffi_out_err: UniffiRustCallStatus
@@ -188,6 +204,17 @@ interface NativeModuleInterface {
     sizeKb: number,
     uniffi_out_err: UniffiRustCallStatus
   ): Uint8Array;
+  ubrn_uniffi_wormhole_core_fn_func_list_nameplates(server: Uint8Array): bigint;
+  ubrn_uniffi_wormhole_core_fn_func_paired_connect_receive(
+    code: Uint8Array,
+    server: Uint8Array,
+    hello: Uint8Array
+  ): bigint;
+  ubrn_uniffi_wormhole_core_fn_func_paired_connect_send(
+    code: Uint8Array,
+    server: Uint8Array,
+    hello: Uint8Array
+  ): bigint;
   ubrn_uniffi_wormhole_core_fn_func_receive_file(
     code: Uint8Array,
     destDir: Uint8Array,
@@ -250,6 +277,41 @@ interface NativeModuleInterface {
     uniffiSelf: bigint,
     uniffi_out_err: UniffiRustCallStatus
   ): Uint8Array;
+  ubrn_uniffi_wormhole_core_fn_method_pairedreceiveconnection_close(
+    uniffiSelf: bigint
+  ): bigint;
+  ubrn_uniffi_wormhole_core_fn_method_pairedreceiveconnection_handshake(
+    uniffiSelf: bigint,
+    uniffi_out_err: UniffiRustCallStatus
+  ): Uint8Array;
+  ubrn_uniffi_wormhole_core_fn_method_pairedreceiveconnection_request(
+    uniffiSelf: bigint
+  ): bigint;
+  ubrn_uniffi_wormhole_core_fn_method_pairedsendconnection_close(
+    uniffiSelf: bigint
+  ): bigint;
+  ubrn_uniffi_wormhole_core_fn_method_pairedsendconnection_handshake(
+    uniffiSelf: bigint,
+    uniffi_out_err: UniffiRustCallStatus
+  ): Uint8Array;
+  ubrn_uniffi_wormhole_core_fn_method_pairedsendconnection_send_file(
+    uniffiSelf: bigint,
+    path: Uint8Array,
+    listener: bigint
+  ): bigint;
+  ubrn_uniffi_wormhole_core_fn_method_pairedsendconnection_send_text(
+    uniffiSelf: bigint,
+    text: Uint8Array
+  ): bigint;
+  ubrn_uniffi_wormhole_core_fn_method_pairedsendconnection_send_zip_as_folder(
+    uniffiSelf: bigint,
+    zipPath: Uint8Array,
+    dirName: Uint8Array,
+    numFiles: bigint,
+    numBytes: bigint,
+    loose: Uint8Array,
+    listener: bigint
+  ): bigint;
   ubrn_uniffi_wormhole_core_fn_method_transferlistener_on_code(
     uniffiSelf: bigint,
     code: Uint8Array,
@@ -268,6 +330,9 @@ interface NativeModuleInterface {
   ): void;
   ubrn_ffi_wormhole_core_uniffi_contract_version(): number;
   ubrn_uniffi_wormhole_core_checksum_func_create_test_file(): number;
+  ubrn_uniffi_wormhole_core_checksum_func_list_nameplates(): number;
+  ubrn_uniffi_wormhole_core_checksum_func_paired_connect_receive(): number;
+  ubrn_uniffi_wormhole_core_checksum_func_paired_connect_send(): number;
   ubrn_uniffi_wormhole_core_checksum_func_receive_file(): number;
   ubrn_uniffi_wormhole_core_checksum_func_request_receive(): number;
   ubrn_uniffi_wormhole_core_checksum_func_send_file(): number;
@@ -280,6 +345,14 @@ interface NativeModuleInterface {
   ubrn_uniffi_wormhole_core_checksum_method_incomingfile_folder_offer(): number;
   ubrn_uniffi_wormhole_core_checksum_method_incomingfile_reject(): number;
   ubrn_uniffi_wormhole_core_checksum_method_incomingfile_text(): number;
+  ubrn_uniffi_wormhole_core_checksum_method_pairedreceiveconnection_close(): number;
+  ubrn_uniffi_wormhole_core_checksum_method_pairedreceiveconnection_handshake(): number;
+  ubrn_uniffi_wormhole_core_checksum_method_pairedreceiveconnection_request(): number;
+  ubrn_uniffi_wormhole_core_checksum_method_pairedsendconnection_close(): number;
+  ubrn_uniffi_wormhole_core_checksum_method_pairedsendconnection_handshake(): number;
+  ubrn_uniffi_wormhole_core_checksum_method_pairedsendconnection_send_file(): number;
+  ubrn_uniffi_wormhole_core_checksum_method_pairedsendconnection_send_text(): number;
+  ubrn_uniffi_wormhole_core_checksum_method_pairedsendconnection_send_zip_as_folder(): number;
   ubrn_uniffi_wormhole_core_checksum_method_transferlistener_on_code(): number;
   ubrn_uniffi_wormhole_core_checksum_method_transferlistener_on_transit(): number;
   ubrn_uniffi_wormhole_core_checksum_method_transferlistener_on_progress(): number;
@@ -288,6 +361,14 @@ interface NativeModuleInterface {
     uniffi_out_err: UniffiRustCallStatus
   ): UniffiGcObject;
   ubrn_uniffi_internal_fn_method_incomingfile_ffi__bless_pointer(
+    pointer: bigint,
+    uniffi_out_err: UniffiRustCallStatus
+  ): UniffiGcObject;
+  ubrn_uniffi_internal_fn_method_pairedreceiveconnection_ffi__bless_pointer(
+    pointer: bigint,
+    uniffi_out_err: UniffiRustCallStatus
+  ): UniffiGcObject;
+  ubrn_uniffi_internal_fn_method_pairedsendconnection_ffi__bless_pointer(
     pointer: bigint,
     uniffi_out_err: UniffiRustCallStatus
   ): UniffiGcObject;

@@ -46,7 +46,7 @@ pub(crate) const ROTATION_FIELD: &str = "portalgems-rotation";
 pub const ROTATION_VALUE_LABEL: &str = "portalgems-rotate-value-v1";
 
 /// What a device says about rotation in a paired connection.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct RotationHello {
     /// Whether it asks for a rotation in this exchange. Transfers always do;
     /// a chat only when it starts.
@@ -66,6 +66,28 @@ pub struct PairedHandshake {
     /// 32 bytes both sides derive from this exchange's session key, and
     /// nobody else can: the input to the next secret.
     pub rotation_value: [u8; 32],
+}
+
+impl PairedHandshake {
+    /// `rotation_value` as unpadded base64url, the encoding packages/core
+    /// keeps secrets in: how both bindings hand it to the apps.
+    pub fn rotation_value_base64url(&self) -> String {
+        base64url(&self.rotation_value)
+    }
+}
+
+/// Unpadded base64url (RFC 4648, section 5).
+pub(crate) fn base64url(bytes: &[u8]) -> String {
+    const ALPHABET: &[u8; 64] =
+        b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let n = chunk.iter().enumerate().fold(0u32, |n, (i, b)| n | (*b as u32) << (16 - 8 * i));
+        for i in 0..=chunk.len() {
+            out.push(ALPHABET[(n >> (18 - 6 * i) & 63) as usize] as char);
+        }
+    }
+    out
 }
 
 #[derive(Serialize, Deserialize)]
@@ -691,6 +713,18 @@ mod tests {
             value,
             "2362ec6a7f208ca9cecd46b7a9060c52e8155953df05436a92cde7541a4fd141"
         );
+    }
+
+    #[test]
+    fn base64url_matches_the_encoding_core_reads() {
+        // packages/core: toBase64Url(bytes 0..32) in pairing.test.ts.
+        let bytes: Vec<u8> = (0u8..32).collect();
+        assert_eq!(base64url(&bytes), "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8");
+        assert_eq!(base64url(b""), "");
+        assert_eq!(base64url(b"f"), "Zg");
+        assert_eq!(base64url(b"fo"), "Zm8");
+        assert_eq!(base64url(b"foo"), "Zm9v");
+        assert_eq!(base64url(&[0xfb, 0xff]), "-_8");
     }
 
     #[test]
