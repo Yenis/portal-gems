@@ -12,8 +12,13 @@ use futures_lite::future::pending;
 uniffi::setup_scaffolding!();
 
 mod ffi;
+mod paired;
 #[cfg(test)]
 mod test_mailbox;
+pub use paired::{
+    list_nameplates, paired_connect_receive, paired_connect_send, PairedHandshake,
+    PairedReceiver, PairedSender, RotationHello, ROTATION_VALUE_LABEL,
+};
 pub use ffi::{
     create_test_file, FolderOfferInfo, IncomingFile, LooseBundleInfo, TransferListener,
 };
@@ -69,6 +74,8 @@ pub enum Error {
     Crowded,
     #[error("invalid folder archive: {0}")]
     Archive(String),
+    #[error("invalid secret fingerprint: {0}")]
+    InvalidFingerprint(String),
     #[error(transparent)]
     Wormhole(magic_wormhole::WormholeError),
     #[error(transparent)]
@@ -165,7 +172,25 @@ where
 {
     ensure_crypto_provider();
     let path = path.as_ref();
-    let file_name = path
+    let file_name = file_name_of(path)?;
+
+    // Race the whole pipeline against `cancel`: a sender waiting for its
+    // receiver blocks inside Wormhole::connect (the PAKE needs a peer), so
+    // cancellation must cover more than just the transfer phase.
+    let work = async {
+        let (wormhole, relay_hints) = sender_connect(code, server, on_code).await?;
+        send_file_on(wormhole, relay_hints, path, file_name, on_transit, progress).await
+    };
+    futures_lite::future::or(work, async {
+        cancel.await;
+        Err(Error::Cancelled)
+    })
+    .await
+}
+
+/// The name a file is offered under: its own, without the directories.
+fn file_name_of(path: &Path) -> Result<String, Error> {
+    Ok(path
         .file_name()
         .ok_or_else(|| {
             Error::Io(std::io::Error::new(
@@ -174,31 +199,34 @@ where
             ))
         })?
         .to_string_lossy()
-        .into_owned();
+        .into_owned())
+}
 
-    // Race the whole pipeline against `cancel`: a sender waiting for its
-    // receiver blocks inside Wormhole::connect (the PAKE needs a peer), so
-    // cancellation must cover more than just the transfer phase.
-    let work = async {
-        let (wormhole, relay_hints) = sender_connect(code, server, on_code).await?;
-        transfer::send_file_or_folder(
-            wormhole,
-            relay_hints,
-            path,
-            file_name,
-            Abilities::ALL,
-            |info| on_transit(describe_transit(&info)),
-            progress,
-            pending::<()>(),
-        )
-        .await?;
-        Ok(())
-    };
-    futures_lite::future::or(work, async {
-        cancel.await;
-        Err(Error::Cancelled)
-    })
-    .await
+/// The sending half of [`send_file`], on a wormhole that is already open.
+async fn send_file_on<G, H>(
+    wormhole: Wormhole,
+    relay_hints: Vec<RelayHint>,
+    path: &Path,
+    file_name: String,
+    on_transit: G,
+    progress: H,
+) -> Result<(), Error>
+where
+    G: FnOnce(String),
+    H: FnMut(u64, u64) + 'static,
+{
+    transfer::send_file_or_folder(
+        wormhole,
+        relay_hints,
+        path,
+        file_name,
+        Abilities::ALL,
+        |info| on_transit(describe_transit(&info)),
+        progress,
+        pending::<()>(),
+    )
+    .await?;
+    Ok(())
 }
 
 /// Send a text message.
@@ -243,7 +271,17 @@ async fn open_mailbox(
     allocate: bool,
     timeout: std::time::Duration,
 ) -> Result<MailboxConnection<AppVersion>, Error> {
-    let config = app_config(server);
+    open_mailbox_as(app_config(server), code, allocate, timeout).await
+}
+
+/// [`open_mailbox`] with a version record of the caller's choosing: what a
+/// paired connection uses to carry its rotation hello.
+async fn open_mailbox_as<V: serde::Serialize + Send + Sync + 'static>(
+    config: AppConfig<V>,
+    code: Option<magic_wormhole::Code>,
+    allocate: bool,
+    timeout: std::time::Duration,
+) -> Result<MailboxConnection<V>, Error> {
     let reach = async {
         Ok(match code {
             None => MailboxConnection::create(config, DEFAULT_CODE_LENGTH).await?,
@@ -585,6 +623,37 @@ where
     H: FnMut(u64, u64) + 'static,
 {
     let (wormhole, relay_hints) = sender_connect(code, server, on_code).await?;
+    send_zip_on(
+        wormhole,
+        relay_hints,
+        zip_path,
+        dir_name,
+        num_files,
+        num_bytes,
+        loose,
+        on_transit,
+        progress,
+    )
+    .await
+}
+
+/// The sending half of [`send_zip_inner`], on a wormhole that is already open.
+#[allow(clippy::too_many_arguments)]
+async fn send_zip_on<G, H>(
+    wormhole: Wormhole,
+    relay_hints: Vec<RelayHint>,
+    zip_path: &Path,
+    dir_name: &str,
+    num_files: u64,
+    num_bytes: u64,
+    loose: Option<LooseBundle>,
+    on_transit: G,
+    progress: H,
+) -> Result<(), Error>
+where
+    G: FnOnce(String),
+    H: FnMut(u64, u64) + 'static,
+{
     let mut zip = async_fs::File::open(zip_path).await?;
     let zip_size = zip.metadata().await?.len();
     transfer::send_zipped_directory(
@@ -679,47 +748,50 @@ pub async fn request_receive(
         let parsed = code.parse().map_err(|_| Error::InvalidCode(code.into()))?;
         let mailbox = open_mailbox(server, Some(parsed), false, CONNECT_TIMEOUT).await?;
         let wormhole = Wormhole::connect(mailbox).await?;
-        let offer = transfer::request_offer(
-            wormhole,
-            relay_hints,
-            Abilities::ALL,
-            pending::<()>(),
-        )
-        .await?
-        .ok_or(Error::Cancelled)?;
-
-        let request = match offer {
-            transfer::IncomingOffer::Text(text) => {
-                return Ok(PendingReceive {
-                    file_name: String::new(),
-                    file_size: 0,
-                    folder: None,
-                    text: Some(text),
-                    offer: Offer::Text,
-                });
-            },
-            transfer::IncomingOffer::File(request) => request,
-        };
-
-        let folder = request.directory_offer().map(|d| FolderOffer {
-            dir_name: sanitize_dir_name(&d.dir_name),
-            num_files: d.num_files,
-            num_bytes: d.num_bytes,
-            loose: d.loose,
-        });
-        Ok(PendingReceive {
-            file_name: sanitize_file_name(&request.file_name()),
-            file_size: request.file_size(),
-            folder,
-            text: None,
-            offer: Offer::File(request),
-        })
+        request_on(wormhole, relay_hints).await
     };
     futures_lite::future::or(work, async {
         cancel.await;
         Err(Error::Cancelled)
     })
     .await
+}
+
+/// The receiving half of [`request_receive`], on a wormhole that is already
+/// open: wait for the offer. A text offer is acknowledged here.
+async fn request_on(
+    wormhole: Wormhole,
+    relay_hints: Vec<RelayHint>,
+) -> Result<PendingReceive, Error> {
+    let offer = transfer::request_offer(wormhole, relay_hints, Abilities::ALL, pending::<()>())
+        .await?
+        .ok_or(Error::Cancelled)?;
+    let request = match offer {
+        transfer::IncomingOffer::Text(text) => {
+            return Ok(PendingReceive {
+                file_name: String::new(),
+                file_size: 0,
+                folder: None,
+                text: Some(text),
+                offer: Offer::Text,
+            });
+        },
+        transfer::IncomingOffer::File(request) => request,
+    };
+
+    let folder = request.directory_offer().map(|d| FolderOffer {
+        dir_name: sanitize_dir_name(&d.dir_name),
+        num_files: d.num_files,
+        num_bytes: d.num_bytes,
+        loose: d.loose,
+    });
+    Ok(PendingReceive {
+        file_name: sanitize_file_name(&request.file_name()),
+        file_size: request.file_size(),
+        folder,
+        text: None,
+        offer: Offer::File(request),
+    })
 }
 
 /// A file staged inside the destination directory for one transfer.

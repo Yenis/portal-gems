@@ -461,3 +461,15 @@ met on.
   fingerprint. `rotation.test.ts` pins this.
 - The named cases in `rotation.test.ts` are the vectors for the C
   implementation (step 5).
+
+**The engine, step 2a.** `native/wormhole-core/src/paired.rs`: paired
+connections opened in two steps (`paired_connect_send` /
+`paired_connect_receive`, then the transfer, or `close`), the hello in the
+version record, the rotation value - HKDF-SHA256 of the session key, info
+`portalgems-rotate-value-v1`, with a vector computed independently - and
+`list_nameplates` (the sixth patch to the vendored crate). Tested through
+the in-process mailbox, including that a paired text is not acknowledged
+before the receiver asks for it, which is what lets the receiver store
+first. The next secret itself, HMAC-SHA256(the secret met on,
+"portalgems-rotate-v1" + the rotation value), is computed in
+`packages/core` (step 3), so the formula lives beside the code derivation.

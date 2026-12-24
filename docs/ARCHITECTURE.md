@@ -114,6 +114,33 @@ cancel must cover more than the transfer phase):
   matters beyond tidiness - a leftover partial would push the next transfer
   of that name to `name (1).ext`. `::reject()` unchanged.
 - `receive_file(...)` = request + auto-accept (used by pairing handshake).
+- **Paired connections** (`src/paired.rs`), for rotating the pairing secret
+  (`docs/PAIRING-ROTATION-DESIGN.md`, section 16). Not used by the apps
+  yet. `paired_connect_send(code, server, hello, cancel) -> PairedSender`
+  claims the code, `paired_connect_receive(...) -> PairedReceiver` joins
+  it; both stop once the key exchange is done and the version records have
+  crossed, before anything is offered or acknowledged, so the app can store
+  between the handshake and the payload. `handshake()` then gives
+  `PairedHandshake { peer: Option<RotationHello>, rotation_value }`: the
+  other device's hello (`None` for a device without rotation) and 32 bytes
+  both sides derive from the session key (HKDF-SHA256, info
+  `portalgems-rotate-value-v1`). The transfer is a second call on the
+  connection: `send_file` / `send_staged` / `send_zip_as_folder` /
+  `send_text` for the sender, `request() -> PendingReceive` for the
+  receiver (a text is acknowledged there, not before), or `close()` on
+  either side, which sends the transfer protocol's error message first so
+  the other side fails at once instead of waiting out its timeout. The
+  hello `{ wants, base }` travels in the version record as
+  `"portalgems-rotation": {"v":1,"wants":true,"base":"<16 hex>"}` beside
+  `abilities`; other clients and older PortalGems ignore it, and one-shot
+  calls never send it. The record is under 256 bytes, well within the
+  512 the Symbian client reads it into.
+- `list_nameplates(server) -> Vec<String>` - the nameplates claimed on the
+  server, on one connection (the sixth patch in
+  `native/magic-wormhole/PORTALGEMS-PATCH.md`). Joining a code already
+  lists the nameplates first and fails at once if the code's is missing,
+  but on a fresh connection per code; a receiver with many codes to look
+  for asks once and joins only those listed.
 - `create_test_file(dir, size_kb)` - dev/test helper.
 - File names from the network are sanitized (`sanitize_file_name` strips path
   components; empty/dot names → `received.bin`; folder names via

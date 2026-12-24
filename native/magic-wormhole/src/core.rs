@@ -262,6 +262,21 @@ impl<V: serde::Serialize + Send + Sync + 'static> MailboxConnection<V> {
     }
 }
 
+/// The nameplates currently claimed on the rendezvous server `config` names:
+/// one connection, one `list`, closed again. (PortalGems patch: the server
+/// connection type is crate-internal, and `MailboxConnection::connect` only
+/// lists as part of joining a single code. A device looking for any of many
+/// codes asks once and joins only those that exist.)
+pub async fn list_nameplates<V>(config: &AppConfig<V>) -> Result<Vec<Nameplate>, WormholeError> {
+    let (mut server, _welcome) =
+        RendezvousServer::connect(&config.id, &config.rendezvous_url).await?;
+    let listed = server.list_nameplates().await;
+    // The list is the answer either way; a server that drops the line
+    // while being told goodbye changes nothing about it.
+    let _ = server.shutdown(Mood::Happy).await;
+    Ok(listed?)
+}
+
 /// A wormhole is an open connection to a peer via the rendezvous server.
 ///
 /// This establishes the client-client part of the connection setup.

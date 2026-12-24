@@ -188,6 +188,22 @@ in `native/wormhole-core/src/lib.rs` puts such a message ahead of a sender's
 offer through the in-process mailbox (`src/test_mailbox.rs`), and fails
 with this crate's original `todo!()` in place.
 
+## The sixth patch: listing nameplates on their own
+
+`src/core.rs` gains a public `list_nameplates(&AppConfig<V>)`, exported from
+`src/lib.rs`: connect to the rendezvous server, send `list`, return the
+claimed nameplates, close. Nothing existing changes.
+
+The server connection type (`RendezvousServer`) is crate-internal, and the
+only `list` the crate sends is inside `MailboxConnection::connect`, which
+lists before joining a single code and then claims it. A paired receiver
+looks for up to three secrets with nine codes each; joining each in turn
+is a fresh connection apiece, where one list says which of them anyone is
+on. The Symbian client has always asked this way.
+
+Tested in the engine: `list_nameplates_sees_a_claimed_code_and_no_other`
+in `native/wormhole-core/src/paired.rs`, through the in-process mailbox.
+
 ## Upgrading
 
 To move to a newer upstream release: re-vendor the new version and re-apply

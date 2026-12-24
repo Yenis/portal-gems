@@ -37,13 +37,17 @@ blocking = "1"
 # Timers, for the bound on reaching the mailbox server. Already in the tree:
 # magic-wormhole depends on it.
 async-io = "2"
+# The rotation field in a paired connection's version record (src/paired.rs).
+# Both already in the tree through magic-wormhole.
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 
 [dev-dependencies]
 anyhow = "1"
 # The in-process mailbox server the offline tests meet on
-# (src/test_mailbox.rs). All three are already in the tree through
-# magic-wormhole, so nothing new is downloaded.
+# (src/test_mailbox.rs). Both are already in the tree through
+# magic-wormhole, so nothing new is downloaded. (It also uses serde_json,
+# a normal dependency now.)
 async-channel = "2"
 futures = "0.3"
-serde_json = "1"
 uniffi = { version = "0.31", features = ["cli"] }

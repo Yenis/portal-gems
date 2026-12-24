@@ -1,0 +1,721 @@
+//! Paired connections, opened in two steps so the app can store between
+//! them (docs/PAIRING-ROTATION-DESIGN.md, section 16).
+//!
+//! A one-shot call (`send_file`, `request_receive`, ...) runs from the code
+//! to the end of the transfer. Rotating the pairing secret needs a stop in
+//! the middle: once the key exchange is done and both version records have
+//! crossed, the app works out the next secret and stores it, and only then
+//! does the payload move. So a paired connection is opened first -
+//! `paired_connect_send` / `paired_connect_receive`, which stop right after
+//! the version records - and the transfer is a second call on what they
+//! return.
+//!
+//! The connection carries rotation in the version record, as a field the
+//! transfer protocol does not know and every client ignores:
+//!
+//! ```json
+//! "app_versions": { "abilities": ["transfer-v1"],
+//!                   "portalgems-rotation": { "v": 1, "wants": true, "base": "b0e7b947de041978" } }
+//! ```
+//!
+//! `base` is the fingerprint of the secret the device sends on
+//! (`baseFingerprint` in packages/core), `wants` whether it asks for a
+//! rotation in this exchange. The engine only carries these: whether to
+//! rotate, and what to store, is decided in packages/core.
+
+use std::future::Future;
+use std::path::Path;
+
+use futures_lite::future::pending;
+use magic_wormhole::{
+    transfer::{self, AppVersion, LooseBundle},
+    transit::RelayHint,
+    AppConfig, Key, KeyPurpose, Wormhole, WormholeKey,
+};
+use serde::{Deserialize, Serialize};
+
+use crate::{
+    ensure_crypto_provider, file_name_of, open_mailbox_as, relay_hints, request_on, send_file_on,
+    send_zip_on, Error, PendingReceive, ServerConfig, StagedArchive, CONNECT_TIMEOUT,
+};
+
+/// The version record's key for rotation.
+pub(crate) const ROTATION_FIELD: &str = "portalgems-rotation";
+
+/// The HKDF label the rotation value is derived from the session key under.
+pub const ROTATION_VALUE_LABEL: &str = "portalgems-rotate-value-v1";
+
+/// What a device says about rotation in a paired connection.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RotationHello {
+    /// Whether it asks for a rotation in this exchange. Transfers always do;
+    /// a chat only when it starts.
+    pub wants: bool,
+    /// The fingerprint of the secret it sends on: 16 lower-case hex digits.
+    pub base: String,
+}
+
+/// What both sides learn once the key exchange and the version records are
+/// done.
+#[derive(Debug, Clone)]
+pub struct PairedHandshake {
+    /// The other device's hello; `None` when it does not know rotation (an
+    /// older version, or anything else that left the field out or got it
+    /// wrong).
+    pub peer: Option<RotationHello>,
+    /// 32 bytes both sides derive from this exchange's session key, and
+    /// nobody else can: the input to the next secret.
+    pub rotation_value: [u8; 32],
+}
+
+#[derive(Serialize, Deserialize)]
+struct RotationField {
+    v: u32,
+    wants: bool,
+    base: String,
+}
+
+/// The version record of a paired connection: the transfer protocol's own,
+/// with the rotation field beside it.
+#[derive(Serialize)]
+pub(crate) struct PairedVersion {
+    #[serde(flatten)]
+    app: AppVersion,
+    #[serde(rename = "portalgems-rotation")]
+    rotation: RotationField,
+}
+
+impl PairedVersion {
+    pub(crate) fn new(hello: &RotationHello) -> Self {
+        Self {
+            app: AppVersion::default(),
+            rotation: RotationField {
+                v: 1,
+                wants: hello.wants,
+                base: hello.base.clone(),
+            },
+        }
+    }
+}
+
+fn is_fingerprint(s: &str) -> bool {
+    s.len() == 16 && s.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
+
+/// The peer's hello, if its version record carries one this engine
+/// understands. Anything else - missing, another version, malformed - is
+/// read as a peer that does not rotate.
+pub(crate) fn peer_hello(peer_version: &serde_json::Value) -> Option<RotationHello> {
+    let field: RotationField =
+        serde_json::from_value(peer_version.get(ROTATION_FIELD)?.clone()).ok()?;
+    (field.v == 1 && is_fingerprint(&field.base)).then_some(RotationHello {
+        wants: field.wants,
+        base: field.base,
+    })
+}
+
+#[derive(Debug)]
+struct RotationValue;
+impl KeyPurpose for RotationValue {}
+
+/// HKDF-SHA256 of the session key, no salt, `ROTATION_VALUE_LABEL` as the
+/// info, 32 bytes out.
+pub(crate) fn rotation_value(session_key: &Key<WormholeKey>) -> [u8; 32] {
+    let key = session_key.derive_subkey_from_purpose::<RotationValue>(ROTATION_VALUE_LABEL);
+    let bytes: &[u8] = key.as_ref();
+    bytes.try_into().expect("a secretbox key is 32 bytes")
+}
+
+fn paired_config(server: &ServerConfig, hello: &RotationHello) -> AppConfig<PairedVersion> {
+    let base = crate::app_config(server);
+    AppConfig {
+        id: base.id,
+        rendezvous_url: base.rendezvous_url,
+        app_version: PairedVersion::new(hello),
+    }
+}
+
+async fn or_cancel<T>(
+    work: impl Future<Output = Result<T, Error>>,
+    cancel: impl Future<Output = ()>,
+) -> Result<T, Error> {
+    futures_lite::future::or(work, async {
+        cancel.await;
+        Err(Error::Cancelled)
+    })
+    .await
+}
+
+/// Claim (`allocate`) or join `code`, run the key exchange and swap version
+/// records. Stops there.
+async fn connect(
+    code: &str,
+    server: &ServerConfig,
+    hello: &RotationHello,
+    allocate: bool,
+) -> Result<(Wormhole, Vec<RelayHint>, PairedHandshake), Error> {
+    ensure_crypto_provider();
+    if !is_fingerprint(&hello.base) {
+        return Err(Error::InvalidFingerprint(hello.base.clone()));
+    }
+    let hints = relay_hints(server)?;
+    let parsed = code.parse().map_err(|_| Error::InvalidCode(code.into()))?;
+    let mailbox = open_mailbox_as(
+        paired_config(server, hello),
+        Some(parsed),
+        allocate,
+        CONNECT_TIMEOUT,
+    )
+    .await?;
+    let wormhole = Wormhole::connect(mailbox).await?;
+    let handshake = PairedHandshake {
+        peer: peer_hello(wormhole.peer_version()),
+        rotation_value: rotation_value(wormhole.key()),
+    };
+    Ok((wormhole, hints, handshake))
+}
+
+/// The sending side of a paired connection, between the handshake and the
+/// payload. Exactly one of its `send_*` methods, or `close`, ends it.
+pub struct PairedSender {
+    wormhole: Wormhole,
+    relay_hints: Vec<RelayHint>,
+    handshake: PairedHandshake,
+}
+
+/// The receiving side of a paired connection, between the handshake and the
+/// offer. `request` or `close` ends it.
+pub struct PairedReceiver {
+    wormhole: Wormhole,
+    relay_hints: Vec<RelayHint>,
+    handshake: PairedHandshake,
+}
+
+/// Claim `code` as the sender and wait for the receiver, through the key
+/// exchange and the version records. Nothing is offered yet.
+pub async fn paired_connect_send(
+    code: &str,
+    server: &ServerConfig,
+    hello: &RotationHello,
+    cancel: impl Future<Output = ()>,
+) -> Result<PairedSender, Error> {
+    let (wormhole, relay_hints, handshake) =
+        or_cancel(connect(code, server, hello, true), cancel).await?;
+    Ok(PairedSender {
+        wormhole,
+        relay_hints,
+        handshake,
+    })
+}
+
+/// Join `code` as the receiver, through the key exchange and the version
+/// records. The sender's offer has not been read, so nothing has been
+/// acknowledged - a text included.
+pub async fn paired_connect_receive(
+    code: &str,
+    server: &ServerConfig,
+    hello: &RotationHello,
+    cancel: impl Future<Output = ()>,
+) -> Result<PairedReceiver, Error> {
+    let (wormhole, relay_hints, handshake) =
+        or_cancel(connect(code, server, hello, false), cancel).await?;
+    Ok(PairedReceiver {
+        wormhole,
+        relay_hints,
+        handshake,
+    })
+}
+
+impl PairedSender {
+    /// What the handshake told this side.
+    pub fn handshake(&self) -> &PairedHandshake {
+        &self.handshake
+    }
+
+    /// Offer one file and send it; returns once the receiver has
+    /// acknowledged it.
+    pub async fn send_file<G, H>(
+        self,
+        path: impl AsRef<Path>,
+        on_transit: G,
+        progress: H,
+        cancel: impl Future<Output = ()>,
+    ) -> Result<(), Error>
+    where
+        G: FnOnce(String),
+        H: FnMut(u64, u64) + 'static,
+    {
+        let path = path.as_ref();
+        let file_name = file_name_of(path)?;
+        or_cancel(
+            send_file_on(
+                self.wormhole,
+                self.relay_hints,
+                path,
+                file_name,
+                on_transit,
+                progress,
+            ),
+            cancel,
+        )
+        .await
+    }
+
+    /// Send a packed folder or selection (see [`crate::send_staged`]).
+    pub async fn send_staged<G, H>(
+        self,
+        staged: StagedArchive,
+        on_transit: G,
+        progress: H,
+        cancel: impl Future<Output = ()>,
+    ) -> Result<(), Error>
+    where
+        G: FnOnce(String),
+        H: FnMut(u64, u64) + 'static,
+    {
+        let work = send_zip_on(
+            self.wormhole,
+            self.relay_hints,
+            &staged.zip_path,
+            &staged.dir_name,
+            staged.stats.num_files,
+            staged.stats.num_bytes,
+            staged.loose,
+            on_transit,
+            progress,
+        );
+        or_cancel(work, cancel).await
+    }
+
+    /// Send an already-zipped folder (see [`crate::send_zip_as_folder`]).
+    #[allow(clippy::too_many_arguments)]
+    pub async fn send_zip_as_folder<G, H>(
+        self,
+        zip_path: impl AsRef<Path>,
+        dir_name: &str,
+        num_files: u64,
+        num_bytes: u64,
+        loose: Option<LooseBundle>,
+        on_transit: G,
+        progress: H,
+        cancel: impl Future<Output = ()>,
+    ) -> Result<(), Error>
+    where
+        G: FnOnce(String),
+        H: FnMut(u64, u64) + 'static,
+    {
+        let work = send_zip_on(
+            self.wormhole,
+            self.relay_hints,
+            zip_path.as_ref(),
+            dir_name,
+            num_files,
+            num_bytes,
+            loose,
+            on_transit,
+            progress,
+        );
+        or_cancel(work, cancel).await
+    }
+
+    /// Send a text; returns once the receiver has acknowledged it.
+    pub async fn send_text(
+        self,
+        text: &str,
+        cancel: impl Future<Output = ()>,
+    ) -> Result<(), Error> {
+        let work = async {
+            transfer::send_message(self.wormhole, text.to_owned(), pending::<()>()).await?;
+            Ok(())
+        };
+        or_cancel(work, cancel).await
+    }
+
+    /// End the connection without offering anything: the receiver's
+    /// `request` fails with this side's reason.
+    pub async fn close(self) -> Result<(), Error> {
+        close_with_reason(self.wormhole).await
+    }
+}
+
+impl PairedReceiver {
+    /// What the handshake told this side.
+    pub fn handshake(&self) -> &PairedHandshake {
+        &self.handshake
+    }
+
+    /// Read the sender's offer, as [`crate::request_receive`] does. A text
+    /// offer is acknowledged here and arrives complete; a file offer waits
+    /// for `accept` or `reject`.
+    pub async fn request(self, cancel: impl Future<Output = ()>) -> Result<PendingReceive, Error> {
+        or_cancel(request_on(self.wormhole, self.relay_hints), cancel).await
+    }
+
+    /// End the connection without reading the offer: the sender's `send_*`
+    /// fails with this side's reason.
+    pub async fn close(self) -> Result<(), Error> {
+        close_with_reason(self.wormhole).await
+    }
+}
+
+/// What a side that stops a paired connection tells the other.
+pub const CLOSED_REASON: &str = "the paired connection was closed";
+
+/// Closing a mailbox tells the other side nothing - it would wait until its
+/// own timeout - so first send the transfer protocol's error message, which
+/// ends the other side's wait with `CLOSED_REASON`, as a declined offer does.
+async fn close_with_reason(mut wormhole: Wormhole) -> Result<(), Error> {
+    wormhole
+        .send_json(&serde_json::json!({ "error": CLOSED_REASON }))
+        .await?;
+    wormhole.close().await?;
+    Ok(())
+}
+
+/// The nameplates currently claimed on the server: one connection, one
+/// question. A receiver looking for any of many codes asks this once and
+/// joins only the codes whose nameplate is listed, where joining each in
+/// turn would cost a connection apiece.
+pub async fn list_nameplates(server: &ServerConfig) -> Result<Vec<String>, Error> {
+    ensure_crypto_provider();
+    let config = crate::app_config(server);
+    let work = async {
+        let listed = magic_wormhole::list_nameplates(&config).await?;
+        Ok(listed.into_iter().map(|n| n.to_string()).collect())
+    };
+    futures_lite::future::or(work, async {
+        async_io::Timer::after(CONNECT_TIMEOUT).await;
+        Err(Error::ConnectTimeout)
+    })
+    .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_mailbox::TestMailbox;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
+    use std::time::Duration;
+
+    const A: &str = "00112233445566aa";
+    const B: &str = "ffeeddccbbaa9988";
+
+    fn hello(base: &str) -> RotationHello {
+        RotationHello {
+            wants: true,
+            base: base.into(),
+        }
+    }
+
+    /// Run `fut`, failing the test rather than hanging it if it never ends.
+    fn within<T>(secs: u64, fut: impl Future<Output = T>) -> T {
+        futures_lite::future::block_on(futures_lite::future::or(fut, async move {
+            async_io::Timer::after(Duration::from_secs(secs)).await;
+            panic!("did not finish within {secs} s");
+        }))
+    }
+
+    /// `fut`, started `ms` later. A receiver only joins a nameplate that is
+    /// already claimed, so it goes second.
+    async fn later<T>(ms: u64, fut: impl Future<Output = T>) -> T {
+        async_io::Timer::after(Duration::from_millis(ms)).await;
+        fut.await
+    }
+
+    /// Both sides of a paired connection on `code`, A sending to B.
+    async fn open(server: &ServerConfig, code: &str) -> (PairedSender, PairedReceiver) {
+        let (a, b) = (hello(A), hello(B));
+        let (s, r) = futures_lite::future::zip(
+            paired_connect_send(code, server, &a, pending::<()>()),
+            later(
+                300,
+                paired_connect_receive(code, server, &b, pending::<()>()),
+            ),
+        )
+        .await;
+        (s.unwrap(), r.unwrap())
+    }
+
+    async fn text_across(s: PairedSender, r: PairedReceiver, text: &str) -> String {
+        let (sent, got) = futures_lite::future::zip(
+            s.send_text(text, pending::<()>()),
+            r.request(pending::<()>()),
+        )
+        .await;
+        sent.unwrap();
+        got.unwrap().text.unwrap()
+    }
+
+    #[test]
+    fn the_hellos_cross_and_both_sides_derive_the_same_value() {
+        let mailbox = TestMailbox::start();
+        within(30, async {
+            let (s, r) = open(&mailbox.server, "4-purple-sausages").await;
+            assert_eq!(s.handshake().peer, Some(hello(B)));
+            assert_eq!(r.handshake().peer, Some(hello(A)));
+            let first = s.handshake().rotation_value;
+            assert_eq!(first, r.handshake().rotation_value);
+            assert_eq!(text_across(s, r, "one").await, "one");
+
+            // The next exchange, on the same code, has a value of its own.
+            let (s, r) = open(&mailbox.server, "4-purple-sausages").await;
+            assert_eq!(s.handshake().rotation_value, r.handshake().rotation_value);
+            assert_ne!(s.handshake().rotation_value, first);
+            assert_eq!(text_across(s, r, "two").await, "two");
+        });
+    }
+
+    #[test]
+    fn a_peer_without_rotation_reads_as_none_and_still_gets_through() {
+        let mailbox = TestMailbox::start();
+        let server = &mailbox.server;
+        within(30, async {
+            // An older sender: a one-shot send, no hello.
+            let (sent, got) = futures_lite::future::zip(
+                crate::send_text(
+                    "from old",
+                    Some("5-crossover-clockwork"),
+                    server,
+                    |_| {},
+                    pending::<()>(),
+                ),
+                later(300, async {
+                    let r = paired_connect_receive(
+                        "5-crossover-clockwork",
+                        server,
+                        &hello(B),
+                        pending::<()>(),
+                    )
+                    .await?;
+                    assert_eq!(r.handshake().peer, None);
+                    r.request(pending::<()>()).await
+                }),
+            )
+            .await;
+            sent.unwrap();
+            assert_eq!(got.unwrap().text.as_deref(), Some("from old"));
+
+            // An older receiver: it reads past the field it does not know.
+            let (sent, got) = futures_lite::future::zip(
+                async {
+                    let s = paired_connect_send(
+                        "6-crossover-clockwork",
+                        server,
+                        &hello(A),
+                        pending::<()>(),
+                    )
+                    .await?;
+                    assert_eq!(s.handshake().peer, None);
+                    s.send_text("to old", pending::<()>()).await
+                },
+                later(
+                    300,
+                    crate::request_receive("6-crossover-clockwork", server, pending::<()>()),
+                ),
+            )
+            .await;
+            sent.unwrap();
+            assert_eq!(got.unwrap().text.as_deref(), Some("to old"));
+        });
+    }
+
+    #[test]
+    fn a_paired_text_is_not_acknowledged_before_the_receiver_asks() {
+        // The receiver stores the handshake between connecting and
+        // `request`; the sender must still be waiting then, or it could
+        // move on before the receiver has stored anything.
+        let mailbox = TestMailbox::start();
+        let asked = Arc::new(AtomicBool::new(false));
+        within(30, async {
+            let (s, r) = open(&mailbox.server, "7-purple-sausages").await;
+            let asked_r = asked.clone();
+            let (sent, got) = futures_lite::future::zip(
+                async {
+                    s.send_text("wait for it", pending::<()>()).await?;
+                    Ok::<bool, Error>(asked.load(Ordering::SeqCst))
+                },
+                async move {
+                    async_io::Timer::after(Duration::from_millis(1000)).await;
+                    asked_r.store(true, Ordering::SeqCst);
+                    r.request(pending::<()>()).await
+                },
+            )
+            .await;
+            assert!(
+                sent.unwrap(),
+                "the sender finished before the receiver asked"
+            );
+            assert_eq!(got.unwrap().text.as_deref(), Some("wait for it"));
+        });
+    }
+
+    #[test]
+    fn a_paired_file_arrives() {
+        let mailbox = TestMailbox::start();
+        // No relay: the two sides meet directly on this machine.
+        let server = ServerConfig {
+            transit_url: Some("tcp://127.0.0.1:9".into()),
+            ..mailbox.server.clone()
+        };
+        let dir = std::env::temp_dir().join(format!("pg-paired-file-{}", std::process::id()));
+        let (out, inbox) = (dir.join("out"), dir.join("in"));
+        std::fs::create_dir_all(&out).unwrap();
+        std::fs::create_dir_all(&inbox).unwrap();
+        let body: Vec<u8> = (0..200_000u32).map(|i| (i % 251) as u8).collect();
+        std::fs::write(out.join("photo.bin"), &body).unwrap();
+        within(60, async {
+            let (s, r) = open(&server, "8-purple-sausages").await;
+            let (sent, saved) = futures_lite::future::zip(
+                s.send_file(out.join("photo.bin"), |_| {}, |_, _| {}, pending::<()>()),
+                async {
+                    let offer = r.request(pending::<()>()).await?;
+                    assert_eq!(offer.file_name, "photo.bin");
+                    offer
+                        .accept(&inbox, |_| {}, |_, _| {}, pending::<()>())
+                        .await
+                },
+            )
+            .await;
+            sent.unwrap();
+            assert_eq!(std::fs::read(saved.unwrap()).unwrap(), body);
+        });
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn closing_after_the_handshake_ends_the_other_side_with_the_reason() {
+        let mailbox = TestMailbox::start();
+        within(30, async {
+            let (s, r) = open(&mailbox.server, "9-purple-sausages").await;
+            let (closed, got) =
+                futures_lite::future::zip(s.close(), r.request(pending::<()>())).await;
+            closed.unwrap();
+            let Err(err) = got else {
+                panic!("the receiver must fail")
+            };
+            let err = err.to_string();
+            assert!(err.contains(CLOSED_REASON), "{err}");
+
+            let (s, r) = open(&mailbox.server, "9-purple-sausages").await;
+            let (sent, closed) =
+                futures_lite::future::zip(s.send_text("never read", pending::<()>()), r.close())
+                    .await;
+            closed.unwrap();
+            let Err(err) = sent else {
+                panic!("the sender must fail")
+            };
+            let err = err.to_string();
+            assert!(err.contains(CLOSED_REASON), "{err}");
+        });
+    }
+
+    #[test]
+    fn a_bad_fingerprint_is_refused_before_connecting() {
+        let mailbox = TestMailbox::start();
+        for bad in ["", "00112233445566", "00112233445566AA", "00112233445566zz"] {
+            let opened = within(
+                5,
+                paired_connect_send(
+                    "3-purple-sausages",
+                    &mailbox.server,
+                    &hello(bad),
+                    pending::<()>(),
+                ),
+            );
+            assert!(matches!(opened, Err(Error::InvalidFingerprint(_))), "{bad}");
+        }
+    }
+
+    #[test]
+    fn a_hello_this_engine_does_not_understand_reads_as_none() {
+        let with = |field: serde_json::Value| serde_json::json!({ "abilities": [], ROTATION_FIELD: field });
+        assert_eq!(
+            peer_hello(&with(
+                serde_json::json!({ "v": 1, "wants": false, "base": A })
+            )),
+            Some(RotationHello {
+                wants: false,
+                base: A.into()
+            })
+        );
+        assert_eq!(peer_hello(&serde_json::json!({ "abilities": [] })), None);
+        assert_eq!(
+            peer_hello(&with(
+                serde_json::json!({ "v": 2, "wants": true, "base": A })
+            )),
+            None
+        );
+        assert_eq!(
+            peer_hello(&with(
+                serde_json::json!({ "v": 1, "wants": true, "base": "short" })
+            )),
+            None
+        );
+        assert_eq!(
+            peer_hello(&with(serde_json::json!({ "v": 1, "base": A }))),
+            None
+        );
+        assert_eq!(peer_hello(&with(serde_json::json!("nonsense"))), None);
+    }
+
+    #[test]
+    fn the_version_record_is_as_documented_and_fits_symbian() {
+        // The record as it goes on the wire, inside the versions message.
+        let record = serde_json::to_value(PairedVersion::new(&hello(A))).unwrap();
+        assert_eq!(
+            record,
+            serde_json::json!({
+                "abilities": ["transfer-v1"],
+                "portalgems-rotation": { "v": 1, "wants": true, "base": A },
+            })
+        );
+        // The Symbian client decrypts the peer's versions message into 512
+        // bytes (native/wormhole-mini/src/mailbox.c, wh_mailbox_version).
+        let message = serde_json::json!({ "abilities": [], "app_versions": record });
+        let size = serde_json::to_vec(&message).unwrap().len();
+        assert!(size < 256, "{size} bytes");
+    }
+
+    #[test]
+    fn the_rotation_value_matches_the_frozen_v1_vector() {
+        // Cross-checked against an independent Python HKDF (hmac/hashlib):
+        // HKDF-SHA256(ikm = bytes 0..32, no salt, info = the label), 32 bytes.
+        let bytes: [u8; 32] = std::array::from_fn(|i| i as u8);
+        let key: Key<WormholeKey> = Key::new(Box::new(bytes.into()));
+        let value: String = rotation_value(&key)
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        assert_eq!(
+            value,
+            "2362ec6a7f208ca9cecd46b7a9060c52e8155953df05436a92cde7541a4fd141"
+        );
+    }
+
+    #[test]
+    fn list_nameplates_sees_a_claimed_code_and_no_other() {
+        let mailbox = TestMailbox::start();
+        let server = &mailbox.server;
+        within(30, async {
+            assert!(list_nameplates(server).await.unwrap().is_empty());
+            // A sender waits on its code; list while it does.
+            let listed = futures_lite::future::or(
+                async {
+                    let _ = paired_connect_send(
+                        "42-purple-sausages",
+                        server,
+                        &hello(A),
+                        pending::<()>(),
+                    )
+                    .await;
+                    unreachable!("nobody joins this code");
+                },
+                later(300, list_nameplates(server)),
+            )
+            .await
+            .unwrap();
+            assert_eq!(listed, vec!["42".to_string()]);
+        });
+    }
+}
