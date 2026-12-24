@@ -5225,24 +5225,44 @@ if (!import_electron2.app.isPackaged) {
 var pairsPath = () => path4.join(import_electron2.app.getPath("userData"), "paired-devices.bin");
 function readPairs() {
   try {
-    try {
-      fs3.chmodSync(pairsPath(), 384);
-    } catch {
-    }
-    const raw = fs3.readFileSync(pairsPath());
-    if (import_electron2.safeStorage.isEncryptionAvailable()) {
-      return import_electron2.safeStorage.decryptString(raw);
-    }
-    return raw.toString("utf8");
+    fs3.chmodSync(pairsPath(), 384);
   } catch {
-    return "[]";
   }
+  let raw;
+  try {
+    raw = fs3.readFileSync(pairsPath());
+  } catch (e) {
+    if (e.code === "ENOENT") return "[]";
+    throw e;
+  }
+  if (import_electron2.safeStorage.isEncryptionAvailable()) {
+    return import_electron2.safeStorage.decryptString(raw);
+  }
+  return raw.toString("utf8");
 }
 function writePairs(json) {
   const data = import_electron2.safeStorage.isEncryptionAvailable() ? import_electron2.safeStorage.encryptString(json) : Buffer.from(json, "utf8");
-  fs3.writeFileSync(pairsPath(), data, { mode: 384 });
+  const target = pairsPath();
+  const temp = `${target}.new`;
+  const fd = fs3.openSync(temp, "w", 384);
   try {
-    fs3.chmodSync(pairsPath(), 384);
+    try {
+      fs3.fchmodSync(fd, 384);
+    } catch {
+    }
+    fs3.writeFileSync(fd, data);
+    fs3.fsyncSync(fd);
+  } finally {
+    fs3.closeSync(fd);
+  }
+  fs3.renameSync(temp, target);
+  try {
+    const dir2 = fs3.openSync(path4.dirname(target), "r");
+    try {
+      fs3.fsyncSync(dir2);
+    } finally {
+      fs3.closeSync(dir2);
+    }
   } catch {
   }
 }

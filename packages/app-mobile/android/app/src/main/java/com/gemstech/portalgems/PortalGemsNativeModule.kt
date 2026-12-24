@@ -190,10 +190,18 @@ class PortalGemsNativeModule(reactContext: ReactApplicationContext) :
     }
   }
 
+  // commit(), not apply(): apply() answers before the list is on disk, so a
+  // pairing the app has just reported as saved could be lost if the process
+  // is killed straight after, and a write that fails would never be heard
+  // of. commit() writes (atomically, through a backup file) before it
+  // returns, and this runs on the native-modules thread, not the UI's.
   @ReactMethod
   fun setPairedDevices(json: String, promise: Promise) {
     try {
-      pairPrefs.edit().putString("devices", json).apply()
+      if (!pairPrefs.edit().putString("devices", json).commit()) {
+        promise.reject("pairs_write_failed", "the paired-device list could not be saved")
+        return
+      }
       promise.resolve(null)
     } catch (e: Exception) {
       promise.reject("pairs_write_failed", e.message, e)

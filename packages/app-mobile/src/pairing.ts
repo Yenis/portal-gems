@@ -20,7 +20,7 @@ import {
   parsePairingPayload,
   sanitizeDeviceName,
   wantsMessageHandshake,
-  sortByRecent,
+  deviceStore,
   withDeviceUsed,
   earlierPairingNamedLike,
   withEarlierReplaced,
@@ -39,30 +39,24 @@ import {
 } from './native';
 import { currentServer } from './server';
 
-export async function loadDevices(): Promise<PairedDevice[]> {
-  try {
-    const parsed = JSON.parse(await getPairedDevicesJson());
-    // Most recently used first, which is the order every list shows them in.
-    return Array.isArray(parsed) ? sortByRecent(parsed) : [];
-  } catch {
-    return [];
-  }
-}
+// Every change to the list goes through one store, one change at a time, and
+// none is written over a list that could not be read (see devicestore.ts in
+// core).
+// The native module keeps the list in the Keystore-encrypted preferences
+// (PortalGemsNativeModule.kt); this is the only writer.
+const devices = deviceStore({
+  read: () => getPairedDevicesJson(),
+  write: (json) => setPairedDevicesJson(json),
+});
 
-export async function saveDevices(devices: PairedDevice[]): Promise<void> {
-  await setPairedDevicesJson(JSON.stringify(devices));
+/** The list, most recently used first, which is the order every list shows. */
+export function loadDevices(): Promise<PairedDevice[]> {
+  return devices.load();
 }
 
 export async function addDevice(name: string, secret: string): Promise<PairedDevice> {
-  const devices = await loadDevices();
-  const device: PairedDevice = {
-    id: newDeviceId(),
-    name,
-    secret,
-    addedAt: Date.now(),
-  };
-  devices.push(device);
-  await saveDevices(devices);
+  const device: PairedDevice = { id: newDeviceId(), name, secret, addedAt: Date.now() };
+  await devices.update((list) => [...list, device]);
   return device;
 }
 
@@ -73,17 +67,14 @@ export async function addDevice(name: string, secret: string): Promise<PairedDev
  */
 export async function renameDevice(id: string, label: string): Promise<void> {
   const clean = sanitizeDeviceName(label);
-  const devices = await loadDevices();
-  await saveDevices(
-    devices.map((d) =>
-      d.id === id ? { ...d, label: clean.length > 0 ? clean : undefined } : d
-    )
+  await devices.update((list) =>
+    list.map((d) => (d.id === id ? { ...d, label: clean.length > 0 ? clean : undefined } : d))
   );
 }
 
 /** Note that a transfer with this device has just completed. */
 export async function markDeviceUsed(id: string): Promise<void> {
-  await saveDevices(withDeviceUsed(await loadDevices(), id));
+  await devices.update((list) => withDeviceUsed(list, id));
 }
 
 /**
@@ -96,12 +87,11 @@ export async function earlierPairingFor(device: PairedDevice): Promise<PairedDev
 
 /** The user said the earlier pairing is this device: drop it, keep its rename. */
 export async function replaceEarlierPairing(addedId: string, earlierId: string): Promise<void> {
-  await saveDevices(withEarlierReplaced(await loadDevices(), addedId, earlierId));
+  await devices.update((list) => withEarlierReplaced(list, addedId, earlierId));
 }
 
 export async function removeDevice(id: string): Promise<void> {
-  const devices = await loadDevices();
-  await saveDevices(devices.filter((d) => d.id !== id));
+  await devices.update((list) => list.filter((d) => d.id !== id));
 }
 
 /**

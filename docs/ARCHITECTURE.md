@@ -365,9 +365,20 @@ Consumed by both apps as **npm `file:` symlinks** (see §5 build gotchas).
     nameplate reports "crowded" and fails fast from then on. Mobile does the
     same through `withAttemptBound`, an AbortController per attempt that
     follows the outer signal.
+- `devicestore.ts` - the one way the apps change the paired-device list.
+  `deviceStore({ read, write })` takes the platform's storage and runs
+  every `update(change)` in turn: read the list, apply the change, write
+  it, before the next one starts. Two gaps closed by it: saves that each
+  read the whole list and wrote it back, unordered, so a rename,
+  `markDeviceUsed` and the "same device?" replacement could undo each
+  other; and a list that failed to read (a locked keychain) being taken as
+  empty and written over. Now an unreadable or malformed list fails the
+  change and nothing is written; only `load()` falls back to an empty list,
+  for display. The platform storage below it writes atomically (desktop:
+  temporary file, fsync, rename; Android: `commit()`).
 - `errors.ts` - engine-string → i18n-key mapping.
 
-Tests: `cd packages/core && npm test` (vitest, 181 tests).
+Tests: `cd packages/core && npm test` (vitest, 189 tests).
 
 ## 4. The apps
 
@@ -446,7 +457,8 @@ alternatives that were turned down are in `docs/MULTI-FILE-DESIGN.md`):
   polled on mount + AppState active: returns every shared file's URI and
   reported name; `itemFromUris` makes one file a file and several a bundle,
   and with paired devices `App.tsx` routes it through `ShareTargetScreen` to
-  choose one of them or a one-time code), EncryptedSharedPreferences pair store, zxing-embedded
+  choose one of them or a one-time code), EncryptedSharedPreferences pair store (saved with `commit()`, so a save
+  has reached the disk when it resolves), zxing-embedded
   `scanQr()`, plain SharedPreferences `get/setSetting`,
   `zipUrisToCache(uris, names)` (several picked or shared files into one
   archive for a multi-file send, each read once straight from its URI; the
@@ -492,7 +504,11 @@ alternatives that were turned down are in `docs/MULTI-FILE-DESIGN.md`):
 - React DOM renderer (deliberate pivot from the react-native-web plan - shared
   *brains* in core, thin per-platform UIs), esbuild-bundled
   (`NODE_PATH=./node_modules` for the symlinked core's deps).
-- Pairing storage: `safeStorage`-encrypted file in userData. Settings:
+- Pairing storage: `safeStorage`-encrypted `paired-devices.bin` in userData,
+  owner-only. `readPairs` reads a missing file as an empty list and throws
+  on anything else (a file the keychain will not decrypt included);
+  `writePairs` writes `paired-devices.bin.new`, fsyncs it and renames it
+  over. The renderer changes it only through `deviceStore`. Settings:
   localStorage. Device name: `pg-device-name`, else the hostname.
 - **Profile isolation (read before touching userData).** `app.getName()` is
   `portalgems-desktop` for dev, smoke *and* the packaged app - electron-builder

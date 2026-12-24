@@ -349,7 +349,10 @@ order of work (section 13) and everything in section 14 stand. Added:
      and the 1.4.7 "same device?" replacement can overwrite each other;
      today that loses a rename, with rotation it could lose a secret.
      Writes become atomic and one at a time first, so the model can take
-     them as given.
+     them as given. Done: `deviceStore` in `packages/core/src/devicestore.ts`
+     orders the changes and never writes over a list it could not read;
+     the desktop writes a temporary file and renames it, Android saves
+     with `commit()`.
 - **A nameplate list in the engine** (section 9.5), in step 2. Three
   secrets with nine codes each are 27 server connections per pass on the
   desktop and Android, where every code is a fresh connection. Symbian

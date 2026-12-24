@@ -24420,23 +24420,23 @@
     const label = device.label?.trim();
     return label && label.length > 0 ? label : device.name;
   }
-  function earlierPairingNamedLike(devices, added) {
-    const same = devices.filter((d) => d.id !== added.id && d.name === added.name);
+  function earlierPairingNamedLike(devices2, added) {
+    const same = devices2.filter((d) => d.id !== added.id && d.name === added.name);
     return same.length === 1 ? same[0] : null;
   }
-  function withEarlierReplaced(devices, addedId, earlierId) {
-    const earlier = devices.find((d) => d.id === earlierId);
+  function withEarlierReplaced(devices2, addedId, earlierId) {
+    const earlier = devices2.find((d) => d.id === earlierId);
     const carried = earlier?.label?.trim();
-    return devices.filter((d) => d.id !== earlierId).map(
+    return devices2.filter((d) => d.id !== earlierId).map(
       (d) => d.id === addedId && carried && !d.label?.trim() ? { ...d, label: carried } : d
     );
   }
-  function withDeviceUsed(devices, id, nowMs = Date.now()) {
-    return devices.map((d) => d.id === id ? { ...d, lastUsedAt: nowMs } : d);
+  function withDeviceUsed(devices2, id, nowMs = Date.now()) {
+    return devices2.map((d) => d.id === id ? { ...d, lastUsedAt: nowMs } : d);
   }
-  function sortByRecent(devices) {
+  function sortByRecent(devices2) {
     const when = (d) => d.lastUsedAt ?? d.addedAt ?? 0;
-    return devices.map((device, index) => ({ device, index })).sort((a, b) => when(b.device) - when(a.device) || a.index - b.index).map(({ device }) => device);
+    return devices2.map((device, index) => ({ device, index })).sort((a, b) => when(b.device) - when(a.device) || a.index - b.index).map(({ device }) => device);
   }
   function newDeviceId() {
     return toBase64Url(randomBytes(9));
@@ -24460,6 +24460,31 @@
     if (payload) return { kind: "payload", payload };
     if (WORMHOLE_CODE_RE.test(s)) return { kind: "code", code: s };
     return null;
+  }
+
+  // ../core/src/devicestore.ts
+  function parseDeviceList(raw) {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) throw new Error("the paired-device list is not a list");
+    return parsed;
+  }
+  function deviceStore(storage) {
+    let queue = Promise.resolve();
+    const inTurn = (job) => {
+      const result = queue.then(job, job);
+      queue = result.catch(() => void 0);
+      return result;
+    };
+    return {
+      load: () => inTurn(async () => sortByRecent(parseDeviceList(await storage.read()))).catch(
+        () => []
+      ),
+      update: (change) => inTurn(async () => {
+        const after = change(parseDeviceList(await storage.read()));
+        await storage.write(JSON.stringify(after));
+        return after;
+      })
+    };
   }
 
   // ../core/src/licenses.json
@@ -30456,45 +30481,35 @@
 
   // src/renderer/pairing.ts
   var pg = () => window.portalgems;
-  async function loadDevices() {
-    try {
-      const parsed = JSON.parse(await pg().pairsGet());
-      return Array.isArray(parsed) ? sortByRecent(parsed) : [];
-    } catch {
-      return [];
-    }
-  }
-  async function saveDevices(devices) {
-    await pg().pairsSet(JSON.stringify(devices));
+  var devices = deviceStore({
+    read: () => pg().pairsGet(),
+    write: (json) => pg().pairsSet(json)
+  });
+  function loadDevices() {
+    return devices.load();
   }
   async function addDevice(name, secret) {
-    const devices = await loadDevices();
     const device = { id: newDeviceId(), name, secret, addedAt: Date.now() };
-    devices.push(device);
-    await saveDevices(devices);
+    await devices.update((list) => [...list, device]);
     return device;
   }
   async function renameDevice(id, label) {
     const clean2 = sanitizeDeviceName(label);
-    const devices = await loadDevices();
-    await saveDevices(
-      devices.map(
-        (d) => d.id === id ? { ...d, label: clean2.length > 0 ? clean2 : void 0 } : d
-      )
+    await devices.update(
+      (list) => list.map((d) => d.id === id ? { ...d, label: clean2.length > 0 ? clean2 : void 0 } : d)
     );
   }
   async function markDeviceUsed(id) {
-    await saveDevices(withDeviceUsed(await loadDevices(), id));
+    await devices.update((list) => withDeviceUsed(list, id));
   }
   async function earlierPairingFor(device) {
     return earlierPairingNamedLike(await loadDevices(), device);
   }
   async function replaceEarlierPairing(addedId, earlierId) {
-    await saveDevices(withEarlierReplaced(await loadDevices(), addedId, earlierId));
+    await devices.update((list) => withEarlierReplaced(list, addedId, earlierId));
   }
   async function removeDevice(id) {
-    const devices = await loadDevices();
-    await saveDevices(devices.filter((d) => d.id !== id));
+    await devices.update((list) => list.filter((d) => d.id !== id));
   }
   function requestReceiveBounded(transferId, code) {
     const timer = setTimeout(() => pg().cancel(transferId), PAIRED_ATTEMPT_TIMEOUT_MS);
@@ -31224,7 +31239,7 @@
   }) {
     const { t: t2 } = useTranslation();
     const [code, setCode] = (0, import_react14.useState)("");
-    const [devices, setDevices] = (0, import_react14.useState)([]);
+    const [devices2, setDevices] = (0, import_react14.useState)([]);
     const [serverChoice] = (0, import_react14.useState)(() => loadServerSettings().choice);
     (0, import_react14.useEffect)(() => {
       loadDevices().then(setDevices);
@@ -31300,7 +31315,7 @@
         onClick: () => setRemovingId(device.id)
       }
     ];
-    return /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Title, { c }, t2("app.name")), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("home.tagline")), /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("home.devicesTitle")), devices.length === 0 ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("home.devicesEmpty")) : null, devices.map((device) => /* @__PURE__ */ import_react14.default.createElement(
+    return /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Title, { c }, t2("app.name")), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("home.tagline")), /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("home.devicesTitle")), devices2.length === 0 ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("home.devicesEmpty")) : null, devices2.map((device) => /* @__PURE__ */ import_react14.default.createElement(
       "div",
       {
         key: device.id,
@@ -31465,7 +31480,7 @@
           }
         )))
       ) : null)
-    )), devices.length > 0 ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("devices.dropHint")) : null, dropError ? /* @__PURE__ */ import_react14.default.createElement("span", { style: { color: c.danger, fontSize: fontSize.small } }, dropError) : null, /* @__PURE__ */ import_react14.default.createElement(GhostButton, { c, label: t2("home.pairNew"), onClick: onPair })), /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("home.sendTitle")), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("home.sendHint")), /* @__PURE__ */ import_react14.default.createElement(PrimaryButton, { c, label: t2("home.sendFilesButton"), onClick: () => pick() }), /* @__PURE__ */ import_react14.default.createElement(
+    )), devices2.length > 0 ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("devices.dropHint")) : null, dropError ? /* @__PURE__ */ import_react14.default.createElement("span", { style: { color: c.danger, fontSize: fontSize.small } }, dropError) : null, /* @__PURE__ */ import_react14.default.createElement(GhostButton, { c, label: t2("home.pairNew"), onClick: onPair })), /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("home.sendTitle")), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("home.sendHint")), /* @__PURE__ */ import_react14.default.createElement(PrimaryButton, { c, label: t2("home.sendFilesButton"), onClick: () => pick() }), /* @__PURE__ */ import_react14.default.createElement(
       GhostButton,
       {
         c,

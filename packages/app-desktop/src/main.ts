@@ -56,23 +56,29 @@ if (!app.isPackaged) {
 
 const pairsPath = () => path.join(app.getPath('userData'), 'paired-devices.bin');
 
+// Only a list that is not there yet reads as empty. Anything else - a file
+// the keychain will not decrypt (it may be locked, or not up yet), a read
+// error - is thrown, so the renderer's store (devicestore.ts in core) does
+// not write a new list over pairings it could not see.
 function readPairs(): string {
+  // A file written before it was made owner-only (see writePairs) is
+  // closed up the first time it is read, not the next time it changes.
   try {
-    // A file written before it was made owner-only (see writePairs) is
-    // closed up the first time it is read, not the next time it changes.
-    try {
-      fs.chmodSync(pairsPath(), 0o600);
-    } catch {
-      // Not there yet, or a platform without these bits.
-    }
-    const raw = fs.readFileSync(pairsPath());
-    if (safeStorage.isEncryptionAvailable()) {
-      return safeStorage.decryptString(raw);
-    }
-    return raw.toString('utf8');
+    fs.chmodSync(pairsPath(), 0o600);
   } catch {
-    return '[]';
+    // Not there yet, or a platform without these bits.
   }
+  let raw: Buffer;
+  try {
+    raw = fs.readFileSync(pairsPath());
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return '[]';
+    throw e;
+  }
+  if (safeStorage.isEncryptionAvailable()) {
+    return safeStorage.decryptString(raw);
+  }
+  return raw.toString('utf8');
 }
 
 // The file is readable by its owner only. Encryption is the first defence,
@@ -81,16 +87,42 @@ function readPairs(): string {
 // while using a fixed key. In both cases the pairing secrets are as private
 // as this file's permissions, which used to be the default - readable by
 // every account on the machine.
+//
+// A new list is written whole to a file beside it, flushed to disk and then
+// renamed over the old one, so a crash or a full disk mid-write leaves the
+// old list or the new one, never half of either.
 function writePairs(json: string): void {
   const data = safeStorage.isEncryptionAvailable()
     ? safeStorage.encryptString(json)
     : Buffer.from(json, 'utf8');
-  fs.writeFileSync(pairsPath(), data, { mode: 0o600 });
-  // `mode` only applies to a file being created; this one may predate it.
+  const target = pairsPath();
+  const temp = `${target}.new`;
+  const fd = fs.openSync(temp, 'w', 0o600);
   try {
-    fs.chmodSync(pairsPath(), 0o600);
+    // `mode` only applies to a file being created; a leftover temp file may
+    // predate it.
+    try {
+      fs.fchmodSync(fd, 0o600);
+    } catch {
+      // Windows has no such bits; the profile directory is per-user there.
+    }
+    fs.writeFileSync(fd, data);
+    fs.fsyncSync(fd);
+  } finally {
+    fs.closeSync(fd);
+  }
+  fs.renameSync(temp, target);
+  // The rename itself is durable once the directory is flushed. Not every
+  // platform lets a directory be opened for that (Windows does not).
+  try {
+    const dir = fs.openSync(path.dirname(target), 'r');
+    try {
+      fs.fsyncSync(dir);
+    } finally {
+      fs.closeSync(dir);
+    }
   } catch {
-    // Windows has no such bits; the profile directory is per-user there.
+    // Best effort.
   }
 }
 
