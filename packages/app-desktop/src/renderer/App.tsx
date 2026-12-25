@@ -10,7 +10,6 @@ import {
   classifyPairingInput,
   createPairingPayload,
   currentBucket,
-  candidateCodes,
   deriveCode,
   encodePairingPayload,
   fontSize,
@@ -28,16 +27,17 @@ import {
   withSendStarted,
   type PairingPayload,
   type SendAttempts,
-  PAIRED_RECEIVE_TIMEOUT_MS,
   PAIRED_SEND_TIMEOUT_MS,
-  pollPauseMs,
   PAIRING_SHOW_TIMEOUT_MS,
+  PAIRING_TIMED_OUT,
   SEND_ATTEMPTS_KEY,
   availableServerChoices,
   isCustomServerUsable,
   type BundleCounts,
   type PairedDevice,
+  type PairedHandshakeInfo,
   type Palette,
+  type RotationHello,
   type ServerChoice,
   type ServerConfig,
   type ServerSettings,
@@ -54,11 +54,13 @@ import {
   earlierPairingFor,
   replaceEarlierPairing,
   loadDevices,
-  markDeviceUsed,
+  notePairedMiss,
+  receivePaired,
   removeDevice,
   renameDevice,
-  requestReceiveBounded,
+  sendPaired,
   waitForPairingAsDisplayer,
+  type PairedOffer,
 } from './pairing';
 import {
   defaultDeviceName,
@@ -126,6 +128,24 @@ declare global {
         code: string,
         server?: ServerConfig
       ): Promise<ReceiveOffer>;
+      pairedConnectSend(
+        id: number,
+        code: string,
+        server: ServerConfig | undefined,
+        hello: RotationHello
+      ): Promise<PairedHandshakeInfo>;
+      pairedConnectReceive(
+        id: number,
+        code: string,
+        server: ServerConfig | undefined,
+        hello: RotationHello
+      ): Promise<PairedHandshakeInfo>;
+      pairedSendFile(id: number, path: string): Promise<void>;
+      pairedSendPrepared(id: number): Promise<void>;
+      pairedSendText(id: number, text: string): Promise<void>;
+      pairedRequest(id: number): Promise<ReceiveOffer>;
+      pairedClose(id: number): Promise<void>;
+      listNameplates(server?: ServerConfig): Promise<string[]>;
       accept(id: number, destDir: string): Promise<string>;
       acceptDownload(
         id: number,
@@ -830,24 +850,27 @@ function Send({
           : item.name;
     let connected = false;
     let timedOut = false;
-    let armPairedTimeout = () => {};
+    // Packing a large folder takes long enough to look elsewhere - at the
+    // other device, say, where Receive must be tapped only now that there is
+    // something to receive. Shown only while the window is not focused, like
+    // every notification.
+    const notifyReady = () => {
+      if (item.kind === 'folder' || item.kind === 'bundle') {
+        notify(
+          t('notify.ready'),
+          device
+            ? t('paired.sendWaiting', { name: deviceLabel(device) })
+            : t('notify.readyCode')
+        );
+      }
+    };
     handlers.set(id, (ev) => {
+      // Only a send on a fresh code reports one; a paired send knows its
+      // code, and says it is waiting through `onWaiting` below.
       if (ev.event === 'code') {
         setCode(ev.code ?? '');
-        armPairedTimeout();
         setPhase('waiting');
-        // Packing a large folder takes long enough to look elsewhere - at
-        // the other device, say, where Receive must be tapped only now that
-        // there is something to receive. Shown only while the window is
-        // not focused, like every notification.
-        if (item.kind === 'folder' || item.kind === 'bundle') {
-          notify(
-            t('notify.ready'),
-            device
-              ? t('paired.sendWaiting', { name: deviceLabel(device) })
-              : t('notify.readyCode')
-          );
-        }
+        notifyReady();
       } else if (ev.event === 'transit') {
         connected = true;
         setDirect((ev.info ?? '').startsWith('Direct'));
@@ -864,27 +887,27 @@ function Send({
     // crash, a cancel and a timeout all push the next send on to the following
     // code.
     let attempts: SendAttempts = {};
-    let pairedCode: string | undefined;
     // The code is chosen just before it is claimed - after packing, for a
-    // folder or a bundle - and not when the screen opens. A paired code
-    // belongs to a five-minute bucket and a receiver looks one bucket back
-    // at most, so a code chosen before a long packing could be one nobody
-    // looks for any more by the time it is claimed.
-    const choosePairedCode = () => {
-      if (!device) return;
+    // folder or a bundle, and in the pairing's turn - and not when the
+    // screen opens. A paired code belongs to a five-minute bucket and a
+    // receiver looks one bucket back at most, so a code chosen before a long
+    // packing could be one nobody looks for any more by the time it is
+    // claimed. And it comes from the secret as stored then, which the last
+    // transfer may have moved on.
+    const choosePairedCode = (now: PairedDevice): string => {
       attempts = parseSendAttempts(localStorage.getItem(SEND_ATTEMPTS_KEY));
-      const attempt = nextSendAttempt(attempts, device.id);
-      pairedCode = deriveCode(device.secret, currentBucket(), attempt);
-      attempts = withSendStarted(attempts, device.id, attempt);
+      const attempt = nextSendAttempt(attempts, now.id);
+      attempts = withSendStarted(attempts, now.id, attempt);
       localStorage.setItem(SEND_ATTEMPTS_KEY, JSON.stringify(attempts));
+      return deriveCode(now.secret, currentBucket(), attempt);
     };
     // The wait for a paired device starts when there is something for it to
     // pick up - when the code is claimed - and not before. A folder or a
     // bundle is zipped first, and for a large one that alone can outlast the
     // timeout: counting it would blame the other device for our own work.
     let timer: ReturnType<typeof setTimeout> | null = null;
-    armPairedTimeout = () => {
-      if (!device || timer) return;
+    const armPairedTimeout = () => {
+      if (timer) return;
       timer = setTimeout(() => {
         if (!connected) {
           timedOut = true;
@@ -895,35 +918,62 @@ function Send({
     // A folder or a bundle is packed first - for a large one that takes
     // minutes, so it is a phase of its own with its own progress - and then
     // sent from the archive.
-    const prepareThenSend = async (prepare: () => Promise<Prepared>) => {
+    const prepare =
+      item.kind === 'bundle'
+        ? () =>
+            window.portalgems.prepareFiles(
+              id,
+              item.paths,
+              // The folder name for a client that does not unpack it loose.
+              bundleName(t as any, item.counts)
+            )
+        : item.kind === 'folder'
+          ? () => window.portalgems.prepareFolder(id, item.path)
+          : null;
+    const prepared = async () => {
+      if (!prepare) return;
       setPhase('preparing');
       setSkippedLinks((await prepare()).skippedLinks);
       if (cancelledRef.current) throw new Error('cancelled');
       setPhase('starting');
-      choosePairedCode();
-      await window.portalgems.sendPrepared(id, pairedCode, currentServer());
     };
-    // A message has no path and no transit, so it gets its own call; the
-    // rest of the screen's lifecycle is identical. A paired text send has no
-    // transit event to mark it "connected", so the timeout above stands for
-    // "the other device never picked this up" - which is what it should mean,
-    // since delivery is one mailbox round-trip once the peer joins.
-    if (item.kind === 'text' || item.kind === 'file') choosePairedCode();
-    const started =
-      item.kind === 'text'
-        ? window.portalgems.sendText(id, item.text, pairedCode, currentServer())
-        : item.kind === 'bundle'
-          ? prepareThenSend(() =>
-              window.portalgems.prepareFiles(
-                id,
-                item.paths,
-                // The folder name for a client that does not unpack it loose.
-                bundleName(t as any, item.counts)
-              )
-            )
-          : item.kind === 'folder'
-            ? prepareThenSend(() => window.portalgems.prepareFolder(id, item.path))
-            : window.portalgems.send(id, item.path, pairedCode, currentServer());
+    // To a paired device: connect, then deliver on the connection, with the
+    // stores around it in sendPaired. A message has no transit event to mark
+    // it "connected", which is why meeting does: the timeout stands for "the
+    // other device never picked this up".
+    const sendToDevice = async (to: PairedDevice) => {
+      await prepared();
+      await sendPaired(to.id, id, {
+        isCancelled: () => cancelledRef.current,
+        chooseCode: choosePairedCode,
+        onWaiting: () => {
+          setPhase('waiting');
+          armPairedTimeout();
+          notifyReady();
+        },
+        onMet: () => {
+          connected = true;
+        },
+        deliver: () =>
+          item.kind === 'text'
+            ? window.portalgems.pairedSendText(id, item.text)
+            : item.kind === 'file'
+              ? window.portalgems.pairedSendFile(id, item.path)
+              : window.portalgems.pairedSendPrepared(id),
+      });
+    };
+    // On a fresh code, which the engine reports as it claims it.
+    const sendOnCode = async () => {
+      await prepared();
+      if (item.kind === 'text') {
+        await window.portalgems.sendText(id, item.text, undefined, currentServer());
+      } else if (item.kind === 'file') {
+        await window.portalgems.send(id, item.path, undefined, currentServer());
+      } else {
+        await window.portalgems.sendPrepared(id, undefined, currentServer());
+      }
+    };
+    const started = device ? sendToDevice(device) : sendOnCode();
     started.then(
       () => {
         if (device) {
@@ -931,13 +981,13 @@ function Send({
             SEND_ATTEMPTS_KEY,
             JSON.stringify(withSendFinished(attempts, device.id))
           );
-          markDeviceUsed(device.id).catch(() => undefined);
         }
         notify(t('notify.sent'), what);
         setPhase('done');
       },
       (e) => {
         if (timedOut) {
+          if (device) notePairedMiss(device.id).catch(() => undefined);
           notify(
             t('notify.sendFailed'),
             t('paired.notOpen', { name: device ? deviceLabel(device) : '' })
@@ -1129,6 +1179,21 @@ function Receive({
   // Where this transfer will be saved; read once - changing the setting
   // mid-receive should not affect a transfer already on screen.
   const downloadDirRef = useRef<string | null>(loadDownloadDir());
+  // A paired offer holds the pairing's turn from the moment it is found to
+  // the moment it is saved, declined or abandoned (see receivePaired).
+  // `undecided` is true while a file offer waits for Accept or Decline.
+  const pairedRef = useRef<PairedOffer | null>(null);
+  const undecidedRef = useRef(false);
+  const finishPaired = () => {
+    const held = pairedRef.current;
+    pairedRef.current = null;
+    held?.finish().catch(() => undefined);
+  };
+  const endPaired = () => {
+    const held = pairedRef.current;
+    pairedRef.current = null;
+    held?.end();
+  };
 
   useEffect(() => {
     const id = nextId++;
@@ -1143,8 +1208,10 @@ function Receive({
     const gotOffer = (o: ReceiveOffer) => {
       setOffer(o);
       // Text is delivered by the time the offer reaches us - the engine
-      // acknowledged it - so there is nothing to accept and no reason to ask.
-      if (o.text != null && device) markDeviceUsed(device.id).catch(() => undefined);
+      // acknowledged it - so there is nothing to accept and no reason to ask,
+      // and the exchange is complete.
+      if (o.text != null) finishPaired();
+      else undecidedRef.current = true;
       // The words of a message stay out of the notification: it can be read
       // over a shoulder, or on a lock screen.
       if (o.text != null) notify(t('notify.received'), t('text.title'));
@@ -1158,43 +1225,55 @@ function Receive({
         setPhase('error');
       }
     };
+    let left = false;
     if (device) {
-      (async () => {
-        const started = Date.now();
-        const deadline = started + PAIRED_RECEIVE_TIMEOUT_MS;
-        while (Date.now() < deadline && !cancelledRef.current) {
-          for (const derived of candidateCodes(device.secret)) {
-            if (cancelledRef.current) break;
-            try {
-              gotOffer(await requestReceiveBounded(id, derived));
-              return;
-            } catch {
-              // Unclaimed (sender not there yet) or abandoned (a stale claim
-              // from a sender that died): either way, try the next code.
+      receivePaired(device.id, id, () => cancelledRef.current || left).then(
+        (found) => {
+          if (left) {
+            // The screen was left while the offer was read. A message has
+            // been acknowledged by then, so the exchange is complete; a file
+            // is declined.
+            if (found.offer.text != null) {
+              found.finish().catch(() => undefined);
+            } else {
+              window.portalgems.reject(id).catch(() => undefined);
+              found.end();
             }
+            return;
           }
-          // Every candidate is a fresh connection to the server, and an
-          // unclaimed one fails in milliseconds: without a pause this loop
-          // opens several a second for the whole wait.
-          if (cancelledRef.current) break;
-          await new Promise<void>((resolve) => {
-            setTimeout(() => resolve(), pollPauseMs(Date.now() - started));
-          });
+          pairedRef.current = found;
+          gotOffer(found.offer);
+        },
+        (e) => {
+          if (e instanceof Error && e.message === PAIRING_TIMED_OUT && !cancelledRef.current) {
+            notePairedMiss(device.id).catch(() => undefined);
+            failed(new Error(t('paired.nothingFound', { name: deviceLabel(device) })));
+          } else failed(e);
         }
-        failed(new Error(t('paired.nothingFound', { name: deviceLabel(device) })));
-      })();
+      );
     } else if (code) {
       window.portalgems
         .requestReceive(id, code, currentServer())
         .then(gotOffer, failed);
     }
     return () => {
+      left = true;
       handlers.delete(id);
+      // Leaving with a paired offer still undecided declines it, so the
+      // sender hears at once and the pairing's turn is free for the next
+      // exchange. A file already being saved carries on, and stores its
+      // completion when it is done.
+      if (undecidedRef.current && pairedRef.current) {
+        undecidedRef.current = false;
+        window.portalgems.reject(id).catch(() => undefined);
+        endPaired();
+      }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const startTransfer = (overwrite: boolean) => {
+    undecidedRef.current = false;
     setPhase('transferring');
     window.portalgems.acceptDownload(idRef.current, downloadDirRef.current, overwrite).then(
       ({ name, dir, fallback, bundle }) => {
@@ -1207,7 +1286,7 @@ function Receive({
             expected: bundle.expected,
           });
         }
-        if (device) markDeviceUsed(device.id).catch(() => undefined);
+        finishPaired();
         notify(
           t('notify.received'),
           bundle ? itemsText(t as any, { files: bundle.files, folders: bundle.folders }) : name
@@ -1215,6 +1294,7 @@ function Receive({
         setPhase('done');
       },
       (e) => {
+        endPaired();
         if (cancelledRef.current) setPhase('cancelled');
         else {
           notify(t('notify.receiveFailed'), friendlyError(t as any, e));
@@ -1256,7 +1336,9 @@ function Receive({
   };
 
   const decline = () => {
+    undecidedRef.current = false;
     window.portalgems.reject(idRef.current).catch(() => undefined);
+    endPaired();
     setPhase('declined');
   };
 

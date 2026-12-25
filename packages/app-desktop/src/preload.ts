@@ -17,6 +17,31 @@ export interface ServerConfig {
   transitUrl?: string;
 }
 
+/// What a device says about rotation in a paired connection.
+export interface RotationHello {
+  wants: boolean;
+  base: string;
+}
+
+/// What a paired connection's handshake told this side.
+export interface PairedHandshake {
+  peer?: RotationHello | null;
+  rotationValue: string;
+}
+
+/// An offer, as `requestReceive` and `pairedRequest` give it.
+export interface Offer {
+  fileName: string;
+  fileSize: number;
+  folder?: {
+    dirName: string;
+    numFiles: number;
+    numBytes: number;
+    loose?: { files: number; folders: number } | null;
+  } | null;
+  text?: string | null;
+}
+
 contextBridge.exposeInMainWorld('portalgems', {
   locale: (): Promise<string> => ipcRenderer.invoke('pg:locale'),
   // One file, or several from one folder: a single file comes back as a
@@ -67,21 +92,39 @@ contextBridge.exposeInMainWorld('portalgems', {
     code?: string,
     server?: ServerConfig
   ): Promise<void> => ipcRenderer.invoke('pg:sendText', id, text, code, server),
-  requestReceive: (
+  requestReceive: (id: number, code: string, server?: ServerConfig): Promise<Offer> =>
+    ipcRenderer.invoke('pg:requestReceive', id, code, server),
+  // Paired connections, opened in two steps under one id: connect stops
+  // after the handshake, so the app can store between it and the payload,
+  // then one of the calls after it finishes the transfer - or `pairedClose`
+  // ends it, telling the other side.
+  pairedConnectSend: (
     id: number,
     code: string,
-    server?: ServerConfig
-  ): Promise<{
-    fileName: string;
-    fileSize: number;
-    folder?: {
-      dirName: string;
-      numFiles: number;
-      numBytes: number;
-      loose?: { files: number; folders: number } | null;
-    } | null;
-    text?: string | null;
-  }> => ipcRenderer.invoke('pg:requestReceive', id, code, server),
+    server: ServerConfig | undefined,
+    hello: RotationHello
+  ): Promise<PairedHandshake> =>
+    ipcRenderer.invoke('pg:pairedConnectSend', id, code, server, hello),
+  pairedConnectReceive: (
+    id: number,
+    code: string,
+    server: ServerConfig | undefined,
+    hello: RotationHello
+  ): Promise<PairedHandshake> =>
+    ipcRenderer.invoke('pg:pairedConnectReceive', id, code, server, hello),
+  pairedSendFile: (id: number, path: string): Promise<void> =>
+    ipcRenderer.invoke('pg:pairedSendFile', id, path),
+  // The archive prepareFolder / prepareFiles packed under the same id.
+  pairedSendPrepared: (id: number): Promise<void> =>
+    ipcRenderer.invoke('pg:pairedSendPrepared', id),
+  pairedSendText: (id: number, text: string): Promise<void> =>
+    ipcRenderer.invoke('pg:pairedSendText', id, text),
+  // The offer, parked for accept / acceptDownload / reject like a
+  // requestReceive's; a text arrives complete.
+  pairedRequest: (id: number): Promise<Offer> => ipcRenderer.invoke('pg:pairedRequest', id),
+  pairedClose: (id: number): Promise<void> => ipcRenderer.invoke('pg:pairedClose', id),
+  listNameplates: (server?: ServerConfig): Promise<string[]> =>
+    ipcRenderer.invoke('pg:listNameplates', server),
   accept: (id: number, destDir: string): Promise<string> =>
     ipcRenderer.invoke('pg:accept', id, destDir),
   // Resolves to where the file actually landed: `dir` is the real destination

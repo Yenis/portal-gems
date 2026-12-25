@@ -64,8 +64,14 @@ impl TestMailbox {
 
     /// A server that consults `on_add` for every message added to a mailbox.
     pub(crate) fn start_with(on_add: Option<OnAdd>) -> Self {
-        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        let addr = listener.local_addr().unwrap();
+        Self::start_at("127.0.0.1:0", on_add).unwrap()
+    }
+
+    /// A server listening on `addr` (`127.0.0.1:0` for any free port). The
+    /// dev server, `examples/dev_mailbox.rs`, names a fixed one.
+    pub(crate) fn start_at(addr: &str, on_add: Option<OnAdd>) -> std::io::Result<Self> {
+        let listener = TcpListener::bind(addr)?;
+        let addr = listener.local_addr()?;
         let state = Arc::new(Mutex::new(State {
             on_add,
             next_nameplate: 1,
@@ -79,12 +85,12 @@ impl TestMailbox {
                 std::thread::spawn(move || serve(state, stream));
             }
         });
-        TestMailbox {
+        Ok(TestMailbox {
             server: ServerConfig {
                 rendezvous_url: Some(format!("ws://{addr}/v1")),
                 transit_url: None,
             },
-        }
+        })
     }
 }
 

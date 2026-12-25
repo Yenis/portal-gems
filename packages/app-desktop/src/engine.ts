@@ -137,7 +137,7 @@ interface NativeAddon {
   /// steps so the next pairing secret can be stored between the handshake
   /// and the payload. One id throughout: `pairedConnectSend` /
   /// `pairedConnectReceive` stop after the handshake and park the
-  /// connection; one of the calls below finishes it. Not used yet.
+  /// connection; one of the calls below finishes it.
   pairedConnectSend(
     id: number,
     code: string,

@@ -529,3 +529,24 @@ Where each store happens:
 
 Step 4a is `packages/core/src/pairedexchange.ts`, tested on two in-memory
 stores with the engine reduced to what its handshake returns.
+
+Step 4b is the desktop (`packages/app-desktop/src/renderer/pairing.ts`),
+with `native/wormhole-core/examples/dev_mailbox.rs` to try two apps on one
+machine. Settled while building it:
+
+- **The wait for the other device ends when the two meet,** at the
+  handshake, where it used to end at the transit connection. A text has no
+  transit, and meeting is what "the other device picked this up" means.
+- **Leaving the Receive screen with the question still open declines the
+  offer.** The turn is held until the offer is settled, and a question
+  nobody can answer any more would hold it until the app is closed. A file
+  already being saved carries on and stores its completion when it is done.
+- **A code from a secret the device no longer holds is skipped,** checked
+  inside the turn: a send that completed while the receive was looking may
+  have moved the secrets on.
+
+Checked against the real addon, in one Node process with the renderer's
+glue bundled twice and the dev mailbox between them: pairing by message and
+by file both rotate (the pairing secret is spent), four transfers both ways
+each move both sides to the same new secret, and after a declined file both
+hold the candidate and the next exchanges, either way, settle in step again.

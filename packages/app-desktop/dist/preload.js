@@ -39,6 +39,21 @@ import_electron.contextBridge.exposeInMainWorld("portalgems", {
   sendPrepared: (id, code, server) => import_electron.ipcRenderer.invoke("pg:sendPrepared", id, code, server),
   sendText: (id, text, code, server) => import_electron.ipcRenderer.invoke("pg:sendText", id, text, code, server),
   requestReceive: (id, code, server) => import_electron.ipcRenderer.invoke("pg:requestReceive", id, code, server),
+  // Paired connections, opened in two steps under one id: connect stops
+  // after the handshake, so the app can store between it and the payload,
+  // then one of the calls after it finishes the transfer - or `pairedClose`
+  // ends it, telling the other side.
+  pairedConnectSend: (id, code, server, hello) => import_electron.ipcRenderer.invoke("pg:pairedConnectSend", id, code, server, hello),
+  pairedConnectReceive: (id, code, server, hello) => import_electron.ipcRenderer.invoke("pg:pairedConnectReceive", id, code, server, hello),
+  pairedSendFile: (id, path) => import_electron.ipcRenderer.invoke("pg:pairedSendFile", id, path),
+  // The archive prepareFolder / prepareFiles packed under the same id.
+  pairedSendPrepared: (id) => import_electron.ipcRenderer.invoke("pg:pairedSendPrepared", id),
+  pairedSendText: (id, text) => import_electron.ipcRenderer.invoke("pg:pairedSendText", id, text),
+  // The offer, parked for accept / acceptDownload / reject like a
+  // requestReceive's; a text arrives complete.
+  pairedRequest: (id) => import_electron.ipcRenderer.invoke("pg:pairedRequest", id),
+  pairedClose: (id) => import_electron.ipcRenderer.invoke("pg:pairedClose", id),
+  listNameplates: (server) => import_electron.ipcRenderer.invoke("pg:listNameplates", server),
   accept: (id, destDir) => import_electron.ipcRenderer.invoke("pg:accept", id, destDir),
   // Resolves to where the file actually landed: `dir` is the real destination
   // (not necessarily the requested one) and `fallback` is true when the

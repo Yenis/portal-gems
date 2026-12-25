@@ -204,6 +204,14 @@ put messages in a mailbox that a real one would only send when something is
 wrong, which is how the fifth patch in `native/magic-wormhole/PORTALGEMS-PATCH.md`
 is tested.
 
+**The dev mailbox** - `cargo run --example dev_mailbox [address]` (default
+`127.0.0.1:4000`) runs that same in-process server on its own and prints
+`RENDEZVOUS:ws://.../v1`, so two apps on one machine can be tried against each
+other with no network: give the URL as a custom server, or as
+`PG_SMOKE_RENDEZVOUS` to the desktop's smoke runs. No transit relay; two apps on
+one machine connect directly. Everything is in memory, and claims never expire,
+so restart it if a send that never finished holds a code.
+
 CI runs every suite that needs neither a network nor a device on each push
 to master and each pull request (`.github/workflows/test.yml`): core, the
 desktop's typecheck and tests, this crate's unit tests, and wormhole-mini on
@@ -447,7 +455,8 @@ Consumed by both apps as **npm `file:` symlinks** (see §5 build gotchas).
   sender must be on the secret they met on, or stop), and
   `codesToLookFor` (every code of every secret, each tagged with the
   secret it came from, base first) with `nameplateOf` for
-  `listNameplates`. Not used by the apps yet. `__tests__/rotation-model.test.ts` plays every sequence of
+  `listNameplates`. The desktop uses them (through `pairedexchange.ts`);
+  Android not yet. `__tests__/rotation-model.test.ts` plays every sequence of
   events through these same functions until no new state appears, and
   checks the agreed properties after each step; it also runs broken rules
   to show each check can fail.
@@ -464,7 +473,8 @@ Consumed by both apps as **npm `file:` symlinks** (see §5 build gotchas).
   `shouldSuggestPairingAgain` (from `PAIR_AGAIN_AFTER_MISSES`, 3, misses in
   a row), and for pairing `pairingHello`, `pairingSecret` (the next secret
   when both rotate, else the pairing secret) and `newPairing` (the record,
-  with role and the peer's ceiling). Not used by the apps yet.
+  with role and the peer's ceiling). The desktop runs it
+  (`renderer/pairing.ts`); Android not yet.
 - `errors.ts` - engine-string → i18n-key mapping.
 
 Tests: `cd packages/core && npm test` (vitest, 241 tests).
@@ -620,10 +630,28 @@ alternatives that were turned down are in `docs/MULTI-FILE-DESIGN.md`):
   pairing's derived code and its full poll candidate list (bucket × attempt,
   in polling order) - two paired profiles must print the same, which checks
   the secret without logging it.
-  `PG_SMOKE_TRACE=1` logs every `requestReceive` (server, nameplate, outcome,
-  duration); it is how the stale-claim stall above was found. Note the paired
-  send smoke uses `PG_SMOKE_RENDEZVOUS`/`_TRANSIT` while the renderer uses its
-  own setting (default: PortalGems server) - point both at the same server.
+  `PAIR-SLOTS:<name>:<base>,<candidate>,<old>:role=..:mt=..` gives the
+  fingerprint of each secret a pairing holds (`-` for none): after a
+  completed transfer two profiles print the same line.
+  `PG_SMOKE_TRACE=1` logs every attempt to join a code - `requestReceive`,
+  `pairedConnectSend`, `pairedConnectReceive` (server, nameplate, outcome,
+  duration); it is how the stale-claim stall above was found.
+  `PG_SMOKE_RENDEZVOUS` / `_TRANSIT` also set the renderer's server (as a
+  custom one) for the run, so the UI flows and the main-process ones meet on
+  the same server - the dev mailbox, say.
+- **Paired transfers** (`renderer/pairing.ts`, on core's `pairedexchange.ts`):
+  `sendPaired` and `receivePaired` run every paired send and receive in the
+  pairing's turn (one `pairingTurns()` for the window), on the addon's
+  two-step paired calls (`pg:pairedConnectSend` / `pg:pairedConnectReceive`,
+  then `pg:pairedSendFile` / `pg:pairedSendPrepared` / `pg:pairedSendText` /
+  `pg:pairedRequest`, or `pg:pairedClose`). A receive lists the claimed
+  nameplates once per pass (`pg:listNameplates`) and joins only listed codes
+  of every secret the device holds, all of them if the list fails. The
+  Receive screen holds the turn from the offer to the save, the decline, or
+  leaving the screen with the question still open (which declines). Pairing
+  runs on the same paired calls, so it is the first rotation
+  (`pairingSecret`). Misses are counted (`notePairedMiss`); the hint that
+  uses them is not shown yet.
 - Receives into `~/Downloads` or the folder picked in Settings (localStorage
   `pg-download-dir`). `pg:acceptDownload` stages the transfer in
   `userData/incoming/<id>` and only then moves it into the destination
@@ -688,7 +716,10 @@ alternatives that were turned down are in `docs/MULTI-FILE-DESIGN.md`):
   how a redirected save came to *claim* it had gone to a scratchpad folder.
 - Smoke harness (dev-only, env-guarded in main.ts): `PG_SMOKE_RECEIVE=<code>`,
   `PG_SMOKE_RECEIVE_CANCEL=<code>`, `PG_SMOKE_PAIR_SHOW=1`,
-  `PG_SMOKE_PAIRED_RECEIVE=1`, `PG_SMOKE_PAIRED_SEND=<file>`,
+  `PG_SMOKE_PAIRED_RECEIVE=1` (receive from the first paired device: accepts a
+  file or folder, prints `SMOKE:PAIRED-TEXT=` for a message),
+  `PG_SMOKE_PAIRED_SEND=<file>` (the first device's Send button, with the file
+  dialog stubbed), `PG_SMOKE_PAIRED_TEXT=<message>` (its Send message),
   `PG_SMOKE_SEND_FOLDER=<dir>` + `PG_SMOKE_CODE=<code>` (folder send on a
   fixed code, bypassing the unscriptable picker dialog), `PG_SMOKE_DUMP_DLDIR=1`
   (logs `SMOKE:DLDIR=<value>` after the startup download-dir self-heal, for

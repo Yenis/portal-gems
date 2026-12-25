@@ -24504,8 +24504,195 @@
   }
 
   // ../core/src/rotation.ts
+  function lookSecrets(slots) {
+    const out = [];
+    for (const s of [slots.base, slots.candidate, slots.old]) {
+      if (s !== void 0 && !out.includes(s)) out.push(s);
+    }
+    return out;
+  }
+  function afterHandshake(slots, facts) {
+    if (facts.role === "receive") {
+      if (!lookSecrets(slots).includes(facts.met)) {
+        throw new Error("a receiver met on a secret it does not hold");
+      }
+      return { base: facts.met, candidate: facts.next };
+    }
+    if (facts.met !== slots.base) {
+      throw new Error("a sender met on a secret it does not send on");
+    }
+    if (facts.peerBase === void 0) {
+      throw new Error("a sender stores a handshake without the receiver's secret");
+    }
+    return facts.peerBase === facts.met ? { base: facts.met, candidate: facts.next } : { base: facts.met, candidate: facts.next, old: facts.peerBase };
+  }
+  function afterCompletion(slots, met, next) {
+    if (slots.base !== met || slots.candidate !== next) return slots;
+    return { base: next, old: met };
+  }
   var FINGERPRINT_LABEL = utf8Encode("portalgems-base-v1");
+  function baseFingerprint(secretB64) {
+    const mac = hmac(sha256, fromBase64Url(secretB64), FINGERPRINT_LABEL);
+    return Array.from(mac.slice(0, 8)).map((b) => b.toString(16).padStart(2, "0")).join("");
+  }
+  function secretForFingerprint(slots, fingerprint, fingerprintOf) {
+    return lookSecrets(slots).find((s) => fingerprintOf(s) === fingerprint);
+  }
+  function helloFor(device, wants) {
+    return { wants, base: baseFingerprint(device.secret) };
+  }
+  function rotationAgreed(ours, peer) {
+    return peer != null && (ours.wants || peer.wants);
+  }
   var ROTATE_LABEL = utf8Encode("portalgems-rotate-v1");
+  function nextSecret(met, rotationValue) {
+    const value = fromBase64Url(rotationValue);
+    const message = new Uint8Array(ROTATE_LABEL.length + value.length);
+    message.set(ROTATE_LABEL);
+    message.set(value, ROTATE_LABEL.length);
+    return toBase64Url(hmac(sha256, fromBase64Url(met), message));
+  }
+  function deviceSlots(device) {
+    return { base: device.secret, candidate: device.candidate, old: device.old };
+  }
+  function withSlots(device, slots) {
+    const { candidate: _c, old: _o, ...rest } = device;
+    return {
+      ...rest,
+      secret: slots.base,
+      ...slots.candidate !== void 0 ? { candidate: slots.candidate } : {},
+      ...slots.old !== void 0 ? { old: slots.old } : {}
+    };
+  }
+  function withHandshakeStored(devices2, id, facts) {
+    return devices2.map((d) => d.id === id ? withSlots(d, afterHandshake(deviceSlots(d), facts)) : d);
+  }
+  function withCompletionStored(devices2, id, met, next) {
+    return devices2.map(
+      (d) => d.id === id ? withSlots(d, afterCompletion(deviceSlots(d), met, next)) : d
+    );
+  }
+  function peerBaseFor(device, fingerprint) {
+    return secretForFingerprint(deviceSlots(device), fingerprint, baseFingerprint);
+  }
+  function senderFingerprintMatches(met, fingerprint) {
+    return baseFingerprint(met) === fingerprint;
+  }
+  function codesToLookFor(device, nowMs = Date.now()) {
+    return lookSecrets(deviceSlots(device)).flatMap(
+      (met) => candidateCodes(met, nowMs).map((code) => ({ code, met }))
+    );
+  }
+  function nameplateOf(code) {
+    return code.split("-")[0];
+  }
+
+  // ../core/src/pairedexchange.ts
+  var PAIRED_OUT_OF_STEP = "the paired device is on a secret this device does not hold";
+  var PAIRED_WRONG_FINGERPRINT = "the paired device sent a fingerprint that does not match";
+  function pairingTurns() {
+    const tails = /* @__PURE__ */ new Map();
+    const takeTurn = (deviceId) => {
+      const before = tails.get(deviceId) ?? Promise.resolve();
+      let release;
+      const mine = new Promise((resolve) => {
+        release = resolve;
+      });
+      tails.set(deviceId, mine);
+      mine.then(() => {
+        if (tails.get(deviceId) === mine) tails.delete(deviceId);
+      });
+      return before.then(() => release);
+    };
+    return {
+      takeTurn,
+      async inTurn(deviceId, job) {
+        const release = await takeTurn(deviceId);
+        try {
+          return await job();
+        } finally {
+          release();
+        }
+      }
+    };
+  }
+  async function pairedDeviceNow(store, deviceId) {
+    const device = (await store.load()).find((d) => d.id === deviceId);
+    if (!device) throw new Error("the paired device was removed");
+    return device;
+  }
+  function transferHello(device) {
+    return helloFor(device, true);
+  }
+  function withMet(devices2, id) {
+    return devices2.map((d) => {
+      if (d.id !== id || d.missedInARow === void 0) return d;
+      const { missedInARow: _m, ...rest } = d;
+      return rest;
+    });
+  }
+  async function beginPairedSend(store, device, handshake) {
+    const peer = handshake.peer;
+    if (!rotationAgreed(transferHello(device), peer)) {
+      if (device.missedInARow !== void 0) await store.update((l) => withMet(l, device.id));
+      return null;
+    }
+    const peerBase = peerBaseFor(device, peer.base);
+    if (peerBase === void 0) throw new Error(PAIRED_OUT_OF_STEP);
+    const met = device.secret;
+    const next = nextSecret(met, handshake.rotationValue);
+    await store.update(
+      (l) => withMet(withHandshakeStored(l, device.id, { role: "send", met, next, peerBase }), device.id)
+    );
+    return { met, next };
+  }
+  async function beginPairedReceive(store, device, met, handshake) {
+    const peer = handshake.peer;
+    if (!rotationAgreed(transferHello(device), peer)) {
+      if (device.missedInARow !== void 0) await store.update((l) => withMet(l, device.id));
+      return null;
+    }
+    if (!senderFingerprintMatches(met, peer.base)) throw new Error(PAIRED_WRONG_FINGERPRINT);
+    const next = nextSecret(met, handshake.rotationValue);
+    await store.update(
+      (l) => withMet(withHandshakeStored(l, device.id, { role: "receive", met, next }), device.id)
+    );
+    return { met, next };
+  }
+  async function finishPairedExchange(store, deviceId, rotation, nowMs = Date.now()) {
+    await store.update(
+      (l) => withDeviceUsed(
+        rotation ? withCompletionStored(l, deviceId, rotation.met, rotation.next) : l,
+        deviceId,
+        nowMs
+      )
+    );
+  }
+  async function recordPairedMiss(store, deviceId) {
+    const after = await store.update(
+      (l) => l.map((d) => d.id === deviceId ? { ...d, missedInARow: (d.missedInARow ?? 0) + 1 } : d)
+    );
+    return after.find((d) => d.id === deviceId);
+  }
+  function pairingSecret(initial, handshake) {
+    const ours = { wants: true, base: baseFingerprint(initial) };
+    if (!rotationAgreed(ours, handshake.peer)) return initial;
+    if (handshake.peer.base !== ours.base) throw new Error(PAIRED_WRONG_FINGERPRINT);
+    return nextSecret(initial, handshake.rotationValue);
+  }
+  function pairingHello(initial) {
+    return { wants: true, base: baseFingerprint(initial) };
+  }
+  function newPairing(fields) {
+    return {
+      id: newDeviceId(),
+      name: fields.name,
+      secret: fields.secret,
+      role: fields.role,
+      ...fields.peerMaxText !== void 0 ? { peerMaxText: fields.peerMaxText } : {},
+      addedAt: fields.nowMs ?? Date.now()
+    };
+  }
 
   // ../core/src/licenses.json
   var licenses_default = { desktop: [
@@ -30508,8 +30695,7 @@
   function loadDevices() {
     return devices.load();
   }
-  async function addDevice(name, secret) {
-    const device = { id: newDeviceId(), name, secret, addedAt: Date.now() };
+  async function addDevice(device) {
     await devices.update((list) => [...list, device]);
     return device;
   }
@@ -30518,9 +30704,6 @@
     await devices.update(
       (list) => list.map((d) => d.id === id ? { ...d, label: clean2.length > 0 ? clean2 : void 0 } : d)
     );
-  }
-  async function markDeviceUsed(id) {
-    await devices.update((list) => withDeviceUsed(list, id));
   }
   async function earlierPairingFor(device) {
     return earlierPairingNamedLike(await loadDevices(), device);
@@ -30531,9 +30714,137 @@
   async function removeDevice(id) {
     await devices.update((list) => list.filter((d) => d.id !== id));
   }
-  function requestReceiveBounded(transferId, code) {
+  var turns = pairingTurns();
+  function notePairedMiss(deviceId) {
+    return recordPairedMiss(devices, deviceId);
+  }
+  function bounded(transferId, call) {
     const timer = setTimeout(() => pg().cancel(transferId), PAIRED_ATTEMPT_TIMEOUT_MS);
-    return pg().requestReceive(transferId, code, currentServer()).finally(() => clearTimeout(timer));
+    return call().finally(() => clearTimeout(timer));
+  }
+  function connectReceive(transferId, code, hello) {
+    return bounded(
+      transferId,
+      () => pg().pairedConnectReceive(transferId, code, currentServer(), hello)
+    );
+  }
+  async function claimedNameplates() {
+    try {
+      return new Set(await pg().listNameplates(currentServer()));
+    } catch {
+      return null;
+    }
+  }
+  function onServer(codes, claimed) {
+    return claimed === null ? codes : codes.filter((c) => claimed.has(nameplateOf(c.code)));
+  }
+  function pause(started) {
+    return new Promise((resolve) => {
+      setTimeout(() => resolve(), pollPauseMs(Date.now() - started));
+    });
+  }
+  async function sendPaired(deviceId, transferId, steps) {
+    const release = await turns.takeTurn(deviceId);
+    try {
+      const device = await pairedDeviceNow(devices, deviceId);
+      if (steps.isCancelled()) throw new Error("cancelled");
+      const code = steps.chooseCode(device);
+      steps.onWaiting();
+      const handshake = await pg().pairedConnectSend(
+        transferId,
+        code,
+        currentServer(),
+        transferHello(device)
+      );
+      steps.onMet();
+      let rotation;
+      try {
+        rotation = await beginPairedSend(devices, device, handshake);
+      } catch (e2) {
+        await pg().pairedClose(transferId).catch(() => void 0);
+        throw e2;
+      }
+      await steps.deliver();
+      await finishPairedExchange(devices, deviceId, rotation);
+    } catch (e2) {
+      pg().cancel(transferId).catch(() => void 0);
+      throw e2;
+    } finally {
+      release();
+    }
+  }
+  async function tryPairedCode(deviceId, transferId, code, met, isCancelled) {
+    const release = await turns.takeTurn(deviceId);
+    let held = true;
+    const end = () => {
+      if (held) {
+        held = false;
+        release();
+      }
+    };
+    try {
+      const device = await pairedDeviceNow(devices, deviceId);
+      if (isCancelled() || !lookSecrets(deviceSlots(device)).includes(met)) {
+        end();
+        return null;
+      }
+      let handshake;
+      try {
+        handshake = await connectReceive(transferId, code, transferHello(device));
+      } catch {
+        end();
+        return null;
+      }
+      let rotation;
+      try {
+        rotation = await beginPairedReceive(devices, device, met, handshake);
+      } catch (e2) {
+        await pg().pairedClose(transferId).catch(() => void 0);
+        if (e2 instanceof Error && e2.message === PAIRED_WRONG_FINGERPRINT) {
+          end();
+          return null;
+        }
+        throw e2;
+      }
+      let offer;
+      try {
+        offer = await pg().pairedRequest(transferId);
+      } catch {
+        end();
+        return null;
+      }
+      return {
+        offer,
+        async finish() {
+          if (!held) return;
+          try {
+            await finishPairedExchange(devices, deviceId, rotation);
+          } finally {
+            end();
+          }
+        },
+        end
+      };
+    } catch (e2) {
+      end();
+      throw e2;
+    }
+  }
+  async function receivePaired(deviceId, transferId, isCancelled) {
+    const started = Date.now();
+    const deadline = started + PAIRED_RECEIVE_TIMEOUT_MS;
+    while (Date.now() < deadline && !isCancelled()) {
+      const claimed = await claimedNameplates();
+      const device = await pairedDeviceNow(devices, deviceId);
+      for (const { code, met } of onServer(codesToLookFor(device), claimed)) {
+        if (isCancelled()) break;
+        const found = await tryPairedCode(deviceId, transferId, code, met, isCancelled);
+        if (found) return found;
+      }
+      if (isCancelled()) break;
+      await pause(started);
+    }
+    throw new Error(PAIRING_TIMED_OUT);
   }
   async function completePairingAsScanner(payload, myName, transferId) {
     const handshake = encodeHandshake(myName);
@@ -30543,12 +30854,27 @@
       for (let attempt = 0; attempt < PAIRED_CODE_ATTEMPTS; attempt += 1) {
         try {
           const code = deriveCode(payload.secret, currentBucket(), attempt);
-          if (path === null) {
-            await pg().sendText(transferId, handshake, code, currentServer());
-          } else {
-            await pg().send(transferId, path, code, currentServer());
+          const met = await pg().pairedConnectSend(
+            transferId,
+            code,
+            currentServer(),
+            pairingHello(payload.secret)
+          );
+          let secret;
+          try {
+            secret = pairingSecret(payload.secret, met);
+          } catch (e2) {
+            await pg().pairedClose(transferId).catch(() => void 0);
+            throw e2;
           }
-          return await addDevice(payload.name, payload.secret);
+          if (path === null) {
+            await pg().pairedSendText(transferId, handshake);
+          } else {
+            await pg().pairedSendFile(transferId, path);
+          }
+          return await addDevice(
+            newPairing({ name: payload.name, secret, role: "second", peerMaxText: payload.mt })
+          );
         } catch (e2) {
           lastError = e2;
           if (!isTransitFailure(e2)) throw e2;
@@ -30563,19 +30889,37 @@
     const tempDir = await pg().tempDir();
     const started = Date.now();
     const deadline = started + timeoutMs;
+    const hello = pairingHello(payload.secret);
+    const stored = (name, secret, peerMaxText) => addDevice(newPairing({ name, secret, role: "first", peerMaxText }));
     let realError = null;
     while (Date.now() < deadline && !isCancelled()) {
-      for (const code of candidateCodes(payload.secret)) {
+      const claimed = await claimedNameplates();
+      const codes = candidateCodes(payload.secret).map((code) => ({ code }));
+      for (const { code } of onServer(codes, claimed)) {
         if (isCancelled()) break;
+        let secret;
+        try {
+          const met = await connectReceive(transferId, code, hello);
+          try {
+            secret = pairingSecret(payload.secret, met);
+          } catch (e2) {
+            await pg().pairedClose(transferId).catch(() => void 0);
+            realError = e2;
+            continue;
+          }
+        } catch {
+          continue;
+        }
         let offer;
         try {
-          offer = await requestReceiveBounded(transferId, code);
-        } catch {
+          offer = await pg().pairedRequest(transferId);
+        } catch (e2) {
+          realError = e2;
           continue;
         }
         if (offer.text != null) {
           const message = parseHandshake(offer.text);
-          if (message) return await addDevice(message.name, payload.secret);
+          if (message) return await stored(message.name, secret, message.mt);
           realError = new Error("malformed handshake");
           continue;
         }
@@ -30588,16 +30932,14 @@
           const saved = await pg().accept(transferId, tempDir);
           const message = parseHandshake(await pg().readText(saved));
           pg().deleteFile(saved).catch(() => void 0);
-          if (message) return await addDevice(message.name, payload.secret);
+          if (message) return await stored(message.name, secret, message.mt);
           realError = new Error("malformed handshake");
         } catch (e2) {
           realError = e2;
         }
       }
       if (isCancelled()) break;
-      await new Promise((resolve) => {
-        setTimeout(() => resolve(), pollPauseMs(Date.now() - started));
-      });
+      await pause(started);
     }
     throw realError ?? new Error(PAIRING_TIMED_OUT);
   }
@@ -31592,19 +31934,19 @@
       const what = item.kind === "text" ? t2("text.title") : item.kind === "bundle" ? itemsText(t2, item.counts) : item.name;
       let connected = false;
       let timedOut = false;
-      let armPairedTimeout = () => {
+      const notifyReady = () => {
+        if (item.kind === "folder" || item.kind === "bundle") {
+          notify(
+            t2("notify.ready"),
+            device ? t2("paired.sendWaiting", { name: deviceLabel(device) }) : t2("notify.readyCode")
+          );
+        }
       };
       handlers.set(id, (ev) => {
         if (ev.event === "code") {
           setCode(ev.code ?? "");
-          armPairedTimeout();
           setPhase("waiting");
-          if (item.kind === "folder" || item.kind === "bundle") {
-            notify(
-              t2("notify.ready"),
-              device ? t2("paired.sendWaiting", { name: deviceLabel(device) }) : t2("notify.readyCode")
-            );
-          }
+          notifyReady();
         } else if (ev.event === "transit") {
           connected = true;
           setDirect((ev.info ?? "").startsWith("Direct"));
@@ -31616,18 +31958,16 @@
         }
       });
       let attempts = {};
-      let pairedCode;
-      const choosePairedCode = () => {
-        if (!device) return;
+      const choosePairedCode = (now) => {
         attempts = parseSendAttempts(localStorage.getItem(SEND_ATTEMPTS_KEY));
-        const attempt = nextSendAttempt(attempts, device.id);
-        pairedCode = deriveCode(device.secret, currentBucket(), attempt);
-        attempts = withSendStarted(attempts, device.id, attempt);
+        const attempt = nextSendAttempt(attempts, now.id);
+        attempts = withSendStarted(attempts, now.id, attempt);
         localStorage.setItem(SEND_ATTEMPTS_KEY, JSON.stringify(attempts));
+        return deriveCode(now.secret, currentBucket(), attempt);
       };
       let timer = null;
-      armPairedTimeout = () => {
-        if (!device || timer) return;
+      const armPairedTimeout = () => {
+        if (timer) return;
         timer = setTimeout(() => {
           if (!connected) {
             timedOut = true;
@@ -31635,23 +31975,46 @@
           }
         }, PAIRED_SEND_TIMEOUT_MS);
       };
-      const prepareThenSend = async (prepare) => {
+      const prepare = item.kind === "bundle" ? () => window.portalgems.prepareFiles(
+        id,
+        item.paths,
+        // The folder name for a client that does not unpack it loose.
+        bundleName(t2, item.counts)
+      ) : item.kind === "folder" ? () => window.portalgems.prepareFolder(id, item.path) : null;
+      const prepared = async () => {
+        if (!prepare) return;
         setPhase("preparing");
         setSkippedLinks((await prepare()).skippedLinks);
         if (cancelledRef.current) throw new Error("cancelled");
         setPhase("starting");
-        choosePairedCode();
-        await window.portalgems.sendPrepared(id, pairedCode, currentServer());
       };
-      if (item.kind === "text" || item.kind === "file") choosePairedCode();
-      const started = item.kind === "text" ? window.portalgems.sendText(id, item.text, pairedCode, currentServer()) : item.kind === "bundle" ? prepareThenSend(
-        () => window.portalgems.prepareFiles(
-          id,
-          item.paths,
-          // The folder name for a client that does not unpack it loose.
-          bundleName(t2, item.counts)
-        )
-      ) : item.kind === "folder" ? prepareThenSend(() => window.portalgems.prepareFolder(id, item.path)) : window.portalgems.send(id, item.path, pairedCode, currentServer());
+      const sendToDevice = async (to) => {
+        await prepared();
+        await sendPaired(to.id, id, {
+          isCancelled: () => cancelledRef.current,
+          chooseCode: choosePairedCode,
+          onWaiting: () => {
+            setPhase("waiting");
+            armPairedTimeout();
+            notifyReady();
+          },
+          onMet: () => {
+            connected = true;
+          },
+          deliver: () => item.kind === "text" ? window.portalgems.pairedSendText(id, item.text) : item.kind === "file" ? window.portalgems.pairedSendFile(id, item.path) : window.portalgems.pairedSendPrepared(id)
+        });
+      };
+      const sendOnCode = async () => {
+        await prepared();
+        if (item.kind === "text") {
+          await window.portalgems.sendText(id, item.text, void 0, currentServer());
+        } else if (item.kind === "file") {
+          await window.portalgems.send(id, item.path, void 0, currentServer());
+        } else {
+          await window.portalgems.sendPrepared(id, void 0, currentServer());
+        }
+      };
+      const started = device ? sendToDevice(device) : sendOnCode();
       started.then(
         () => {
           if (device) {
@@ -31659,13 +32022,13 @@
               SEND_ATTEMPTS_KEY,
               JSON.stringify(withSendFinished(attempts, device.id))
             );
-            markDeviceUsed(device.id).catch(() => void 0);
           }
           notify(t2("notify.sent"), what);
           setPhase("done");
         },
         (e2) => {
           if (timedOut) {
+            if (device) notePairedMiss(device.id).catch(() => void 0);
             notify(
               t2("notify.sendFailed"),
               t2("paired.notOpen", { name: device ? deviceLabel(device) : "" })
@@ -31744,6 +32107,18 @@
     const idRef = (0, import_react14.useRef)(0);
     const cancelledRef = (0, import_react14.useRef)(false);
     const downloadDirRef = (0, import_react14.useRef)(loadDownloadDir());
+    const pairedRef = (0, import_react14.useRef)(null);
+    const undecidedRef = (0, import_react14.useRef)(false);
+    const finishPaired = () => {
+      const held = pairedRef.current;
+      pairedRef.current = null;
+      held?.finish().catch(() => void 0);
+    };
+    const endPaired = () => {
+      const held = pairedRef.current;
+      pairedRef.current = null;
+      held?.end();
+    };
     (0, import_react14.useEffect)(() => {
       const id = nextId++;
       idRef.current = id;
@@ -31756,7 +32131,8 @@
       });
       const gotOffer = (o) => {
         setOffer(o);
-        if (o.text != null && device) markDeviceUsed(device.id).catch(() => void 0);
+        if (o.text != null) finishPaired();
+        else undecidedRef.current = true;
         if (o.text != null) notify(t2("notify.received"), t2("text.title"));
         setPhase(o.text != null ? "message" : "confirm");
       };
@@ -31768,34 +32144,44 @@
           setPhase("error");
         }
       };
+      let left = false;
       if (device) {
-        (async () => {
-          const started = Date.now();
-          const deadline = started + PAIRED_RECEIVE_TIMEOUT_MS;
-          while (Date.now() < deadline && !cancelledRef.current) {
-            for (const derived of candidateCodes(device.secret)) {
-              if (cancelledRef.current) break;
-              try {
-                gotOffer(await requestReceiveBounded(id, derived));
-                return;
-              } catch {
+        receivePaired(device.id, id, () => cancelledRef.current || left).then(
+          (found) => {
+            if (left) {
+              if (found.offer.text != null) {
+                found.finish().catch(() => void 0);
+              } else {
+                window.portalgems.reject(id).catch(() => void 0);
+                found.end();
               }
+              return;
             }
-            if (cancelledRef.current) break;
-            await new Promise((resolve) => {
-              setTimeout(() => resolve(), pollPauseMs(Date.now() - started));
-            });
+            pairedRef.current = found;
+            gotOffer(found.offer);
+          },
+          (e2) => {
+            if (e2 instanceof Error && e2.message === PAIRING_TIMED_OUT && !cancelledRef.current) {
+              notePairedMiss(device.id).catch(() => void 0);
+              failed(new Error(t2("paired.nothingFound", { name: deviceLabel(device) })));
+            } else failed(e2);
           }
-          failed(new Error(t2("paired.nothingFound", { name: deviceLabel(device) })));
-        })();
+        );
       } else if (code) {
         window.portalgems.requestReceive(id, code, currentServer()).then(gotOffer, failed);
       }
       return () => {
+        left = true;
         handlers.delete(id);
+        if (undecidedRef.current && pairedRef.current) {
+          undecidedRef.current = false;
+          window.portalgems.reject(id).catch(() => void 0);
+          endPaired();
+        }
       };
     }, []);
     const startTransfer = (overwrite) => {
+      undecidedRef.current = false;
       setPhase("transferring");
       window.portalgems.acceptDownload(idRef.current, downloadDirRef.current, overwrite).then(
         ({ name, dir: dir2, fallback, bundle }) => {
@@ -31808,7 +32194,7 @@
               expected: bundle.expected
             });
           }
-          if (device) markDeviceUsed(device.id).catch(() => void 0);
+          finishPaired();
           notify(
             t2("notify.received"),
             bundle ? itemsText(t2, { files: bundle.files, folders: bundle.folders }) : name
@@ -31816,6 +32202,7 @@
           setPhase("done");
         },
         (e2) => {
+          endPaired();
           if (cancelledRef.current) setPhase("cancelled");
           else {
             notify(t2("notify.receiveFailed"), friendlyError(t2, e2));
@@ -31842,7 +32229,9 @@
       startTransfer(false);
     };
     const decline = () => {
+      undecidedRef.current = false;
       window.portalgems.reject(idRef.current).catch(() => void 0);
+      endPaired();
       setPhase("declined");
     };
     const cancel = () => {

@@ -14,8 +14,13 @@ import {
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { candidateCodes, currentBucket, deriveCode } from '@portalgems/core';
-import { engine, type NativeTransferEvent, type ServerConfig } from './engine';
+import { baseFingerprint, candidateCodes, currentBucket, deriveCode } from '@portalgems/core';
+import {
+  engine,
+  type NativeTransferEvent,
+  type RotationHello,
+  type ServerConfig,
+} from './engine';
 import { dedupPath, landBundle, moveEntry, type BundleLanding } from './landing';
 import { describeSelection, walkStats } from './selection';
 
@@ -284,23 +289,79 @@ ipcMain.handle(
   }
 );
 
-async function requestReceive(id: number, code: string, server?: ServerConfig) {
-  // PG_SMOKE_TRACE=1 logs every attempt - which server, which nameplate,
-  // how it ended and how long it took. A paired receive is a polling loop
-  // over three codes, and without this a stall inside it is invisible.
-  if (!process.env.PG_SMOKE_TRACE) return engine.requestReceive(id, code, server ?? {});
+function requestReceive(id: number, code: string, server?: ServerConfig) {
+  return traced('requestReceive', code, server, () =>
+    engine.requestReceive(id, code, server ?? {})
+  );
+}
+
+// PG_SMOKE_TRACE=1 logs every attempt to join a code - which server, which
+// nameplate, how it ended and how long it took. A paired receive is a
+// polling loop over many codes, and without this a stall inside it is
+// invisible.
+async function traced<T>(
+  what: string,
+  code: string,
+  server: ServerConfig | undefined,
+  call: () => Promise<T>
+): Promise<T> {
+  if (!process.env.PG_SMOKE_TRACE) return call();
   const t0 = Date.now();
   const where = `${server?.rendezvousUrl ?? '(public default)'} ${code.split('-')[0]}`;
-  console.log(`TRACE:requestReceive:start ${where}`);
+  console.log(`TRACE:${what}:start ${where}`);
   try {
-    const offer = await engine.requestReceive(id, code, server ?? {});
-    console.log(`TRACE:requestReceive:offer ${where} ${Date.now() - t0}ms`);
-    return offer;
+    const result = await call();
+    console.log(`TRACE:${what}:met ${where} ${Date.now() - t0}ms`);
+    return result;
   } catch (e) {
-    console.log(`TRACE:requestReceive:error ${where} ${Date.now() - t0}ms ${String(e).slice(0, 80)}`);
+    console.log(`TRACE:${what}:error ${where} ${Date.now() - t0}ms ${String(e).slice(0, 80)}`);
     throw e;
   }
 }
+
+// Paired connections: connect stops after the handshake and parks the
+// connection under the id; one of the calls after it finishes the transfer.
+ipcMain.handle(
+  'pg:pairedConnectSend',
+  (_e, id: number, code: string, server: ServerConfig | undefined, hello: RotationHello) =>
+    traced('pairedConnectSend', code, server, () =>
+      engine.pairedConnectSend(id, code, server ?? {}, hello)
+    )
+);
+
+ipcMain.handle(
+  'pg:pairedConnectReceive',
+  (_e, id: number, code: string, server: ServerConfig | undefined, hello: RotationHello) =>
+    traced('pairedConnectReceive', code, server, () =>
+      engine.pairedConnectReceive(id, code, server ?? {}, hello)
+    )
+);
+
+ipcMain.handle('pg:pairedSendFile', (_e, id: number, filePath: string) =>
+  engine.pairedSendFile(id, filePath, forward(id))
+);
+
+ipcMain.handle('pg:pairedSendPrepared', (_e, id: number) =>
+  engine.pairedSendPrepared(id, forward(id))
+);
+
+ipcMain.handle('pg:pairedSendText', (_e, id: number, text: string) =>
+  engine.pairedSendText(id, text)
+);
+
+// Parks the offer like `pg:requestReceive`, and notes a loose bundle the
+// same way, from the offer the engine parsed.
+ipcMain.handle('pg:pairedRequest', async (_e, id: number) => {
+  const offer = await engine.pairedRequest(id);
+  if (offer.folder?.loose) looseReceives.add(id);
+  return offer;
+});
+
+ipcMain.handle('pg:pairedClose', (_e, id: number) => engine.pairedClose(id));
+
+ipcMain.handle('pg:listNameplates', (_e, server?: ServerConfig) =>
+  engine.listNameplates(server ?? {})
+);
 
 // Plain accept, with no confirmation: only the pairing handshake uses it,
 // so it writes into the handshake directory and nowhere else.
@@ -486,6 +547,22 @@ app.whenReady().then(async () => {
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   await win.loadFile(path.join(__dirname, '..', 'src', 'renderer', 'index.html'));
 
+  // One setting for both sides of a smoke run: PG_SMOKE_RENDEZVOUS (and
+  // _TRANSIT) is also what the renderer uses, as a custom server, so the UI
+  // flows meet a server the main-process ones do - the dev mailbox
+  // (native/wormhole-core/examples/dev_mailbox.rs), say.
+  if (process.env.PG_SMOKE_RENDEZVOUS) {
+    await smokeExec(
+      `localStorage.setItem('pg-server', ${JSON.stringify(
+        JSON.stringify({
+          choice: 'custom',
+          customRendezvousUrl: process.env.PG_SMOKE_RENDEZVOUS,
+          customTransitUrl: process.env.PG_SMOKE_TRANSIT ?? '',
+        })
+      )})`
+    );
+  }
+
   // Dev-only smoke harness: drives the real renderer UI end-to-end.
   //   PG_SMOKE_RECEIVE=<code>        receive flow incl. Accept
   //   PG_SMOKE_RECEIVE_CANCEL=<code> receive flow, Cancel while connecting
@@ -535,11 +612,18 @@ app.whenReady().then(async () => {
   }
   // Print the code each stored pairing derives for the current time bucket.
   // Two paired profiles must print the same one; comparing codes rather than
-  // secrets keeps the secret itself out of the log.
+  // secrets keeps the secret itself out of the log. PAIR-SLOTS gives the
+  // fingerprint of each secret the pairing holds (base, candidate, old; "-"
+  // for none), so two profiles can be compared after a rotation too.
   if (process.env.PG_SMOKE_DUMP_PAIRCODE) {
     const devices = JSON.parse(readPairs());
     for (const d of Array.isArray(devices) ? devices : []) {
       console.log(`PAIR-DERIVED:${d.name}:${deriveCode(d.secret, currentBucket())}`);
+      const fp = (secret?: string) => (secret ? baseFingerprint(secret) : '-');
+      console.log(
+        `PAIR-SLOTS:${d.name}:${fp(d.secret)},${fp(d.candidate)},${fp(d.old)}:` +
+          `role=${d.role ?? '-'}:mt=${d.peerMaxText ?? '-'}`
+      );
       // The receiver's full candidate list, in the order it polls them: every
       // bucket it tolerates, and inside each the codes a sender moves through
       // after a send that did not finish.
@@ -557,6 +641,12 @@ app.whenReady().then(async () => {
   }
   if (process.env.PG_SMOKE_PAIRED_SEND) {
     runSmokePairedSend(process.env.PG_SMOKE_PAIRED_SEND).catch((e) => {
+      console.log(`SMOKE:ERROR:${e}`);
+      app.exit(1);
+    });
+  }
+  if (process.env.PG_SMOKE_PAIRED_TEXT) {
+    runSmokePairedText(process.env.PG_SMOKE_PAIRED_TEXT).catch((e) => {
       console.log(`SMOKE:ERROR:${e}`);
       app.exit(1);
     });
@@ -725,18 +815,52 @@ async function runSmokeRename(label: string) {
   app.exit(0);
 }
 
+// Paired devices load asynchronously. Until they do, the only "Receive"
+// button on the page is the home card's, disabled with an empty code, and
+// clicking it does nothing at all - so wait for the device list (the drop
+// hint shows under it once there is a device) before clicking the first
+// "Receive" or "Send", which is then the first device's.
+const smokeWaitForDevices = () =>
+  smokeWaitFor('Drop files or folders on a device to send them there.', 10000);
+
+/* The first paired device's row, opened, for the actions under it. */
+const smokeOpenFirstDevice = () =>
+  smokeExec(`document.querySelector('button[aria-expanded]')?.click() ?? 'missing'`);
+
+/* Receive from the first paired device: a file or folder is accepted, a
+ * message read. PG_SMOKE_DL_DIR as for PG_SMOKE_RECEIVE. */
 async function runSmokePairedReceive() {
   await smokeWaitFor('PortalGems', 10000);
-  // Paired devices load asynchronously. Until they do, the only "Receive"
-  // button on the page is the home card's, disabled with an empty code, and
-  // clicking it does nothing at all - so wait for a device row ("Remove" only
-  // appears in one) before clicking the first "Receive", which is then its.
-  await smokeWaitFor('Remove', 10000);
+  const dlDir = process.env.PG_SMOKE_DL_DIR;
+  await smokeExec(
+    dlDir
+      ? `localStorage.setItem('pg-download-dir', ${JSON.stringify(dlDir)})`
+      : `localStorage.removeItem('pg-download-dir')`
+  );
+  await smokeWaitForDevices();
   await smokeClick('Receive');
-  await smokeWaitFor('Do you want to receive this file?', 90000);
-  console.log('SMOKE:PAIRED-CONFIRM');
-  await smokeClick('Accept');
-  await smokeWaitFor('Saved to Downloads', 90000);
+  const start = Date.now();
+  for (;;) {
+    const text = await smokeExec<string>('document.body.innerText');
+    if (text.includes('Message received')) {
+      // The message is the line under the heading.
+      const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
+      console.log(`SMOKE:PAIRED-TEXT=${lines[lines.indexOf('Message received') + 1] ?? ''}`);
+      break;
+    }
+    // Matches both the file and the folder question.
+    if (text.includes('Do you want to receive this')) {
+      console.log('SMOKE:PAIRED-CONFIRM');
+      await smokeClick('Accept');
+      await smokeWaitFor('Saved', 90000);
+      break;
+    }
+    if (text.includes('Something went wrong') || text.includes('Nothing arrived')) {
+      throw new Error(`receive failed: ${text.slice(0, 300)}`);
+    }
+    if (Date.now() - start > 90000) throw new Error(`nothing arrived; body: ${text.slice(0, 300)}`);
+    await new Promise((r) => setTimeout(r, 300));
+  }
   console.log('SMOKE:PAIRED-RECEIVE-OK');
   app.exit(0);
 }
@@ -750,16 +874,53 @@ function smokeServer(): ServerConfig {
   };
 }
 
-async function runSmokePairedSend(filePath: string) {
-  const devices = JSON.parse(readPairs());
-  if (!Array.isArray(devices) || devices.length === 0) {
-    throw new Error('no paired devices');
+/* Wait for a send screen to finish, and say how. */
+async function smokeSendOutcome() {
+  const start = Date.now();
+  for (;;) {
+    const text = await smokeExec<string>('document.body.innerText');
+    // A file, a folder, a message, or a bundle ("... sent.").
+    if (/sent successfully|Message sent\.| sent\./.test(text)) return;
+    if (text.includes("doesn't seem to have PortalGems open") || text.includes('Something went wrong')) {
+      throw new Error(`send failed: ${text.slice(0, 300)}`);
+    }
+    if (Date.now() - start > 120000) throw new Error(`send never finished; body: ${text.slice(0, 300)}`);
+    await new Promise((r) => setTimeout(r, 300));
   }
-  const code = deriveCode(devices[0].secret, currentBucket());
-  await engine.sendFile(990, filePath, code, smokeServer(), (ev) =>
-    console.log(`SMOKE-EV:${ev.event}:${ev.info ?? ''}`)
-  );
+}
+
+/* Send a file to the first paired device through the UI, as its row's Send
+ * button does, with the file dialog stubbed to return `filePath`. */
+async function runSmokePairedSend(filePath: string) {
+  await smokeWaitFor('PortalGems', 10000);
+  (dialog as unknown as { showOpenDialog: unknown }).showOpenDialog = async () => ({
+    canceled: false,
+    filePaths: [filePath],
+  });
+  await smokeWaitForDevices();
+  await smokeClick('Send');
+  await smokeSendOutcome();
   console.log('SMOKE:PAIRED-SEND-OK');
+  app.exit(0);
+}
+
+/* Send a message to the first paired device through the UI. */
+async function runSmokePairedText(message: string) {
+  await smokeWaitFor('PortalGems', 10000);
+  await smokeWaitForDevices();
+  await smokeOpenFirstDevice();
+  await smokeClick('Send message');
+  await smokeWaitFor('Type your message', 5000);
+  await smokeExec(`(() => {
+    const el = document.querySelector('textarea');
+    const setter = Object.getOwnPropertyDescriptor(
+      window.HTMLTextAreaElement.prototype, 'value').set;
+    setter.call(el, ${JSON.stringify(message)});
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  })()`);
+  await smokeClick('Send message');
+  await smokeSendOutcome();
+  console.log('SMOKE:PAIRED-TEXT-OK');
   app.exit(0);
 }
 
