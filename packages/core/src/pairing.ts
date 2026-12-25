@@ -151,6 +151,11 @@ export const PAIRING_TIMED_OUT = 'pairing timed out';
  * for a handshake that will never come. Without a bound on each attempt that
  * one stale code stalls the whole loop past PAIRED_RECEIVE_TIMEOUT_MS, which
  * is only checked between attempts.
+ *
+ * A paired receiver also bounds by it the wait for the offer once the two
+ * have met: a sender offers straight after its own store, and one that died
+ * in between would otherwise keep the receiver waiting until the user gave
+ * up.
  */
 export const PAIRED_ATTEMPT_TIMEOUT_MS = 10_000;
 

@@ -283,9 +283,9 @@ async function tryPairedCode(
     }
     let offer;
     try {
-      // Not bounded: the two have met, and the sender offers straight
-      // after its own store.
-      offer = await pg().pairedRequest(transferId);
+      // Bounded too: the sender offers straight after its own store, so a
+      // wait longer than an attempt means it died in between.
+      offer = await bounded(transferId, () => pg().pairedRequest(transferId));
     } catch {
       // The sender went away after the handshake. It moves on to its next
       // code, which the loop covers.
@@ -452,7 +452,8 @@ export async function waitForPairingAsDisplayer(
       }
       let offer;
       try {
-        offer = await pg().pairedRequest(transferId);
+        // The joiner sends its handshake as soon as the two have met.
+        offer = await bounded(transferId, () => pg().pairedRequest(transferId));
       } catch (e) {
         realError = e;
         continue;

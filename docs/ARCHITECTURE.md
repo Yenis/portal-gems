@@ -440,7 +440,12 @@ Consumed by both apps as **npm `file:` symlinks** (see §5 build gotchas).
     offer was found. An abandoned attempt leaves our own claim, so the stale
     nameplate reports "crowded" and fails fast from then on. Mobile does the
     same through `withAttemptBound`, an AbortController per attempt that
-    follows the outer signal.
+    follows the outer signal. With rotation's two-step paired connections
+    the same bound also covers the wait for the offer once the two have met
+    (`pairedRequest` / `request`), in transfers and in the pairing
+    handshake: a sender that died right after the handshake held the
+    Receive screen open until the user left it. Found with the C client
+    stopping there on purpose (step 5a).
 - `devicestore.ts` - the one way the apps change the paired-device list.
   `deviceStore({ read, write })` takes the platform's storage and runs
   every `update(change)` in turn: read the list, apply the change, write

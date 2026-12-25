@@ -574,6 +574,12 @@ the README's security model explains the restored-folder case (section
 unchanged: its pairings keep their secret until step 5.
 
 Step 5 is split in two: the C library (5a), then the Symbian app (5b).
+Between them, a fix the C client's tests turned up in steps 4b and 4c: once
+the two had met, a desktop or Android receiver waited for the offer with no
+bound, so a sender that died right after the handshake left the Receive
+screen waiting until the user gave up. That wait is now bounded by
+`PAIRED_ATTEMPT_TIMEOUT_MS`, as the meeting itself is, in transfers and in
+the pairing handshake, and the receive moves on to its next code.
 
 Step 5a is `native/wormhole-mini`: the rules and the exchange steps in
 `src/rotate.c`, the hello in the version record, a receiver that looks on

@@ -30827,7 +30827,7 @@
       }
       let offer;
       try {
-        offer = await pg().pairedRequest(transferId);
+        offer = await bounded(transferId, () => pg().pairedRequest(transferId));
       } catch {
         end();
         return null;
@@ -30931,7 +30931,7 @@
         }
         let offer;
         try {
-          offer = await pg().pairedRequest(transferId);
+          offer = await bounded(transferId, () => pg().pairedRequest(transferId));
         } catch (e2) {
           realError = e2;
           continue;
