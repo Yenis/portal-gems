@@ -2,7 +2,7 @@
 
 Things worth doing that are not done yet, and what has been decided about
 them. Each entry says what the problem actually is, so the next person does
-not have to rediscover it. Reviewed against the code at 1.4.7 (2026-12-23).
+not have to rediscover it. Reviewed against the code at 1.4.8 (2026-12-25).
 
 ## Open gaps, in the order they are to be worked
 
@@ -33,6 +33,11 @@ The first is under "Paired send" below, with the findings it comes from.
   the "same device?" question on all three apps, and on the E72 the
   16-pairing note, a long Cyrillic device name, and a file handshake
   retried against a build older than 1.4.0.
+- The 1.4.8 rotation of the pairing secret, on any device. Covered by
+  core's model and tests, the engine's tests, `test_rotate.c`, and the
+  apps' pairing code run against each other and against the C client on a
+  local mailbox; the checklist of what needs real devices is
+  `docs/PAIRING-ROTATION-TESTING.md`.
 
 Android has one Jest file and the desktop two test files, so the UI on both
 is covered by hand and by the smoke harness. That Jest file is the React
@@ -104,7 +109,15 @@ written down so that they are not forgotten:
   Code signing for Windows and macOS is a separate matter and costs money
   every year.
 
-**Done since, and released in 1.4.7** (PortalGems Mini 0.13.4): an audit
+**Done since, and released in 1.4.8** (PortalGems Mini 0.13.5): the
+pairing secret rotates. Every completed paired transfer, and pairing
+itself, moves both devices to a new secret, so a copied secret stops
+working (`docs/PAIRING-ROTATION-DESIGN.md`). With it: a hint to pair again
+after repeated misses, an out-of-step message, a bounded wait for the offer
+once two paired devices have met, and the pairing record's role and text
+ceiling for the planned chat.
+
+**Released in 1.4.7** (PortalGems Mini 0.13.4): an audit
 of pairing across the three apps. A shown invitation waits ten minutes,
 a timeout says what went wrong, paired receive paces its polling, names
 that arrive are cleaned up, pairing the same device again offers to drop

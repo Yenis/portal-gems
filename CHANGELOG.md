@@ -5,6 +5,57 @@ All notable changes to PortalGems are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.8] - 2026-12-25
+
+Pairing: the secret two paired devices share no longer stays the same.
+
+### Added
+
+- **The pairing secret moves on.** Two paired devices used to keep the
+  secret they exchanged when pairing for as long as the pairing existed,
+  so anyone who got hold of a copy - from a backup, a copied profile, a
+  device sold without being wiped - could pose as either device for good.
+  Now the two replace it with a new one once pairing is done and after
+  every transfer, worked out together from that transfer's encrypted
+  session. A photo of the pairing QR code is useless once pairing is done,
+  and a copy of the secret taken later stops working after the next
+  transfers. Existing pairings start doing this at their first transfer
+  once both devices are updated; there is no need to pair again.
+  PortalGems Mini (Symbian) does the same.
+
+- **A hint to pair again.** Two devices that have lost track of each
+  other - for example because one was restored from an old backup - look
+  exactly as if the other one were switched off. From the third paired
+  transfer in a row that never reaches the other device, the message
+  suggests removing the pairing on both and pairing again, if PortalGems
+  is open on the other one.
+
+- **Out of step says so.** When two paired devices meet but no longer
+  share a secret, the transfer stops before anything is sent and says to
+  pair the two again, instead of failing with a generic error.
+
+### Fixed
+
+- **A declined transfer says it was declined.** When the other device
+  turned a transfer down, the sending one showed the engine's raw error
+  text instead of the usual message.
+
+- **PortalGems Mini keeps its paired devices safe on a write.** The list
+  of paired devices was overwritten in place, so a battery that ran out at
+  the wrong moment could leave it half written. It is now written whole
+  beside the old one and then put in its place.
+
+### Good to know
+
+- **A device restored from a backup** older than its last transfer with a
+  paired device is out of step with it and has to be paired again. The
+  hint above appears after a few tries.
+- **Older versions.** A pairing between this version and an older one keeps
+  working, and keeps its secret. A device moved back to an older version
+  after transfers with this one may need to be paired again.
+
+[1.4.8]: https://github.com/Yenis/portal-gems/releases/tag/v1.4.8
+
 ## [1.4.7] - 2026-12-23
 
 Pairing: more time to finish it, clearer words when it does not, and no
