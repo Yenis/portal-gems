@@ -14,6 +14,13 @@ pairing glue twice over the real addon (step 4b in the design document).
   after each exchange and stayed in step; the file arrived intact; each
   receive joined only the one listed code.
 
+- **The C client against the desktop, on the dev mailbox (2026-12-25).**
+  `wh-mini` (native/wormhole-mini) against the desktop's pairing glue over
+  the real addon, natively and as a 32-bit ARM build under qemu: pairing
+  with either side showing, files and messages both ways, each side
+  stopping after the handshake, a restored C folder, a forged out-of-step
+  pairing. Both sides held the same secrets after every step.
+
 ## To do
 
 ### Setup: two desktops on one machine, no network
@@ -94,7 +101,7 @@ killed are untested.
 
 ### Older devices (rotation must not break them)
 
-- [ ] **Symbian** (no rotation until step 5): pair with the desktop and
+- [ ] **Symbian** (no rotation until step 5b): pair with the desktop and
   with Android in both directions, then a file and a message each way.
   The pairing keeps its secret (`PAIR-SLOTS` shows the same base after
   each transfer) and keeps working.

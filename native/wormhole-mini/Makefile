@@ -13,7 +13,7 @@ SRC = src/sha256.c src/kdf.c src/box.c src/spake2.c \
       src/sha1.c src/base64.c src/json.c src/ws.c src/mailbox.c \
       src/transit.c src/xfer.c \
       src/wordlist.c src/code.c src/crc32.c src/inflate.c src/zip.c src/zipw.c \
-      src/pair.c src/paired.c
+      src/pair.c src/paired.c src/rotate.c
 PORT = port/posix.c
 # src/ed25519.c compiles vendor/tweetnacl/tweetnacl.c inside itself to reach
 # its static ed25519 internals, so tweetnacl.c is never built separately -
@@ -60,6 +60,9 @@ $(BUILD)/test_zipw: tests/test_zipw.c $(SRC) $(PORT) $(BUILD)/ed25519.o | $(BUIL
 $(BUILD)/test_pair: tests/test_pair.c $(SRC) $(PORT) $(BUILD)/ed25519.o | $(BUILD)
 	$(CC) $(CFLAGS) -o $@ tests/test_pair.c $(SRC) $(PORT) $(BUILD)/ed25519.o
 
+$(BUILD)/test_rotate: tests/test_rotate.c $(SRC) $(PORT) $(BUILD)/ed25519.o | $(BUILD)
+	$(CC) $(CFLAGS) -o $@ tests/test_rotate.c $(SRC) $(PORT) $(BUILD)/ed25519.o
+
 $(BUILD)/test_proto: tests/test_proto.c $(SRC) $(PORT) $(BUILD)/ed25519.o | $(BUILD)
 	$(CC) $(CFLAGS) -o $@ tests/test_proto.c $(SRC) $(PORT) $(BUILD)/ed25519.o
 
@@ -71,7 +74,7 @@ $(BUILD)/wh-mini: cli/wh-mini.c $(SRC) $(PORT) $(BUILD)/ed25519.o | $(BUILD)
 
 cli: $(BUILD)/wh-mini
 
-test: $(BUILD)/test_vectors $(BUILD)/test_proto $(BUILD)/test_inflate $(BUILD)/test_zip $(BUILD)/test_zipw $(BUILD)/test_pair $(BUILD)/test_bundle
+test: $(BUILD)/test_vectors $(BUILD)/test_proto $(BUILD)/test_inflate $(BUILD)/test_zip $(BUILD)/test_zipw $(BUILD)/test_pair $(BUILD)/test_rotate $(BUILD)/test_bundle
 	./$(BUILD)/test_vectors
 	@echo
 	./$(BUILD)/test_proto
@@ -83,6 +86,8 @@ test: $(BUILD)/test_vectors $(BUILD)/test_proto $(BUILD)/test_inflate $(BUILD)/t
 	./$(BUILD)/test_zipw
 	@echo
 	./$(BUILD)/test_pair
+	@echo
+	./$(BUILD)/test_rotate
 	@echo
 	./$(BUILD)/test_bundle
 	@echo
@@ -109,6 +114,9 @@ $(BUILD)/arm/test_zipw: tests/test_zipw.c $(SRC) $(PORT) $(BUILD)/arm/ed25519.o 
 $(BUILD)/arm/test_pair: tests/test_pair.c $(SRC) $(PORT) $(BUILD)/arm/ed25519.o | $(BUILD)/arm
 	$(ARM_CC) $(CFLAGS) -static -o $@ tests/test_pair.c $(SRC) $(PORT) $(BUILD)/arm/ed25519.o
 
+$(BUILD)/arm/test_rotate: tests/test_rotate.c $(SRC) $(PORT) $(BUILD)/arm/ed25519.o | $(BUILD)/arm
+	$(ARM_CC) $(CFLAGS) -static -o $@ tests/test_rotate.c $(SRC) $(PORT) $(BUILD)/arm/ed25519.o
+
 $(BUILD)/arm/test_proto: tests/test_proto.c $(SRC) $(PORT) $(BUILD)/arm/ed25519.o | $(BUILD)/arm
 	$(ARM_CC) $(CFLAGS) -static -o $@ tests/test_proto.c $(SRC) $(PORT) $(BUILD)/arm/ed25519.o
 
@@ -120,7 +128,7 @@ $(BUILD)/arm/wh-mini: cli/wh-mini.c $(SRC) $(PORT) $(BUILD)/arm/ed25519.o | $(BU
 
 cli-arm: $(BUILD)/arm/wh-mini
 
-test-arm: $(BUILD)/arm/test_vectors $(BUILD)/arm/test_proto $(BUILD)/arm/test_inflate $(BUILD)/arm/test_zip $(BUILD)/arm/test_zipw $(BUILD)/arm/test_pair $(BUILD)/arm/test_bundle
+test-arm: $(BUILD)/arm/test_vectors $(BUILD)/arm/test_proto $(BUILD)/arm/test_inflate $(BUILD)/arm/test_zip $(BUILD)/arm/test_zipw $(BUILD)/arm/test_pair $(BUILD)/arm/test_rotate $(BUILD)/arm/test_bundle
 	$(QEMU) ./$(BUILD)/arm/test_vectors
 	@echo
 	$(QEMU) ./$(BUILD)/arm/test_proto
@@ -132,6 +140,8 @@ test-arm: $(BUILD)/arm/test_vectors $(BUILD)/arm/test_proto $(BUILD)/arm/test_in
 	$(QEMU) ./$(BUILD)/arm/test_zipw
 	@echo
 	$(QEMU) ./$(BUILD)/arm/test_pair
+	@echo
+	$(QEMU) ./$(BUILD)/arm/test_rotate
 	@echo
 	$(QEMU) ./$(BUILD)/arm/test_bundle
 	@echo

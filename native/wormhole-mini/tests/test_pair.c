@@ -42,8 +42,8 @@ static const char VECTOR_PAYLOAD_MSG[] =
     "Im1zZyJ9";
 
 /* The same again from a device that also announces the longest text it can
- * receive ("mt"). This client does not read it yet and
- * must pair exactly as before. Pinned in core's pairing.test.ts. */
+ * receive ("mt"), as every PortalGems since rotation does. Pinned in core's
+ * pairing.test.ts. */
 static const char VECTOR_PAYLOAD_MT[] =
     "PGPAIR1:eyJ2IjoxLCJuYW1lIjoiTm9raWEgRTcyIMSNxIfFviIsInNlY3JldCI6IkFB"
     "RUNBd1FGQmdjSUNRb0xEQTBPRHhBUkVoTVVGUllYR0JrYUd4d2RIaDgiLCJocyI6Im1z"
@@ -140,6 +140,7 @@ int main(void)
     memcpy(p.secret, secret, WH_PAIR_SECRET_LEN);
     strcpy(p.name, VECTOR_NAME);
     p.wants_message = 0;
+    p.max_text = 0;
     n = wh_pair_encode(&p, buf, sizeof(buf));
     check("payload encodes exactly as core does", n > 0 && strcmp(buf, VECTOR_PAYLOAD) == 0);
 
@@ -158,16 +159,48 @@ int main(void)
           memcmp(back.secret, secret, 32) == 0);
 
     memset(&back, 0, sizeof(back));
-    check("a payload announcing a text ceiling decodes as before",
+    check("a payload announcing a text ceiling decodes with it",
           wh_pair_decode(VECTOR_PAYLOAD_MT, strlen(VECTOR_PAYLOAD_MT), &back) == 0 &&
-          back.wants_message == 1 &&
+          back.wants_message == 1 && back.max_text == 2000 &&
           strcmp(back.name, VECTOR_NAME) == 0 &&
           memcmp(back.secret, secret, 32) == 0);
 
+    p.max_text = 2000;
+    n = wh_pair_encode(&p, buf, sizeof(buf));
+    check("  and encodes exactly as core does",
+          n > 0 && strcmp(buf, VECTOR_PAYLOAD_MT) == 0);
+    p.max_text = 0;
+
     memset(&back, 0, sizeof(back));
-    check("a payload without it asks for a file",
+    back.max_text = 99;
+    check("a payload without either asks for a file and announces no ceiling",
           wh_pair_decode(VECTOR_PAYLOAD, strlen(VECTOR_PAYLOAD), &back) == 0 &&
-          back.wants_message == 0);
+          back.wants_message == 0 && back.max_text == 0);
+
+    {
+        /* As core's readMaxText: a positive whole number, or nothing. */
+        static const char *const BAD[] = { "0", "-5", "1.5", "\"lots\"", "true", "null",
+                                           "99999999999" };
+        char json[160], text[WH_PAIR_PAYLOAD_MAX];
+        int i, all = 1;
+        for (i = 0; i < (int)(sizeof(BAD) / sizeof(BAD[0])); i++) {
+            sprintf(json, "{\"v\":1,\"name\":\"x\",\"secret\":"
+                          "\"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8\",\"mt\":%s}", BAD[i]);
+            strcpy(text, "PGPAIR1:");
+            wh_base64url_encode((const unsigned char *)json, strlen(json), text + 8,
+                                sizeof(text) - 8);
+            memset(&back, 0, sizeof(back));
+            back.max_text = 99;
+            if (wh_pair_decode(text, strlen(text), &back) != 0 || back.max_text != 0) all = 0;
+        }
+        sprintf(json, "{\"v\":1,\"name\":\"x\",\"secret\":"
+                      "\"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8\",\"mt\":1000}");
+        strcpy(text, "PGPAIR1:");
+        wh_base64url_encode((const unsigned char *)json, strlen(json), text + 8,
+                            sizeof(text) - 8);
+        check("a ceiling that is not a positive whole number reads as none",
+              all && wh_pair_decode(text, strlen(text), &back) == 0 && back.max_text == 1000);
+    }
 
     {
         /* hs:"carrier-pigeon" - a form this build cannot send. */
@@ -222,21 +255,36 @@ int main(void)
           strcmp(back.name, p.name) == 0);
 
     /* Handshake: what the joining device sends back over the derived code. */
-    n = wh_pair_handshake_encode("Nokia E72", buf, sizeof(buf));
+    n = wh_pair_handshake_encode("Nokia E72", 0, buf, sizeof(buf));
     check("handshake matches JSON.stringify({v:1,name})",
           n > 0 && strcmp(buf, "{\"v\":1,\"name\":\"Nokia E72\"}") == 0);
+    n = wh_pair_handshake_encode("Nokia E72", 1000, buf, sizeof(buf));
+    check("  and with a ceiling, as core's encodeHandshake orders it",
+          n > 0 && strcmp(buf, "{\"v\":1,\"name\":\"Nokia E72\",\"mt\":1000}") == 0);
     {
         char name[WH_PAIR_NAME_MAX];
         static const char FROM_CORE[] = "{\"v\":1,\"name\":\"xollow\"}";
         check("core's handshake decodes",
-              wh_pair_handshake_decode(FROM_CORE, strlen(FROM_CORE), name, sizeof(name)) == 0 &&
+              wh_pair_handshake_decode(FROM_CORE, strlen(FROM_CORE), name, sizeof(name),
+                                       NULL) == 0 &&
               strcmp(name, "xollow") == 0);
-        check("a handshake announcing a text ceiling decodes as before",
-              wh_pair_handshake_decode("{\"v\":1,\"name\":\"xollow\",\"mt\":2000}", 33,
-                                       name, sizeof(name)) == 0 &&
-              strcmp(name, "xollow") == 0);
+        {
+            unsigned long mt = 99;
+            check("  and announces no ceiling",
+                  wh_pair_handshake_decode(FROM_CORE, strlen(FROM_CORE), name, sizeof(name),
+                                           &mt) == 0 && mt == 0);
+            check("a handshake announcing a text ceiling decodes with it",
+                  wh_pair_handshake_decode("{\"v\":1,\"name\":\"xollow\",\"mt\":2000}", 33,
+                                           name, sizeof(name), &mt) == 0 &&
+                  strcmp(name, "xollow") == 0 && mt == 2000);
+            check("  and one that is not a number reads as none",
+                  wh_pair_handshake_decode("{\"v\":1,\"name\":\"Odd\",\"mt\":\"lots\"}", 32,
+                                           name, sizeof(name), &mt) == 0 &&
+                  strcmp(name, "Odd") == 0 && mt == 0);
+        }
         check("a handshake of another version is refused",
-              wh_pair_handshake_decode("{\"v\":2,\"name\":\"x\"}", 19, name, sizeof(name)) == -1);
+              wh_pair_handshake_decode("{\"v\":2,\"name\":\"x\"}", 19, name, sizeof(name),
+                                       NULL) == -1);
     }
 
     /* Names: the same cases as core's sanitizeDeviceName tests, because a
@@ -292,10 +340,10 @@ int main(void)
             static const char HS[] = "{\"v\":1,\"name\":\"Pixel\\r\\n6a \"}";
             static const char BLANK[] = "{\"v\":1,\"name\":\"  \"}";
             check("name: a received handshake is cleaned",
-                  wh_pair_handshake_decode(HS, strlen(HS), name, sizeof(name)) == 0 &&
+                  wh_pair_handshake_decode(HS, strlen(HS), name, sizeof(name), NULL) == 0 &&
                   strcmp(name, "Pixel  6a") == 0);
             check("name: a blank one gets the stand-in",
-                  wh_pair_handshake_decode(BLANK, strlen(BLANK), name, sizeof(name)) == 0 &&
+                  wh_pair_handshake_decode(BLANK, strlen(BLANK), name, sizeof(name), NULL) == 0 &&
                   strcmp(name, WH_PAIR_UNNAMED) == 0);
         }
         strcpy(p.name, "Nokia\tE72");

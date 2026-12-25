@@ -572,3 +572,24 @@ guide's troubleshooting entry and "How it works" say the secret moves on,
 the README's security model explains the restored-folder case (section
 9.2), and ARCHITECTURE has it with the pairing notes. Symbian's help is
 unchanged: its pairings keep their secret until step 5.
+
+Step 5 is split in two: the C library (5a), then the Symbian app (5b).
+
+Step 5a is `native/wormhole-mini`: the rules and the exchange steps in
+`src/rotate.c`, the hello in the version record, a receiver that looks on
+all of a pairing's secrets with one nameplate list per pass, `mt` in the
+pairing payload and handshake, and `WH_XFER_CLOSED` for a paired connection
+the other side stopped (the engine's `CLOSED_REASON`). `tests/test_rotate.c`
+plays the named cases of `rotation.test.ts`, with the fingerprint, rotation
+value and next-secret vectors (the last now pinned in core too). Checked
+three more ways, none of which is committed: about 100,000 rule calls from
+random exchanges between two devices, restores and copies included, played
+through core's functions and replayed through the C ones, all equal; and
+`wh-mini`, whose pairing commands now rotate as the apps do, against the
+desktop's glue over the real addon on the dev mailbox, natively and built
+for 32-bit ARM under qemu. That covered pairing with either side showing,
+files and messages both ways, either side stopping after the handshake (both
+hold the candidate, the next exchange settles), a restored C folder (its
+send stops out of step) and a desktop refusing a forged C pairing (C reads
+the closed connection as out of step). The Symbian app only follows the new
+signatures in 5a and behaves as before; the GCCE build succeeds.

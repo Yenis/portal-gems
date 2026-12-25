@@ -106,6 +106,7 @@ long wh_pair_encode(const wh_pair_payload *p, char *out, unsigned long cap)
      * the bytes every earlier version produced, or two builds stop agreeing
      * on what a pairing code says. */
     if (p->wants_message) wh_jw_str(&w, "hs", "msg");
+    if (p->max_text) wh_jw_u32(&w, "mt", p->max_text);
     wh_jw_obj_close(&w);
     if (wh_jw_done(&w) != 0) return -1;
 
@@ -172,6 +173,16 @@ void wh_pair_clean_name(char *name)
     while (len > 0 && is_blank(name[len - 1])) name[--len] = '\0';
 }
 
+/* An announced text ceiling, as core's readMaxText: a positive whole
+ * number, or 0 for anything else, absent included. */
+static unsigned long read_max_text(const char *json, unsigned long len)
+{
+    wh_json_val v;
+    unsigned long mt = 0;
+    if (wh_json_get(json, len, "mt", &v) != 0 || wh_json_u32(&v, &mt) != 0) return 0;
+    return mt;
+}
+
 /* A received name: cleaned, and never empty. */
 static void clean_received(char *name, unsigned long cap)
 {
@@ -230,24 +241,29 @@ int wh_pair_decode(const char *text, unsigned long len, wh_pair_payload *out)
         }
     }
 
+    out->max_text = read_max_text(json, (unsigned long)n);
+
     for (i = 0; i < WH_PAIR_SECRET_LEN; i++) out->secret[i] = secret[i];
     return 0;
 }
 
-long wh_pair_handshake_encode(const char *name, char *out, unsigned long cap)
+long wh_pair_handshake_encode(const char *name, unsigned long max_text,
+                              char *out, unsigned long cap)
 {
     wh_jw w;
     wh_jw_init(&w, out, cap);
     wh_jw_obj_open(&w);
     wh_jw_u32(&w, "v", 1);
     wh_jw_str(&w, "name", name);
+    if (max_text) wh_jw_u32(&w, "mt", max_text);
     wh_jw_obj_close(&w);
     if (wh_jw_done(&w) != 0) return -1;
     return (long)pair_strlen(out);
 }
 
 int wh_pair_handshake_decode(const char *json, unsigned long len,
-                             char *name, unsigned long cap)
+                             char *name, unsigned long cap,
+                             unsigned long *max_text)
 {
     wh_json_val v;
     unsigned long version = 0;
@@ -260,5 +276,6 @@ int wh_pair_handshake_decode(const char *json, unsigned long len,
         copy_str(name, cap, WH_PAIR_UNNAMED);
     }
     clean_received(name, cap);
+    if (max_text) *max_text = read_max_text(json, len);
     return 0;
 }

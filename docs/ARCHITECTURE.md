@@ -334,11 +334,12 @@ Consumed by both apps as **npm `file:` symlinks** (see §5 build gotchas).
     core's tests and were checked against a live mailbox.
   - **Each side announces the longest text it can receive** as `mt` -
     in the payload (the displayer's) and in the handshake (the joiner's),
-    `MAX_TEXT_BYTES` (2,000) here and 1,000 on Symbian once it sends it -
-    for a later chat feature. Written the same way as `hs`; `wh_pair_decode`
-    and `wh_pair_handshake_decode` ignore it, which `test_pair.c` checks
-    against a pinned payload. Read back with `readMaxText` (a positive
-    whole number or nothing).
+    `MAX_TEXT_BYTES` (2,000) here and 1,000 on Symbian (`WH_TEXT_MAX`) -
+    for a later chat feature. Written the same way as `hs`, and read back
+    with `readMaxText` (a positive whole number or nothing); in C
+    `wh_pair_payload.max_text` and the `max_text` arguments of
+    `wh_pair_handshake_encode` / `_decode` do the same, and `test_pair.c`
+    encodes core's pinned payload with it byte for byte.
   - **The stored record** (`PairedDevice`): `id`, `name`, `label?`,
     `addedAt`, `lastUsedAt?`, and for rotation `secret` - the secret this
     device sends on, the rules' `base` - with `candidate?` and `old?`
@@ -490,7 +491,7 @@ Consumed by both apps as **npm `file:` symlinks** (see §5 build gotchas).
   `errors.outOfStep`, which says to pair again; a decline (the engine's
   "transfer rejected") is `errors.declinedBySender`.
 
-Tests: `cd packages/core && npm test` (vitest, 243 tests).
+Tests: `cd packages/core && npm test` (vitest, 244 tests).
 
 ## 4. The apps
 
@@ -859,6 +860,13 @@ nothing with this tree: no `packages/core`, no Rust engine, no bindings - the
 only thing in common is the wire format, which is the whole point of keeping
 it. Adding a protocol feature means implementing it twice, and the two
 implementations checking each other is what has caught the subtle bugs.
+
+Rotation is implemented there a second time too: `src/rotate.c` holds the
+rules of `rotation.ts` and the exchange steps of `pairedexchange.ts`, the
+version record carries the same hello (`wh_mailbox_version_paired`), and a
+paired receiver looks on every secret a pairing holds
+(`wh_paired_open_receiver`). `tests/test_rotate.c` plays core's named cases
+and pins the same vectors.
 
 If you are touching the protocol, read `docs/SYMBIAN.md` before assuming a
 change is confined to the Rust engine. Its tests run with no Symbian SDK

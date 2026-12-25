@@ -807,6 +807,22 @@ it was built for the phone, through `wh-mini`'s `pair-host`, `pair-join`,
 
 Things worth knowing:
 
+- **Rotation** (`docs/PAIRING-ROTATION-DESIGN.md`) is `src/rotate.c`: the
+  rules of core's `rotation.ts` and the steps of `pairedexchange.ts`
+  (`wh_rot_begin_send`, `wh_rot_begin_receive`, `wh_rot_finish`,
+  `wh_rot_pairing_secret`), with storage left to the caller. The hello
+  rides in the version record (`wh_mailbox_version_paired`, the engine's
+  `portalgems-rotation` field); `wh_paired_open_sender` and
+  `wh_paired_open_receiver` take it and hand back the peer's hello and the
+  rotation value. The receiver looks on every secret a pairing holds, asks
+  for the nameplate list once per pass over all their codes, and turns
+  away a sender whose fingerprint does not name the secret met on. A side
+  that stops a paired connection says so first (`wh_paired_close_refused`,
+  `WH_ROT_CLOSED_REASON`), and the transfer functions return
+  `WH_XFER_CLOSED` when the other side did. `tests/test_rotate.c` plays
+  core's named cases with its vectors, and `wh-mini`'s pairing commands
+  rotate exactly as the apps do (`--stop-after-handshake` stops a paired
+  transfer once its handshake is stored, for the hard cases).
 - **The derivation is pinned three ways.** `tests/test_pair.c` pins the same
   literals as core's `pairing.test.ts`, and both were checked against a
   third implementation in Python's `hmac`. Core's test used to compare

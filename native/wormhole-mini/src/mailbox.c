@@ -111,22 +111,32 @@ int wh_mailbox_claim(wh_mailbox *m, const char *code)
     return claim_and_open(m);
 }
 
-int wh_mailbox_nameplate_listed(wh_mailbox *m, const char *code)
+/* Does a list entry's id equal the nameplate at the front of `code`? */
+static int id_is_nameplate_of(const wh_json_val *id, const char *code)
 {
     char want[32];
     unsigned long i = 0;
-    wh_jw w;
-    wh_json_val list, el, id;
-    wh_json_iter it;
-    long n;
-    int rc;
-
     while (code[i] && code[i] != '-' && i + 1 < sizeof(want)) {
         want[i] = code[i];
         i++;
     }
     want[i] = '\0';
-    if (i == 0) return -1;
+    return i > 0 && wh_json_streq(id, want);
+}
+
+int wh_mailbox_nameplates_listed(wh_mailbox *m, const char *const *codes,
+                                 int count, unsigned char *listed)
+{
+    wh_jw w;
+    wh_json_val list, el, id;
+    wh_json_iter it;
+    long n;
+    int rc, i;
+
+    for (i = 0; i < count; i++) {
+        listed[i] = 0;
+        if (codes[i][0] == '\0' || codes[i][0] == '-') return -1;
+    }
 
     wh_jw_init(&w, m->b->out, sizeof(m->b->out));
     wh_jw_obj_open(&w);
@@ -141,10 +151,23 @@ int wh_mailbox_nameplate_listed(wh_mailbox *m, const char *code)
 
     rc = wh_json_array_first(&list, &it, &el);
     while (rc == 0) {
-        if (wh_json_get(el.p, el.len, "id", &id) == 0 && wh_json_streq(&id, want)) return 1;
+        if (wh_json_get(el.p, el.len, "id", &id) == 0) {
+            for (i = 0; i < count; i++) {
+                if (!listed[i] && id_is_nameplate_of(&id, codes[i])) listed[i] = 1;
+            }
+        }
         rc = wh_json_array_next(&list, &it, &el);
     }
+    /* A list that turns malformed partway reads as "not there" past that
+     * point, as it always has: the next pass asks again. */
     return 0;
+}
+
+int wh_mailbox_nameplate_listed(wh_mailbox *m, const char *code)
+{
+    unsigned char listed;
+    if (wh_mailbox_nameplates_listed(m, &code, 1, &listed) != 0) return -1;
+    return listed;
 }
 
 int wh_mailbox_allocate(wh_mailbox *m, char *code_out, unsigned long cap)
@@ -293,21 +316,84 @@ static long recv_encrypted(wh_mailbox *m, const char *phase,
     return (long)plen;
 }
 
-int wh_mailbox_version(wh_mailbox *m)
+/* Lower-case hex of exactly WH_ROT_FP_LEN digits, as the engine checks. */
+static int is_fingerprint(const char *s)
+{
+    int i;
+    for (i = 0; i < WH_ROT_FP_LEN; i++) {
+        char c = s[i];
+        if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) return 0;
+    }
+    return s[WH_ROT_FP_LEN] == '\0';
+}
+
+/* The peer's hello, from its version message, as the engine's peer_hello:
+ * anything missing, another version or malformed reads as a peer that does
+ * not rotate. Note that wh_json_get looks only one level down each time. */
+static int read_peer_hello(const char *plain, unsigned long n, wh_rot_hello *out)
+{
+    wh_json_val apps, field, v;
+    unsigned long version = 0;
+
+    if (wh_json_get(plain, n, "app_versions", &apps) != 0 || apps.type != WH_JSON_OBJECT) return 0;
+    if (wh_json_get(apps.p, apps.len, "portalgems-rotation", &field) != 0 ||
+        field.type != WH_JSON_OBJECT) return 0;
+    if (wh_json_get(field.p, field.len, "v", &v) != 0 ||
+        wh_json_u32(&v, &version) != 0 || version != 1) return 0;
+    if (wh_json_get(field.p, field.len, "wants", &v) != 0 || v.type != WH_JSON_BOOL) return 0;
+    out->wants = v.p[0] == 't';
+    if (wh_json_get(field.p, field.len, "base", &v) != 0 || v.type != WH_JSON_STRING) return 0;
+    if (wh_json_str(&v, out->base, sizeof(out->base)) != WH_ROT_FP_LEN) return 0;
+    return is_fingerprint(out->base);
+}
+
+int wh_mailbox_version_paired(wh_mailbox *m, const wh_rot_hello *ours,
+                              wh_rot_meeting *meeting)
 {
     /* What the engine advertises (transfer.rs::AppVersion::new): protocol
-     * v1 only, no transfer-v2. */
+     * v1 only, no transfer-v2. A paired connection adds the rotation field
+     * beside it, which every other client ignores. */
     static const char VERSIONS[] =
         "{\"abilities\":[],\"app_versions\":{\"abilities\":[\"transfer-v1\"]}}";
+    char mine[192];
     char plain[512];
+    const char *body = VERSIONS;
+    unsigned long len = sizeof(VERSIONS) - 1;
     long n;
 
-    if (send_encrypted(m, "version", VERSIONS, sizeof(VERSIONS) - 1) != 0) return -1;
+    if (ours) {
+        static const char HEAD[] =
+            "{\"abilities\":[],\"app_versions\":{\"abilities\":[\"transfer-v1\"],"
+            "\"portalgems-rotation\":{\"v\":1,\"wants\":";
+        unsigned long at = 0, i;
+        const char *wants = ours->wants ? "true" : "false";
+        if (!is_fingerprint(ours->base)) return -1;
+        for (i = 0; HEAD[i]; i++) mine[at++] = HEAD[i];
+        for (i = 0; wants[i]; i++) mine[at++] = wants[i];
+        for (i = 0; ",\"base\":\""[i]; i++) mine[at++] = ",\"base\":\""[i];
+        for (i = 0; i < WH_ROT_FP_LEN; i++) mine[at++] = ours->base[i];
+        for (i = 0; "\"}}}"[i]; i++) mine[at++] = "\"}}}"[i];
+        mine[at] = '\0';
+        body = mine;
+        len = at;
+    }
+
+    if (send_encrypted(m, "version", body, len) != 0) return -1;
 
     n = recv_encrypted(m, "version", plain, sizeof(plain));
     if (n == -2) return -2;
     if (n < 0) return -1;
+
+    if (meeting) {
+        meeting->peer_has_hello = read_peer_hello(plain, (unsigned long)n, &meeting->peer);
+        wh_rot_value(m->key, meeting->value);
+    }
     return 0;
+}
+
+int wh_mailbox_version(wh_mailbox *m)
+{
+    return wh_mailbox_version_paired(m, (const wh_rot_hello *)0, (wh_rot_meeting *)0);
 }
 
 int wh_mailbox_send_phase(wh_mailbox *m, const char *plaintext,

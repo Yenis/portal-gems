@@ -1,3 +1,4 @@
+#include "rotate.h"
 #include "xfer.h"
 #include "json.h"
 #include "kdf.h"
@@ -201,6 +202,15 @@ static int send_message_ack(wh_mailbox *m)
     return wh_mailbox_send_phase(m, ACK, sizeof(ACK) - 1);
 }
 
+/* The peer's {"error": ...} in place of what was expected: WH_XFER_CLOSED
+ * when it is a paired connection being stopped (WH_ROT_CLOSED_REASON) -
+ * the two devices are out of step - and `otherwise` for anything else. */
+static int peer_error(const wh_json_val *error, int otherwise)
+{
+    return error->type == WH_JSON_STRING && wh_json_streq(error, WH_ROT_CLOSED_REASON)
+               ? WH_XFER_CLOSED : otherwise;
+}
+
 int wh_xfer_await_offer(wh_mailbox *m, const char *relay_host,
                         unsigned int relay_port, wh_offer *offer)
 {
@@ -231,6 +241,7 @@ int wh_xfer_await_offer(wh_mailbox *m, const char *relay_host,
      * in reply to transit. */
     n = wh_mailbox_recv_phase(m, buf, sizeof(buf));
     if (n < 0) return -1;
+    if (wh_json_get(buf, (unsigned long)n, "error", &v) == 0) return peer_error(&v, -1);
 
     if (wh_json_get(buf, (unsigned long)n, "offer", &v) == 0 &&
         wh_json_get(v.p, v.len, "message", &inner) == 0) {
@@ -572,7 +583,7 @@ int wh_xfer_send_text(wh_mailbox *m, const char *text)
         n = wh_mailbox_recv_phase(m, buf, sizeof(buf));
         if (n < 0) return -1;
         if (wh_json_get(buf, (unsigned long)n, "transit", &v) == 0) continue;
-        if (wh_json_get(buf, (unsigned long)n, "error", &v) == 0) return -2;
+        if (wh_json_get(buf, (unsigned long)n, "error", &v) == 0) return peer_error(&v, -2);
         if (wh_json_get(buf, (unsigned long)n, "answer", &v) != 0) return -1;
         if (wh_json_get(v.p, v.len, "message_ack", &inner) != 0) return -2;
         return 0;
@@ -672,13 +683,15 @@ static int send_offer_and_stream(wh_mailbox *m, const char *appid,
     /* Their transit message, and the addresses in it. */
     n = wh_mailbox_recv_phase(m, buf, sizeof(buf));
     if (n < 0) return -1;
+    /* A paired receiver that stops out of step says so before any transit. */
+    if (wh_json_get(buf, (unsigned long)n, "error", &v) == 0) return peer_error(&v, -2);
     if (wh_json_get(buf, (unsigned long)n, "transit", &v) != 0) return -1;
     parse_direct_hints(buf, (unsigned long)n, &peer);
 
     /* Their answer. A refusal arrives as {"error": "..."} instead. */
     n = wh_mailbox_recv_phase(m, buf, sizeof(buf));
     if (n < 0) return -1;
-    if (wh_json_get(buf, (unsigned long)n, "error", &v) == 0) return -2;
+    if (wh_json_get(buf, (unsigned long)n, "error", &v) == 0) return peer_error(&v, -2);
     if (wh_json_get(buf, (unsigned long)n, "answer", &v) != 0) return -1;
     if (wh_json_get(v.p, v.len, "file_ack", &inner) != 0) return -2;
     if (!wh_json_streq(&inner, "ok")) return -2;

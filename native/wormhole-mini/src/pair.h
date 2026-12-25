@@ -56,6 +56,11 @@ typedef struct {
      * so a payload without it is byte-for-byte what every earlier version
      * produced. */
     int wants_message;
+    /* The longest text, in bytes, the device that made this payload can
+     * receive ("mt", MAX_TEXT_BYTES in core); 0 when it did not say. Like
+     * `wants_message`, set it explicitly: encode writes it only when it is
+     * not 0, and decode reads anything but a positive whole number as 0. */
+    unsigned long max_text;
 } wh_pair_payload;
 
 /* The five-minute window a moment falls in. Codes are derived per window, and
@@ -93,8 +98,9 @@ unsigned int wh_pair_next_attempt(const wh_pair_send_marker *marker,
                                   unsigned long bucket);
 
 /* "PGPAIR1:" + base64url(JSON {"v":1,"name":...,"secret":...}), plus
- * "hs":"msg" when `wants_message` is set. Returns the length, or -1 if `cap`
- * is too small. */
+ * "hs":"msg" when `wants_message` is set and "mt":<max_text> when that is not
+ * 0, in that order, as core's encodePairingPayload. Returns the length, or -1
+ * if `cap` is too small. */
 long wh_pair_encode(const wh_pair_payload *p, char *out, unsigned long cap);
 
 /* Parse an invitation, tolerating surrounding whitespace. Returns 0, or -1 for
@@ -105,14 +111,19 @@ long wh_pair_encode(const wh_pair_payload *p, char *out, unsigned long cap);
 int wh_pair_decode(const char *text, unsigned long len, wh_pair_payload *out);
 
 /* The handshake the joining side sends back over the derived code:
- * {"v":1,"name":"..."}. Sent as a text message when the invitation asked for
- * one (`wants_message`), otherwise as the contents of a small file. Returns
- * the length, or -1. */
-long wh_pair_handshake_encode(const char *name, char *out, unsigned long cap);
+ * {"v":1,"name":"..."}, and "mt":<max_text> when that is not 0, as core's
+ * encodeHandshake. Sent as a text message when the invitation asked for one
+ * (`wants_message`), otherwise as the contents of a small file. Returns the
+ * length, or -1. */
+long wh_pair_handshake_encode(const char *name, unsigned long max_text,
+                              char *out, unsigned long cap);
 
-/* Read a handshake. Returns 0 with the sender's name in `name`, or -1. */
+/* Read a handshake. Returns 0 with the sender's name in `name` and, if
+ * `max_text` is not NULL, its text ceiling there (0 when it did not say), or
+ * -1. */
 int wh_pair_handshake_decode(const char *json, unsigned long len,
-                             char *name, unsigned long cap);
+                             char *name, unsigned long cap,
+                             unsigned long *max_text);
 
 /* Clean up a device name in place, as core's sanitizeDeviceName: control
  * characters and line breaks become spaces, surrounding spaces go, and the

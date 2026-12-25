@@ -9,6 +9,7 @@ import {
   afterHandshake,
   baseFingerprint,
   lookSecrets,
+  nextSecret,
   secretForFingerprint,
   sendSecret,
   type RotationSlots,
@@ -141,5 +142,16 @@ describe('baseFingerprint', () => {
     const slots = { base: other, old: secret };
     expect(secretForFingerprint(slots, baseFingerprint(secret), baseFingerprint)).toBe(secret);
     expect(secretForFingerprint({ base: other }, baseFingerprint(secret), baseFingerprint)).toBeUndefined();
+  });
+});
+
+describe('nextSecret', () => {
+  // Cross-checked against an independent Python implementation:
+  // hmac.new(bytes(range(32)), b'portalgems-rotate-v1' + bytes(255 - i for i
+  // in range(32)), sha256). Pinned in native/wormhole-mini/tests/test_rotate.c.
+  it('matches the frozen v1 vector', () => {
+    const met = toBase64Url(Uint8Array.from({ length: 32 }, (_, i) => i));
+    const value = toBase64Url(Uint8Array.from({ length: 32 }, (_, i) => 255 - i));
+    expect(nextSecret(met, value)).toBe('acbq6IvYrgD7tHu3itYhmjcb64w6iPW7HcFpK6C7pmU');
   });
 });

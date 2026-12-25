@@ -163,6 +163,11 @@ typedef long (*wh_xfer_source)(void *ctx, unsigned char *buf, unsigned long cap)
 /* Called as bytes arrive; `done` and `total` are byte counts. */
 typedef void (*wh_xfer_progress)(void *ctx, unsigned long done, unsigned long total);
 
+/* What the send functions and wh_xfer_await_offer return when the peer
+ * stopped a paired connection with WH_ROT_CLOSED_REASON: the two devices
+ * are out of step, and should be paired again. */
+#define WH_XFER_CLOSED -5
+
 /* Send a text message: offer it, and wait for the peer's acknowledgement.
  *
  * No transit is negotiated, because the reference sender does not negotiate
@@ -171,10 +176,11 @@ typedef void (*wh_xfer_progress)(void *ctx, unsigned long done, unsigned long to
  * it never created. The message travels inside the offer.
  *
  * Returns 0 on success, -2 if the peer refused, -4 if the message is longer
- * than one phase message can carry. */
+ * than one phase message can carry, WH_XFER_CLOSED as above. */
 int wh_xfer_send_text(wh_mailbox *m, const char *text);
 
-/* Exchange transit messages and read the peer's offer. Returns 0.
+/* Exchange transit messages and read the peer's offer. Returns 0, or
+ * WH_XFER_CLOSED if the sender stopped instead of offering anything.
  *
  * A text offer is complete when this returns: it has been acknowledged, and
  * there is nothing to accept. Check `is_text` before anything else. */
@@ -196,7 +202,7 @@ int wh_xfer_reject(wh_mailbox *m, const char *reason);
  * the transit handshake, which is what the sending side always does.
  *
  * Returns 0 on success, -2 if the peer declined the offer, -3 if the peer's
- * checksum disagrees with ours. */
+ * checksum disagrees with ours, WH_XFER_CLOSED as above. */
 int wh_xfer_send_file(wh_mailbox *m, const char *appid,
                       const char *filename, unsigned long filesize,
                       const char *relay_host, unsigned int relay_port,

@@ -975,11 +975,12 @@ static TInt OpenPairedReceiver(TJob* aJob, wh_mailbox& aMailbox)
 {
     wh_paired_server srv;
     char code[WH_PAIR_CODE_MAX];
+    int met;
     TInt rc;
 
     ServerOf(srv);
     aJob->iState = EJobWaitingForPeer;
-    rc = wh_paired_open_receiver(&aMailbox, &srv, aJob->iSecret, code);
+    rc = wh_paired_open_receiver(&aMailbox, &srv, aJob->iSecret, 1, code, &met, NULL, NULL);
     if (rc == -3) {
         Finish(aJob, EJobFailed, "Nothing arrived - did they choose Send?");
         return -1;
@@ -1297,7 +1298,7 @@ static void RunSendTextJob(TJob* aJob)
         ServerOf(srv);
         aJob->iState = EJobWaitingForPeer;
         rc = wh_paired_open_sender(&mailbox, &srv, aJob->iSecret,
-                                   PairedSendStarting(aJob->iSecret), pcode);
+                                   PairedSendStarting(aJob->iSecret), pcode, NULL, NULL);
         if (rc != 0) {
             Finish(aJob, EJobFailed,
                    rc == -3 ? "They did not pick it up - is PortalGems open there?" :
@@ -1488,7 +1489,7 @@ static void RunSendJob(TJob* aJob)
         ServerOf(srv);
         aJob->iState = EJobWaitingForPeer;
         rc = wh_paired_open_sender(&mailbox, &srv, aJob->iSecret,
-                                   PairedSendStarting(aJob->iSecret), pcode);
+                                   PairedSendStarting(aJob->iSecret), pcode, NULL, NULL);
         if (rc != 0) {
             source.iFile.Close();
             if (folder) fs.Delete(KStageZip);
@@ -1648,7 +1649,7 @@ static TInt TakeHandshake(wh_mailbox* aMailbox, char* aName, TInt aCap,
         if (wh_pair_handshake_decode(offer.text,
                                      (unsigned long)User::StringLength(
                                          (const TUint8*)offer.text),
-                                     aName, (unsigned long)aCap) != 0) {
+                                     aName, (unsigned long)aCap, NULL) != 0) {
             *aFailure = "Malformed pairing handshake";
             return -1;
         }
@@ -1671,7 +1672,7 @@ static TInt TakeHandshake(wh_mailbox* aMailbox, char* aName, TInt aCap,
     }
     wh_mailbox_close(aMailbox, "happy");
     if (wh_pair_handshake_decode((const char*)data, sink.iLen, aName,
-                                 (unsigned long)aCap) != 0) {
+                                 (unsigned long)aCap, NULL) != 0) {
         *aFailure = "Malformed pairing handshake";
         return -1;
     }
@@ -1694,12 +1695,13 @@ static TInt ReceiveHandshake(TJob* aJob, const unsigned char aSecret[32],
     char code[WH_PAIR_CODE_MAX];
     const char* failure = NULL;   /* the last failure after meeting the peer */
     TInt meetings;
+    int met;
     TInt rc;
 
     ServerOf(srv);
     for (meetings = 0; meetings < WH_PAIR_CODE_ATTEMPTS; meetings++) {
         wh_mailbox_init(&mailbox, &gMailboxBufs);
-        rc = wh_paired_open_receiver(&mailbox, &srv, aSecret, code);
+        rc = wh_paired_open_receiver(&mailbox, &srv, aSecret, 1, code, &met, NULL, NULL);
         if (rc != 0) {
             /* Having met the other device and failed says more than
              * failing to meet it again afterwards. */
@@ -1735,6 +1737,7 @@ static void RunPairHostJob(TJob* aJob)
     /* We can read a message handshake, so say so: the other device then
      * sends one, and the pairing needs no connection between the two. */
     p.wants_message = 1;
+    p.max_text = 0;
     if (wh_pair_encode(&p, invitation, sizeof(invitation)) < 0) {
         Finish(aJob, EJobFailed, "Could not build the invitation");
         return;
@@ -1852,7 +1855,7 @@ static void RunPairJoinJob(TJob* aJob)
      * the secret we were just given. */
     aJob->iState = EJobPairing;
     aJob->iStep = EStepSendName;
-    hslen = wh_pair_handshake_encode(gSettings.iDeviceName, handshake, sizeof(handshake));
+    hslen = wh_pair_handshake_encode(gSettings.iDeviceName, 0, handshake, sizeof(handshake));
     if (hslen < 0) {
         Finish(aJob, EJobFailed, "Could not build the handshake");
         return;
@@ -1861,7 +1864,7 @@ static void RunPairJoinJob(TJob* aJob)
     started = wh_net_unix_time();
     for (attempt = 0; ; attempt++) {
         wh_mailbox_init(&mailbox, &gMailboxBufs);
-        rc = wh_paired_open_sender(&mailbox, &srv, p.secret, attempt, dcode);
+        rc = wh_paired_open_sender(&mailbox, &srv, p.secret, attempt, dcode, NULL, NULL);
         if (rc != 0) {
             Finish(aJob, EJobFailed,
                    rc == -3 ? "The other device stopped waiting - check both clocks" :
