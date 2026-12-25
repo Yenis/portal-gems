@@ -298,25 +298,53 @@ void WhminiSaveSettings(TWhminiSettings& aSettings)
 
 /* --- pairings ----------------------------------------------------------- */
 
-/* "<secret base64url>\t<name>\n" per pairing - the same shape wh-mini uses,
- * in the one directory no other application can read. */
-static TInt PairsPath(RFs& aFs, TFileName& aPath)
+/* pairs.txt, one pairing per line, tab-separated:
+ *
+ *   <base> <name> <label> <candidate> <old> <role> <ceiling> <misses>
+ *
+ * Secrets in base64url, empty fields for what a pairing does not have. The
+ * first three are what every version has written - a line from before
+ * rotation reads as a pairing with only a base, and an older version still
+ * finds its three fields at the front. `base` is the secret this phone sends
+ * on; rotation (native/wormhole-mini/src/rotate.h) moves it on with each
+ * completed transfer.
+ *
+ * Kept in the one directory no other application can read. Written whole to
+ * pairs.new and then put in place of pairs.txt, so a battery pulled mid-write
+ * leaves one complete list or the other: once rotation stores secrets here,
+ * a half-written file would lose a pairing for good. */
+static TInt PrivateFile(RFs& aFs, TFileName& aPath, const TDesC& aName)
 {
     TInt err = aFs.CreatePrivatePath(EDriveC);
     if (err != KErrNone && err != KErrAlreadyExists) return err;
     err = aFs.PrivatePath(aPath);
     if (err != KErrNone) return err;
     aPath.Insert(0, _L("C:"));
-    aPath.Append(_L("pairs.txt"));
+    aPath.Append(aName);
     return KErrNone;
 }
 
-/* One line per pairing: "<secret base64url>\t<name>" and, since 0.8.0, an
- * optional "\t<label>" for a local rename. A file written by an earlier
- * version has two fields and simply has no rename, so it keeps working. */
+/* Every function below that touches pairs.txt holds this, on whichever
+ * thread it runs: the worker stores secrets in the middle of a transfer
+ * while the UI may be renaming, and a rename working from the list as it
+ * was before the store would write the old secret back. It also guards the
+ * buffers below, which both threads use. */
+static RMutex gPairsLock;
+
+TInt WhminiPairsInit()
+{
+    return gPairsLock.CreateLocal();
+}
+
 static TBuf8<8192> gPairsIo;   /* not on the stack: a worker thread may have 8 KB */
 
-/* Copy one tab- or newline-delimited field, stopping at the delimiter. */
+/* Static: sixteen pairings are about 6 KB, which does not belong on the
+ * 8 KB stack of whichever thread happens to call. Used under the lock. */
+static TWhminiPair gPairs[KMaxPairs];
+static TInt gPairCount;
+
+/* Copy one tab- or newline-delimited field, stopping at the delimiter, and
+ * step over the tab after it. */
 static TInt ReadField(const TDesC8& aRaw, TInt& aPos, char* aOut, TInt aCap)
 {
     TInt n = 0;
@@ -325,94 +353,181 @@ static TInt ReadField(const TDesC8& aRaw, TInt& aPos, char* aOut, TInt aCap)
         aPos++;
     }
     aOut[n] = '\0';
+    if (aPos < aRaw.Length() && aRaw[aPos] == '\t') aPos++;
     return n;
 }
 
-TInt WhminiLoadPairs(TWhminiPair* aPairs, TInt aMax)
+static TBool ReadSecret(const char* aField, unsigned char aOut[32])
+{
+    unsigned long n = 0;
+    while (aField[n]) n++;
+    return n > 0 && wh_base64url_decode(aField, n, aOut, 32) == 32;
+}
+
+static TUint ReadNumber(const char* aField)
+{
+    TUint v = 0;
+    TInt i;
+    for (i = 0; aField[i] >= '0' && aField[i] <= '9' && i < 9; i++) v = v * 10 + (aField[i] - '0');
+    return v;
+}
+
+/* Read pairs.txt into gPairs. Called with the lock held. */
+static void LoadLocked()
 {
     RFs fs;
     RFile file;
-    TFileName path;
-    TInt count = 0, i = 0;
+    TFileName path, spare;
+    TInt i = 0;
 
-    if (fs.Connect() != KErrNone) return 0;
-    if (PairsPath(fs, path) != KErrNone ||
-        file.Open(fs, path, EFileRead) != KErrNone) {
+    gPairCount = 0;
+    if (fs.Connect() != KErrNone) return;
+    if (PrivateFile(fs, path, _L("pairs.txt")) != KErrNone ||
+        PrivateFile(fs, spare, _L("pairs.new")) != KErrNone) {
         fs.Close();
-        return 0;
+        return;
+    }
+    {
+        TInt err = file.Open(fs, path, EFileRead);
+        /* A save that stopped between taking pairs.txt away and putting
+         * pairs.new in its place: the new list is complete, so finish the
+         * job before anything writes pairs.new again. With neither file
+         * there are simply no pairings yet. */
+        if (err == KErrNotFound && fs.Rename(spare, path) == KErrNone) {
+            err = file.Open(fs, path, EFileRead);
+        }
+        if (err != KErrNone) {
+            fs.Close();
+            return;
+        }
     }
     file.Read(gPairsIo);
     file.Close();
     fs.Close();
 
-    while (i < gPairsIo.Length() && count < aMax) {
-        char secret[64];
-        TInt s = ReadField(gPairsIo, i, secret, sizeof(secret));
+    while (i < gPairsIo.Length() && gPairCount < KMaxPairs) {
+        TWhminiPair& p = gPairs[gPairCount];
+        char base[64], cand[64], old[64], number[16];
 
-        aPairs[count].iName[0] = '\0';
-        aPairs[count].iLabel[0] = '\0';
+        Mem::FillZ(&p, sizeof(p));
+        ReadField(gPairsIo, i, base, sizeof(base));
+        ReadField(gPairsIo, i, p.iName, sizeof(p.iName));
+        ReadField(gPairsIo, i, p.iLabel, sizeof(p.iLabel));
+        ReadField(gPairsIo, i, cand, sizeof(cand));
+        ReadField(gPairsIo, i, old, sizeof(old));
+        ReadField(gPairsIo, i, p.iRole, sizeof(p.iRole));
+        ReadField(gPairsIo, i, number, sizeof(number));
+        p.iMaxText = ReadNumber(number);
+        ReadField(gPairsIo, i, number, sizeof(number));
+        p.iMisses = (TInt)ReadNumber(number);
 
-        if (i < gPairsIo.Length() && gPairsIo[i] == '\t') {
-            i++;
-            ReadField(gPairsIo, i, aPairs[count].iName, sizeof(aPairs[count].iName));
-            if (i < gPairsIo.Length() && gPairsIo[i] == '\t') {
-                i++;
-                ReadField(gPairsIo, i, aPairs[count].iLabel, sizeof(aPairs[count].iLabel));
+        if (ReadSecret(base, p.iSlots.base) && p.iName[0]) {
+            p.iSlots.has_candidate = ReadSecret(cand, p.iSlots.candidate);
+            p.iSlots.has_old = ReadSecret(old, p.iSlots.old);
+            if (User::StringLength((const TUint8*)p.iRole) > 0 &&
+                TPtrC8((const TUint8*)p.iRole) != _L8("first") &&
+                TPtrC8((const TUint8*)p.iRole) != _L8("second")) {
+                p.iRole[0] = '\0';
             }
-            if (wh_base64url_decode(secret, (unsigned long)s, aPairs[count].iSecret,
-                                    sizeof(aPairs[count].iSecret)) == 32) {
-                count++;
-            }
+            gPairCount++;
         }
         while (i < gPairsIo.Length() && gPairsIo[i] != '\n') i++;
         i++;
     }
-    return count;
+}
+
+static TInt AppendSecret(TInt aHave, const unsigned char aSecret[32])
+{
+    char b64[64];
+    if (!aHave) return KErrNone;
+    if (wh_base64url_encode(aSecret, 32, b64, sizeof(b64)) < 0) return KErrGeneral;
+    gPairsIo.Append(TPtrC8((const TUint8*)b64));
+    return KErrNone;
+}
+
+/* Write gPairs over pairs.txt, all or nothing. Called with the lock held. */
+static TInt SaveLocked()
+{
+    RFs fs;
+    RFile file;
+    TFileName path, spare;
+    TInt i, err;
+
+    gPairsIo.Zero();
+    for (i = 0; i < gPairCount; i++) {
+        const TWhminiPair& p = gPairs[i];
+        if (AppendSecret(1, p.iSlots.base) != KErrNone) return KErrGeneral;
+        gPairsIo.Append('\t');
+        gPairsIo.Append(TPtrC8((const TUint8*)p.iName));
+        gPairsIo.Append('\t');
+        gPairsIo.Append(TPtrC8((const TUint8*)p.iLabel));
+        gPairsIo.Append('\t');
+        if (AppendSecret(p.iSlots.has_candidate, p.iSlots.candidate) != KErrNone) return KErrGeneral;
+        gPairsIo.Append('\t');
+        if (AppendSecret(p.iSlots.has_old, p.iSlots.old) != KErrNone) return KErrGeneral;
+        gPairsIo.Append('\t');
+        gPairsIo.Append(TPtrC8((const TUint8*)p.iRole));
+        gPairsIo.Append('\t');
+        if (p.iMaxText) gPairsIo.AppendNum(p.iMaxText);
+        gPairsIo.Append('\t');
+        if (p.iMisses) gPairsIo.AppendNum(p.iMisses);
+        gPairsIo.Append('\n');
+    }
+
+    err = fs.Connect();
+    if (err != KErrNone) return err;
+    err = PrivateFile(fs, path, _L("pairs.txt"));
+    if (err == KErrNone) err = PrivateFile(fs, spare, _L("pairs.new"));
+    if (err == KErrNone) err = file.Replace(fs, spare, EFileWrite);
+    if (err == KErrNone) {
+        err = file.Write(gPairsIo);
+        if (err == KErrNone) err = file.Flush();
+        file.Close();
+    }
+    /* Only a complete pairs.new takes the old list's place. */
+    if (err == KErrNone) err = fs.Replace(spare, path);
+    fs.Close();
+    return err;
+}
+
+/* The pairing that holds `aKey` among its secrets: what a transfer finds its
+ * pairing by, since rotation changes the secret it started on and the list
+ * order changes under it. Secrets are random 32 bytes, so no two pairings
+ * share one. -1 if none does. */
+static TInt FindLocked(const unsigned char aKey[32])
+{
+    TInt i;
+    for (i = 0; i < gPairCount; i++) {
+        if (wh_rot_holds(&gPairs[i].iSlots, aKey)) return i;
+    }
+    return -1;
+}
+
+/* Move pairing `aAt` to the top: pairs.txt is kept most recently used first,
+ * and that order is the order of every paired-device menu. */
+static void ToTopLocked(TInt aAt)
+{
+    TWhminiPair used = gPairs[aAt];
+    TInt i;
+    for (i = aAt; i > 0; i--) gPairs[i] = gPairs[i - 1];
+    gPairs[0] = used;
+}
+
+TInt WhminiLoadPairs(TWhminiPair* aPairs, TInt aMax)
+{
+    TInt i, n;
+    gPairsLock.Wait();
+    LoadLocked();
+    n = gPairCount < aMax ? gPairCount : aMax;
+    for (i = 0; i < n; i++) aPairs[i] = gPairs[i];
+    gPairsLock.Signal();
+    return n;
 }
 
 const char* WhminiPairLabel(const TWhminiPair& aPair)
 {
     return aPair.iLabel[0] ? aPair.iLabel : aPair.iName;
 }
-
-static TInt SavePairs(const TWhminiPair* aPairs, TInt aCount)
-{
-    RFs fs;
-    RFile file;
-    TFileName path;
-    TInt i, err;
-
-    gPairsIo.Zero();
-    for (i = 0; i < aCount; i++) {
-        char b64[64];
-        if (wh_base64url_encode(aPairs[i].iSecret, 32, b64, sizeof(b64)) < 0) return KErrGeneral;
-        gPairsIo.Append(TPtrC8((const TUint8*)b64));
-        gPairsIo.Append('\t');
-        gPairsIo.Append(TPtrC8((const TUint8*)aPairs[i].iName));
-        /* Only written when there is one, so the file stays exactly as an
-         * older version would have left it until something is renamed. */
-        if (aPairs[i].iLabel[0]) {
-            gPairsIo.Append('\t');
-            gPairsIo.Append(TPtrC8((const TUint8*)aPairs[i].iLabel));
-        }
-        gPairsIo.Append('\n');
-    }
-
-    err = fs.Connect();
-    if (err != KErrNone) return err;
-    err = PairsPath(fs, path);
-    if (err == KErrNone) err = file.Replace(fs, path, EFileWrite);
-    if (err == KErrNone) {
-        err = file.Write(gPairsIo);
-        file.Close();
-    }
-    fs.Close();
-    return err;
-}
-
-/* Static: sixteen pairings are about 4.5 KB with a rename each, which does
- * not belong on the 8 KB stack of whichever thread happens to call. */
-static TWhminiPair gPairs[KMaxPairs];
 
 /* A field may hold neither a tab nor a newline: one pairing is one line. */
 static void CopyClean(char* aDst, TInt aCap, const char* aSrc)
@@ -425,58 +540,128 @@ static void CopyClean(char* aDst, TInt aCap, const char* aSrc)
     aDst[i] = '\0';
 }
 
-/* pairs.txt is kept most recently used first, and that order is the order
- * of every paired-device menu - the other apps sort on a stored timestamp,
- * here the file's own order does the job with no change to its format. A
- * new pairing therefore goes in at the top. */
-TInt WhminiAddPair(const char* aName, const unsigned char aSecret[32])
+/* A new pairing goes in at the top. */
+TInt WhminiAddPair(const char* aName, const unsigned char aSecret[32],
+                   const char* aRole, TUint aMaxText)
 {
-    TInt count = WhminiLoadPairs(gPairs, KMaxPairs);
-    TInt i;
-    if (count >= KMaxPairs) return KErrOverflow;
-    for (i = count; i > 0; i--) gPairs[i] = gPairs[i - 1];
+    TInt i, err;
+    gPairsLock.Wait();
+    LoadLocked();
+    if (gPairCount >= KMaxPairs) {
+        gPairsLock.Signal();
+        return KErrOverflow;
+    }
+    for (i = gPairCount; i > 0; i--) gPairs[i] = gPairs[i - 1];
+    Mem::FillZ(&gPairs[0], sizeof(gPairs[0]));
     CopyClean(gPairs[0].iName, sizeof(gPairs[0].iName), aName);
-    gPairs[0].iLabel[0] = '\0';
-    Mem::Copy(gPairs[0].iSecret, aSecret, 32);
-    return SavePairs(gPairs, count + 1);
+    Mem::Copy(gPairs[0].iSlots.base, aSecret, 32);
+    CopyClean(gPairs[0].iRole, sizeof(gPairs[0].iRole), aRole);
+    gPairs[0].iMaxText = aMaxText;
+    gPairCount++;
+    err = SaveLocked();
+    gPairsLock.Signal();
+    return err;
 }
 
-/* A transfer with this pairing has just completed: move it to the top. The
- * pairing is found by its secret, since an index may be stale by now. */
-TInt WhminiTouchPair(const unsigned char aSecret[32])
+TInt WhminiFindPair(const unsigned char aKey[32], TWhminiPair& aOut)
 {
-    TInt count = WhminiLoadPairs(gPairs, KMaxPairs);
-    TInt at, i;
-    TWhminiPair used;
-    for (at = 0; at < count; at++) {
-        if (Mem::Compare(gPairs[at].iSecret, 32, aSecret, 32) == 0) break;
+    TInt at;
+    gPairsLock.Wait();
+    LoadLocked();
+    at = FindLocked(aKey);
+    if (at >= 0) aOut = gPairs[at];
+    gPairsLock.Signal();
+    return at >= 0 ? KErrNone : KErrNotFound;
+}
+
+TInt WhminiStorePairSlots(const unsigned char aKey[32], const wh_rot_slots& aSlots)
+{
+    TInt at, err = KErrNone;
+    gPairsLock.Wait();
+    LoadLocked();
+    at = FindLocked(aKey);
+    if (at < 0) {
+        err = KErrNotFound;
+    } else if (Mem::Compare((const TUint8*)&gPairs[at].iSlots, sizeof(aSlots),
+                            (const TUint8*)&aSlots, sizeof(aSlots)) != 0 ||
+               gPairs[at].iMisses != 0) {
+        /* The two met, so whatever missed before is over. */
+        gPairs[at].iSlots = aSlots;
+        gPairs[at].iMisses = 0;
+        err = SaveLocked();
     }
-    if (at >= count) return KErrNotFound;
-    if (at == 0) return KErrNone;
-    used = gPairs[at];
-    for (i = at; i > 0; i--) gPairs[i] = gPairs[i - 1];
-    gPairs[0] = used;
-    return SavePairs(gPairs, count);
+    gPairsLock.Signal();
+    return err;
+}
+
+TInt WhminiFinishPair(const unsigned char aKey[32], const wh_rot_exchange& aExchange)
+{
+    TInt at, err = KErrNone;
+    gPairsLock.Wait();
+    LoadLocked();
+    at = FindLocked(aKey);
+    if (at < 0) {
+        err = KErrNotFound;
+    } else {
+        TBool moved = wh_rot_finish(&gPairs[at].iSlots, &aExchange) != 0;
+        if (moved || at != 0) {
+            ToTopLocked(at);
+            err = SaveLocked();
+        }
+    }
+    gPairsLock.Signal();
+    return err;
+}
+
+TInt WhminiNotePairMiss(const unsigned char aKey[32])
+{
+    TInt at, result;
+    gPairsLock.Wait();
+    LoadLocked();
+    at = FindLocked(aKey);
+    if (at < 0) {
+        result = KErrNotFound;
+    } else {
+        gPairs[at].iMisses++;
+        result = SaveLocked();
+        if (result == KErrNone) result = gPairs[at].iMisses;
+    }
+    gPairsLock.Signal();
+    return result;
 }
 
 /* Rename a pairing locally. An empty label clears the rename, and the device
  * goes back to the name it gave; iName is never touched. */
 TInt WhminiRenamePair(TInt aIndex, const char* aLabel)
 {
-    TInt count = WhminiLoadPairs(gPairs, KMaxPairs);
-    if (aIndex < 0 || aIndex >= count) return KErrNotFound;
+    TInt err;
+    gPairsLock.Wait();
+    LoadLocked();
+    if (aIndex < 0 || aIndex >= gPairCount) {
+        gPairsLock.Signal();
+        return KErrNotFound;
+    }
     CopyClean(gPairs[aIndex].iLabel, sizeof(gPairs[aIndex].iLabel), aLabel);
     WhminiTrim(gPairs[aIndex].iLabel);
-    return SavePairs(gPairs, count);
+    err = SaveLocked();
+    gPairsLock.Signal();
+    return err;
 }
 
 TInt WhminiRemovePair(TInt aIndex)
 {
-    TInt count = WhminiLoadPairs(gPairs, KMaxPairs);
-    TInt i;
-    if (aIndex < 0 || aIndex >= count) return KErrNotFound;
-    for (i = aIndex; i < count - 1; i++) gPairs[i] = gPairs[i + 1];
-    return SavePairs(gPairs, count - 1);
+    TInt i, err;
+    gPairsLock.Wait();
+    LoadLocked();
+    if (aIndex < 0 || aIndex >= gPairCount) {
+        gPairsLock.Signal();
+        return KErrNotFound;
+    }
+    for (i = aIndex; i < gPairCount - 1; i++) gPairs[i] = gPairs[i + 1];
+    gPairCount--;
+    err = SaveLocked();
+    gPairsLock.Signal();
+    return err;
 }
 
 /* --- the transfer ------------------------------------------------------- */
@@ -968,21 +1153,105 @@ static void ServerOf(wh_paired_server& aSrv)
     aSrv.appid = KAppId;
 }
 
-/* Open the receiving side on a paired device's derived code, polling the
- * buckets either side of the phone's clock. Returns 0, or finishes the job
- * and returns -1. */
+/* --- paired transfers: rotation ----------------------------------------- *
+ *
+ * Every completed paired transfer moves both devices to a new secret
+ * (docs/PAIRING-ROTATION-DESIGN.md), as core's pairedexchange.ts does on the
+ * other apps: find the pairing fresh, meet on a code from its secrets with
+ * this phone's hello in the version record, store what the handshake leaves
+ * before the payload moves (the sender) or before anything is acknowledged
+ * (the receiver), and store the completion once the transfer is through.
+ * One job runs at a time, which is the "one exchange per pairing" the rules
+ * ask for. */
+
+/* The pairing a paired job works on, and where its exchange has got to.
+ * Static rather than on the worker's stack, which may be 8 KB; only the
+ * worker uses it, and one at a time. */
+struct TPairedRun
+{
+    TWhminiPair iPair;
+    wh_rot_hello iHello;
+    wh_rot_meeting iMeeting;
+    wh_rot_exchange iExchange;
+    /* A secret the pairing holds, to find it in pairs.txt by: the job's at
+     * first, the one the two met on once they have. */
+    unsigned char iKey[32];
+    unsigned char iLook[WH_PAIRED_MAX_SECRETS][32];
+};
+static TPairedRun gRun;
+
+/* Read the job's pairing fresh. Finishes the job and returns -1 if it has
+ * gone. */
+static TInt BeginPairedRun(TJob* aJob)
+{
+    Mem::Copy(gRun.iKey, aJob->iSecret, 32);
+    gRun.iExchange.rotates = 0;
+    if (WhminiFindPair(gRun.iKey, gRun.iPair) != KErrNone) {
+        Finish(aJob, EJobFailed, "That pairing was removed");
+        return -1;
+    }
+    wh_rot_transfer_hello(&gRun.iPair.iSlots, &gRun.iHello);
+    return 0;
+}
+
+/* A paired transfer that never met the other device. From the third in a
+ * row the screen suggests pairing again: two devices out of step look
+ * exactly like one that is switched off. */
+static void PairedMiss(TJob* aJob, const char* aMessage)
+{
+    if (WhminiNotePairMiss(gRun.iKey) >= WH_ROT_PAIR_AGAIN_AFTER_MISSES) {
+        aJob->iPairAgain = EPairAgainHint;
+    }
+    Finish(aJob, EJobFailed, aMessage);
+}
+
+static void OutOfStep(TJob* aJob)
+{
+    aJob->iPairAgain = EPairAgainOutOfStep;
+    Finish(aJob, EJobFailed, "Out of step - pair again");
+}
+
+/* The two have met and wh_rot_begin_* has run: store the handshake, and from
+ * now on find the pairing by the secret they met on, which it holds whatever
+ * is stored next. Finishes the job, closing the mailbox, if it cannot. */
+static TInt StoreMeeting(TJob* aJob, wh_mailbox* aMailbox, const unsigned char aMet[32])
+{
+    if (WhminiStorePairSlots(gRun.iKey, gRun.iPair.iSlots) != KErrNone) {
+        Finish(aJob, EJobFailed, "Could not save the pairing");
+        wh_mailbox_close(aMailbox, "errory");
+        return -1;
+    }
+    Mem::Copy(gRun.iKey, aMet, 32);
+    return 0;
+}
+
+/* The transfer has completed. A failure to store here is not the
+ * transfer's: the pairing keeps the candidate, which the next exchange
+ * settles. */
+static void FinishPairedRun()
+{
+    WhminiFinishPair(gRun.iKey, gRun.iExchange);
+}
+
+/* Open the receiving side on a paired device's derived codes - every secret
+ * the pairing holds, the buckets either side of the phone's clock - and
+ * store the handshake. Returns 0, or finishes the job and returns -1. */
 static TInt OpenPairedReceiver(TJob* aJob, wh_mailbox& aMailbox)
 {
     wh_paired_server srv;
     char code[WH_PAIR_CODE_MAX];
-    int met;
+    int count, met;
     TInt rc;
+
+    if (BeginPairedRun(aJob) != 0) return -1;
+    count = wh_rot_look_secrets(&gRun.iPair.iSlots, gRun.iLook);
 
     ServerOf(srv);
     aJob->iState = EJobWaitingForPeer;
-    rc = wh_paired_open_receiver(&aMailbox, &srv, aJob->iSecret, 1, code, &met, NULL, NULL);
+    rc = wh_paired_open_receiver(&aMailbox, &srv, gRun.iLook[0], count, code, &met,
+                                 &gRun.iHello, &gRun.iMeeting);
     if (rc == -3) {
-        Finish(aJob, EJobFailed, "Nothing arrived - did they choose Send?");
+        PairedMiss(aJob, "Nothing arrived - did they choose Send?");
         return -1;
     }
     if (rc != 0) {
@@ -992,7 +1261,16 @@ static TInt OpenPairedReceiver(TJob* aJob, wh_mailbox& aMailbox)
     CopyCStr(aJob->iCode, sizeof(aJob->iCode), code);
     CopyCStr(aJob->iNameplate, sizeof(aJob->iNameplate), aMailbox.nameplate);
     CopyCStr(aJob->iMailbox, sizeof(aJob->iMailbox), aMailbox.mailbox);
-    return 0;
+
+    if (wh_rot_begin_receive(&gRun.iPair.iSlots, gRun.iLook[met], &gRun.iMeeting,
+                             &gRun.iExchange) != WH_ROT_OK) {
+        /* The receiver loop already turns such a sender away; this is the
+         * rules saying it again. */
+        wh_paired_close_refused(&aMailbox);
+        OutOfStep(aJob);
+        return -1;
+    }
+    return StoreMeeting(aJob, &aMailbox, gRun.iLook[met]);
 }
 
 static void RunJob(TJob* aJob)
@@ -1046,9 +1324,12 @@ static void RunJob(TJob* aJob)
         }
     }
 
-    if (wh_xfer_await_offer(&mailbox, gSettings.iRelayHost, gSettings.iRelayPort,
-                            &offer) != 0) {
-        Finish(aJob, EJobFailed, "No usable offer");
+    rc = wh_xfer_await_offer(&mailbox, gSettings.iRelayHost, gSettings.iRelayPort, &offer);
+    if (rc != 0) {
+        /* A paired sender that could not place this phone's secret stops
+         * the connection and says so. */
+        if (aJob->iPaired && rc == WH_XFER_CLOSED) OutOfStep(aJob);
+        else Finish(aJob, EJobFailed, "No usable offer");
         wh_mailbox_close(&mailbox, "errory");
         return;
     }
@@ -1058,6 +1339,7 @@ static void RunJob(TJob* aJob)
     if (offer.is_text) {
         CopyCStr(aJob->iText, sizeof(aJob->iText), offer.text);
         aJob->iIsText = 1;
+        if (aJob->iPaired) FinishPairedRun();
         Finish(aJob, EJobDone, "Message received");
         wh_mailbox_close(&mailbox, "happy");
         return;
@@ -1133,6 +1415,10 @@ static void RunJob(TJob* aJob)
                             &gXferBufs, WhminiSinkWrite, &sink,
                             WhminiProgress, NULL);
         sink.iFile.Close();
+        /* Received whole and acknowledged: the transfer is complete for the
+         * sender, which stores its completion now, so this side does too -
+         * whatever unpacking it below makes of it. */
+        if (rc == 0 && aJob->iPaired) FinishPairedRun();
 
         if (rc == 0 && offer.is_loose) {
             /* Unpacked whole into staging first, and only then moved out:
@@ -1276,6 +1562,46 @@ static void PairedSendCompleted(const unsigned char aSecret[32])
     }
 }
 
+/* Open the sending side on the paired device's derived code - from the
+ * secret this phone sends on - and store the handshake before any payload
+ * goes. Returns 0, or finishes the job (the mailbox closed) and returns -1. */
+static TInt OpenPairedSender(TJob* aJob, wh_mailbox& aMailbox)
+{
+    wh_paired_server srv;
+    char pcode[WH_PAIR_CODE_MAX];
+    TInt rc;
+
+    if (BeginPairedRun(aJob) != 0) return -1;
+    ServerOf(srv);
+    /* The code is derived, not allocated: nothing to show, just a peer to
+     * wait for - the paired device polls for this very code. */
+    aJob->iState = EJobWaitingForPeer;
+    rc = wh_paired_open_sender(&aMailbox, &srv, gRun.iPair.iSlots.base,
+                               PairedSendStarting(gRun.iPair.iSlots.base), pcode,
+                               &gRun.iHello, &gRun.iMeeting);
+    if (rc == -3) {
+        PairedMiss(aJob, "They did not pick it up - is PortalGems open there?");
+        return -1;
+    }
+    if (rc != 0) {
+        Finish(aJob, EJobFailed,
+               rc == -2 ? "That device holds a different pairing" :
+               wh_net_cancelled() ? "Cancelled" : "Could not reach the server");
+        return -1;
+    }
+    CopyCStr(aJob->iCode, sizeof(aJob->iCode), pcode);
+    CopyCStr(aJob->iNameplate, sizeof(aJob->iNameplate), aMailbox.nameplate);
+
+    if (wh_rot_begin_send(&gRun.iPair.iSlots, &gRun.iMeeting, &gRun.iExchange) != WH_ROT_OK) {
+        /* The receiver is on a secret this phone does not hold: say so to
+         * it, and store nothing. */
+        wh_paired_close_refused(&aMailbox);
+        OutOfStep(aJob);
+        return -1;
+    }
+    return StoreMeeting(aJob, &aMailbox, gRun.iPair.iSlots.base);
+}
+
 /* Send: allocate a code, publish it for the UI to display, then wait for
  * whoever types it. The wait is inside wh_mailbox_pake and can be long -
  * which is exactly why this runs on its own thread. */
@@ -1291,23 +1617,7 @@ static void RunSendTextJob(TJob* aJob)
     wh_mailbox_init(&mailbox, &gMailboxBufs);
 
     if (aJob->iPaired) {
-        /* As in RunSendJob: a derived code, so nothing to show and only a
-         * peer to wait for. */
-        wh_paired_server srv;
-        char pcode[WH_PAIR_CODE_MAX];
-        ServerOf(srv);
-        aJob->iState = EJobWaitingForPeer;
-        rc = wh_paired_open_sender(&mailbox, &srv, aJob->iSecret,
-                                   PairedSendStarting(aJob->iSecret), pcode, NULL, NULL);
-        if (rc != 0) {
-            Finish(aJob, EJobFailed,
-                   rc == -3 ? "They did not pick it up - is PortalGems open there?" :
-                   rc == -2 ? "That device holds a different pairing" :
-                   wh_net_cancelled() ? "Cancelled" : "Could not reach the server");
-            return;
-        }
-        CopyCStr(aJob->iCode, sizeof(aJob->iCode), pcode);
-        CopyCStr(aJob->iNameplate, sizeof(aJob->iNameplate), mailbox.nameplate);
+        if (OpenPairedSender(aJob, mailbox) != 0) return;
     } else {
         if (wh_mailbox_connect(&mailbox, gSettings.iMailboxHost, gSettings.iMailboxPort,
                                gSettings.iMailboxPath, KAppId) != 0) {
@@ -1352,6 +1662,11 @@ static void RunSendTextJob(TJob* aJob)
         wh_mailbox_close(&mailbox, "errory");
         return;
     }
+    if (rc == WH_XFER_CLOSED && aJob->iPaired) {
+        OutOfStep(aJob);
+        wh_mailbox_close(&mailbox, "errory");
+        return;
+    }
     if (rc == -2) {
         Finish(aJob, EJobFailed, "The other side refused the message");
         wh_mailbox_close(&mailbox, "errory");
@@ -1363,7 +1678,10 @@ static void RunSendTextJob(TJob* aJob)
         return;
     }
 
-    if (aJob->iPaired) PairedSendCompleted(aJob->iSecret);
+    if (aJob->iPaired) {
+        PairedSendCompleted(gRun.iKey);
+        FinishPairedRun();
+    }
     Finish(aJob, EJobDone, "Message sent");
     wh_mailbox_close(&mailbox, "happy");
 }
@@ -1482,26 +1800,12 @@ static void RunSendJob(TJob* aJob)
     wh_mailbox_init(&mailbox, &gMailboxBufs);
 
     if (aJob->iPaired) {
-        /* The code is derived, not allocated: nothing to show, just a peer to
-         * wait for - the paired device polls for this very code. */
-        wh_paired_server srv;
-        char pcode[WH_PAIR_CODE_MAX];
-        ServerOf(srv);
-        aJob->iState = EJobWaitingForPeer;
-        rc = wh_paired_open_sender(&mailbox, &srv, aJob->iSecret,
-                                   PairedSendStarting(aJob->iSecret), pcode, NULL, NULL);
-        if (rc != 0) {
+        if (OpenPairedSender(aJob, mailbox) != 0) {
             source.iFile.Close();
             if (folder) fs.Delete(KStageZip);
             fs.Close();
-            Finish(aJob, EJobFailed,
-                   rc == -3 ? "They did not pick it up - is PortalGems open there?" :
-                   rc == -2 ? "That device holds a different pairing" :
-                   wh_net_cancelled() ? "Cancelled" : "Could not reach the server");
             return;
         }
-        CopyCStr(aJob->iCode, sizeof(aJob->iCode), pcode);
-        CopyCStr(aJob->iNameplate, sizeof(aJob->iNameplate), mailbox.nameplate);
     } else {
         if (wh_mailbox_connect(&mailbox, gSettings.iMailboxHost, gSettings.iMailboxPort,
                                gSettings.iMailboxPath, KAppId) != 0) {
@@ -1567,6 +1871,11 @@ static void RunSendJob(TJob* aJob)
     if (folder) fs.Delete(KStageZip);
     fs.Close();
 
+    if (rc == WH_XFER_CLOSED && aJob->iPaired) {
+        OutOfStep(aJob);
+        wh_mailbox_close(&mailbox, "errory");
+        return;
+    }
     if (rc == -2) {
         Finish(aJob, EJobFailed, "The other side declined");
         wh_mailbox_close(&mailbox, "errory");
@@ -1583,7 +1892,10 @@ static void RunSendJob(TJob* aJob)
         return;
     }
 
-    if (aJob->iPaired) PairedSendCompleted(aJob->iSecret);
+    if (aJob->iPaired) {
+        PairedSendCompleted(gRun.iKey);
+        FinishPairedRun();
+    }
     Finish(aJob, EJobDone, "Sent, and confirmed by the other side");
     wh_mailbox_close(&mailbox, "happy");
 }
@@ -1626,10 +1938,10 @@ static int MemSinkWrite(void* aCtx, const unsigned char* aData, unsigned long aL
 }
 
 /* Read the handshake from a device just met on a derived code, and close
- * the mailbox. Returns 0 with its name in `aName`, or -1 with what went wrong
- * in `aFailure`. */
+ * the mailbox. Returns 0 with its name in `aName` and its text ceiling in
+ * `aMaxText`, or -1 with what went wrong in `aFailure`. */
 static TInt TakeHandshake(wh_mailbox* aMailbox, char* aName, TInt aCap,
-                          const char** aFailure)
+                          unsigned long* aMaxText, const char** aFailure)
 {
     static unsigned char data[1024];
     wh_offer offer;
@@ -1649,7 +1961,7 @@ static TInt TakeHandshake(wh_mailbox* aMailbox, char* aName, TInt aCap,
         if (wh_pair_handshake_decode(offer.text,
                                      (unsigned long)User::StringLength(
                                          (const TUint8*)offer.text),
-                                     aName, (unsigned long)aCap, NULL) != 0) {
+                                     aName, (unsigned long)aCap, aMaxText) != 0) {
             *aFailure = "Malformed pairing handshake";
             return -1;
         }
@@ -1672,7 +1984,7 @@ static TInt TakeHandshake(wh_mailbox* aMailbox, char* aName, TInt aCap,
     }
     wh_mailbox_close(aMailbox, "happy");
     if (wh_pair_handshake_decode((const char*)data, sink.iLen, aName,
-                                 (unsigned long)aCap, NULL) != 0) {
+                                 (unsigned long)aCap, aMaxText) != 0) {
         *aFailure = "Malformed pairing handshake";
         return -1;
     }
@@ -1680,7 +1992,10 @@ static TInt TakeHandshake(wh_mailbox* aMailbox, char* aName, TInt aCap,
 }
 
 /* Wait on the codes derived from `aSecret` for the other device's handshake,
- * and return its name. Finishes the job on failure.
+ * and return its name, its text ceiling, and the secret to store the pairing
+ * on: the next one if both devices rotate, so the invitation's secret is
+ * spent once pairing is done (wh_rot_pairing_secret). Finishes the job on
+ * failure.
  *
  * One failed handshake is not the end. A device that sends the handshake as
  * a file - anything before PortalGems 1.4.0 - needs transit for it, and when
@@ -1688,7 +2003,8 @@ static TInt TakeHandshake(wh_mailbox* aMailbox, char* aName, TInt aCap,
  * bucket's next code and tries again. The apps keep looking for it there,
  * and so does this: once for each code a bucket holds. */
 static TInt ReceiveHandshake(TJob* aJob, const unsigned char aSecret[32],
-                             char* aName, TInt aCap)
+                             char* aName, TInt aCap, unsigned long* aMaxText,
+                             unsigned char aStored[32])
 {
     wh_mailbox mailbox;
     wh_paired_server srv;
@@ -1699,9 +2015,13 @@ static TInt ReceiveHandshake(TJob* aJob, const unsigned char aSecret[32],
     TInt rc;
 
     ServerOf(srv);
+    /* The pairing is the first rotation: say so, from the invitation's
+     * secret, as the joining device does. */
+    wh_rot_hello_for(aSecret, 1, &gRun.iHello);
     for (meetings = 0; meetings < WH_PAIR_CODE_ATTEMPTS; meetings++) {
         wh_mailbox_init(&mailbox, &gMailboxBufs);
-        rc = wh_paired_open_receiver(&mailbox, &srv, aSecret, 1, code, &met, NULL, NULL);
+        rc = wh_paired_open_receiver(&mailbox, &srv, aSecret, 1, code, &met,
+                                     &gRun.iHello, &gRun.iMeeting);
         if (rc != 0) {
             /* Having met the other device and failed says more than
              * failing to meet it again afterwards. */
@@ -1712,7 +2032,12 @@ static TInt ReceiveHandshake(TJob* aJob, const unsigned char aSecret[32],
                    "Could not reach the server");
             return -1;
         }
-        if (TakeHandshake(&mailbox, aName, aCap, &failure) == 0) return 0;
+        if (wh_rot_pairing_secret(aSecret, &gRun.iMeeting, aStored) != WH_ROT_OK) {
+            failure = "The other device is on another pairing";
+            wh_paired_close_refused(&mailbox);
+            continue;
+        }
+        if (TakeHandshake(&mailbox, aName, aCap, aMaxText, &failure) == 0) return 0;
     }
     Finish(aJob, EJobFailed, failure);
     return -1;
@@ -1737,7 +2062,8 @@ static void RunPairHostJob(TJob* aJob)
     /* We can read a message handshake, so say so: the other device then
      * sends one, and the pairing needs no connection between the two. */
     p.wants_message = 1;
-    p.max_text = 0;
+    /* And the longest text this phone can receive. */
+    p.max_text = WH_TEXT_MAX;
     if (wh_pair_encode(&p, invitation, sizeof(invitation)) < 0) {
         Finish(aJob, EJobFailed, "Could not build the invitation");
         return;
@@ -1783,8 +2109,14 @@ static void RunPairHostJob(TJob* aJob)
 
     aJob->iState = EJobPairing;
     aJob->iStep = EStepAwaitHandshake;
-    if (ReceiveHandshake(aJob, p.secret, aJob->iPeerName, sizeof(aJob->iPeerName)) != 0) return;
-    if (WhminiAddPair(aJob->iPeerName, p.secret) != KErrNone) {
+    {
+        unsigned char stored[32];
+        unsigned long peerMax = 0;
+        if (ReceiveHandshake(aJob, p.secret, aJob->iPeerName, sizeof(aJob->iPeerName),
+                             &peerMax, stored) != 0) return;
+        rc = WhminiAddPair(aJob->iPeerName, stored, "first", (TUint)peerMax);
+    }
+    if (rc != KErrNone) {
         Finish(aJob, EJobFailed, "Paired, but could not save it");
         return;
     }
@@ -1795,6 +2127,7 @@ static void RunPairHostJob(TJob* aJob)
 static void RunPairJoinJob(TJob* aJob)
 {
     static char handshake[256];
+    unsigned char stored[32];
     wh_mailbox mailbox;
     wh_offer offer;
     wh_pair_payload p;
@@ -1855,20 +2188,30 @@ static void RunPairJoinJob(TJob* aJob)
      * the secret we were just given. */
     aJob->iState = EJobPairing;
     aJob->iStep = EStepSendName;
-    hslen = wh_pair_handshake_encode(gSettings.iDeviceName, 0, handshake, sizeof(handshake));
+    hslen = wh_pair_handshake_encode(gSettings.iDeviceName, WH_TEXT_MAX, handshake,
+                                     sizeof(handshake));
     if (hslen < 0) {
         Finish(aJob, EJobFailed, "Could not build the handshake");
         return;
     }
     ServerOf(srv);
+    wh_rot_hello_for(p.secret, 1, &gRun.iHello);
     started = wh_net_unix_time();
     for (attempt = 0; ; attempt++) {
         wh_mailbox_init(&mailbox, &gMailboxBufs);
-        rc = wh_paired_open_sender(&mailbox, &srv, p.secret, attempt, dcode, NULL, NULL);
+        rc = wh_paired_open_sender(&mailbox, &srv, p.secret, attempt, dcode,
+                                   &gRun.iHello, &gRun.iMeeting);
         if (rc != 0) {
             Finish(aJob, EJobFailed,
                    rc == -3 ? "The other device stopped waiting - check both clocks" :
                    wh_net_cancelled() ? "Cancelled" : "Could not reach the other device");
+            return;
+        }
+        /* The pairing is the first rotation: what to store depends on what
+         * the other device said, on this connection. */
+        if (wh_rot_pairing_secret(p.secret, &gRun.iMeeting, stored) != WH_ROT_OK) {
+            wh_paired_close_refused(&mailbox);
+            Finish(aJob, EJobFailed, "The other device is on another pairing");
             return;
         }
         /* As a message where the other side said it can read one: that needs
@@ -1903,7 +2246,7 @@ static void RunPairJoinJob(TJob* aJob)
         }
     }
     wh_mailbox_close(&mailbox, "happy");
-    if (WhminiAddPair(p.name, p.secret) != KErrNone) {
+    if (WhminiAddPair(p.name, stored, "second", (TUint)p.max_text) != KErrNone) {
         Finish(aJob, EJobFailed, "Paired, but could not save it");
         return;
     }

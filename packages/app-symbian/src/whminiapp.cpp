@@ -131,6 +131,7 @@ private:
     void CancelTransferL();
     void StartSendTextL();
     void ShowMessageL();
+    void ShowPairAgainL();
     void ShowHelpL();
     void DynInitMenuPaneL(TInt aResourceId, CEikMenuPane* aMenuPane);
     void LaunchJobL();
@@ -186,6 +187,7 @@ void CWhminiAppUi::ConstructL()
     AddToStackL(iContainer);
 
     iTimer = CPeriodic::NewL(CActive::EPriorityStandard);
+    User::LeaveIfError(WhminiPairsInit());
 
     iJob.iState = EJobIdle;
     iJob.iDone = 0;
@@ -553,14 +555,15 @@ TInt CWhminiAppUi::Tick(TAny* aSelf)
             self->iMessageShown = ETrue;
             TRAP_IGNORE(self->ShowMessageL());
             }
-        /* A paired transfer that completed moves its device to the top of
-         * the paired menus. Done here rather than on the worker, which has
-         * finished and can no longer be reading the same file. */
-        if (self->iJob.iPaired && self->iJob.iState == EJobDone &&
-            self->iJob.iKind != EJobKindPairHost &&
-            self->iJob.iKind != EJobKindPairJoin)
+        /* A paired transfer that failed in a way that pairing again would
+         * fix says so in full: the screen's line holds only the start. A
+         * completed one has already moved its device to the top of the
+         * paired menus, on the worker, with the secret it stored. */
+        if (self->iJob.iState == EJobFailed && self->iJob.iPairAgain != EPairAgainNo &&
+            !self->iMessageShown)
             {
-            WhminiTouchPair(self->iJob.iSecret);
+            self->iMessageShown = ETrue;
+            TRAP_IGNORE(self->ShowPairAgainL());
             }
         /* A pairing that has just succeeded is the moment to use it: offer
          * the first transfer and the rename here, rather than leave them to
@@ -594,6 +597,10 @@ _LIT(KHelpText,
     "Options > Pair a device. One device shows a code and the other enters "
     "it. After that the two need no codes. Pairing a device again? Say "
     "it is the same device, and the old pairing goes.\n\n"
+    "The two devices share a secret, and replace it with a new one once "
+    "pairing is done and after every transfer. A copy of the pairing code, "
+    "or of this phone's data, stops working after the next transfers. "
+    "(A pairing with an older version of PortalGems keeps its secret.)\n\n"
     "PAIRED DEVICES\n"
     "Options > Send to paired device, pick the device, then File, Folder or "
     "Message; the other side chooses Receive from you. To get something, "
@@ -617,7 +624,9 @@ _LIT(KHelpText,
     "Check that both apps are open and that this phone's clock is right - "
     "paired devices find each other by the time. A large folder is packed "
     "before it goes: choose Receive on the other device once the sender "
-    "says it is waiting.\n\n"
+    "says it is waiting. If transfers with a paired device keep failing "
+    "although PortalGems is open on both, remove the pairing on both and "
+    "pair again - this phone suggests it after a few tries.\n\n"
     "ABOUT\n"
     "PortalGems Mini is free software under the GNU General Public "
     "License, version 3 or later, with no warranty. Source code, "
@@ -711,6 +720,32 @@ void CWhminiAppUi::OfferFirstStepL()
 /* Display a received message. The wire carries UTF-8 and the screen wants
  * UTF-16, so this is a real conversion - a byte-wise widening would turn
  * every accented character into two pieces of nonsense. */
+/* The words the other apps use (errors.outOfStep and paired.pairAgainHint in
+ * packages/core/src/i18n/en.json). */
+void CWhminiAppUi::ShowPairAgainL()
+    {
+    HBufC* text = HBufC::NewLC(400);
+    TPtr ptr = text->Des();
+    if (iJob.iPairAgain == EPairAgainOutOfStep)
+        {
+        ptr.Copy(_L("These two devices no longer recognize each other's pairing, so "
+                    "nothing was sent. Remove the pairing on both devices and pair "
+                    "them again."));
+        }
+    else
+        {
+        TBuf<64> name;
+        Utf8ToDes(iJob.iPeerName, name);
+        ptr.Format(_L("Still nothing after several tries? If PortalGems is open on %S, "
+                      "the two devices may have lost track of each other - for example "
+                      "after one of them was restored from a backup. Remove the pairing "
+                      "on both and pair them again."), &name);
+        }
+    CAknMessageQueryDialog* dlg = CAknMessageQueryDialog::NewL(ptr);
+    dlg->ExecuteLD(R_WHMINI_MESSAGE_QUERY);
+    CleanupStack::PopAndDestroy(text);
+    }
+
 void CWhminiAppUi::ShowMessageL()
     {
     if (iJob.iText[0] == '\0') return;
@@ -865,6 +900,7 @@ TBool CWhminiAppUi::PrepareJobL()
     iTicks = 0;
     iJob.iPeerName[0] = '\0';
     Mem::FillZ(iJob.iSecret, sizeof(iJob.iSecret));
+    iJob.iPairAgain = EPairAgainNo;
     return ETrue;
     }
 
@@ -1098,7 +1134,7 @@ TBool CWhminiAppUi::UsePairL(TInt aIndex)
     iPairCount = WhminiLoadPairs(iPairs, KMaxPairs);
     if (aIndex < 0 || aIndex >= iPairCount) return EFalse;
     iJob.iPaired = 1;
-    Mem::Copy(iJob.iSecret, iPairs[aIndex].iSecret, sizeof(iJob.iSecret));
+    Mem::Copy(iJob.iSecret, iPairs[aIndex].iSlots.base, sizeof(iJob.iSecret));
     CopyToJobName(iJob.iPeerName, sizeof(iJob.iPeerName), WhminiPairLabel(iPairs[aIndex]));
     return ETrue;
     }

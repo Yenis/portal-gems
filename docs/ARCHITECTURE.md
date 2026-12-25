@@ -866,7 +866,9 @@ only thing in common is the wire format, which is the whole point of keeping
 it. Adding a protocol feature means implementing it twice, and the two
 implementations checking each other is what has caught the subtle bugs.
 
-Rotation is implemented there a second time too: `src/rotate.c` holds the
+Rotation is implemented there a second time too, and the phone app rotates
+(`pairs.txt` keeps the three secrets, the role, the ceiling and the
+misses): `src/rotate.c` holds the
 rules of `rotation.ts` and the exchange steps of `pairedexchange.ts`, the
 version record carries the same hello (`wh_mailbox_version_paired`), and a
 paired receiver looks on every secret a pairing holds

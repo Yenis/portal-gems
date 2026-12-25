@@ -233,8 +233,8 @@ file or one folder at a time.
   stops working after the next transfers. The flip side: a device whose app
   data is restored from a backup older than its last transfer is out of step
   with the other and must be paired again (the app suggests it after a few
-  tries that find nothing). Pairings with the Nokia app, and with older
-  versions of PortalGems, keep their secret.
+  tries that find nothing). Pairings with older versions of PortalGems keep
+  their secret.
 - **Text messages** ride inside the offer itself and never touch a transit
   connection, so the relay is not involved and no IP addresses are exchanged.
   The encryption is the same: it is an ordinary mailbox message, sealed with a

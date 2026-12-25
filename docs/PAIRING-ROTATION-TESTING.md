@@ -99,12 +99,31 @@ killed are untested.
   hint, the out-of-step error, the guide's troubleshooting entry and How it
   works > How pairing works.
 
+### Symbian (the E72)
+
+- [ ] **Pair with the desktop and with Android**, the phone showing the
+  code and the phone entering it. Each pairing rotates at once: the
+  desktop's `PAIR-SLOTS` shows a base that is not the invitation's, and
+  `pairs.txt` (`C:\private\e1000001\`, readable over a PC Suite backup or
+  a file manager with the capability) shows the same new base.
+- [ ] **A file, a folder and a message each way** with each. Both sides
+  move to the same new base after each; the device moves to the top of
+  the phone's paired menus.
+- [ ] **A pairing made by the previous release**, before updating the
+  phone: it still works, and starts rotating at the first transfer.
+- [ ] **Three sends in a row with the other device closed**: the third
+  failure shows the pair-again dialog, with the device's name.
+- [ ] **Out of step**: restore `pairs.txt` from before the last transfer
+  (or pair again on one side only); a send from the phone shows the
+  out-of-step dialog.
+- [ ] **Rename a device while a transfer to it runs**: the rename is kept,
+  and so is the transfer's rotation.
+- [ ] **Pull the battery during a transfer**, restart, transfer again: it
+  still meets.
+- [ ] **Help** reads well: PAIR and IF IT FAILS.
+
 ### Older devices (rotation must not break them)
 
-- [ ] **Symbian** (no rotation until step 5b): pair with the desktop and
-  with Android in both directions, then a file and a message each way.
-  The pairing keeps its secret (`PAIR-SLOTS` shows the same base after
-  each transfer) and keeps working.
 - [ ] **An installed 1.4.7** on one side, if one is at hand: the same.
   Its pairings were made before rotation; a pairing made by the new
   version with it must keep working without rotating.

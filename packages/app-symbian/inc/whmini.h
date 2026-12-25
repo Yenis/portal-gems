@@ -15,6 +15,8 @@
 
 #include <e32base.h>
 
+#include "rotate.h"
+
 enum TJobState
     {
     EJobIdle = 0,
@@ -72,19 +74,47 @@ public:
      * there is none, and clearing one brings iName back - which is why the
      * two are kept apart. */
     char iLabel[128];
-    unsigned char iSecret[32];
+    /* The pairing's secrets, as rotation keeps them: iSlots.base is the one
+     * this phone sends on, and each completed transfer moves it on. */
+    wh_rot_slots iSlots;
+    /* "first" if this phone showed the pairing code, "second" if it joined,
+     * empty for a pairing made before roles were kept. */
+    char iRole[8];
+    /* The longest text the other device said it can receive; 0 unknown. */
+    TUint iMaxText;
+    /* Paired transfers in a row that never met the other device. */
+    TInt iMisses;
     };
 
 /* What to call a pairing on screen: the rename if there is one, else the
  * name it gave. Every screen and menu goes through this. */
 const char* WhminiPairLabel(const TWhminiPair& aPair);
 
+/* Once, before anything below: the lock every pairs.txt change takes, on
+ * whichever thread it runs. */
+TInt WhminiPairsInit();
+
 /* Returns how many were loaded, 0 if there is no file yet. */
 TInt WhminiLoadPairs(TWhminiPair* aPairs, TInt aMax);
-TInt WhminiAddPair(const char* aName, const unsigned char aSecret[32]);
-TInt WhminiTouchPair(const unsigned char aSecret[32]);
+/* A new pairing, at the top of the list, on `aSecret`. */
+TInt WhminiAddPair(const char* aName, const unsigned char aSecret[32],
+                   const char* aRole, TUint aMaxText);
 TInt WhminiRenamePair(TInt aIndex, const char* aLabel);
 TInt WhminiRemovePair(TInt aIndex);
+
+/* For a paired transfer, which finds its pairing by `aKey`, any secret the
+ * pairing holds - an index goes stale, and rotation moves the secret it
+ * started on. */
+TInt WhminiFindPair(const unsigned char aKey[32], TWhminiPair& aOut);
+/* The two met: store the slots the handshake left (rotation's store before
+ * the payload), and clear the misses. */
+TInt WhminiStorePairSlots(const unsigned char aKey[32], const wh_rot_slots& aSlots);
+/* The transfer completed: store its completion, if it rotated, and move the
+ * pairing to the top of the list. */
+TInt WhminiFinishPair(const unsigned char aKey[32], const wh_rot_exchange& aExchange);
+/* A paired transfer that never met the other device. Returns the misses in a
+ * row now, or a negative error. */
+TInt WhminiNotePairMiss(const unsigned char aKey[32]);
 
 /* Longest message, in UTF-16 characters as typed. The wire limit is
  * WH_TEXT_MAX bytes of UTF-8 for the whole offer, and a character outside
@@ -118,14 +148,26 @@ public:
      * here never touches the 8 KB worker stack. */
     char iText[1024];
     volatile TInt iIsText;        /* out: the offer was a message */
-    /* A paired transfer: the wormhole is opened on the code derived from
-     * this secret and the clock, instead of one typed or allocated. */
+    /* A paired transfer: the wormhole is opened on a code derived from the
+     * pairing's secrets and the clock, instead of one typed or allocated.
+     * iSecret says which pairing - one of its secrets when the job was set
+     * up - and the worker reads the pairing fresh from pairs.txt. */
     volatile TInt iPaired;
     unsigned char iSecret[32];
+    /* out: a failed paired transfer that should suggest pairing again, one
+     * of TPairAgain. */
+    volatile TInt iPairAgain;
     /* Paired transfers: who, in. Pairing: who we paired with, out. */
     char iPeerName[128];
     /* out: one of TJobStep, updated as the worker goes. */
     volatile TInt iStep;
+    };
+
+enum TPairAgain
+    {
+    EPairAgainNo = 0,
+    EPairAgainHint,       /* several transfers in a row never met */
+    EPairAgainOutOfStep   /* the two devices hold no secret in common */
     };
 
 /* Worker thread entry point. aPtr is a TJob*. */

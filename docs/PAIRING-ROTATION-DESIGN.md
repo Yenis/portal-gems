@@ -599,3 +599,21 @@ hold the candidate, the next exchange settles), a restored C folder (its
 send stops out of step) and a desktop refusing a forged C pairing (C reads
 the closed connection as out of step). The Symbian app only follows the new
 signatures in 5a and behaves as before; the GCCE build succeeds.
+
+Step 5b is the Symbian app. `pairs.txt` gains the candidate, the old
+secret, the role, the other side's ceiling and the misses, after the three
+fields every version wrote, and is written whole to `pairs.new` and put in
+its place. One process-wide lock covers every change to it: the worker now
+stores secrets mid-transfer while the UI can rename, and a rename working
+from an older read would have written the replaced secret back. A transfer
+finds its pairing by any secret the pairing holds, stores as core's steps
+do, and moves the device to the top in the completion's write; a miss, and
+an exchange stopped out of step, lead to the other apps' pair-again texts.
+Pairing is the first rotation, with role and ceiling. The help text says the
+secret moves on, and the apps' texts no longer except the Nokia app. The
+storage code was run on the host against a stand-in for the Symbian classes
+it uses: an earlier version's file, each store, a failed replace, a
+half-written `pairs.new`, the CLI's files both ways, and a rename racing
+the worker's stores, which loses writes without the lock and none with it.
+The flows themselves only run on the phone; they follow the CLI's, which
+was checked against the desktop in 5a.

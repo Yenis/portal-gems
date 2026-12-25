@@ -904,10 +904,10 @@ Things worth knowing:
   `pairs.txt`, because `WhminiAddPair` puts it there.
 - **Most recently used first.** The paired menus list devices in the order
   of `pairs.txt`, and a completed paired transfer moves its device to the
-  top (`WhminiTouchPair`, called from the UI thread when the job ends). The
-  other apps store a `lastUsedAt` timestamp and sort on it; here the file
-  order is the whole mechanism, so the format is unchanged. No app shows
-  when the last transfer was.
+  top, in the same write that stores its rotation (`WhminiFinishPair`, on
+  the worker). The other apps store a `lastUsedAt` timestamp and sort on
+  it; here the file order is the whole mechanism. No app shows when the
+  last transfer was.
 - **A paired send asks what to send.** Options > Send to paired device picks
   the device, then a list query offers File, Folder or Message - the same
   three the other apps offer per device. The pickers are the ones an ordinary
@@ -927,11 +927,37 @@ Things worth knowing:
   decoders the same way.
 - **Pairings live in `C:\private\e1000001\pairs.txt`.** Platform security
   keeps every other application out of an app's private directory, which
-  is the closest S60 3rd edition comes to a keystore. One line per pairing:
-  `<secret base64url>\t<name>` and, since 0.8.0, an optional `\t<label>` for
-  a local rename - a file written by an earlier version has two fields, no
-  rename, and keeps working. The read and write buffer is static rather than
-  a 4 KB local, because a worker thread can be given an 8 KB stack.
+  is the closest S60 3rd edition comes to a keystore. One line per pairing,
+  tab-separated: `<base> <name> <label> <candidate> <old> <role> <ceiling>
+  <misses>`, secrets in base64url and empty fields for what a pairing does
+  not have. `base` is the secret the phone sends on, and rotation moves it
+  on. The first three fields are what every version wrote (the label since
+  0.8.0), so a file from before rotation loads as pairings with only a
+  base, and an older version still finds its three fields at the front.
+  The read and write buffer is static rather than a local, because a
+  worker thread can be given an 8 KB stack.
+- **A write can never be half done.** The whole list is written to
+  `pairs.new`, flushed, and put in place of `pairs.txt` with
+  `RFs::Replace`; a load that finds only `pairs.new` (the battery went
+  between the two) renames it back first. With rotation a lost write is a
+  lost pairing, not a lost rename.
+- **One lock for the file.** The worker stores secrets in the middle of a
+  transfer while the UI may be renaming or reading the list for a menu,
+  and both use the same static buffers. Every function that touches
+  `pairs.txt` takes one process-wide `RMutex` (`WhminiPairsInit`, created
+  in `ConstructL`) and reads the file fresh inside it, so a rename can
+  never write back the secret a store just replaced.
+- **Rotation in the app** follows core's `pairedexchange.ts`: the worker
+  reads the pairing fresh (`WhminiFindPair`, by any secret it holds -
+  `TJob.iSecret` is only which pairing), meets on its codes with the hello,
+  stores the handshake before the payload (sending) or before reading the
+  offer, which acknowledges a message (receiving), and the completion once
+  the transfer is through. A miss counts (`iMisses`); from the third in a
+  row, and when the two are out of step, a dialog says to pair again, in
+  the other apps' words. Pairing is the first rotation, as there: each
+  side stores the next secret, its role and the other side's ceiling. The
+  storage code was run on the host against a stand-in for the few Symbian
+  classes it uses, files written by the CLI included.
 
 ## The bug that cost the most
 
