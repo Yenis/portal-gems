@@ -451,9 +451,23 @@ Consumed by both apps as **npm `file:` symlinks** (see §5 build gotchas).
   events through these same functions until no new state appears, and
   checks the agreed properties after each step; it also runs broken rules
   to show each check can fail.
+- `pairedexchange.ts` - a paired exchange as the apps run it around the
+  engine's two-step connections, so what is stored when lives in one
+  place: `pairingTurns()` (one exchange per pairing at a time;
+  `takeTurn(id)` resolves once earlier turns are released, `inTurn` wraps
+  a job), `pairedDeviceNow` (the record read fresh inside the turn),
+  `transferHello`, `beginPairedSend` / `beginPairedReceive` (after the
+  connect: store the handshake if the two rotate, clear the missed
+  counter; throw `PAIRED_OUT_OF_STEP` / `PAIRED_WRONG_FINGERPRINT` when the
+  exchange must stop), `finishPairedExchange` (the completion and
+  `lastUsedAt` in one write), `recordPairedMiss` /
+  `shouldSuggestPairingAgain` (from `PAIR_AGAIN_AFTER_MISSES`, 3, misses in
+  a row), and for pairing `pairingHello`, `pairingSecret` (the next secret
+  when both rotate, else the pairing secret) and `newPairing` (the record,
+  with role and the peer's ceiling). Not used by the apps yet.
 - `errors.ts` - engine-string → i18n-key mapping.
 
-Tests: `cd packages/core && npm test` (vitest, 226 tests).
+Tests: `cd packages/core && npm test` (vitest, 241 tests).
 
 ## 4. The apps
 

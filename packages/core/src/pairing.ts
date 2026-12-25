@@ -51,6 +51,13 @@ export interface PairedDevice {
    * can receive. Absent for pairings made before it was announced.
    */
   peerMaxText?: number;
+  /**
+   * Paired transfers in a row that never met this device (a send nobody
+   * picked up, a receive that found nothing); absent once they meet. Local
+   * only. Devices out of step look exactly like this, so from
+   * `PAIR_AGAIN_AFTER_MISSES` on the apps suggest pairing again.
+   */
+  missedInARow?: number;
   /** ms epoch when paired */
   addedAt: number;
   /**

@@ -504,3 +504,28 @@ a receiver looks on, tagged with their secret. Decided with it:
 - **Older app versions are not designed around.** There are few users so
   far; a device moved back to a version without rotation may need pairing
   again.
+
+**The apps, step 4.** Agreed in four commits: shared logic in core (4a),
+the desktop (4b), Android (4c), then the pair-again hint and the docs
+(4d), with a dev mailbox server for testing two desktops on one machine.
+Where each store happens:
+
+- **Sending:** take the pairing's turn and read the device fresh; choose
+  the code from `secret` as before; connect; if the two rotate, find the
+  receiver's secret from its fingerprint (none: close and fail) and store
+  the handshake; send; on success store the completion. Then release.
+- **Receiving:** once per pass list the nameplates and try only the listed
+  codes of every secret (all of them if the list fails); for each, in the
+  pairing's turn: connect, check the sender's fingerprint (wrong: close
+  and keep looking), store the handshake, read the offer. A text is
+  complete there, so the completion is stored at once; a file once it is
+  saved; a declined offer stores nothing. The turn is held from the
+  connect to the completion, the user's decision on a file included.
+- **Pairing:** each side stores the new pairing once, already rotated if
+  both support rotation, with its role and the other side's ceiling.
+- **Misses:** a send nobody picked up and a receive that found nothing
+  count; meeting resets the count; from the third in a row the failure
+  message suggests pairing again.
+
+Step 4a is `packages/core/src/pairedexchange.ts`, tested on two in-memory
+stores with the engine reduced to what its handshake returns.
