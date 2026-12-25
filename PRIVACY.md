@@ -24,12 +24,16 @@ Everything the app stores is stored locally and never uploaded:
 - **Settings** - language, theme, download folder, device name, which
   connection server you chose, and whether notifications are on.
 
-The app keeps no history of your transfers. Removing a paired device
-deletes its secret. Because the secret changes, a copy of it - in a backup,
-say - stops working after the next transfers, and a device restored from a
-backup older than its last transfer has to be paired again. Uninstalling the app on Android removes everything
-above. On the desktop, uninstalling leaves the app's profile folder behind,
-as desktop programs usually do; deleting that folder removes the rest
+The app keeps no history of your transfers. On the desktop and Android it
+notes, for each paired device, only when the last transfer with it
+finished, so that the device used last is listed first; the time is never
+shown, and on Symbian the order of the list does the same job. Removing a
+paired device deletes its secret. Because the secret changes, a copy of
+it - in a backup, say - stops working after the next transfers, and a
+device restored from a backup older than its last transfer has to be
+paired again. Uninstalling the app on Android removes everything above.
+On the desktop, uninstalling leaves the app's profile folder behind, as
+desktop programs usually do; deleting that folder removes the rest
 (`~/.config/portalgems-desktop` on Linux, `%APPDATA%\portalgems-desktop`
 on Windows, `~/Library/Application Support/portalgems-desktop` on macOS).
 
