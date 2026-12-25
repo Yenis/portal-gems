@@ -14,6 +14,7 @@ import {
   PAIRING_TIMED_OUT,
   type BundleCounts,
   type PairedDevice,
+  shouldSuggestPairingAgain,
 } from '@portalgems/core';
 import {
   Card,
@@ -93,6 +94,10 @@ export default function ReceiveScreen({
   const [copiedText, setCopiedText] = useState(false);
   const [usedFallback, setUsedFallback] = useState(false);
   const [error, setError] = useState('');
+  // From the third paired transfer in a row that never met (see
+  // shouldSuggestPairingAgain): two devices out of step look exactly like
+  // one that is not open.
+  const [pairAgain, setPairAgain] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   const incomingRef = useRef<IncomingFileInterface | null>(null);
   // A paired offer holds the pairing's turn from the moment it is found to
@@ -191,7 +196,10 @@ export default function ReceiveScreen({
         },
         (e) => {
           if (e instanceof Error && e.message === PAIRING_TIMED_OUT && !controller.signal.aborted) {
-            notePairedMiss(device.id).catch(() => undefined);
+            notePairedMiss(device.id).then(
+              (now) => setPairAgain(shouldSuggestPairingAgain(now)),
+              () => undefined
+            );
             failed(new Error(t('paired.nothingFound', { name: deviceLabel(device) })));
           } else failed(e);
         }
@@ -509,6 +517,9 @@ export default function ReceiveScreen({
             <Text style={{ color: c.danger, fontSize: fontSize.body }}>
               {error}
             </Text>
+            {pairAgain && device ? (
+              <Muted>{t('paired.pairAgainHint', { name: deviceLabel(device) })}</Muted>
+            ) : null}
           </>
         ) : null}
 

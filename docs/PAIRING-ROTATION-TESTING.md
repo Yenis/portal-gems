@@ -48,8 +48,9 @@ gives each a name to tell them apart.
 
 - [ ] **A send nobody picks up.** Send to the paired device with nothing
   receiving. After 45 seconds: "doesn't seem to have PortalGems open". Do
-  it three times in a row; the counter is stored now, and the pair-again
-  hint arrives with step 4d. Then a send that is received must still work.
+  it three times in a row: the third adds the hint to pair again. Then a
+  send that is received must still work, and the next miss shows no hint
+  (meeting resets the count). The same for a receive that finds nothing.
 - [ ] **Decline a file.** On the receiver, Decline. The sender reports the
   decline. Both now hold a candidate (`PAIR-SLOTS` shows the middle
   fingerprint on both). The next transfer, in either direction, works and
@@ -86,6 +87,10 @@ killed are untested.
 - [ ] Decline, cancel, and a send nobody picks up, as on the desktop.
 - [ ] Kill the app during a transfer (swipe it away), reopen, transfer
   again: it still meets.
+
+- [ ] **The new texts read well** in all six languages: the pair-again
+  hint, the out-of-step error, the guide's troubleshooting entry and How it
+  works > How pairing works.
 
 ### Older devices (rotation must not break them)
 

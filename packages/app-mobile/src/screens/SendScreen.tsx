@@ -20,6 +20,7 @@ import {
   SEND_ATTEMPTS_KEY,
   type BundleCounts,
   type PairedDevice,
+  shouldSuggestPairingAgain,
   type SendAttempts,
 } from '@portalgems/core';
 import {
@@ -95,6 +96,10 @@ export default function SendScreen({
   const [folderStats, setFolderStats] = useState<ZippedFolder | null>(null);
   const [bundleStats, setBundleStats] = useState<ZippedBundle | null>(null);
   const [error, setError] = useState('');
+  // From the third paired transfer in a row that never met (see
+  // shouldSuggestPairingAgain): two devices out of step look exactly like
+  // one that is not open.
+  const [pairAgain, setPairAgain] = useState(false);
   const [serverErr, setServerErr] = useState(false);
   const [copied, setCopied] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
@@ -290,7 +295,12 @@ export default function SendScreen({
       },
       (e) => {
         if (timedOut) {
-          if (device) notePairedMiss(device.id).catch(() => undefined);
+          if (device) {
+            notePairedMiss(device.id).then(
+              (now) => setPairAgain(shouldSuggestPairingAgain(now)),
+              () => undefined
+            );
+          }
           notify(
             t('notify.sendFailed'),
             t('paired.notOpen', { name: device ? deviceLabel(device) : '' })
@@ -426,9 +436,14 @@ export default function SendScreen({
         {phase === 'cancelled' ? <Muted>{t('errors.cancelled')}</Muted> : null}
 
         {phase === 'peerNotOpen' && device ? (
-          <Text style={{ color: c.danger, fontSize: fontSize.body }}>
-            {t('paired.notOpen', { name: deviceLabel(device) })}
-          </Text>
+          <>
+            <Text style={{ color: c.danger, fontSize: fontSize.body }}>
+              {t('paired.notOpen', { name: deviceLabel(device) })}
+            </Text>
+            {pairAgain ? (
+              <Muted>{t('paired.pairAgainHint', { name: deviceLabel(device) })}</Muted>
+            ) : null}
+          </>
         ) : null}
       </Card>
 

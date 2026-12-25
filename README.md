@@ -225,6 +225,16 @@ file or one folder at a time.
   making online guessing effectively impossible.
 - **No metadata trail:** no accounts, no server-side history, no telemetry.
   Pairing secrets are stored in the Android Keystore / OS keychain.
+- **Pairing secrets move on.** Completing a pairing, and every transfer after
+  it, replaces the shared secret with a new one that both devices derive from
+  that exchange's encrypted session; the old one is kept only until the other
+  device has caught up. So a photo of the pairing QR code is useless once
+  pairing is done, and a copy of the secret taken later - from a backup, say -
+  stops working after the next transfers. The flip side: a device whose app
+  data is restored from a backup older than its last transfer is out of step
+  with the other and must be paired again (the app suggests it after a few
+  tries that find nothing). Pairings with the Nokia app, and with older
+  versions of PortalGems, keep their secret.
 - **Text messages** ride inside the offer itself and never touch a transit
   connection, so the relay is not involved and no IP addresses are exchanged.
   The encryption is the same: it is an ordinary mailbox message, sealed with a
@@ -270,7 +280,8 @@ devices effortless - with no server involved:
 3. **Transfer forever after:** when you tap *Send* / *Receive* on a paired
    device, both sides independently derive the same one-time wormhole code from
    the shared secret and the current time window - and connect automatically.
-   You just confirm the incoming file. A paired device takes anything a
+   You just confirm the incoming file. Each completed transfer then moves both
+   devices on to a new secret (see the security model above). A paired device takes anything a
    one-time code does: a file, a whole folder, or a text message.
 4. **Both apps must be open.** There is no background service and no push
    server. If the other device isn't listening, the transfer times out with a

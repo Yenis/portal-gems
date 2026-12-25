@@ -430,6 +430,14 @@ mod tests {
         }
     }
 
+    /// The words a sender sees when its receiver closes the connection.
+    /// `errors.ts` in packages/core reads them as "out of step, pair again",
+    /// so they must not drift.
+    #[test]
+    fn closed_reason_is_pinned() {
+        assert_eq!(CLOSED_REASON, "the paired connection was closed");
+    }
+
     /// Run `fut`, failing the test rather than hanging it if it never ends.
     fn within<T>(secs: u64, fut: impl Future<Output = T>) -> T {
         futures_lite::future::block_on(futures_lite::future::or(fut, async move {

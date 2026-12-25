@@ -135,7 +135,8 @@
     "sendWaiting": "Spremno - na uređaju {{name}} otvori PortalGems i dodirni Primi pored ovog uređaja.",
     "notOpen": "Izgleda da {{name}} nema otvoren PortalGems. Zamoli da se aplikacija otvori pa pokušaj ponovo.",
     "receiveWaiting": "Tražim prijenos od {{name}}…",
-    "nothingFound": "Ništa nije stiglo od {{name}}. Provjeri da li je tamo pritisnuto Pošalji, pa pokušaj ponovo."
+    "nothingFound": "Ništa nije stiglo od {{name}}. Provjeri da li je tamo pritisnuto Pošalji, pa pokušaj ponovo.",
+    "pairAgainHint": "I dalje ništa nakon nekoliko pokušaja? Ako je PortalGems otvoren na {{name}}, dva uređaja su se možda izgubila - na primjer nakon što je jedan vraćen iz sigurnosne kopije. Ukloni uparivanje na oba i upari ih ponovo."
   },
   "settings": {
     "title": "Postavke",
@@ -209,7 +210,7 @@
     "wormholeTitle": "Korištenje s drugim magic-wormhole aplikacijama",
     "wormholeBody": "PortalGems koristi standardni magic-wormhole protokol, pa radi s terminalskim programom wormhole i drugim magic-wormhole aplikacijama. One koriste javni server, zato prvo odaberi Javni server u Postavke > Server za povezivanje. Zatim šalji kao i obično i na računaru pokreni wormhole receive s kodom prikazanim ovdje - ili tamo pokreni wormhole send i upiši njegov kod pod Primi datoteku. Rade datoteke, folderi i poruke. Uparivanje je funkcija PortalGemsa, pa s drugim aplikacijama koristi jednokratne kodove. Poslije se vrati na PortalGems server ako ga koriste tvoji drugi uređaji.",
     "troubleTitle": "Ako prijenos ne počne",
-    "troubleBody": "Provjeri da je PortalGems otvoren na oba uređaja i da su oba na mreži. Veliki folder se prvo spakuje: dodirni Primi na drugom uređaju kada uređaj koji šalje javi da je spreman. Kod uparenih uređaja provjeri da oba sata pokazuju tačno vrijeme - uređaji se pomoću njega pronalaze. Jednokratni kod vrijedi samo jednom: ako nešto pođe po zlu, pokreni slanje ponovo da dobiješ novi."
+    "troubleBody": "Provjeri da je PortalGems otvoren na oba uređaja i da su oba na mreži. Veliki folder se prvo spakuje: dodirni Primi na drugom uređaju kada uređaj koji šalje javi da je spreman. Kod uparenih uređaja provjeri da oba sata pokazuju tačno vrijeme - uređaji se pomoću njega pronalaze. Jednokratni kod vrijedi samo jednom: ako nešto pođe po zlu, pokreni slanje ponovo da dobiješ novi. Ako prijenosi s uparenim uređajem stalno ne uspijevaju iako je PortalGems otvoren na oba, ukloni uparivanje na oba uređaja i upari ih ponovo - PortalGems to predloži nakon nekoliko pokušaja."
   },
   "explain": {
     "title": "Kako radi",
@@ -223,7 +224,7 @@
     "serversTitle": "Šta serveri vide",
     "serversBody": "PortalGems ne vodi korisničke račune i ne pohranjuje ništa o tebi. Oslanja se na mailbox server - gdje se dva uređaja sretnu i potvrde svoj šifrovani handshake - i, kada direktna veza nije moguća, na relej koji slijepo prosljeđuje šifrovane podatke. U Postavkama biraš koji server koristiš: javni, PortalGems server ili svoj vlastiti. Mailbox server je ključan za sigurnosni model: bez servera koji posreduje handshake, dva uređaja nemaju načina da se pronađu ili dogovore ključ. Zato PortalGems uvijek treba internet vezu i ne može raditi potpuno offline na lokalnoj mreži.",
     "pairingTitle": "Kako radi uparivanje",
-    "pairingBody": "Pri uparivanju dva uređaja jednom razmijene veliku nasumičnu tajnu - QR kodom ili kopiranjem - i spreme je u zaštićenu pohranu uređaja. Od tada oba uređaja mogu sama izračunati isti jednokratni kod za svaki prijenos, pa samo potvrđuješ umjesto da kucaš. Ovi izvedeni kodovi su daleko jači od kucanih i nikada ne napuštaju tvoje uređaje. Uklanjanjem uparenog uređaja tajna se briše.",
+    "pairingBody": "Pri uparivanju dva uređaja jednom razmijene veliku nasumičnu tajnu - QR kodom ili kopiranjem - i spreme je u zaštićenu pohranu uređaja. Od tada oba uređaja mogu sama izračunati isti jednokratni kod za svaki prijenos, pa samo potvrđuješ umjesto da kucaš. Ovi izvedeni kodovi su daleko jači od kucanih i nikada ne napuštaju tvoje uređaje. Tajna ne ostaje ista: nakon uparivanja i nakon svakog prijenosa dva uređaja je zamijene novom koju zajedno izračunaju. Zato je fotografija QR koda za uparivanje beskorisna čim je uparivanje gotovo, a kopija tajne napravljena kasnije prestaje raditi nakon sljedećih prijenosa. (Uparivanje sa starijom verzijom PortalGemsa ili s Nokia aplikacijom zadržava svoju tajnu.) Uklanjanjem uparenog uređaja tajna se briše.",
     "limitsTitle": "Od čega ovo ne štiti",
     "limitsBody": "Ko god vidi tvoj ekran dok je kod ili QR za uparivanje prikazan, može ga iskoristiti. Ko ima pun pristup tvom otključanom uređaju, može čitati šta je na njemu. A posmatrač tvoje mreže može znati da si nešto prenio/la i otprilike koliko je bilo veliko - ali nikada šta je bilo.",
     "choosingTitle": "Odabir servera",
@@ -262,7 +263,8 @@
     "cancelled": "Prijenos otkazan.",
     "serverUnreachable": "Nije moguće dohvatiti server za povezivanje. Možda je privremeno nedostupan. Otvori Postavke i prebaci se na PortalGems server ili koristi vlastiti - pogledaj vodič za samostalno hostanje.",
     "connectTimeout": "Server za povezivanje nije odgovorio na vrijeme. Provjeri da li je ovaj uređaj na mreži. Ako jeste, server je možda nedostupan - možeš ga promijeniti u Postavkama.",
-    "invalidServerUrl": "Adresa servera nije ispravna. Provjeri je u Postavkama. Rendezvous URL izgleda kao wss://host/v1, a relej kao tcp://host:4001."
+    "invalidServerUrl": "Adresa servera nije ispravna. Provjeri je u Postavkama. Rendezvous URL izgleda kao wss://host/v1, a relej kao tcp://host:4001.",
+    "outOfStep": "Ova dva uređaja više ne prepoznaju međusobno uparivanje, pa ništa nije poslano. Ukloni uparivanje na oba uređaja i upari ih ponovo."
   },
   "about": {
     "title": "O aplikaciji PortalGems",

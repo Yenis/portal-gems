@@ -135,7 +135,8 @@
     "sendWaiting": "Listo - en {{name}}, abre PortalGems y pulsa Recibir junto a este dispositivo.",
     "notOpen": "Parece que {{name}} no tiene PortalGems abierto. Pide que abran la aplicación e inténtalo de nuevo.",
     "receiveWaiting": "Buscando una transferencia de {{name}}…",
-    "nothingFound": "No llegó nada de {{name}}. Asegúrate de que hayan pulsado Enviar e inténtalo de nuevo."
+    "nothingFound": "No llegó nada de {{name}}. Asegúrate de que hayan pulsado Enviar e inténtalo de nuevo.",
+    "pairAgainHint": "¿Sigue sin llegar nada tras varios intentos? Si PortalGems está abierto en {{name}}, puede que los dos dispositivos se hayan perdido la pista - por ejemplo, después de restaurar uno de ellos desde una copia de seguridad. Quita el emparejamiento en ambos y vuelve a emparejarlos."
   },
   "settings": {
     "title": "Ajustes",
@@ -209,7 +210,7 @@
     "wormholeTitle": "Usar con otras apps de magic-wormhole",
     "wormholeBody": "PortalGems habla el protocolo estándar de magic-wormhole, así que funciona con el programa de terminal wormhole y con otras apps de magic-wormhole. Estas usan el servidor público, así que primero cambia a Servidor público en Ajustes > Servidor de conexión. Luego envía como siempre y ejecuta wormhole receive en el ordenador con el código que aparece aquí, o ejecuta allí wormhole send y escribe su código en Recibir un archivo. Funcionan archivos, carpetas y mensajes. El emparejamiento es una función de PortalGems, así que con otras apps usa códigos de un solo uso. Después vuelve al servidor de PortalGems si tus otros dispositivos lo usan.",
     "troubleTitle": "Si una transferencia no empieza",
-    "troubleBody": "Comprueba que PortalGems está abierto en ambos dispositivos y que los dos tienen conexión. Una carpeta grande se empaqueta antes de enviarse: pulsa Recibir en el otro dispositivo cuando el que envía diga que está listo. Entre dispositivos emparejados, asegúrate de que ambos relojes marcan la hora correcta: los dispositivos la usan para encontrarse. Un código de un solo uso funciona una única vez: si algo salió mal, vuelve a iniciar el envío para obtener uno nuevo."
+    "troubleBody": "Comprueba que PortalGems está abierto en ambos dispositivos y que los dos tienen conexión. Una carpeta grande se empaqueta antes de enviarse: pulsa Recibir en el otro dispositivo cuando el que envía diga que está listo. Entre dispositivos emparejados, asegúrate de que ambos relojes marcan la hora correcta: los dispositivos la usan para encontrarse. Un código de un solo uso funciona una única vez: si algo salió mal, vuelve a iniciar el envío para obtener uno nuevo. Si las transferencias con un dispositivo emparejado fallan una y otra vez aunque PortalGems esté abierto en ambos, quita el emparejamiento en los dos dispositivos y vuelve a emparejarlos: PortalGems lo sugiere tras unos cuantos intentos."
   },
   "explain": {
     "title": "Cómo funciona",
@@ -223,7 +224,7 @@
     "serversTitle": "Qué ven los servidores",
     "serversBody": "PortalGems no mantiene cuentas de usuario ni guarda nada sobre ti. Se apoya en un servidor de buzón - donde los dos dispositivos se encuentran y confirman su apretón de manos cifrado - y, cuando una conexión directa no es posible, en un relé que reenvía a ciegas datos cifrados. En Ajustes eliges qué servidor usar: uno público, el servidor de PortalGems o el tuyo propio. El buzón es esencial para el modelo de seguridad: sin un servidor que medie el apretón de manos, dos dispositivos no tienen forma de encontrarse ni de acordar una clave. Por eso PortalGems siempre necesita conexión a internet y no puede funcionar totalmente sin conexión en una red local.",
     "pairingTitle": "Cómo funciona el emparejamiento",
-    "pairingBody": "Al emparejar dos dispositivos, estos intercambian una sola vez un gran secreto aleatorio - mediante código QR o copiar/pegar - y lo guardan en el almacenamiento protegido de tu dispositivo. Desde entonces, ambos dispositivos pueden calcular por sí mismos el mismo código de un solo uso para cada transferencia, así que solo confirmas en lugar de teclear. Estos códigos derivados son mucho más robustos que los tecleados y nunca salen de tus dispositivos. Al quitar un dispositivo emparejado, el secreto se borra.",
+    "pairingBody": "Al emparejar dos dispositivos, estos intercambian una sola vez un gran secreto aleatorio - mediante código QR o copiar/pegar - y lo guardan en el almacenamiento protegido de tu dispositivo. Desde entonces, ambos dispositivos pueden calcular por sí mismos el mismo código de un solo uso para cada transferencia, así que solo confirmas en lugar de teclear. Estos códigos derivados son mucho más robustos que los tecleados y nunca salen de tus dispositivos. El secreto no se queda igual: al terminar el emparejamiento, y después de cada transferencia, los dos dispositivos lo sustituyen por uno nuevo que calculan juntos. Así, una foto del código QR de emparejamiento no sirve de nada una vez emparejados, y una copia del secreto tomada más tarde deja de funcionar tras las siguientes transferencias. (Un emparejamiento con una versión anterior de PortalGems, o con la aplicación de Nokia, conserva su secreto.) Al quitar un dispositivo emparejado, el secreto se borra.",
     "limitsTitle": "Contra qué no protege",
     "limitsBody": "Cualquiera que pueda ver tu pantalla mientras se muestra un código o un QR de emparejamiento puede usarlo. Cualquiera con acceso total a tu dispositivo desbloqueado puede leer lo que contiene. Y un observador de tu red puede saber que transferiste algo y su tamaño aproximado - pero nunca qué era.",
     "choosingTitle": "Elegir un servidor",
@@ -262,7 +263,8 @@
     "cancelled": "Transferencia cancelada.",
     "serverUnreachable": "No se pudo contactar con el servidor de conexión. Puede que esté temporalmente caído. Abre Ajustes y cambia al servidor de PortalGems, o usa el tuyo - consulta la guía de autoalojamiento.",
     "connectTimeout": "El servidor de conexión no respondió a tiempo. Comprueba que este dispositivo está conectado. Si lo está, puede que el servidor esté caído - puedes cambiarlo en Ajustes.",
-    "invalidServerUrl": "La dirección del servidor no es válida. Compruébala en Ajustes. Una URL de encuentro es como wss://host/v1 y un relé como tcp://host:4001."
+    "invalidServerUrl": "La dirección del servidor no es válida. Compruébala en Ajustes. Una URL de encuentro es como wss://host/v1 y un relé como tcp://host:4001.",
+    "outOfStep": "Estos dos dispositivos ya no reconocen su emparejamiento, así que no se envió nada. Quita el emparejamiento en ambos dispositivos y vuelve a emparejarlos."
   },
   "about": {
     "title": "Acerca de PortalGems",

@@ -30,6 +30,7 @@ import {
   PAIRED_SEND_TIMEOUT_MS,
   PAIRING_SHOW_TIMEOUT_MS,
   PAIRING_TIMED_OUT,
+  shouldSuggestPairingAgain,
   SEND_ATTEMPTS_KEY,
   availableServerChoices,
   isCustomServerUsable,
@@ -834,6 +835,10 @@ function Send({
   const [skippedLinks, setSkippedLinks] = useState(0);
   const [error, setError] = useState('');
   const [serverErr, setServerErr] = useState(false);
+  // From the third paired transfer in a row that never met (see
+  // shouldSuggestPairingAgain): two devices out of step look exactly like
+  // one that is not open.
+  const [pairAgain, setPairAgain] = useState(false);
   const [copied, setCopied] = useState(false);
   const idRef = useRef(0);
   const cancelledRef = useRef(false);
@@ -987,7 +992,12 @@ function Send({
       },
       (e) => {
         if (timedOut) {
-          if (device) notePairedMiss(device.id).catch(() => undefined);
+          if (device) {
+            notePairedMiss(device.id).then(
+              (now) => setPairAgain(shouldSuggestPairingAgain(now)),
+              () => undefined
+            );
+          }
           notify(
             t('notify.sendFailed'),
             t('paired.notOpen', { name: device ? deviceLabel(device) : '' })
@@ -1114,9 +1124,14 @@ function Send({
         ) : null}
         {phase === 'cancelled' ? <Muted c={c}>{t('errors.cancelled')}</Muted> : null}
         {phase === 'peerNotOpen' && device ? (
-          <p style={{ color: c.danger, margin: 0 }}>
-            {t('paired.notOpen', { name: deviceLabel(device) })}
-          </p>
+          <>
+            <p style={{ color: c.danger, margin: 0 }}>
+              {t('paired.notOpen', { name: deviceLabel(device) })}
+            </p>
+            {pairAgain ? (
+              <Muted c={c}>{t('paired.pairAgainHint', { name: deviceLabel(device) })}</Muted>
+            ) : null}
+          </>
         ) : null}
       </Card>
       {busy ? (
@@ -1174,6 +1189,9 @@ function Receive({
   const [existingSize, setExistingSize] = useState(0);
   const [copiedText, setCopiedText] = useState(false);
   const [error, setError] = useState('');
+  // As on the Send screen: from the third paired receive in a row that found
+  // nothing.
+  const [pairAgain, setPairAgain] = useState(false);
   const idRef = useRef(0);
   const cancelledRef = useRef(false);
   // Where this transfer will be saved; read once - changing the setting
@@ -1246,7 +1264,10 @@ function Receive({
         },
         (e) => {
           if (e instanceof Error && e.message === PAIRING_TIMED_OUT && !cancelledRef.current) {
-            notePairedMiss(device.id).catch(() => undefined);
+            notePairedMiss(device.id).then(
+              (now) => setPairAgain(shouldSuggestPairingAgain(now)),
+              () => undefined
+            );
             failed(new Error(t('paired.nothingFound', { name: deviceLabel(device) })));
           } else failed(e);
         }
@@ -1488,6 +1509,9 @@ function Receive({
           <>
             <Subtitle c={c}>{t('errors.title')}</Subtitle>
             <p style={{ color: c.danger, margin: 0 }}>{error}</p>
+            {pairAgain && device ? (
+              <Muted c={c}>{t('paired.pairAgainHint', { name: deviceLabel(device) })}</Muted>
+            ) : null}
           </>
         ) : null}
         {phase === 'cancelled' ? <Muted c={c}>{t('errors.cancelled')}</Muted> : null}

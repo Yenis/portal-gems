@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next';
 import { PAIRING_TIMED_OUT } from './pairing';
+import { PAIRED_OUT_OF_STEP, PAIRED_WRONG_FINGERPRINT } from './pairedexchange';
 
 const rawMessage = (error: unknown): string =>
   String((error as { message?: unknown } | null | undefined)?.message ?? error ?? '');
@@ -23,6 +24,21 @@ const CONNECT_TIMEOUT_RE = /no answer from the connection server in time/i;
 // spent: the usual third arrival is the user's own earlier attempt, and
 // "two devices are on your code" reads as a file gone to someone else.
 const CROWDED_RE = /this code already has two devices on it/i;
+
+// A paired exchange that stopped because the two devices are out of step:
+// this side found the other on a secret it does not hold
+// (PAIRED_OUT_OF_STEP), or the other side closed the connection for the
+// same reason (the engine's CLOSED_REASON, pinned by `closed_reason_is_pinned`
+// in native/wormhole-core/src/paired.rs; a receiver closes only when the
+// sender's fingerprint does not match, or its own store failed). Pairing again is the only fix, so the
+// message says so.
+const CLOSED_RE = /the paired connection was closed/i;
+const isOutOfStep = (raw: string): boolean =>
+  raw.includes(PAIRED_OUT_OF_STEP) || raw.includes(PAIRED_WRONG_FINGERPRINT) || CLOSED_RE.test(raw);
+
+// A declined offer. The engine reports the other side's "transfer rejected"
+// as "Something went wrong on the other side: transfer rejected".
+const DECLINED_RE = /transfer was rejected|rejected the transfer|TransferRejected|transfer rejected/i;
 
 /// True when the failure looks like the chosen server being unreachable - used
 /// to offer a "Change server" shortcut, not just a message.
@@ -57,8 +73,8 @@ export function friendlyError(t: TFunction, error: unknown): string {
   if (/nameplate is unclaimed/i.test(raw)) return t('errors.wrongCode');
   if (CROWDED_RE.test(raw)) return t('errors.codeUnusable');
   if (/invalid server url/i.test(raw)) return t('errors.invalidServerUrl');
-  if (/transfer was rejected|rejected the transfer|TransferRejected/i.test(raw))
-    return t('errors.declinedBySender');
+  if (isOutOfStep(raw)) return t('errors.outOfStep');
+  if (DECLINED_RE.test(raw)) return t('errors.declinedBySender');
   if (CONNECT_TIMEOUT_RE.test(raw)) return t('errors.connectTimeout');
   if (isServerUnreachableError(raw)) return t('errors.serverUnreachable');
   // Transit failing says nothing about the code or the server, so it gets its

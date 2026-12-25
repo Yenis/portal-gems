@@ -345,7 +345,16 @@ Consumed by both apps as **npm `file:` symlinks** (see §5 build gotchas).
     beside it. A pairing made before rotation is one with only `secret`,
     so nothing was migrated. `role?` (`'first'` for the device that showed
     the code or QR) and `peerMaxText?` (the other side's `mt`) are fixed at
-    pairing and absent from pairings made before them.
+    pairing and absent from pairings made before them. `missedInARow?`
+    counts paired transfers that never met; from the third the failure
+    adds `paired.pairAgainHint`, and meeting clears it.
+  - **A restored app folder** (an app-data backup, a copied desktop
+    profile) from before the last transfer is out of step: it can still
+    reach the other device on that device's `old`, but cannot be reached,
+    and its sends stop at the fingerprint (`errors.outOfStep`). It must pair
+    again; nothing in the app explains why beyond the hint above, which is
+    deliberate (design document, sections 9.2 and 14). The README's security
+    model says so for users.
   Timeouts: sender 45 s, receiver poll 60 s, **each poll attempt 10 s**
   (`PAIRED_ATTEMPT_TIMEOUT_MS`). A device showing a pairing invitation (QR
   code or text to copy) waits `PAIRING_SHOW_TIMEOUT_MS` (10 min) instead,
@@ -475,9 +484,13 @@ Consumed by both apps as **npm `file:` symlinks** (see §5 build gotchas).
   when both rotate, else the pairing secret) and `newPairing` (the record,
   with role and the peer's ceiling). Both apps run it: the desktop in
   `renderer/pairing.ts`, Android in `app-mobile/src/pairing.ts`.
-- `errors.ts` - engine-string → i18n-key mapping.
+- `errors.ts` - engine-string → i18n-key mapping. A paired exchange stopped
+  out of step (`PAIRED_OUT_OF_STEP`, `PAIRED_WRONG_FINGERPRINT`, or the
+  engine's `CLOSED_REASON` from a receiver that closed) is
+  `errors.outOfStep`, which says to pair again; a decline (the engine's
+  "transfer rejected") is `errors.declinedBySender`.
 
-Tests: `cd packages/core && npm test` (vitest, 241 tests).
+Tests: `cd packages/core && npm test` (vitest, 243 tests).
 
 ## 4. The apps
 
@@ -660,8 +673,9 @@ alternatives that were turned down are in `docs/MULTI-FILE-DESIGN.md`):
   Receive screen holds the turn from the offer to the save, the decline, or
   leaving the screen with the question still open (which declines). Pairing
   runs on the same paired calls, so it is the first rotation
-  (`pairingSecret`). Misses are counted (`notePairedMiss`); the hint that
-  uses them is not shown yet.
+  (`pairingSecret`). Misses are counted (`notePairedMiss`); from the
+  third, the "not open" and "nothing arrived" messages add the hint to pair
+  again (`shouldSuggestPairingAgain`). Android does the same.
 - Receives into `~/Downloads` or the folder picked in Settings (localStorage
   `pg-download-dir`). `pg:acceptDownload` stages the transfer in
   `userData/incoming/<id>` and only then moves it into the destination

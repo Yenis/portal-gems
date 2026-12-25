@@ -562,3 +562,13 @@ desktop addon, against the desktop glue through the dev mailbox. Pairing
 with either side showing rotates; files and messages both ways move both
 sides to the same new secret; a decline and the exchange after it settle in
 step. The UI and the real bindings are left to the device tests.
+
+Step 4d: from the third paired transfer in a row that never met, the "not
+open" and "nothing arrived" messages on both apps add a hint to pair again
+(`paired.pairAgainHint`). An exchange stopped out of step - this side's
+`PAIRED_OUT_OF_STEP`, or the receiver closing the connection, whose words the
+engine pins - says so and asks for a new pairing (`errors.outOfStep`). The
+guide's troubleshooting entry and "How it works" say the secret moves on,
+the README's security model explains the restored-folder case (section
+9.2), and ARCHITECTURE has it with the pairing notes. Symbian's help is
+unchanged: its pairings keep their secret until step 5.
