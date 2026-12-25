@@ -3,8 +3,11 @@
 Tests for secret rotation (`docs/PAIRING-ROTATION-DESIGN.md`) that need a
 person, real devices, or both. Automated coverage is the model and the
 named cases in `packages/core` (vitest), the engine's tests through the
-in-process mailbox (`cargo test`), and a Node harness that ran the desktop's
-pairing glue twice over the real addon (step 4b in the design document).
+in-process mailbox (`cargo test`), the C client's `tests/test_rotate.c`
+(`make test` and `make test-arm` in `native/wormhole-mini`), and Node
+harnesses, not committed, that ran the desktop's and Android's pairing glue
+over the real addon against each other and against the C client (steps 4b,
+4c and 5a in the design document).
 
 ## Done
 

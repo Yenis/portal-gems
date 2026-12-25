@@ -1,6 +1,6 @@
 # Privacy
 
-Last updated: 2026-10-11
+Last updated: 2026-12-25
 
 PortalGems moves files and messages from one device to another. It has no
 accounts, no analytics, no advertising and no telemetry, and the people who
@@ -12,16 +12,22 @@ your device, who can see it, and what is kept.
 Everything the app stores is stored locally and never uploaded:
 
 - **Paired devices** - the name of each device you paired with, and the
-  secret the two devices share. On Android this is held in encrypted
-  storage backed by the system keystore; on the desktop it is encrypted
-  with the operating system's keychain where one is available, in a file
-  only your account can read; on Symbian it is in the app's private
-  directory.
+  secret the two devices share. The two replace that secret with a new one
+  after every transfer, so for a short while a pairing may also hold the
+  one before or the one after it. Beside it: which of the two devices
+  showed the pairing code, the longest message the other device said it
+  can receive, and how many transfers in a row have not reached it (to
+  suggest pairing again). On Android this is held in encrypted storage
+  backed by the system keystore; on the desktop it is encrypted with the
+  operating system's keychain where one is available, in a file only your
+  account can read; on Symbian it is in the app's private directory.
 - **Settings** - language, theme, download folder, device name, which
   connection server you chose, and whether notifications are on.
 
 The app keeps no history of your transfers. Removing a paired device
-deletes its secret. Uninstalling the app on Android removes everything
+deletes its secret. Because the secret changes, a copy of it - in a backup,
+say - stops working after the next transfers, and a device restored from a
+backup older than its last transfer has to be paired again. Uninstalling the app on Android removes everything
 above. On the desktop, uninstalling leaves the app's profile folder behind,
 as desktop programs usually do; deleting that folder removes the rest
 (`~/.config/portalgems-desktop` on Linux, `%APPDATA%\portalgems-desktop`
@@ -39,7 +45,10 @@ contacts anything:
    through a relay when they cannot.
 
 Your files and messages, their names and their sizes are encrypted on your
-device with a key that only the two devices hold. A connection server or a
+device with a key that only the two devices hold. Two paired devices also
+tell each other, inside those encrypted messages, a short fingerprint of
+the secret each is using, so that they can keep their pairing in step; it
+reveals nothing about the secret, and no server sees it. A connection server or a
 relay cannot read them. What they can observe is what any server can: the
 internet address a connection comes from, when it happens, the meeting-slot
 number, and - for a relay carrying a transfer - roughly how much encrypted

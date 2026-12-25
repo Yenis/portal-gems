@@ -35,6 +35,11 @@ cargo run --manifest-path native/wormhole-mini/tools/genvectors/Cargo.toml \
   > native/wormhole-mini/tests/vectors/vectors.h
 ```
 
+Pairing and rotation are pinned the same way, against the literals core's
+own tests pin: `tests/test_pair.c` (code derivation, payload, handshake)
+and `tests/test_rotate.c` (the rotation rules' named cases, the
+fingerprint, the rotation value and the next secret).
+
 ## Local test harness
 
 Everything through phase S3 is developed against a mailbox server on

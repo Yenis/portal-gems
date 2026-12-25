@@ -1,7 +1,9 @@
 # Rotating the pairing secret - design
 
 Status: **design agreed 2026-10-12; the rules verified by the model
-2026-12-24** (section 16). Sections 14, 15 and 16 record what was decided
+2026-12-24** (section 16); **built on the desktop, Android and Symbian
+2026-12-25** (steps 2 to 6, at the end of section 16). The tests that need
+real devices are listed in `docs/PAIRING-ROTATION-TESTING.md`. Sections 14, 15 and 16 record what was decided
 after the first draft and take precedence over the sections they name. The
 rules in section 6 are the draft; the verified ones are in section 16.
 
@@ -617,3 +619,9 @@ half-written `pairs.new`, the CLI's files both ways, and a rename racing
 the worker's stores, which loses writes without the lock and none with it.
 The flows themselves only run on the phone; they follow the CLI's, which
 was checked against the desktop in 5a.
+
+Step 6 is the documents: the privacy page (`PRIVACY.md`) says what a
+pairing now keeps, that a copy of the secret stops working, and that the
+fingerprint travels between the two devices only; `SECURITY.md` names the
+rotation code as in scope; the in-app guide, How it works, the README and
+ARCHITECTURE were brought up to date with steps 4d and 5b.
