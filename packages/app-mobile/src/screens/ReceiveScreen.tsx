@@ -6,14 +6,12 @@ import { requestReceive, type IncomingFileInterface } from 'wormhole-rn';
 import {
   bundleText,
   deviceLabel,
-  candidateCodes,
   itemsText,
   fontSize,
   landEntries,
   savedBundleText,
   spacing,
-  PAIRED_RECEIVE_TIMEOUT_MS,
-  pollPauseMs,
+  PAIRING_TIMED_OUT,
   type BundleCounts,
   type PairedDevice,
 } from '@portalgems/core';
@@ -44,7 +42,7 @@ import {
   withTransferService,
   type PickedDirectory,
 } from '../native';
-import { markDeviceUsed, withAttemptBound } from '../pairing';
+import { notePairedMiss, receivePaired, type PairedOffer } from '../pairing';
 import { currentServer } from '../server';
 import { useTheme } from '../theme';
 
@@ -97,6 +95,21 @@ export default function ReceiveScreen({
   const [error, setError] = useState('');
   const abortRef = useRef<AbortController | null>(null);
   const incomingRef = useRef<IncomingFileInterface | null>(null);
+  // A paired offer holds the pairing's turn from the moment it is found to
+  // the moment it is saved, declined or abandoned (see receivePaired).
+  // `undecided` is true while a file offer waits for Accept or Decline.
+  const pairedRef = useRef<PairedOffer | null>(null);
+  const undecidedRef = useRef(false);
+  const finishPaired = () => {
+    const held = pairedRef.current;
+    pairedRef.current = null;
+    held?.finish().catch(() => undefined);
+  };
+  const endPaired = () => {
+    const held = pairedRef.current;
+    pairedRef.current = null;
+    held?.end();
+  };
   // Where this transfer will be saved; loaded once - changing the setting
   // mid-receive should not affect a transfer already on screen.
   const downloadDirRef = useRef<PickedDirectory | null>(null);
@@ -113,11 +126,12 @@ export default function ReceiveScreen({
     const gotOffer = (incoming: IncomingFileInterface) => {
       incomingRef.current = incoming;
       // Text arrives complete - the engine acknowledged it - so there is
-      // nothing to accept and no reason to ask.
+      // nothing to accept and no reason to ask, and the exchange is
+      // complete.
       const text = incoming.text();
       if (text !== undefined) {
         setMessage(text);
-        if (device) markDeviceUsed(device.id).catch(() => undefined);
+        finishPaired();
         // The words of a message stay out of the notification: it can be
         // read on a lock screen.
         notify(t('notify.received'), t('text.title'));
@@ -142,6 +156,7 @@ export default function ReceiveScreen({
             }
           : null
       );
+      undecidedRef.current = true;
       setPhase('confirm');
     };
     const failed = (e: unknown) => {
@@ -154,45 +169,33 @@ export default function ReceiveScreen({
     };
 
     if (device) {
-      // Paired receive: poll the derived candidate codes until the sender
-      // shows up or we give up. An unclaimed nameplate just means "not yet";
-      // each attempt is bounded, because a nameplate held by a sender that
-      // died while waiting would otherwise stall the loop indefinitely. The
-      // candidates cover the neighbouring buckets for clock skew, and the
-      // later codes inside each one, which is where a sender goes after a
-      // send that did not finish.
-      (async () => {
-        const server = await currentServer();
-        const started = Date.now();
-        const deadline = started + PAIRED_RECEIVE_TIMEOUT_MS;
-        let lastError: unknown = new Error(t('paired.nothingFound', { name: deviceLabel(device) }));
-        while (Date.now() < deadline && !controller.signal.aborted) {
-          for (const derived of candidateCodes(device.secret)) {
-            if (controller.signal.aborted) break;
-            try {
-              const incoming = await withAttemptBound(controller.signal, (attempt) =>
-                requestReceive(derived, server, { signal: attempt })
-              );
-              gotOffer(incoming);
-              return;
-            } catch (e) {
-              lastError = e;
+      // Paired receive: look on every code of every secret the device holds,
+      // the claimed ones only, until the sender shows up or the wait runs
+      // out - in the pairing's turn, with the stores in receivePaired.
+      receivePaired(device.id, controller.signal).then(
+        (found) => {
+          if (controller.signal.aborted) {
+            // The screen was left while the offer was read. A message has
+            // been acknowledged by then, so the exchange is complete; a file
+            // is declined.
+            if (found.incoming.text() !== undefined) {
+              found.finish().catch(() => undefined);
+            } else {
+              found.incoming.reject().catch(() => undefined);
+              found.end();
             }
+            return;
           }
-          // Every candidate is a fresh connection to the server, and an
-          // unclaimed one fails in milliseconds: without a pause this loop
-          // opens several a second for the whole wait.
-          if (controller.signal.aborted) break;
-          await new Promise<void>((resolve) => {
-            setTimeout(() => resolve(), pollPauseMs(Date.now() - started));
-          });
+          pairedRef.current = found;
+          gotOffer(found.incoming);
+        },
+        (e) => {
+          if (e instanceof Error && e.message === PAIRING_TIMED_OUT && !controller.signal.aborted) {
+            notePairedMiss(device.id).catch(() => undefined);
+            failed(new Error(t('paired.nothingFound', { name: deviceLabel(device) })));
+          } else failed(e);
         }
-        if (!controller.signal.aborted) {
-          failed(new Error(t('paired.nothingFound', { name: deviceLabel(device) })));
-        } else {
-          failed(lastError);
-        }
-      })();
+      );
     } else if (code) {
       void (async () => {
         const server = await currentServer();
@@ -203,7 +206,18 @@ export default function ReceiveScreen({
       })();
     }
 
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      // Leaving with a paired offer still undecided declines it, so the
+      // sender hears at once and the pairing's turn is free for the next
+      // exchange. A file already being saved carries on, and stores its
+      // completion when it is done.
+      if (undecidedRef.current && pairedRef.current) {
+        undecidedRef.current = false;
+        incomingRef.current?.reject().catch(() => undefined);
+        endPaired();
+      }
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -212,6 +226,7 @@ export default function ReceiveScreen({
     if (!incoming) return;
     const controller = new AbortController();
     abortRef.current = controller;
+    undecidedRef.current = false;
     setPhase('transferring');
 
     withTransferService(t('receive.title'), async () => {
@@ -288,7 +303,7 @@ export default function ReceiveScreen({
     }).then(
       (finalName) => {
         setSavedName(finalName);
-        if (device) markDeviceUsed(device.id).catch(() => undefined);
+        finishPaired();
         // A bundle has no one name: it is called by what it holds.
         notify(
           t('notify.received'),
@@ -297,6 +312,7 @@ export default function ReceiveScreen({
         setPhase('done');
       },
       (e) => {
+        endPaired();
         if (controller.signal.aborted) setPhase('cancelled');
         else {
           notify(t('notify.receiveFailed'), friendlyError(t, e));
@@ -331,7 +347,9 @@ export default function ReceiveScreen({
   };
 
   const decline = () => {
+    undecidedRef.current = false;
     incomingRef.current?.reject().catch(() => undefined);
+    endPaired();
     setPhase('declined');
   };
 

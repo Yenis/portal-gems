@@ -455,8 +455,8 @@ Consumed by both apps as **npm `file:` symlinks** (see §5 build gotchas).
   sender must be on the secret they met on, or stop), and
   `codesToLookFor` (every code of every secret, each tagged with the
   secret it came from, base first) with `nameplateOf` for
-  `listNameplates`. The desktop uses them (through `pairedexchange.ts`);
-  Android not yet. `__tests__/rotation-model.test.ts` plays every sequence of
+  `listNameplates`. Both apps use them, through `pairedexchange.ts`.
+  `__tests__/rotation-model.test.ts` plays every sequence of
   events through these same functions until no new state appears, and
   checks the agreed properties after each step; it also runs broken rules
   to show each check can fail.
@@ -473,8 +473,8 @@ Consumed by both apps as **npm `file:` symlinks** (see §5 build gotchas).
   `shouldSuggestPairingAgain` (from `PAIR_AGAIN_AFTER_MISSES`, 3, misses in
   a row), and for pairing `pairingHello`, `pairingSecret` (the next secret
   when both rotate, else the pairing secret) and `newPairing` (the record,
-  with role and the peer's ceiling). The desktop runs it
-  (`renderer/pairing.ts`); Android not yet.
+  with role and the peer's ceiling). Both apps run it: the desktop in
+  `renderer/pairing.ts`, Android in `app-mobile/src/pairing.ts`.
 - `errors.ts` - engine-string → i18n-key mapping.
 
 Tests: `cd packages/core && npm test` (vitest, 241 tests).
@@ -548,6 +548,16 @@ alternatives that were turned down are in `docs/MULTI-FILE-DESIGN.md`):
 
 ### Mobile - `packages/app-mobile` (`com.gemstech.portalgems`)
 
+- **Paired transfers** (`src/pairing.ts`, on core's `pairedexchange.ts`): the
+  same flows as the desktop's (see there) on the UniFFI connection objects -
+  `pairedConnectSend` / `pairedConnectReceive` give a `PairedSendConnection`
+  / `PairedReceiveConnection`, whose `sendText` / `sendFile` /
+  `sendZipAsFolder` / `request` / `close` finish it. `sendPaired` and
+  `receivePaired` hold the pairing's turn (one `pairingTurns()` for the app);
+  cancelling is the `AbortSignal`, waiting for the turn included. The
+  Receive screen holds the turn from the offer to the save, the decline, or
+  leaving with the question open (which declines). Pairing runs on the same
+  calls, so it is the first rotation.
 - Kotlin support module `PortalGemsNative` (registered manually in
   MainApplication): SAF `copyToCache(uri)` (Rust can't read `content://`),
   MediaStore `saveToDownloads` (API 29+ insert + legacy fallback, dedup name

@@ -550,3 +550,15 @@ glue bundled twice and the dev mailbox between them: pairing by message and
 by file both rotate (the pairing secret is spent), four transfers both ways
 each move both sides to the same new secret, and after a declined file both
 hold the candidate and the next exchanges, either way, settle in step again.
+
+The tests that need a person or real devices, done and still to do, are
+listed in `docs/PAIRING-ROTATION-TESTING.md`.
+
+Step 4c is Android (`packages/app-mobile/src/pairing.ts`), the same flows on
+the UniFFI connection objects, with the same three choices as the desktop.
+It cannot run in the development sandbox, so it was checked the same way:
+its glue bundled for Node with the bindings swapped for a thin shim over the
+desktop addon, against the desktop glue through the dev mailbox. Pairing
+with either side showing rotates; files and messages both ways move both
+sides to the same new secret; a decline and the exchange after it settle in
+step. The UI and the real bindings are left to the device tests.
