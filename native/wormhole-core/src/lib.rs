@@ -79,7 +79,7 @@ pub enum Error {
     #[error(transparent)]
     Wormhole(magic_wormhole::WormholeError),
     #[error(transparent)]
-    Transfer(#[from] transfer::TransferError),
+    Transfer(transfer::TransferError),
     #[error(transparent)]
     Io(#[from] std::io::Error),
 }
@@ -99,7 +99,23 @@ impl From<magic_wormhole::WormholeError> for Error {
             {
                 Error::Crowded
             },
+            // Only a paired receiver limits the silence (paired.rs).
+            WormholeError::ServerError(RendezvousError::Silent(_)) => Error::ConnectTimeout,
             other => Error::Wormhole(other),
+        }
+    }
+}
+
+/// The same silence, met while reading the offer: the transfer layer wraps
+/// it once more.
+impl From<transfer::TransferError> for Error {
+    fn from(e: transfer::TransferError) -> Self {
+        use magic_wormhole::{rendezvous::RendezvousError, WormholeError};
+        match e {
+            transfer::TransferError::Wormhole(WormholeError::ServerError(
+                RendezvousError::Silent(_),
+            )) => Error::ConnectTimeout,
+            other => Error::Transfer(other),
         }
     }
 }

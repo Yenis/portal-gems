@@ -11,6 +11,10 @@
 //! wrong: put an extra message in a mailbox (`on_add`), which is how a test
 //! reaches the code paths a hostile or newer server would.
 //!
+//! And it can be slow (`set_delay`): every message it sends waits its turn
+//! and then the delay, as from a server with too much to do. Or it can ping
+//! idle connections (`ping_when_idle`), as a real one does now and then.
+//!
 //! What it leaves out: permissions (`submit-permission`), the `server_tx`
 //! timestamps, nameplate and mailbox expiry, and moods. A claim nobody
 //! releases stays until the server is dropped, as on the real server until
@@ -18,7 +22,9 @@
 
 use std::collections::{HashMap, HashSet};
 use std::net::{TcpListener, TcpStream};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use async_tungstenite::tungstenite::Message;
 use futures::StreamExt;
@@ -33,6 +39,14 @@ pub(crate) type OnAdd = Box<dyn FnMut(&Value) -> Vec<Value> + Send>;
 
 pub(crate) struct TestMailbox {
     pub(crate) server: ServerConfig,
+    pace: Arc<Pace>,
+}
+
+/// How the server's sending is slowed or padded, for all its connections.
+#[derive(Default)]
+struct Pace {
+    delay_ms: AtomicU64,
+    pings: AtomicBool,
 }
 
 #[derive(Default)]
@@ -78,11 +92,13 @@ impl TestMailbox {
             next_mailbox: 1,
             ..State::default()
         }));
+        let pace = Arc::new(Pace::default());
+        let shared = pace.clone();
         std::thread::spawn(move || {
             for stream in listener.incoming() {
                 let Ok(stream) = stream else { break };
-                let state = state.clone();
-                std::thread::spawn(move || serve(state, stream));
+                let (state, pace) = (state.clone(), shared.clone());
+                std::thread::spawn(move || serve(state, pace, stream));
             }
         });
         Ok(TestMailbox {
@@ -90,11 +106,23 @@ impl TestMailbox {
                 rendezvous_url: Some(format!("ws://{addr}/v1")),
                 transit_url: None,
             },
+            pace,
         })
+    }
+
+    /// From now on, wait this long before each message sent to a client.
+    pub(crate) fn set_delay(&self, delay: Duration) {
+        self.pace.delay_ms.store(delay.as_millis() as u64, Ordering::SeqCst);
+    }
+
+    /// From now on, send a WebSocket ping whenever a connection has had
+    /// nothing else for 200 ms.
+    pub(crate) fn ping_when_idle(&self) {
+        self.pace.pings.store(true, Ordering::SeqCst);
     }
 }
 
-fn serve(state: Arc<Mutex<State>>, stream: TcpStream) {
+fn serve(state: Arc<Mutex<State>>, pace: Arc<Pace>, stream: TcpStream) {
     async_io::block_on(async move {
         let Ok(stream) = async_io::Async::new(stream) else { return };
         let Ok(ws) = async_tungstenite::accept_async(stream).await else { return };
@@ -103,7 +131,27 @@ fn serve(state: Arc<Mutex<State>>, stream: TcpStream) {
         let _ = tx.send(json!({"type": "welcome", "welcome": {}}).to_string()).await;
 
         let writer = async move {
-            while let Ok(text) = rx.recv().await {
+            loop {
+                let next = futures_lite::future::or(async { Some(rx.recv().await) }, async {
+                    async_io::Timer::after(Duration::from_millis(200)).await;
+                    None
+                })
+                .await;
+                let text = match next {
+                    Some(Ok(text)) => text,
+                    Some(Err(_)) => break,
+                    None => {
+                        let ping = Message::Ping(Vec::new().into());
+                        if pace.pings.load(Ordering::SeqCst) && sink.send(ping).await.is_err() {
+                            break;
+                        }
+                        continue;
+                    }
+                };
+                let delay = pace.delay_ms.load(Ordering::SeqCst);
+                if delay > 0 {
+                    async_io::Timer::after(Duration::from_millis(delay)).await;
+                }
                 if sink.send(Message::text(text)).await.is_err() {
                     break;
                 }

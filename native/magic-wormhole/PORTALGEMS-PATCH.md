@@ -204,6 +204,27 @@ on. The Symbian client has always asked this way.
 Tested in the engine: `list_nameplates_sees_a_claimed_code_and_no_other`
 in `native/wormhole-core/src/paired.rs`, through the in-process mailbox.
 
+## The seventh patch: a limit on silence
+
+`limit_silence(Option<Duration>)` on `MailboxConnection`, `Wormhole` and
+`ReceiveRequest`, and `RendezvousError::Silent`. With a limit set, waiting
+for a message fails once nothing has been heard from the server for that
+long; without one, the default, nothing changes.
+
+A receiver that joins a code whose sender has died waits for ever, and the
+caller can only limit the whole exchange from outside, which also ends a
+live exchange over a slow server. Only the read itself can tell the two
+apart. `src/core/rendezvous.rs` renames `WsConnection::receive_message` to
+`read_message` and puts the limit in a new `receive_message` around it;
+pings and messages of an unknown type are skipped inside the wait, so they
+do not extend it.
+
+Tested in the engine, in `native/wormhole-core/src/paired.rs`:
+`a_slow_server_does_not_end_a_live_exchange`,
+`a_code_left_by_a_dead_sender_is_given_up_on`,
+`a_sender_gone_after_the_handshake_is_given_up_on` and
+`the_limit_ends_with_the_offer`.
+
 ## Upgrading
 
 To move to a newer upstream release: re-vendor the new version and re-apply

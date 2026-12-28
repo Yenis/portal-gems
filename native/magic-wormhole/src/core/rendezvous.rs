@@ -49,6 +49,10 @@ pub enum RendezvousError {
     #[cfg(target_family = "wasm")]
     #[error("Websocket IO error")]
     IO(#[source] Box<ws_stream_wasm::WsErr>),
+    /// Nothing was heard from the server for as long as
+    /// [`Wormhole::limit_silence`](crate::Wormhole::limit_silence) allows
+    #[error("Nothing heard from the server for {:?}", _0)]
+    Silent(std::time::Duration),
 }
 
 impl RendezvousError {
@@ -90,12 +94,14 @@ struct NameplateList(Vec<Nameplate>);
 #[cfg(not(target_family = "wasm"))]
 struct WsConnection {
     connection: async_tungstenite::WebSocketStream<async_tungstenite::smol::ConnectStream>,
+    silence_limit: Option<std::time::Duration>,
 }
 
 #[cfg(target_family = "wasm")]
 struct WsConnection {
     connection: ws_stream_wasm::WsStream,
     meta: ws_stream_wasm::WsMeta,
+    silence_limit: Option<std::time::Duration>,
 }
 
 impl WsConnection {
@@ -207,8 +213,28 @@ impl WsConnection {
         }
     }
 
-    #[cfg(not(target_family = "wasm"))]
+    /// The next message, waiting no longer than `silence_limit` for it when
+    /// there is one. (PortalGems patch.) Each wait has the whole limit, so a
+    /// slow server is never cut off while it keeps answering. Pings and
+    /// messages of an unknown type are not an answer: they are skipped
+    /// inside the wait, or a server that pings would keep it open for ever.
     async fn receive_message(&mut self) -> Result<Option<InboundMessage>, RendezvousError> {
+        let Some(limit) = self.silence_limit else {
+            return self.read_message().await;
+        };
+        crate::util::timeout(limit, async {
+            loop {
+                if let Some(message) = self.read_message().await? {
+                    break Ok(Some(message));
+                }
+            }
+        })
+        .await
+        .unwrap_or(Err(RendezvousError::Silent(limit)))
+    }
+
+    #[cfg(not(target_family = "wasm"))]
+    async fn read_message(&mut self) -> Result<Option<InboundMessage>, RendezvousError> {
         let message = self
             .connection
             .next()
@@ -247,7 +273,7 @@ impl WsConnection {
     }
 
     #[cfg(target_family = "wasm")]
-    async fn receive_message(&mut self) -> Result<Option<InboundMessage>, RendezvousError> {
+    async fn read_message(&mut self) -> Result<Option<InboundMessage>, RendezvousError> {
         let message = self
             .connection
             .next()
@@ -355,7 +381,10 @@ impl RendezvousServer {
         #[cfg(not(target_arch = "wasm32"))]
         {
             let (stream, _) = async_tungstenite::smol::connect_async(relay_url).await?;
-            connection = WsConnection { connection: stream };
+            connection = WsConnection {
+                connection: stream,
+                silence_limit: None,
+            };
         }
 
         #[cfg(target_arch = "wasm32")]
@@ -364,6 +393,7 @@ impl RendezvousServer {
             connection = WsConnection {
                 meta,
                 connection: stream,
+                silence_limit: None,
             };
         }
 
@@ -421,6 +451,11 @@ impl RendezvousServer {
     /** A random unique string for this session */
     pub(crate) fn side(&self) -> &MySide {
         &self.side
+    }
+
+    /// See [`Wormhole::limit_silence`](crate::Wormhole::limit_silence).
+    pub(crate) fn limit_silence(&mut self, limit: Option<std::time::Duration>) {
+        self.connection.silence_limit = limit;
     }
 
     async fn send_message(&mut self, message: &OutboundMessage) -> Result<(), RendezvousError> {

@@ -18,8 +18,9 @@
 extern "C" {
 #endif
 
-/* PAIRED_SEND_TIMEOUT_MS, PAIRED_RECEIVE_TIMEOUT_MS and
- * PAIRED_ATTEMPT_TIMEOUT_MS in packages/core/src/pairing.ts. */
+/* PAIRED_SEND_TIMEOUT_MS and PAIRED_RECEIVE_TIMEOUT_MS in
+ * packages/core/src/pairing.ts, and SILENCE_LIMIT in
+ * native/wormhole-core/src/paired.rs. */
 #define WH_PAIRED_SEND_TIMEOUT_MS    45000UL
 #define WH_PAIRED_RECEIVE_TIMEOUT_S  60UL
 #define WH_PAIRED_ATTEMPT_TIMEOUT_MS 10000UL

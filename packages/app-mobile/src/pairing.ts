@@ -25,7 +25,6 @@ import {
   isHandshakeOffer,
   PAIRED_WRONG_FINGERPRINT,
   PAIRING_HANDSHAKE_FILE,
-  PAIRED_ATTEMPT_TIMEOUT_MS,
   PAIRED_CODE_ATTEMPTS,
   PAIRING_TIMED_OUT,
   pollPauseMs,
@@ -112,33 +111,6 @@ export async function removeDevice(id: string): Promise<void> {
   await devices.update((list) => list.filter((d) => d.id !== id));
 }
 
-/**
- * Run one attempt on a derived code, abandoned after PAIRED_ATTEMPT_TIMEOUT_MS
- * or when `outer` aborts, whichever comes first.
- *
- * A nameplate still held by a sender that died while waiting makes a receiver
- * join and then wait forever for a handshake that never comes, and a polling
- * loop's own deadline is only checked between attempts - so without this one
- * stale code stalls the whole loop. Aborting rejects the attempt, and the
- * caller moves on to the next candidate.
- */
-export async function withAttemptBound<T>(
-  outer: AbortSignal,
-  run: (signal: AbortSignal) => Promise<T>
-): Promise<T> {
-  const attempt = new AbortController();
-  const forward = () => attempt.abort();
-  if (outer.aborted) attempt.abort();
-  outer.addEventListener('abort', forward);
-  const timer = setTimeout(() => attempt.abort(), PAIRED_ATTEMPT_TIMEOUT_MS);
-  try {
-    return await run(attempt.signal);
-  } finally {
-    clearTimeout(timer);
-    outer.removeEventListener('abort', forward);
-  }
-}
-
 /** The code carried something other than a pairing invitation. */
 export class NotAnInvitationError extends Error {}
 
@@ -195,9 +167,7 @@ async function claimedNameplates(
   signal: AbortSignal
 ): Promise<Set<string> | null> {
   try {
-    return new Set(
-      await withAttemptBound(signal, (attempt) => listNameplates(server, { signal: attempt }))
-    );
+    return new Set(await listNameplates(server, { signal }));
   } catch {
     return null;
   }
@@ -309,11 +279,12 @@ async function tryPairedCode(
     }
     let connection: PairedReceiveConnectionLike;
     try {
-      // Bounded: a nameplate still held by a sender that died would hold
-      // the loop open otherwise.
-      connection = await withAttemptBound(signal, (attempt) =>
-        pairedConnectReceive(code, server, transferHello(device), { signal: attempt })
-      );
+      // No time limit here or on `request` below: the engine gives up by
+      // itself once it has heard nothing for a while (`SILENCE_LIMIT` and
+      // `OFFER_SILENCE_LIMIT` in native/wormhole-core/src/paired.rs), so a
+      // code left by a sender that died does not hold the polling loop. A
+      // limit on the whole call would cut off a live sender on a slow server.
+      connection = await pairedConnectReceive(code, server, transferHello(device), { signal });
     } catch {
       // Unclaimed (the sender is not there yet) or abandoned (a stale claim
       // from a sender that died): either way, the next code.
@@ -334,11 +305,7 @@ async function tryPairedCode(
     }
     let incoming;
     try {
-      // Bounded too: the sender offers straight after its own store, so a
-      // wait longer than an attempt means it died in between.
-      incoming = await withAttemptBound(signal, (attempt) =>
-        connection.request({ signal: attempt })
-      );
+      incoming = await connection.request({ signal });
     } catch {
       // The sender went away after the handshake. It moves on to its next
       // code, which the loop covers.
@@ -491,15 +458,8 @@ export async function waitForPairingAsDisplayer(
       if (signal.aborted) break;
       let connection: PairedReceiveConnectionLike;
       try {
-        // The bound belongs on the wait for the peer and nowhere else. A
-        // nameplate still held by a sender that died would otherwise hold
-        // the loop open - but the transfer that follows must be left alone,
-        // because by then the two sides have met and the nameplate is
-        // already released. Cutting that off strands both of them with
-        // nothing left to find.
-        connection = await withAttemptBound(signal, (attempt) =>
-          pairedConnectReceive(code, server, hello, { signal: attempt })
-        );
+        // The engine gives up on a silent code, as in `tryPairedCode`.
+        connection = await pairedConnectReceive(code, server, hello, { signal });
       } catch {
         continue;
       }
@@ -514,9 +474,7 @@ export async function waitForPairingAsDisplayer(
       let incoming;
       try {
         // The joiner sends its handshake as soon as the two have met.
-        incoming = await withAttemptBound(signal, (attempt) =>
-          connection.request({ signal: attempt })
-        );
+        incoming = await connection.request({ signal });
       } catch (e) {
         realError = e;
         continue;

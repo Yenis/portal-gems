@@ -251,6 +251,13 @@ impl<V: serde::Serialize + Send + Sync + 'static> MailboxConnection<V> {
             .map_err(WormholeError::ServerError)
     }
 
+    /// [`Wormhole::limit_silence`], from before the key exchange: the
+    /// wormhole made from this connection keeps the limit. (PortalGems
+    /// patch.)
+    pub fn limit_silence(&mut self, limit: Option<std::time::Duration>) {
+        self.server.limit_silence(limit);
+    }
+
     /// The welcome message received from the mailbox server
     pub fn welcome(&self) -> Option<&str> {
         self.welcome.as_deref()
@@ -353,6 +360,19 @@ impl Wormhole {
             our_version: Box::new(config.app_version),
             peer_version,
         })
+    }
+
+    /// Fail with [`RendezvousError::Silent`](rendezvous::RendezvousError::Silent)
+    /// when nothing at all is heard from the server for `limit` while waiting
+    /// for a message; `None`, the default, waits for ever. (PortalGems
+    /// patch.)
+    ///
+    /// This tells a peer that is gone from a server that is slow, which a
+    /// limit on the whole exchange cannot: a live exchange over a slow
+    /// server keeps producing acknowledgements and echoes, and one with
+    /// nobody on the other end goes quiet.
+    pub fn limit_silence(&mut self, limit: Option<std::time::Duration>) {
+        self.server.limit_silence(limit);
     }
 
     /** Send an encrypted message to peer */

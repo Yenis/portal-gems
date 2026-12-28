@@ -24211,7 +24211,6 @@
   var PAIRED_RECEIVE_TIMEOUT_MS = 6e4;
   var PAIRING_SHOW_TIMEOUT_MS = 10 * 6e4;
   var PAIRING_TIMED_OUT = "pairing timed out";
-  var PAIRED_ATTEMPT_TIMEOUT_MS = 1e4;
   var PAIRED_CODE_ATTEMPTS = 3;
   var PAIRED_POLL_PAUSE_MS = 500;
   var PAIRED_POLL_SLOW_PAUSE_MS = 2e3;
@@ -30737,15 +30736,8 @@
   function notePairedMiss(deviceId) {
     return recordPairedMiss(devices, deviceId);
   }
-  function bounded(transferId, call) {
-    const timer = setTimeout(() => pg().cancel(transferId), PAIRED_ATTEMPT_TIMEOUT_MS);
-    return call().finally(() => clearTimeout(timer));
-  }
   function connectReceive(transferId, code, hello) {
-    return bounded(
-      transferId,
-      () => pg().pairedConnectReceive(transferId, code, currentServer(), hello)
-    );
+    return pg().pairedConnectReceive(transferId, code, currentServer(), hello);
   }
   async function claimedNameplates() {
     try {
@@ -30827,7 +30819,7 @@
       }
       let offer;
       try {
-        offer = await bounded(transferId, () => pg().pairedRequest(transferId));
+        offer = await pg().pairedRequest(transferId);
       } catch {
         end();
         return null;
@@ -30931,7 +30923,7 @@
         }
         let offer;
         try {
-          offer = await bounded(transferId, () => pg().pairedRequest(transferId));
+          offer = await pg().pairedRequest(transferId);
         } catch (e2) {
           realError = e2;
           continue;

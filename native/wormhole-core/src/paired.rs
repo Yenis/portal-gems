@@ -25,6 +25,7 @@
 
 use std::future::Future;
 use std::path::Path;
+use std::time::Duration;
 
 use futures_lite::future::pending;
 use magic_wormhole::{
@@ -36,7 +37,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     ensure_crypto_provider, file_name_of, open_mailbox_as, relay_hints, request_on, send_file_on,
-    send_zip_on, Error, PendingReceive, ServerConfig, StagedArchive, CONNECT_TIMEOUT,
+    send_zip_on, Error, Offer, PendingReceive, ServerConfig, StagedArchive, CONNECT_TIMEOUT,
 };
 
 /// The version record's key for rotation.
@@ -44,6 +45,37 @@ pub(crate) const ROTATION_FIELD: &str = "portalgems-rotation";
 
 /// The HKDF label the rotation value is derived from the session key under.
 pub const ROTATION_VALUE_LABEL: &str = "portalgems-rotate-value-v1";
+
+/// How long a paired receiver on a code waits for the handshake without
+/// hearing anything from the server before it gives the code up.
+///
+/// A nameplate stays claimed when its sender dies while waiting - killed,
+/// crashed, out of battery. A receiver joins it and then waits for a
+/// handshake that never comes.
+///
+/// It limits the silence and not the exchange. Until 1.4.8 the apps gave the
+/// whole exchange 10 s, the connection included, and a slow server uses that
+/// up in round trips alone: the receiver left a live sender in the middle of
+/// the handshake, its claim stayed behind, and the code was `Crowded` for
+/// every try after that. `WH_PAIRED_ATTEMPT_TIMEOUT_MS` in
+/// native/wormhole-mini is the same limit.
+pub const SILENCE_LIMIT: Duration = Duration::from_secs(10);
+
+/// The same for the wait for the offer, once the two have met: a sender that
+/// dies right after the handshake would leave the receiver waiting for ever.
+///
+/// Longer, because a live sender may be quiet for longer here. It stores the
+/// handshake, and before it offers a file it asks a STUN server for its
+/// public address, which alone may take 4 s (`transit::init` in
+/// native/magic-wormhole). It costs little: a sender rarely dies just there.
+pub const OFFER_SILENCE_LIMIT: Duration = Duration::from_secs(20);
+
+/// The two limits a paired receiver runs under.
+#[derive(Clone, Copy)]
+struct Silence {
+    handshake: Duration,
+    offer: Duration,
+}
 
 /// What a device says about rotation in a paired connection.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
@@ -169,12 +201,15 @@ async fn or_cancel<T>(
 }
 
 /// Claim (`allocate`) or join `code`, run the key exchange and swap version
-/// records. Stops there.
+/// records. Stops there. With a `silence_limit`, a wait in which nothing is
+/// heard for that long ends it, and the wormhole keeps the limit. Reaching
+/// the server and taking the code has `CONNECT_TIMEOUT` instead.
 async fn connect(
     code: &str,
     server: &ServerConfig,
     hello: &RotationHello,
     allocate: bool,
+    silence_limit: Option<Duration>,
 ) -> Result<(Wormhole, Vec<RelayHint>, PairedHandshake), Error> {
     ensure_crypto_provider();
     if !is_fingerprint(&hello.base) {
@@ -182,13 +217,14 @@ async fn connect(
     }
     let hints = relay_hints(server)?;
     let parsed = code.parse().map_err(|_| Error::InvalidCode(code.into()))?;
-    let mailbox = open_mailbox_as(
+    let mut mailbox = open_mailbox_as(
         paired_config(server, hello),
         Some(parsed),
         allocate,
         CONNECT_TIMEOUT,
     )
     .await?;
+    mailbox.limit_silence(silence_limit);
     let wormhole = Wormhole::connect(mailbox).await?;
     let handshake = PairedHandshake {
         peer: peer_hello(wormhole.peer_version()),
@@ -222,7 +258,7 @@ pub async fn paired_connect_send(
     cancel: impl Future<Output = ()>,
 ) -> Result<PairedSender, Error> {
     let (wormhole, relay_hints, handshake) =
-        or_cancel(connect(code, server, hello, true), cancel).await?;
+        or_cancel(connect(code, server, hello, true, None), cancel).await?;
     Ok(PairedSender {
         wormhole,
         relay_hints,
@@ -232,15 +268,35 @@ pub async fn paired_connect_send(
 
 /// Join `code` as the receiver, through the key exchange and the version
 /// records. The sender's offer has not been read, so nothing has been
-/// acknowledged - a text included.
+/// acknowledged - a text included. Fails with `ConnectTimeout` once nothing
+/// has been heard for `SILENCE_LIMIT`.
 pub async fn paired_connect_receive(
     code: &str,
     server: &ServerConfig,
     hello: &RotationHello,
     cancel: impl Future<Output = ()>,
 ) -> Result<PairedReceiver, Error> {
-    let (wormhole, relay_hints, handshake) =
-        or_cancel(connect(code, server, hello, false), cancel).await?;
+    let limits = Silence {
+        handshake: SILENCE_LIMIT,
+        offer: OFFER_SILENCE_LIMIT,
+    };
+    connect_receive(code, server, hello, limits, cancel).await
+}
+
+/// [`paired_connect_receive`] with the limits as a parameter, for the tests.
+async fn connect_receive(
+    code: &str,
+    server: &ServerConfig,
+    hello: &RotationHello,
+    limits: Silence,
+    cancel: impl Future<Output = ()>,
+) -> Result<PairedReceiver, Error> {
+    let (mut wormhole, relay_hints, handshake) = or_cancel(
+        connect(code, server, hello, false, Some(limits.handshake)),
+        cancel,
+    )
+    .await?;
+    wormhole.limit_silence(Some(limits.offer));
     Ok(PairedReceiver {
         wormhole,
         relay_hints,
@@ -368,9 +424,15 @@ impl PairedReceiver {
 
     /// Read the sender's offer, as [`crate::request_receive`] does. A text
     /// offer is acknowledged here and arrives complete; a file offer waits
-    /// for `accept` or `reject`.
+    /// for `accept` or `reject`. Fails with `ConnectTimeout` once nothing has
+    /// been heard for `OFFER_SILENCE_LIMIT`. The limit ends with the offer:
+    /// the transfer has none.
     pub async fn request(self, cancel: impl Future<Output = ()>) -> Result<PendingReceive, Error> {
-        or_cancel(request_on(self.wormhole, self.relay_hints), cancel).await
+        let mut pending = or_cancel(request_on(self.wormhole, self.relay_hints), cancel).await?;
+        if let Offer::File(request) = &mut pending.offer {
+            request.limit_silence(None);
+        }
+        Ok(pending)
     }
 
     /// End the connection without reading the offer: the sender's `send_*`
@@ -418,7 +480,7 @@ mod tests {
     use crate::test_mailbox::TestMailbox;
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::Arc;
-    use std::time::Duration;
+    use std::time::Instant;
 
     const A: &str = "00112233445566aa";
     const B: &str = "ffeeddccbbaa9988";
@@ -455,12 +517,28 @@ mod tests {
 
     /// Both sides of a paired connection on `code`, A sending to B.
     async fn open(server: &ServerConfig, code: &str) -> (PairedSender, PairedReceiver) {
+        open_with(server, code, OFFER_SILENCE_LIMIT).await
+    }
+
+    fn both(limit: Duration) -> Silence {
+        Silence {
+            handshake: limit,
+            offer: limit,
+        }
+    }
+
+    /// [`open`], the receiver with limits of the test's choosing.
+    async fn open_with(
+        server: &ServerConfig,
+        code: &str,
+        limit: Duration,
+    ) -> (PairedSender, PairedReceiver) {
         let (a, b) = (hello(A), hello(B));
         let (s, r) = futures_lite::future::zip(
             paired_connect_send(code, server, &a, pending::<()>()),
             later(
                 300,
-                paired_connect_receive(code, server, &b, pending::<()>()),
+                connect_receive(code, server, &b, both(limit), pending::<()>()),
             ),
         )
         .await;
@@ -759,5 +837,137 @@ mod tests {
             .unwrap();
             assert_eq!(listed, vec!["42".to_string()]);
         });
+    }
+
+    /// A sender that claims `code` and dies after `ms`, its claim left behind.
+    async fn sender_that_dies(server: &ServerConfig, code: &str, ms: u64) {
+        futures_lite::future::or(
+            async {
+                let _ = paired_connect_send(code, server, &hello(A), pending::<()>()).await;
+                unreachable!("nobody joins this code in time");
+            },
+            async {
+                async_io::Timer::after(Duration::from_millis(ms)).await;
+            },
+        )
+        .await;
+    }
+
+    #[test]
+    fn a_slow_server_does_not_end_a_live_exchange() {
+        // The limit is shorter than the exchange and longer than any one
+        // silence in it. A limit on the exchange as a whole fails here: that
+        // was the fault in 1.4.8, with 10 s and round trips of 3 s.
+        let limit = Duration::from_millis(1500);
+        let mailbox = TestMailbox::start();
+        let server = &mailbox.server;
+        within(60, async {
+            let a = hello(A);
+            let (s, (r, took)) = futures_lite::future::zip(
+                paired_connect_send("11-purple-sausages", server, &a, pending::<()>()),
+                later(300, async {
+                    mailbox.set_delay(Duration::from_millis(300));
+                    let started = Instant::now();
+                    let r = connect_receive(
+                        "11-purple-sausages",
+                        server,
+                        &hello(B),
+                        both(limit),
+                        pending::<()>(),
+                    )
+                    .await
+                    .unwrap();
+                    (r, started.elapsed())
+                }),
+            )
+            .await;
+            assert!(took > 2 * limit, "too quick to prove anything: {took:?}");
+            assert_eq!(text_across(s.unwrap(), r, "slowly").await, "slowly");
+        });
+    }
+
+    #[test]
+    fn a_code_left_by_a_dead_sender_is_given_up_on() {
+        let limit = Duration::from_millis(1000);
+        let mailbox = TestMailbox::start();
+        // Pings say the server is there, not that anyone is on the code.
+        mailbox.ping_when_idle();
+        let server = &mailbox.server;
+        within(30, async {
+            sender_that_dies(server, "12-purple-sausages", 300).await;
+            let b = hello(B);
+            let join = || {
+                connect_receive(
+                    "12-purple-sausages",
+                    server,
+                    &b,
+                    both(limit),
+                    pending::<()>(),
+                )
+            };
+            let started = Instant::now();
+            let first = join().await;
+            assert!(matches!(first, Err(Error::ConnectTimeout)));
+            let took = started.elapsed();
+            assert!(took >= limit && took < 3 * limit, "{took:?}");
+            // Its own claim is on the code now, so another look costs nothing.
+            assert!(matches!(join().await, Err(Error::Crowded)));
+        });
+    }
+
+    #[test]
+    fn a_sender_gone_after_the_handshake_is_given_up_on() {
+        let limit = Duration::from_millis(1000);
+        let mailbox = TestMailbox::start();
+        mailbox.ping_when_idle();
+        within(30, async {
+            let (s, r) = open_with(&mailbox.server, "13-purple-sausages", limit).await;
+            drop(s);
+            let started = Instant::now();
+            let got = r.request(pending::<()>()).await;
+            assert!(matches!(got, Err(Error::ConnectTimeout)));
+            let took = started.elapsed();
+            assert!(took >= limit && took < 3 * limit, "{took:?}");
+        });
+    }
+
+    #[test]
+    fn the_limit_ends_with_the_offer() {
+        // Longer than the sender's STUN lookup before the offer can take.
+        let limit = Duration::from_secs(6);
+        let mailbox = TestMailbox::start();
+        let server = ServerConfig {
+            transit_url: Some("tcp://127.0.0.1:9".into()),
+            ..mailbox.server.clone()
+        };
+        let dir = std::env::temp_dir().join(format!("pg-paired-limit-{}", std::process::id()));
+        let (out, inbox) = (dir.join("out"), dir.join("in"));
+        std::fs::create_dir_all(&out).unwrap();
+        std::fs::create_dir_all(&inbox).unwrap();
+        std::fs::write(out.join("note.bin"), [7u8; 5000]).unwrap();
+        within(60, async {
+            let (s, r) = open_with(&server, "14-purple-sausages", limit).await;
+            let (sent, saved) = futures_lite::future::zip(
+                s.send_file(out.join("note.bin"), |_| {}, |_, _| {}, pending::<()>()),
+                async {
+                    let offer = r.request(pending::<()>()).await?;
+                    // The server goes quiet once for longer than the limit:
+                    // its next message on each connection, and no other.
+                    mailbox.set_delay(limit + Duration::from_secs(1));
+                    let quick_again = later(500, async {
+                        mailbox.set_delay(Duration::ZERO);
+                    });
+                    let accept = offer.accept(&inbox, |_| {}, |_, _| {}, pending::<()>());
+                    let started = Instant::now();
+                    let (saved, ()) = futures_lite::future::zip(accept, quick_again).await;
+                    assert!(started.elapsed() > limit, "the server was never quiet");
+                    saved
+                },
+            )
+            .await;
+            sent.unwrap();
+            assert_eq!(std::fs::read(saved.unwrap()).unwrap(), [7u8; 5000]);
+        });
+        std::fs::remove_dir_all(&dir).ok();
     }
 }

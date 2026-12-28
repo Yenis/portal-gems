@@ -23,7 +23,6 @@ import {
   isHandshakeOffer,
   PAIRED_WRONG_FINGERPRINT,
   PAIRING_HANDSHAKE_FILE,
-  PAIRED_ATTEMPT_TIMEOUT_MS,
   PAIRED_CODE_ATTEMPTS,
   PAIRING_TIMED_OUT,
   pollPauseMs,
@@ -110,24 +109,19 @@ export function notePairedMiss(deviceId: string): Promise<PairedDevice | undefin
 }
 
 /**
- * `call`, cancelled after PAIRED_ATTEMPT_TIMEOUT_MS. A nameplate still held
- * by a sender that died while waiting would otherwise hold the attempt - and
- * the polling loop around it - open indefinitely. Cancelling rejects the
- * call, so callers simply move on to the next code.
+ * Join a code as the receiver. This and `pairedRequest` need no time limit
+ * here: the engine gives up by itself once it has heard nothing for a while
+ * (`SILENCE_LIMIT` and `OFFER_SILENCE_LIMIT` in
+ * native/wormhole-core/src/paired.rs), so a code left by a sender that died
+ * does not hold the polling loop. A limit on the whole call would cut off a
+ * live sender on a slow server.
  */
-function bounded<T>(transferId: number, call: () => Promise<T>): Promise<T> {
-  const timer = setTimeout(() => pg().cancel(transferId), PAIRED_ATTEMPT_TIMEOUT_MS);
-  return call().finally(() => clearTimeout(timer));
-}
-
 function connectReceive(
   transferId: number,
   code: string,
   hello: RotationHello
 ): Promise<PairedHandshakeInfo> {
-  return bounded(transferId, () =>
-    pg().pairedConnectReceive(transferId, code, currentServer(), hello)
-  );
+  return pg().pairedConnectReceive(transferId, code, currentServer(), hello);
 }
 
 /**
@@ -283,9 +277,7 @@ async function tryPairedCode(
     }
     let offer;
     try {
-      // Bounded too: the sender offers straight after its own store, so a
-      // wait longer than an attempt means it died in between.
-      offer = await bounded(transferId, () => pg().pairedRequest(transferId));
+      offer = await pg().pairedRequest(transferId);
     } catch {
       // The sender went away after the handshake. It moves on to its next
       // code, which the loop covers.
@@ -437,8 +429,6 @@ export async function waitForPairingAsDisplayer(
       if (isCancelled()) break;
       let secret;
       try {
-        // Bounded: a nameplate still held by a sender that died would hold
-        // the loop open otherwise.
         const met = await connectReceive(transferId, code, hello);
         try {
           secret = pairingSecret(payload.secret, met);
@@ -453,7 +443,7 @@ export async function waitForPairingAsDisplayer(
       let offer;
       try {
         // The joiner sends its handshake as soon as the two have met.
-        offer = await bounded(transferId, () => pg().pairedRequest(transferId));
+        offer = await pg().pairedRequest(transferId);
       } catch (e) {
         realError = e;
         continue;

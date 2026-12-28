@@ -141,25 +141,6 @@ export const PAIRING_SHOW_TIMEOUT_MS = 10 * 60_000;
 export const PAIRING_TIMED_OUT = 'pairing timed out';
 
 /**
- * How long a single attempt on one candidate code may take before it is
- * abandoned and the next candidate tried.
- *
- * A code nobody has claimed fails in well under a second, and one a live
- * sender is waiting on completes almost as fast. The slow case is a nameplate
- * still held by a sender that died while waiting - killed, crashed, out of
- * battery. The mailbox keeps that claim, a receiver joins it, and then waits
- * for a handshake that will never come. Without a bound on each attempt that
- * one stale code stalls the whole loop past PAIRED_RECEIVE_TIMEOUT_MS, which
- * is only checked between attempts.
- *
- * A paired receiver also bounds by it the wait for the offer once the two
- * have met: a sender offers straight after its own store, and one that died
- * in between would otherwise keep the receiver waiting until the user gave
- * up.
- */
-export const PAIRED_ATTEMPT_TIMEOUT_MS = 10_000;
-
-/**
  * How many codes each bucket holds.
  *
  * A sender that stopped without finishing still holds its claim on the
@@ -382,7 +363,8 @@ export function candidateBuckets(nowMs: number = Date.now()): number[] {
  *
  * An unclaimed code fails in well under a second, so the extra candidates
  * cost little; the expensive one is a nameplate a dead sender still holds,
- * and that is bounded per attempt by `PAIRED_ATTEMPT_TIMEOUT_MS`.
+ * which the engine gives up on after 10 s of silence (`SILENCE_LIMIT` in
+ * native/wormhole-core/src/paired.rs).
  *
  * The pairing handshake uses these too. Its secret is one-shot, so it has no
  * stale claims to route around, but it has the same need to move on: once the

@@ -356,8 +356,9 @@ Consumed by both apps as **npm `file:` symlinks** (see §5 build gotchas).
     again; nothing in the app explains why beyond the hint above, which is
     deliberate (design document, sections 9.2 and 14). The README's security
     model says so for users.
-  Timeouts: sender 45 s, receiver poll 60 s, **each poll attempt 10 s**
-  (`PAIRED_ATTEMPT_TIMEOUT_MS`). A device showing a pairing invitation (QR
+  Timeouts: sender 45 s, receiver poll 60 s, and **a code is given up after
+  10 s in which nothing at all is heard** (the engine's `SILENCE_LIMIT`; see
+  "Why a silent code is given up"). A device showing a pairing invitation (QR
   code or text to copy) waits `PAIRING_SHOW_TIMEOUT_MS` (10 min) instead,
   because its wait starts when the invitation appears, not when the other
   device acts; before that it gave up after 60 s and took the other side down
@@ -430,22 +431,33 @@ Consumed by both apps as **npm `file:` symlinks** (see §5 build gotchas).
     camera); Android keeps its QR buttons first and offers the code below them
     for a peer without a camera. Mobile's `receivePairingInvitation` declines a
     file offered on the code, so its sender fails cleanly.
-  - **Why each attempt is bounded.** A nameplate still claimed by a sender
+  - **Why a silent code is given up.** A nameplate still claimed by a sender
     that died while waiting (killed, crashed, battery) makes a receiver join
     and then wait forever for a PAKE that never comes; the loop's own deadline
     is only checked *between* attempts, so one stale code stalled paired
     receive indefinitely. Found while testing pairing: the harness's
     timed-out senders left exactly such claims. Reproduced on purpose (one
-    SIGKILLed sender on `b+1`) and shown abandoned at 10001 ms before the real
+    SIGKILLed sender on `b+1`) and shown abandoned after 10 s before the real
     offer was found. An abandoned attempt leaves our own claim, so the stale
-    nameplate reports "crowded" and fails fast from then on. Mobile does the
-    same through `withAttemptBound`, an AbortController per attempt that
-    follows the outer signal. With rotation's two-step paired connections
-    the same bound also covers the wait for the offer once the two have met
-    (`pairedRequest` / `request`), in transfers and in the pairing
-    handshake: a sender that died right after the handshake held the
-    Receive screen open until the user left it. Found with the C client
-    stopping there on purpose (step 5a).
+    nameplate reports "crowded" and fails fast from then on.
+    The wait for the offer once the two have met is limited too
+    (`OFFER_SILENCE_LIMIT`, 20 s): a sender that died right after the
+    handshake held the Receive screen open until the user left it. It is
+    longer because a live sender may be quiet for longer there - it asks a
+    STUN server for its address before it offers a file, up to 4 s.
+  - **Why silence is what is limited.** Up to 1.4.8 the apps gave each
+    attempt 10 s in all, the connection included. A join is about seven
+    round trips, and the public server is at times slow enough for those
+    alone to take 12-15 s: the receiver left a live sender in the middle of
+    the handshake, its claim stayed behind, every retry was `crowded`, and
+    the transfer timed out on both sides. The limit now sits in the engine's
+    one mailbox read (`limit_silence`, the seventh patch in
+    `native/magic-wormhole/PORTALGEMS-PATCH.md`), is set by
+    `paired_connect_receive` and lifted once the offer is in; opening the
+    connection has `CONNECT_TIMEOUT` (20 s). The apps set no limit of their
+    own on these calls. Symbian always worked this way
+    (`WH_PAIRED_ATTEMPT_TIMEOUT_MS` is a read timeout). Tested with a server
+    that delays every message (`TestMailbox::set_delay`).
 - `devicestore.ts` - the one way the apps change the paired-device list.
   `deviceStore({ read, write })` takes the platform's storage and runs
   every `update(change)` in turn: read the list, apply the change, write

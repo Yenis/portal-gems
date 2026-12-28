@@ -208,7 +208,7 @@ claim on that nameplate. Confirmed on the host (2026-09-18) against a local
   it: `ServerError: crowded`. The send could not complete for the rest of the
   bucket, and the failure surfaced on the wrong device.
 - The sender retry was not even needed. A dead sender plus one bounded
-  receiver attempt (`PAIRED_ATTEMPT_TIMEOUT_MS`) sufficed: the receiver's own
+  receiver attempt (now the engine's `SILENCE_LIMIT`) sufficed: the receiver's own
   second poll of that code got `crowded`.
 - A completed transfer releases cleanly, so back-to-back paired sends inside
   one bucket were always fine. The fault is strictly the sender that does not

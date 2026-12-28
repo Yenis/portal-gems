@@ -820,6 +820,12 @@ impl ReceiveRequest {
         }
     }
 
+    /// [`Wormhole::limit_silence`] for the rest of this transfer.
+    /// (PortalGems patch.)
+    pub fn limit_silence(&mut self, limit: Option<std::time::Duration>) {
+        self.wormhole.limit_silence(limit);
+    }
+
     /**
      * Accept the file offer
      *

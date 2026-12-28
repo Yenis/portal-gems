@@ -581,7 +581,10 @@ the two had met, a desktop or Android receiver waited for the offer with no
 bound, so a sender that died right after the handshake left the Receive
 screen waiting until the user gave up. That wait is now bounded by
 `PAIRED_ATTEMPT_TIMEOUT_MS`, as the meeting itself is, in transfers and in
-the pairing handshake, and the receive moves on to its next code.
+the pairing handshake, and the receive moves on to its next code. (From
+1.4.9 the limit is on silence, not on the attempt, and lives in the engine:
+`SILENCE_LIMIT` and `OFFER_SILENCE_LIMIT` in `paired.rs`; ARCHITECTURE,
+"Why silence is what is limited".)
 
 Step 5a is `native/wormhole-mini`: the rules and the exchange steps in
 `src/rotate.c`, the hello in the version record, a receiver that looks on
