@@ -552,7 +552,7 @@ alternatives that were turned down are in `docs/MULTI-FILE-DESIGN.md`):
   clients must keep receiving a lone photo as a photo.
 - **Building the bundle**: desktop hands paths to the engine's `send_files`
   (`zip_items_sync`); Android zips `content://` URIs itself
-  (`zipUrisToCache`) and calls `sendZipAsFolder` with the counts. Either
+  (`zipUrisToStaging`) and calls `sendZipAsFolder` with the counts. Either
   way each item is a top-level entry and same-name items are told apart
   as `name (1).ext`, compared without regard to case - `unique_entry_name`
   in Rust, `bundleEntryNames` in core for the Android path.
@@ -590,29 +590,41 @@ alternatives that were turned down are in `docs/MULTI-FILE-DESIGN.md`):
   leaving with the question open (which declines). Pairing runs on the same
   calls, so it is the first rotation.
 - Kotlin support module `PortalGemsNative` (registered manually in
-  MainApplication): SAF `copyToCache(uri)` (Rust can't read `content://`),
+  MainApplication): SAF `copyToStaging(uri)` (Rust can't read `content://`),
   MediaStore `saveToDownloads` (API 29+ insert + legacy fallback, dedup name
   queried back), foreground `TransferService` (dataSync, held only during
-  transfers), `consumePendingShare` (ACTION_SEND and ACTION_SEND_MULTIPLE intake,
+  transfers; `hold` / `release` count them, and a release that comes before
+  Android has delivered the start lets the service go to the foreground and
+  end itself, because stopping it earlier makes Android kill the app), `consumePendingShare` (ACTION_SEND and ACTION_SEND_MULTIPLE intake,
   polled on mount + AppState active: returns every shared file's URI and
   reported name; `itemFromUris` makes one file a file and several a bundle,
   and with paired devices `App.tsx` routes it through `ShareTargetScreen` to
   choose one of them or a one-time code), EncryptedSharedPreferences pair store (saved with `commit()`, so a save
   has reached the disk when it resolves), zxing-embedded
   `scanQr()`, plain SharedPreferences `get/setSetting`,
-  `zipUrisToCache(uris, names)` (several picked or shared files into one
+  `zipUrisToStaging(uris, names)` (several picked or shared files into one
   archive for a multi-file send, each read once straight from its URI; the
   entry names are decided in JavaScript by `bundleEntryNames`),
   `listStaged(path)` / `removeStaged(path)` (the top-level items of an
   unpacked multi-file bundle, and the recursive cleanup of what is left of
-  it - cache paths only),
-  `clearIncomingDir()` (empties `cache/incoming`, called once at bundle load:
-  the engine's own cleanup cannot run when Android kills the process), and
-  constants (`incomingDir`, `cacheDir`, `deviceName`, `locale`).
+  it - staging paths only),
+  `clearStaging()` (empties both staging directories, called once at bundle
+  load: no cleanup runs when Android kills the process), and constants
+  (`incomingDir`, `outgoingDir`, `deviceName`, `locale`).
+- **Staging is not in the cache directory.** Files wait in
+  `no_backup/transfers/incoming` and `/outgoing` under the app's private
+  storage. Up to 1.4.9 they were in `cacheDir`, which Android empties
+  whenever storage runs low, app open or not: a picked file was deleted
+  while the send waited for its receiver ("I/O error"), and `incoming`
+  itself went, so every receive failed until a restart. Nothing cleans the
+  new place but the app: the engine and the save calls remove received
+  files, `SendScreen` removes archives, and `App.tsx` removes a single
+  file's copy once no page on the stack can send it. To see the old
+  failure, `adb shell pm trim-caches 4096G` does what low storage does.
 - Folder support (all heavy methods run on their own `Thread`):
   `pickSendFolder` (ACTION_OPEN_DOCUMENT_TREE, read-only grant, request code
-  49376), `zipTreeToCache(uri)` (lists the DocumentFile tree once, sizes
-  included, then streams it into `cache/outgoing/<name>.zip` with
+  49376), `zipTreeToStaging(uri)` (lists the DocumentFile tree once, sizes
+  included, then streams it into `outgoing/<name>.zip` with
   `pgPackProgress` events, returns `{path, name, fileCount, totalBytes}` -
   the stats the engine puts in the directory offer),
   `saveFolderToDownloads` (Q+: one MediaStore insert per file with
@@ -624,11 +636,11 @@ alternatives that were turned down are in `docs/MULTI-FILE-DESIGN.md`):
   transfer completed, deleted-tree fallback to Downloads with
   `fallback: true`). `statDownloadTarget` is folder-aware: any occupant of
   the name counts, `isFolder` flag, folder size = recursive walk.
-- Receive path: engine → app cache → publish. Default target is MediaStore
+- Receive path: engine → staging → publish. Default target is MediaStore
   Downloads (`saveToDownloads`); if the user picked a download folder in
   Settings (SAF `ACTION_OPEN_DOCUMENT_TREE`, persisted grant; settings
   `pg-download-dir` + `pg-download-dir-label`), `saveToDownloadDir` writes into
-  that tree instead. Because the source is staged in cache, an overwrite only
+  that tree instead. Because the source is staged first, an overwrite only
   touches the existing file after the transfer completed. Same-name conflicts
   are detected pre-accept via `statDownloadTarget` (custom folder only -
   MediaStore can't see other apps' files, the system de-dupes there). A
@@ -954,7 +966,7 @@ network, another app on the phone, the renderer, the environment. What it
 found and what was done, so the reasoning is not lost:
 
 - **Android: a shared file's name was trusted** (the serious one).
-  `copyToCache` joined the display name a content provider reports to the
+  `copyToStaging` (then `copyToCache`) joined the display name a content provider reports to the
   cache directory as it stood. A provider is another app, so
   `../../shared_prefs/x.xml` let any app that shares a file into PortalGems
   write a file anywhere in its private storage - at intake, before the user

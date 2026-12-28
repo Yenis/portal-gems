@@ -43,8 +43,8 @@ import {
   onPackProgress,
   setSetting,
   withTransferService,
-  zipTreeToCache,
-  zipUrisToCache,
+  zipTreeToStaging,
+  zipUrisToStaging,
   type SendItem,
   type ZippedBundle,
   type ZippedFolder,
@@ -190,7 +190,7 @@ export default function SendScreen({
       );
       return deriveCode(now.secret, currentBucket(), attempt);
     };
-    // A folder or a bundle is zipped into the cache first (Rust cannot read
+    // A folder or a bundle is zipped into app storage first (Rust cannot read
     // content:// URIs), then sent as a protocol-v1 directory offer with the
     // stats counted while zipping. A bundle's offer is marked loose, so a
     // PortalGems receiver puts its files in its receive folder and any other
@@ -199,7 +199,7 @@ export default function SendScreen({
     const zipItem = async () => {
       if (item.kind === 'bundle') {
         setPhase('preparing');
-        const zipped = await zipUrisToCache(item.uris, item.names);
+        const zipped = await zipUrisToStaging(item.uris, item.names);
         setBundleStats(zipped);
         return {
           path: zipped.path,
@@ -211,7 +211,7 @@ export default function SendScreen({
       }
       if (item.kind === 'folder') {
         setPhase('preparing');
-        const zipped = await zipTreeToCache(item.uri);
+        const zipped = await zipTreeToStaging(item.uri);
         setFolderStats(zipped);
         return {
           path: zipped.path,

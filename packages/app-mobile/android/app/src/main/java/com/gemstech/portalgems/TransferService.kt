@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
@@ -28,6 +29,7 @@ class TransferService : Service() {
     } else {
       startForeground(NOTIFICATION_ID, notification)
     }
+    started(this)
     return START_NOT_STICKY
   }
 
@@ -58,5 +60,46 @@ class TransferService : Service() {
   companion object {
     private const val CHANNEL_ID = "transfers"
     private const val NOTIFICATION_ID = 4242
+
+    // Android kills the app if a service asked for with
+    // startForegroundService() is stopped before it has called
+    // startForeground(). A transfer that fails at once used to do exactly
+    // that, on a phone slow enough to start the service. So a stop that
+    // arrives while a start is still on its way waits for it: the service
+    // goes to the foreground first and then ends itself.
+    //
+    // `transfers` counts what is running, since a file still being saved can
+    // overlap the next transfer; `starting` counts the starts Android has
+    // accepted and not delivered yet.
+    private var transfers = 0
+    private var starting = 0
+
+    /** A transfer begins. Every call is paired with one `release`. */
+    @Synchronized
+    fun hold(context: Context, title: String) {
+      transfers++
+      val intent = Intent(context, TransferService::class.java).putExtra("title", title)
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        context.startForegroundService(intent)
+      } else {
+        context.startService(intent)
+      }
+      starting++
+    }
+
+    /** A transfer ended, well or badly. */
+    @Synchronized
+    fun release(context: Context) {
+      if (transfers > 0) transfers--
+      if (transfers == 0 && starting == 0) {
+        context.stopService(Intent(context, TransferService::class.java))
+      }
+    }
+
+    @Synchronized
+    private fun started(service: TransferService) {
+      if (starting > 0) starting--
+      if (transfers == 0 && starting == 0) service.stopSelf()
+    }
   }
 }

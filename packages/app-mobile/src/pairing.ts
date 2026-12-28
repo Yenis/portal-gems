@@ -51,10 +51,10 @@ import {
   type PairedSendConnectionLike,
 } from 'wormhole-rn';
 import {
-  cacheDir,
   deleteFile,
   getPairedDevicesJson,
   incomingDir,
+  outgoingDir,
   readTextFile,
   setPairedDevicesJson,
   writeTextFile,
@@ -389,7 +389,7 @@ export async function completePairingAsScanner(
   const asMessage = wantsMessageHandshake(payload);
   const path = asMessage
     ? null
-    : await writeTextFile(cacheDir, PAIRING_HANDSHAKE_FILE, handshake);
+    : await writeTextFile(outgoingDir, PAIRING_HANDSHAKE_FILE, handshake);
   try {
     let lastError: unknown = null;
     for (let attempt = 0; attempt < PAIRED_CODE_ATTEMPTS; attempt += 1) {

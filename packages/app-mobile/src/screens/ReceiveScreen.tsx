@@ -238,7 +238,7 @@ export default function ReceiveScreen({
     setPhase('transferring');
 
     withTransferService(t('receive.title'), async () => {
-      // The engine stages into the app cache, so the download folder - and a
+      // The engine stages into app storage, so the download folder - and a
       // file the user agreed to overwrite - is only touched after the file
       // has fully arrived; a failed transfer leaves it untouched.
       const savedPath = await incoming.accept(
@@ -289,7 +289,7 @@ export default function ReceiveScreen({
         return '';
       }
       if (folderOffer) {
-        // `savedPath` is the unpacked folder staged in the app cache.
+        // `savedPath` is the unpacked folder staged in app storage.
         if (dir) {
           const result = await saveFolderToDownloadDir(
             savedPath,

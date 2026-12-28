@@ -5,6 +5,22 @@ All notable changes to PortalGems are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+Android: transfers work on a phone that is short of storage.
+
+### Fixed
+
+- **Sending no longer fails with "I/O error" when storage is low.** The app
+  kept the file you picked in a place Android clears when space runs out,
+  so it could be gone before the other device answered. It is now kept
+  where Android leaves it alone, and the app removes it afterwards.
+- **Receiving no longer fails or crashes the app when storage is low.** The
+  folder that incoming files arrive in was cleared the same way, and every
+  file after that failed until the app was restarted.
+- **A transfer that fails straight away shows its error** instead of
+  crashing the app.
+
 ## [1.4.9] - 2026-12-28
 
 Paired devices find each other on a slow server too.

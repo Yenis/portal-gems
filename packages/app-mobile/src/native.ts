@@ -81,12 +81,12 @@ export interface SavedToDir {
 interface PortalGemsNativeSpec {
   appVersion: string;
   incomingDir: string;
-  cacheDir: string;
+  outgoingDir: string;
   deviceName: string;
   locale: string;
   getSetting(key: string): Promise<string | null>;
   setSetting(key: string, value: string): Promise<void>;
-  copyToCache(uri: string): Promise<PickedFile>;
+  copyToStaging(uri: string): Promise<PickedFile>;
   saveToDownloads(srcPath: string, fileName: string): Promise<string>;
   pickDownloadDirectory(): Promise<PickedDirectory | null>;
   releaseDownloadDirectory(uri: string): Promise<void>;
@@ -98,8 +98,8 @@ interface PortalGemsNativeSpec {
     overwrite: boolean
   ): Promise<SavedToDir>;
   pickSendFolder(): Promise<PickedSendFolder | null>;
-  zipTreeToCache(uri: string): Promise<ZippedFolder>;
-  zipUrisToCache(uris: string[], names: string[]): Promise<ZippedBundle>;
+  zipTreeToStaging(uri: string): Promise<ZippedFolder>;
+  zipUrisToStaging(uris: string[], names: string[]): Promise<ZippedBundle>;
   saveFolderToDownloads(srcDirPath: string, folderName: string): Promise<string>;
   saveFolderToDownloadDir(
     srcDirPath: string,
@@ -119,14 +119,14 @@ interface PortalGemsNativeSpec {
   deleteFile(path: string): Promise<void>;
   listStaged(path: string): Promise<StagedItem[]>;
   removeStaged(path: string): Promise<void>;
-  clearIncomingDir(): Promise<void>;
+  clearStaging(): Promise<void>;
 }
 
 const native = NativeModules.PortalGemsNative as PortalGemsNativeSpec;
 
 export const appVersion: string = native.appVersion;
 export const incomingDir: string = native.incomingDir;
-export const cacheDir: string = native.cacheDir;
+export const outgoingDir: string = native.outgoingDir;
 export const deviceName: string = native.deviceName;
 export const deviceLocale: string = native.locale;
 export const getSetting = (key: string) => native.getSetting(key);
@@ -134,7 +134,7 @@ export const notifyFinished = (title: string, body: string) =>
   native.notifyFinished(title, body);
 export const setSetting = (key: string, value: string) =>
   native.setSetting(key, value);
-export const copyToCache = (uri: string) => native.copyToCache(uri);
+export const copyToStaging = (uri: string) => native.copyToStaging(uri);
 export const consumePendingShare = () => native.consumePendingShare();
 export const getPairedDevicesJson = () => native.getPairedDevices();
 export const setPairedDevicesJson = (json: string) => native.setPairedDevices(json);
@@ -143,7 +143,7 @@ export const writeTextFile = (dir: string, name: string, content: string) =>
   native.writeTextFile(dir, name, content);
 export const readTextFile = (path: string) => native.readTextFile(path);
 export const deleteFile = (path: string) => native.deleteFile(path);
-export const clearIncomingDir = () => native.clearIncomingDir();
+export const clearStaging = () => native.clearStaging();
 export const listStaged = (path: string) => native.listStaged(path);
 export const removeStaged = (path: string) => native.removeStaged(path);
 export const saveToDownloads = (srcPath: string, fileName: string) =>
@@ -160,10 +160,10 @@ export const saveToDownloadDir = (
   overwrite: boolean
 ) => native.saveToDownloadDir(srcPath, dirUri, fileName, overwrite);
 export const pickSendFolder = () => native.pickSendFolder();
-export const zipTreeToCache = (uri: string) => native.zipTreeToCache(uri);
-export const zipUrisToCache = (uris: string[], names: string[]) =>
-  native.zipUrisToCache(uris, names);
-/** Bytes packed of the total while `zipTreeToCache` or `zipUrisToCache`
+export const zipTreeToStaging = (uri: string) => native.zipTreeToStaging(uri);
+export const zipUrisToStaging = (uris: string[], names: string[]) =>
+  native.zipUrisToStaging(uris, names);
+/** Bytes packed of the total while `zipTreeToStaging` or `zipUrisToStaging`
  * runs, every half percent. A bundle whose files' sizes are not all known
  * reports nothing. Returns the unsubscribe. */
 export const onPackProgress = (cb: (done: number, total: number) => void) => {

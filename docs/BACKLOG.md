@@ -41,7 +41,8 @@ The first is under "Paired send" below, with the findings it comes from.
 - The 1.4.9 fix for paired transfers over a slow server, on a phone.
   Android's pairing code ran in Node over the desktop addon, against a
   server slowed to 3 s a round trip and against the public server on a slow
-  day; the phone's own build of the engine has not been watched doing it.
+  day. The released 1.4.9 app has since paired and received a file in an
+  emulator over the public server; a real phone is still to be seen.
 
 Android has one Jest file and the desktop two test files, so the UI on both
 is covered by hand and by the smoke harness. That Jest file is the React
@@ -113,7 +114,20 @@ written down so that they are not forgotten:
   Code signing for Windows and macOS is a separate matter and costs money
   every year.
 
-**Done since, and released in 1.4.9** (PortalGems Mini stays 0.13.5): a
+- **Tell the sender when a receiver fails before it starts.** If the engine
+  cannot create the file it is about to receive (`create_unique` in
+  `PendingReceive::accept`), it returns the error without telling the other
+  side, whose send then waits with nothing to end it. Seen on 2026-12-28
+  with the staging directory missing; a full disk can still cause it. It
+  should send the transfer protocol's error message first, as a decline
+  does.
+
+**Done since, not released yet**: on Android, files being sent or received
+no longer wait in the cache directory, which Android empties when storage
+runs low, and a transfer that fails at once no longer crashes the app
+(ARCHITECTURE, "Staging is not in the cache directory").
+
+**Released in 1.4.9** (PortalGems Mini stays 0.13.5): a
 paired receiver gives a code up after hearing nothing for 10 s, and no
 longer after 10 s in all, which a slow server used up on a live sender
 (ARCHITECTURE, "Why silence is what is limited").

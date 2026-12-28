@@ -33,7 +33,7 @@ import java.io.File
 
 /**
  * App-side helpers the Rust engine cannot provide:
- *  - SAF: copy a content:// URI into the app cache so Rust gets a real path
+ *  - SAF: copy a content:// URI into app storage so Rust gets a real path
  *  - MediaStore: publish a received file into the public Downloads collection
  *  - Foreground service control for the duration of a transfer
  */
@@ -49,6 +49,26 @@ class PortalGemsNativeModule(reactContext: ReactApplicationContext) :
     private const val FIRST_FINISHED_ID = 5000
     // How far the packing of an outgoing folder or bundle has got.
     private const val PACK_PROGRESS_EVENT = "pgPackProgress"
+  }
+
+  /**
+   * Where files wait on their way in (`incoming`) and out (`outgoing`).
+   *
+   * Not the cache directory: Android empties that whenever storage runs low,
+   * with the app open and a transfer under way. A picked file was gone before
+   * the other device had answered, and the missing `incoming` directory made
+   * every receive fail until the app was restarted. Nothing here is removed
+   * by the system, so the app removes it: each file once it is done with,
+   * and whatever a killed process left behind at the next start
+   * (`clearStaging`).
+   */
+  private val stagingRoot: File
+    get() = File(reactApplicationContext.noBackupFilesDir, "transfers")
+
+  private fun stagingDir(name: String): File {
+    val dir = File(stagingRoot, name)
+    dir.mkdirs()
+    return dir
   }
 
   private var scanPromise: Promise? = null
@@ -128,7 +148,6 @@ class PortalGemsNativeModule(reactContext: ReactApplicationContext) :
   override fun getName() = "PortalGemsNative"
 
   override fun getConstants(): Map<String, Any> {
-    val incoming = File(reactApplicationContext.cacheDir, "incoming").apply { mkdirs() }
     val deviceName =
       Settings.Global.getString(reactApplicationContext.contentResolver, "device_name")
         ?: Build.MODEL
@@ -142,8 +161,8 @@ class PortalGemsNativeModule(reactContext: ReactApplicationContext) :
     }
     return mapOf(
       "appVersion" to appVersion,
-      "incomingDir" to incoming.absolutePath,
-      "cacheDir" to reactApplicationContext.cacheDir.absolutePath,
+      "incomingDir" to stagingDir("incoming").absolutePath,
+      "outgoingDir" to stagingDir("outgoing").absolutePath,
       "deviceName" to deviceName,
       "locale" to java.util.Locale.getDefault().language,
     )
@@ -289,15 +308,15 @@ class PortalGemsNativeModule(reactContext: ReactApplicationContext) :
   /**
    * Remove a staged directory and whatever is still in it - what is left of
    * a bundle once its items have been saved, including any that could not
-   * be. Refuses anything outside the app cache: this deletes recursively,
+   * be. Refuses anything outside the staging directory: this deletes recursively,
    * and a path from JavaScript is not to be trusted with that.
    */
   @ReactMethod
   fun removeStaged(path: String, promise: Promise) {
     try {
-      val cache = reactApplicationContext.cacheDir.canonicalFile
+      val root = stagingRoot.canonicalFile
       val target = File(path).canonicalFile
-      require(target.startsWith(cache) && target != cache) { "not a staged path: $path" }
+      require(target.startsWith(root) && target != root) { "not a staged path: $path" }
       target.deleteRecursively()
       promise.resolve(null)
     } catch (e: Exception) {
@@ -306,22 +325,24 @@ class PortalGemsNativeModule(reactContext: ReactApplicationContext) :
   }
 
   /**
-   * Empty the staging directory incoming transfers are written into.
+   * Empty the staging directories.
    *
    * The engine removes its own partial file when a transfer fails or is
    * cancelled, but nothing runs when Android kills the process outright, and
    * whatever is left would push the next transfer of that name to `name (1)`.
-   * Called once at app start, when no transfer can be in flight.
+   * Called once at app start, when no transfer can be in flight. Up to 1.4.9
+   * both directories were in the cache; what is left there goes too.
    */
   @ReactMethod
-  fun clearIncomingDir(promise: Promise) {
+  fun clearStaging(promise: Promise) {
     try {
-      File(reactApplicationContext.cacheDir, "incoming").listFiles()?.forEach {
-        it.deleteRecursively()
+      for (name in listOf("incoming", "outgoing")) {
+        stagingDir(name).listFiles()?.forEach { it.deleteRecursively() }
+        File(reactApplicationContext.cacheDir, name).deleteRecursively()
       }
       promise.resolve(null)
     } catch (e: Exception) {
-      promise.reject("clear_incoming_failed", e.message, e)
+      promise.reject("clear_staging_failed", e.message, e)
     }
   }
 
@@ -344,7 +365,7 @@ class PortalGemsNativeModule(reactContext: ReactApplicationContext) :
   /**
    * The file name a provider reports, reduced to a name. A provider is
    * another app and can report anything: `../../shared_prefs/x.xml` used to
-   * be joined to the cache directory as it stood, which let whatever shared
+   * be joined to the staging directory as it stood, which let whatever shared
    * a file into the app write one anywhere in its private storage. Path
    * separators and control characters are replaced, as `bundleEntryNames`
    * in packages/core does for several files, and a name that is empty or
@@ -359,7 +380,8 @@ class PortalGemsNativeModule(reactContext: ReactApplicationContext) :
   }
 
   @ReactMethod
-  fun copyToCache(uriString: String, promise: Promise) {
+  fun copyToStaging(uriString: String, promise: Promise) {
+    var staged: File? = null
     try {
       val uri = sendableUri(uriString)
       val resolver = reactApplicationContext.contentResolver
@@ -376,13 +398,14 @@ class PortalGemsNativeModule(reactContext: ReactApplicationContext) :
       }
 
       name = safeLeafName(name, "shared.bin")
-      val outDir = File(reactApplicationContext.cacheDir, "outgoing").apply { mkdirs() }
+      val outDir = stagingDir("outgoing")
       val outFile = File(outDir, name)
       // Belt and braces: whatever the name, the file is written directly
       // inside the staging directory or not at all.
       require(outFile.canonicalFile.parentFile == outDir.canonicalFile) { "bad file name" }
       resolver.openInputStream(uri).use { input ->
         requireNotNull(input) { "could not open input stream" }
+        staged = outFile
         outFile.outputStream().use { output -> input.copyTo(output) }
       }
 
@@ -393,7 +416,8 @@ class PortalGemsNativeModule(reactContext: ReactApplicationContext) :
       }
       promise.resolve(result)
     } catch (e: Exception) {
-      promise.reject("copy_to_cache_failed", e.message, e)
+      staged?.delete()
+      promise.reject("copy_to_staging_failed", e.message, e)
     }
   }
 
@@ -660,7 +684,7 @@ class PortalGemsNativeModule(reactContext: ReactApplicationContext) :
     }
   }
 
-  /** Zip the picked SAF tree into the cache. Entry paths are relative to the
+  /** Zip the picked SAF tree into app storage. Entry paths are relative to the
    *  folder root (no top-level folder-name component), directories are stored
    *  so empty ones survive, and file count + total bytes are counted in the
    *  same pass. The tree is listed first and read second: the listing brings
@@ -668,18 +692,20 @@ class PortalGemsNativeModule(reactContext: ReactApplicationContext) :
    *  each folder once is all the walk costs. Returns { path, name,
    *  fileCount, totalBytes }. */
   @ReactMethod
-  fun zipTreeToCache(uriString: String, promise: Promise) {
+  fun zipTreeToStaging(uriString: String, promise: Promise) {
     Thread {
+      var staged: File? = null
       try {
         val root = DocumentFile.fromTreeUri(reactApplicationContext, Uri.parse(uriString))
           ?.takeIf { it.isDirectory }
           ?: throw IllegalStateException("folder is not readable")
         val name = root.name ?: "folder"
 
-        val outDir = File(reactApplicationContext.cacheDir, "outgoing").apply { mkdirs() }
+        val outDir = stagingDir("outgoing")
         var zipFile = File(outDir, "$name.zip")
         var n = 1
         while (zipFile.exists()) zipFile = File(outDir, "$name ($n).zip").also { n++ }
+        staged = zipFile
 
         // Folders as "rel/" with no document to read, files as "rel".
         val entries = ArrayList<Pair<String, DocumentFile?>>()
@@ -733,12 +759,13 @@ class PortalGemsNativeModule(reactContext: ReactApplicationContext) :
           }
         )
       } catch (e: Exception) {
+        staged?.delete()
         promise.reject("zip_tree_failed", e.message, e)
       }
     }.start()
   }
 
-  /** Zip several picked or shared files into one archive in the cache - the
+  /** Zip several picked or shared files into one archive in app storage - the
    *  payload of a multi-file send. `uris[i]` is stored as the top-level entry
    *  `names[i]`; the names come from JavaScript, already made distinct and
    *  free of path separators (`bundleEntryNames` in packages/core), so
@@ -747,14 +774,14 @@ class PortalGemsNativeModule(reactContext: ReactApplicationContext) :
    *  archive, which is then removed: a selection is sent whole or not at all.
    *  Returns { path, fileCount, totalBytes }. */
   @ReactMethod
-  fun zipUrisToCache(uris: ReadableArray, names: ReadableArray, promise: Promise) {
+  fun zipUrisToStaging(uris: ReadableArray, names: ReadableArray, promise: Promise) {
     Thread {
       var zipFile: File? = null
       try {
         require(uris.size() > 0) { "nothing to send" }
         require(uris.size() == names.size()) { "one name is needed per file" }
 
-        val outDir = File(reactApplicationContext.cacheDir, "outgoing").apply { mkdirs() }
+        val outDir = stagingDir("outgoing")
         var target = File(outDir, "bundle.zip")
         var n = 1
         while (target.exists()) target = File(outDir, "bundle ($n).zip").also { n++ }
@@ -990,13 +1017,7 @@ class PortalGemsNativeModule(reactContext: ReactApplicationContext) :
   @ReactMethod
   fun startTransferService(title: String, promise: Promise) {
     try {
-      val ctx = reactApplicationContext
-      val intent = Intent(ctx, TransferService::class.java).putExtra("title", title)
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-        ctx.startForegroundService(intent)
-      } else {
-        ctx.startService(intent)
-      }
+      TransferService.hold(reactApplicationContext, title)
       promise.resolve(null)
     } catch (e: Exception) {
       promise.reject("service_start_failed", e.message, e)
@@ -1055,8 +1076,7 @@ class PortalGemsNativeModule(reactContext: ReactApplicationContext) :
   @ReactMethod
   fun stopTransferService(promise: Promise) {
     try {
-      val ctx = reactApplicationContext
-      ctx.stopService(Intent(ctx, TransferService::class.java))
+      TransferService.release(reactApplicationContext)
       promise.resolve(null)
     } catch (e: Exception) {
       promise.reject("service_stop_failed", e.message, e)
