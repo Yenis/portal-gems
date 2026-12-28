@@ -5,7 +5,7 @@ All notable changes to PortalGems are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.4.10] - 2026-12-28
 
 Android: transfers work on a phone that is short of storage.
 
@@ -20,6 +20,14 @@ Android: transfers work on a phone that is short of storage.
   file after that failed until the app was restarted.
 - **A transfer that fails straight away shows its error** instead of
   crashing the app.
+
+### Good to know
+
+- Only the Android app changes. The desktop apps are the same as 1.4.9
+  apart from the version number, and **PortalGems Mini (Symbian)** stays at
+  0.13.5.
+
+[1.4.10]: https://github.com/Yenis/portal-gems/releases/tag/v1.4.10
 
 ## [1.4.9] - 2026-12-28
 

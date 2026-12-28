@@ -2,7 +2,7 @@
 
 Things worth doing that are not done yet, and what has been decided about
 them. Each entry says what the problem actually is, so the next person does
-not have to rediscover it. Reviewed against the code at 1.4.9 (2026-12-28).
+not have to rediscover it. Reviewed against the code at 1.4.10 (2026-12-28).
 
 ## Open gaps, in the order they are to be worked
 
@@ -43,6 +43,10 @@ The first is under "Paired send" below, with the findings it comes from.
   server slowed to 3 s a round trip and against the public server on a slow
   day. The released 1.4.9 app has since paired and received a file in an
   emulator over the public server; a real phone is still to be seen.
+- The 1.4.10 fix for Android transfers when storage is low, on a phone. The
+  changed code was put into the released 1.4.9 app and run in an emulator
+  with its storage nearly full: paired sends and receives, one file and
+  several, and the failure that used to crash the app.
 
 Android has one Jest file and the desktop two test files, so the UI on both
 is covered by hand and by the smoke harness. That Jest file is the React
@@ -122,10 +126,11 @@ written down so that they are not forgotten:
   should send the transfer protocol's error message first, as a decline
   does.
 
-**Done since, not released yet**: on Android, files being sent or received
-no longer wait in the cache directory, which Android empties when storage
-runs low, and a transfer that fails at once no longer crashes the app
-(ARCHITECTURE, "Staging is not in the cache directory").
+**Done since, and released in 1.4.10** (PortalGems Mini stays 0.13.5): on
+Android, files being sent or received no longer wait in the cache
+directory, which Android empties when storage runs low, and a transfer
+that fails at once no longer crashes the app (ARCHITECTURE,
+"Staging is not in the cache directory").
 
 **Released in 1.4.9** (PortalGems Mini stays 0.13.5): a
 paired receiver gives a code up after hearing nothing for 10 s, and no
