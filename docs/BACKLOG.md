@@ -2,7 +2,7 @@
 
 Things worth doing that are not done yet, and what has been decided about
 them. Each entry says what the problem actually is, so the next person does
-not have to rediscover it. Reviewed against the code at 1.4.8 (2026-12-25).
+not have to rediscover it. Reviewed against the code at 1.4.9 (2026-12-28).
 
 ## Open gaps, in the order they are to be worked
 
@@ -38,6 +38,10 @@ The first is under "Paired send" below, with the findings it comes from.
   apps' pairing code run against each other and against the C client on a
   local mailbox; the checklist of what needs real devices is
   `docs/PAIRING-ROTATION-TESTING.md`.
+- The 1.4.9 fix for paired transfers over a slow server, on a phone.
+  Android's pairing code ran in Node over the desktop addon, against a
+  server slowed to 3 s a round trip and against the public server on a slow
+  day; the phone's own build of the engine has not been watched doing it.
 
 Android has one Jest file and the desktop two test files, so the UI on both
 is covered by hand and by the smoke harness. That Jest file is the React
@@ -109,7 +113,12 @@ written down so that they are not forgotten:
   Code signing for Windows and macOS is a separate matter and costs money
   every year.
 
-**Done since, and released in 1.4.8** (PortalGems Mini 0.13.5): the
+**Done since, and released in 1.4.9** (PortalGems Mini stays 0.13.5): a
+paired receiver gives a code up after hearing nothing for 10 s, and no
+longer after 10 s in all, which a slow server used up on a live sender
+(ARCHITECTURE, "Why silence is what is limited").
+
+**Released in 1.4.8** (PortalGems Mini 0.13.5): the
 pairing secret rotates. Every completed paired transfer, and pairing
 itself, moves both devices to a new secret, so a copied secret stops
 working (`docs/PAIRING-ROTATION-DESIGN.md`). With it: a hint to pair again

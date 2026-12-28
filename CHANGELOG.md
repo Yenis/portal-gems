@@ -5,6 +5,28 @@ All notable changes to PortalGems are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.9] - 2026-12-28
+
+Paired devices find each other on a slow server too.
+
+### Fixed
+
+- **A slow server no longer cuts a paired transfer off.** The receiving
+  device allowed 10 seconds to connect and meet the sender. When the
+  server was slow to answer, as the public one is at times, that ran out
+  while the two were still meeting. The receiver gave up on a sender that
+  was there, could not get back in, and the transfer timed out on both
+  devices. It now gives up only after hearing nothing for a while. The
+  sender still waits 45 seconds for the other device, as before. Pairing
+  two devices had the same fault and has the same fix. The fix is in the
+  device that receives, so update both.
+
+### Good to know
+
+- **PortalGems Mini (Symbian)** never had this fault and stays at 0.13.5.
+
+[1.4.9]: https://github.com/Yenis/portal-gems/releases/tag/v1.4.9
+
 ## [1.4.8] - 2026-12-25
 
 Pairing: the secret two paired devices share no longer stays the same.
