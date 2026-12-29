@@ -327,5 +327,39 @@
     "received": "Mensaje recibido",
     "copy": "Copiar mensaje",
     "copied": "¡Copiado!"
+  },
+  "chat": {
+    "open": "Chat",
+    "bothOpen": "Los mensajes solo llegan mientras ambos tengáis este chat abierto.",
+    "empty": "Aún no hay mensajes.",
+    "dropped": "Los mensajes más antiguos ya no están. Un chat conserva los últimos {{max}}.",
+    "placeholder": "Escribe un mensaje",
+    "queued": "Esperando al mensaje anterior",
+    "waiting": "Esperando a {{name}}…",
+    "sent": "Enviado",
+    "failed": {
+      "unanswered": "No entregado. {{name}} no lo recogió en dos minutos.",
+      "cancelled": "Cancelado",
+      "outOfStep": "No entregado. Hay que volver a emparejar los dos dispositivos.",
+      "error": "No entregado. Comprueba tu conexión e inténtalo de nuevo."
+    },
+    "tooLong": "Un mensaje puede tener {{max}} caracteres como máximo.",
+    "tooLongFor": "Es demasiado largo para {{name}}. Acórtalo o envíalo por partes.",
+    "serverTrouble": "El servidor de conexión no responde. Hasta que lo haga no pueden llegar mensajes; el chat sigue intentándolo.",
+    "pairAgain": "Estos dos dispositivos ya no reconocen su emparejamiento. Quita el emparejamiento en ambos dispositivos y vuelve a emparejarlos.",
+    "more": "Más",
+    "forget": "Olvidar esta conversación",
+    "forgetConfirm": "¿Olvidar esta conversación? Solo se borra en tu lado; {{name}} conserva la suya.",
+    "forgetNow": "Olvidar",
+    "remove": "Quitar este dispositivo",
+    "removeConfirm": "¿Quitar este dispositivo? También se olvida la conversación. Puedes volver a emparejarlo más tarde.",
+    "oldPairing": "Este emparejamiento se hizo con una versión anterior de PortalGems y no sirve para chatear. Actualiza PortalGems en ambos dispositivos, quita el emparejamiento en los dos y vuelve a emparejarlos.",
+    "off": "El chat está desactivado. Puedes activarlo en Ajustes.",
+    "openSettings": "Abrir Ajustes",
+    "quit": {
+      "title": "¿Cerrar PortalGems?",
+      "body": "Tus conversaciones no se guardan y se olvidarán.",
+      "close": "Cerrar"
+    }
   }
 }

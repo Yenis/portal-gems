@@ -555,7 +555,7 @@ Consumed by both apps as **npm `file:` symlinks** (see §5 build gotchas).
   by default, stored under `pg-chat` (`chatsetting.ts` in each app), and
   switching it on shows `CHAT_WARNINGS` first. `isPublicServer` in
   `servers.ts` goes by the address that would be used: a custom server with a
-  blank rendezvous field is the public one. No screen asks it yet.
+  blank rendezvous field is the public one.
 - `chats.ts` - `Chats` runs the chats of an app: `open(device)` starts
   looking for messages and returns `say`, `cancel`, `retry` and `leave`;
   `view(deviceId)` and `subscribe` are for the screen; `setDraft`, `forget`,
@@ -780,11 +780,20 @@ alternatives that were turned down are in `docs/MULTI-FILE-DESIGN.md`):
   repeated until the call has ended. `openChat` also calls `pg:keepRunning`,
   which turns Chromium's background throttling off: a chat goes on behind
   other windows and minimised, where its timers would run once a minute.
-  There is no screen for it yet. `PG_SMOKE_CHAT=1` is one end of a chat with
-  the first paired device, driven by lines on stdin and printing what the
-  engine's `chat` example prints. `scripts/chat-smoke.py` pairs two apps and
-  plays the cases of the design: absent peer, retry, both at once, leaving,
-  a crash, the server going away (three minutes; how to run it is at its top).
+  The screen is `renderer/ChatScreen.tsx`, opened from an expanded device; it
+  draws `chats.view(id)` and must not write any of it anywhere. Whatever
+  drops a pairing calls `chats.remove`, and switching chat off
+  `chats.forgetAll`. While `chats.holdsAnything()`, the renderer has given the
+  main process the words to ask with before the window closes
+  (`pg:askBeforeClosing`); after a yes the window hides for a second, in which
+  the slot of a waiting message is given back. A page that calls
+  `window.close()` would skip that question; nothing here does.
+  `PG_SMOKE_CHAT=1` is one end of a chat with the first paired device, through
+  its screen, driven by lines on stdin and printing what the engine's `chat`
+  example prints. `scripts/chat-smoke.py` pairs two apps and plays the cases of
+  the design: absent peer, retry, both at once, leaving, forgetting, closing,
+  a crash, the server going away (three to four minutes; how to run it is at
+  its top).
 - **Paired transfers** (`renderer/pairing.ts`, on core's `pairedexchange.ts`):
   `sendPaired` and `receivePaired` run every paired send and receive in the
   pairing's turn (one `pairingTurns()` for the window), on the addon's

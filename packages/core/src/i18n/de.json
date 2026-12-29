@@ -327,5 +327,39 @@
     "received": "Nachricht empfangen",
     "copy": "Nachricht kopieren",
     "copied": "Kopiert!"
+  },
+  "chat": {
+    "open": "Chat",
+    "bothOpen": "Nachrichten kommen nur an, solange ihr beide diesen Chat geöffnet habt.",
+    "empty": "Noch keine Nachrichten.",
+    "dropped": "Ältere Nachrichten sind weg. Ein Chat behält die letzten {{max}}.",
+    "placeholder": "Nachricht schreiben",
+    "queued": "Wartet auf die Nachricht davor",
+    "waiting": "Warten auf {{name}}…",
+    "sent": "Gesendet",
+    "failed": {
+      "unanswered": "Nicht zugestellt. {{name}} hat sie nicht innerhalb von zwei Minuten abgeholt.",
+      "cancelled": "Abgebrochen",
+      "outOfStep": "Nicht zugestellt. Die beiden Geräte müssen neu gekoppelt werden.",
+      "error": "Nicht zugestellt. Prüfe deine Verbindung und versuche es erneut."
+    },
+    "tooLong": "Eine Nachricht kann höchstens {{max}} Zeichen haben.",
+    "tooLongFor": "Das ist zu lang für {{name}}. Kürze die Nachricht oder sende sie in Teilen.",
+    "serverTrouble": "Der Verbindungsserver antwortet nicht. Bis dahin können keine Nachrichten ankommen; der Chat versucht es weiter.",
+    "pairAgain": "Diese beiden Geräte erkennen ihre Kopplung gegenseitig nicht mehr. Entferne die Kopplung auf beiden Geräten und kopple sie erneut.",
+    "more": "Mehr",
+    "forget": "Diese Unterhaltung vergessen",
+    "forgetConfirm": "Diese Unterhaltung vergessen? Das leert nur deine Seite; bei {{name}} bleibt sie erhalten.",
+    "forgetNow": "Vergessen",
+    "remove": "Dieses Gerät entfernen",
+    "removeConfirm": "Dieses Gerät entfernen? Auch die Unterhaltung wird vergessen. Du kannst es später wieder koppeln.",
+    "oldPairing": "Diese Kopplung stammt aus einer älteren Version von PortalGems und eignet sich nicht zum Chatten. Aktualisiere PortalGems auf beiden Geräten, entferne die Kopplung auf beiden und kopple sie erneut.",
+    "off": "Der Chat ist ausgeschaltet. Du kannst ihn in den Einstellungen einschalten.",
+    "openSettings": "Einstellungen öffnen",
+    "quit": {
+      "title": "PortalGems schließen?",
+      "body": "Deine Unterhaltungen sind nicht gespeichert und werden vergessen.",
+      "close": "Schließen"
+    }
   }
 }

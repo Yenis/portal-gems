@@ -24,12 +24,13 @@ The design's order of work (its section 14):
 | 6. The chat receive in the engine; the command-line example | Built on `messaging` |
 | 7. The setting, the disclaimer, the refusal on the public server | Built on `messaging` |
 | 8a. What runs a chat (`Chats` in core), on the desktop; smoke script | Built on `messaging` |
-| 8b. The desktop screen, the question on quit, forgetting, the texts | **Next** |
-| 9 to 11 | Not started |
+| 8b. The desktop screen, the question on quit, forgetting, the texts | Built on `messaging` |
+| 9. The Android chat | **Next** |
+| 10 and 11 | Not started |
 | 12. New transfer codes, in all three apps at once | Not started; in the same release as chat |
 
-The apps have the switch in Settings, and nothing behind it yet: do not
-release from this branch before step 9.
+On Android the switch in Settings has nothing behind it yet: do not release
+from this branch before step 9.
 Branch `messaging` has master up to 1.4.11.
 
 ## 2. Settled before any code
@@ -46,26 +47,29 @@ The engine hands a message over before it is acknowledged (`read_text` in
 `packages/core/src/chatexchange.ts` is what runs between the two. The whole
 exchange, in order, is at the top of that file.
 
-`Chats` in `packages/core/src/chats.ts` runs all of it, for both apps. Left
-for the desktop screen (agreed 2026-12-29):
+`Chats` in `packages/core/src/chats.ts` runs all of it, for both apps. How the
+desktop shows it was agreed on 2026-12-29, and is the pattern for Android
+(`packages/app-desktop/src/renderer/ChatScreen.tsx`):
 
 - "Chat" comes first among the actions of an expanded device, whenever chat is
   switched on. If it cannot run - `chatState` says so, or `canChat` - opening
   it says why.
-- Own messages right, the others left, each with its time; "Waiting for ..."
+- Own messages right, the others left, each with its time; what it waits for
   with Cancel, "Sent", or why it failed with "Try again". At the top: both have
-  to have the chat open; trouble with the server; pair again. Text can be
-  selected and copied.
-- Enter sends, Shift+Enter starts a line, a counter from 350 characters.
-  Escape does not leave. What was typed stays with the conversation
+  to have the chat open; trouble with the server; pair again.
+- A counter from 350 characters. What was typed stays with the conversation
   (`setDraft`).
-- Closing the app asks in a system dialog if `holdsAnything`, and gives back
-  the slot of a waiting message before it ends.
 - "Forget this conversation" (`forget`) beside "Remove this device" (`remove`),
   both asking first. Switching chat off calls `forgetAll`.
 
-For Android: a completed transfer that rotated notes its time in the map that
-`Chats` gets as `rotatedAt`, as the desktop's `pairing.ts` does.
+The texts are `chat.*` in the translations; only `chat.quit` is the desktop's
+alone. For Android remain:
+
+- A completed transfer that rotated notes its time in the map that `Chats` gets
+  as `rotatedAt`, as the desktop's `pairing.ts` does.
+- Leaving the app's foreground is leaving the chat; coming back opens it again.
+- Screenshots and the recent-apps preview are blocked in the chat.
+- Removing a pairing anywhere calls `remove`.
 
 ## 3. Settled since the design was written
 
@@ -159,5 +163,5 @@ section 12). Worth arranging early.
 
 > Read docs/MESSAGING-HANDOFF.md, then docs/MESSAGING-DESIGN-REVISION-3.md
 > (on branch messaging). We are building chat, one step and one commit at a
-> time. Next is step 8b, the desktop chat screen, as agreed in section 2 of the
-> handoff: build it with its tests.
+> time. Next is step 9 of the design's section 14, the Android chat: agree it
+> with me, then build it with its tests.

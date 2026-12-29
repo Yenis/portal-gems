@@ -64,6 +64,16 @@ import_electron.contextBridge.exposeInMainWorld("portalgems", {
   pollClose: (id) => import_electron.ipcRenderer.invoke("pg:pollClose", id),
   // Full speed behind other windows and minimised, for an open chat.
   keepRunning: (on) => import_electron.ipcRenderer.invoke("pg:keepRunning", on),
+  // The question before the window closes, or null to close without one; and
+  // the answer was yes, a moment before it does.
+  askBeforeClosing: (words) => import_electron.ipcRenderer.invoke("pg:askBeforeClosing", words),
+  onClosing: (cb) => {
+    const listener = () => cb();
+    import_electron.ipcRenderer.on("pg:closing", listener);
+    return () => {
+      import_electron.ipcRenderer.removeListener("pg:closing", listener);
+    };
+  },
   listNameplates: (server) => import_electron.ipcRenderer.invoke("pg:listNameplates", server),
   accept: (id, destDir) => import_electron.ipcRenderer.invoke("pg:accept", id, destDir),
   // Resolves to where the file actually landed: `dir` is the real destination

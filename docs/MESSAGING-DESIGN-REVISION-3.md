@@ -328,7 +328,10 @@ copied to the clipboard.
   be held at once.
 - **Android can end a background app without asking,** and the
   conversation goes with it. The disclaimer says so plainly.
-- **The desktop asks once on quit** when conversations are open.
+- **The desktop asks once on quit** when a conversation has messages, or
+  something typed and not sent.
+- **"Forget this conversation"** in the chat clears this side only
+  (decided 2026-12-29).
 - **Screenshots and the recent-apps preview are blocked in the chat on
   Android.** The desktop is left as it is.
 - **Removing a pairing** drops its conversation at once. It is also the
@@ -520,8 +523,8 @@ tests:
 7. The setting, the disclaimer, and the refusal on the public server. (Done.)
 8. The desktop chat; its smoke modes. In two commits: the part that runs a
    chat, `packages/core/src/chats.ts`, with the desktop's engine calls and
-   the smoke script (done); then the screen, the question on quit, and
-   forgetting.
+   the smoke script; then the screen, the question on quit, and
+   forgetting. (Done.)
 9. The Android chat.
 10. The explanation, the guide, `PRIVACY.md`, the README.
 11. The load test against the real VPS; the database moved to memory.

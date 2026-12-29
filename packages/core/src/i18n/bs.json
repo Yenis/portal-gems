@@ -327,5 +327,39 @@
     "received": "Poruka primljena",
     "copy": "Kopiraj poruku",
     "copied": "Kopirano!"
+  },
+  "chat": {
+    "open": "Chat",
+    "bothOpen": "Poruke stižu samo dok oboje imate otvoren ovaj chat.",
+    "empty": "Još nema poruka.",
+    "dropped": "Starijih poruka više nema. Chat čuva posljednjih {{max}}.",
+    "placeholder": "Napiši poruku",
+    "queued": "Čeka poruku prije nje",
+    "waiting": "Čeka se {{name}}…",
+    "sent": "Poslano",
+    "failed": {
+      "unanswered": "Nije isporučeno. Uređaj {{name}} nije preuzeo poruku u roku od dvije minute.",
+      "cancelled": "Otkazano",
+      "outOfStep": "Nije isporučeno. Ova dva uređaja treba ponovo upariti.",
+      "error": "Nije isporučeno. Provjeri vezu i pokušaj ponovo."
+    },
+    "tooLong": "Poruka može imati najviše {{max}} znakova.",
+    "tooLongFor": "Ovo je predugo za uređaj {{name}}. Skrati poruku ili je pošalji u dijelovima.",
+    "serverTrouble": "Server za povezivanje ne odgovara. Dok ne odgovori, poruke ne mogu stići; chat nastavlja pokušavati.",
+    "pairAgain": "Ova dva uređaja više ne prepoznaju međusobno uparivanje. Ukloni uparivanje na oba uređaja i upari ih ponovo.",
+    "more": "Više",
+    "forget": "Zaboravi ovaj razgovor",
+    "forgetConfirm": "Zaboraviti ovaj razgovor? Briše se samo na tvojoj strani; na uređaju {{name}} ostaje.",
+    "forgetNow": "Zaboravi",
+    "remove": "Ukloni ovaj uređaj",
+    "removeConfirm": "Ukloniti ovaj uređaj? Zaboravlja se i razgovor. Možeš ga ponovo upariti kad god želiš.",
+    "oldPairing": "Ovo uparivanje je napravljeno starijom verzijom PortalGemsa i ne može se koristiti za chat. Ažuriraj PortalGems na oba uređaja, ukloni uparivanje na oba i upari ih ponovo.",
+    "off": "Chat je isključen. Možeš ga uključiti u Postavkama.",
+    "openSettings": "Otvori Postavke",
+    "quit": {
+      "title": "Zatvoriti PortalGems?",
+      "body": "Tvoji razgovori nisu sačuvani i bit će zaboravljeni.",
+      "close": "Zatvori"
+    }
   }
 }

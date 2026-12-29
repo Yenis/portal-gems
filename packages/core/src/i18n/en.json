@@ -327,5 +327,39 @@
     "received": "Message received",
     "copy": "Copy message",
     "copied": "Copied!"
+  },
+  "chat": {
+    "open": "Chat",
+    "bothOpen": "Messages arrive only while both of you have this chat open.",
+    "empty": "No messages yet.",
+    "dropped": "Older messages are gone. A chat keeps the last {{max}}.",
+    "placeholder": "Write a message",
+    "queued": "Waiting for the message before it",
+    "waiting": "Waiting for {{name}}…",
+    "sent": "Sent",
+    "failed": {
+      "unanswered": "Not delivered. {{name}} did not pick it up within two minutes.",
+      "cancelled": "Cancelled",
+      "outOfStep": "Not delivered. The two devices have to be paired again.",
+      "error": "Not delivered. Check your connection and try again."
+    },
+    "tooLong": "A message can have at most {{max}} characters.",
+    "tooLongFor": "This is too long for {{name}}. Shorten it or send it in parts.",
+    "serverTrouble": "The connection server is not answering. Messages cannot arrive until it does; the chat keeps trying.",
+    "pairAgain": "These two devices no longer recognize each other's pairing. Remove the pairing on both devices and pair them again.",
+    "more": "More",
+    "forget": "Forget this conversation",
+    "forgetConfirm": "Forget this conversation? This clears only your side; {{name}} keeps theirs.",
+    "forgetNow": "Forget",
+    "remove": "Remove this device",
+    "removeConfirm": "Unpair this device? The conversation is forgotten too. You can pair with it again later.",
+    "oldPairing": "This pairing was made with an older version of PortalGems and cannot be used to chat. Update PortalGems on both devices, remove the pairing on both, and pair them again.",
+    "off": "Chat is switched off. You can switch it on in Settings.",
+    "openSettings": "Open Settings",
+    "quit": {
+      "title": "Close PortalGems?",
+      "body": "Your conversations are not saved and will be forgotten.",
+      "close": "Close"
+    }
   }
 }

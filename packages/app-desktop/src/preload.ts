@@ -136,6 +136,18 @@ contextBridge.exposeInMainWorld('portalgems', {
   pollClose: (id: number): Promise<void> => ipcRenderer.invoke('pg:pollClose', id),
   // Full speed behind other windows and minimised, for an open chat.
   keepRunning: (on: boolean): Promise<void> => ipcRenderer.invoke('pg:keepRunning', on),
+  // The question before the window closes, or null to close without one; and
+  // the answer was yes, a moment before it does.
+  askBeforeClosing: (
+    words: { title: string; body: string; close: string; cancel: string } | null
+  ): Promise<void> => ipcRenderer.invoke('pg:askBeforeClosing', words),
+  onClosing: (cb: () => void) => {
+    const listener = () => cb();
+    ipcRenderer.on('pg:closing', listener);
+    return () => {
+      ipcRenderer.removeListener('pg:closing', listener);
+    };
+  },
   listNameplates: (server?: ServerConfig): Promise<string[]> =>
     ipcRenderer.invoke('pg:listNameplates', server),
   accept: (id: number, destDir: string): Promise<string> =>

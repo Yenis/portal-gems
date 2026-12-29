@@ -29,8 +29,9 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP = os.path.join(ROOT, 'packages', 'app-desktop')
 MAILBOX = os.path.join(ROOT, 'native/wormhole-core/target/debug/examples/dev_mailbox')
-# Between two polls while nothing happens, and some room for the rest.
-A_POLL = 40
+# Between two polls while nothing happens, and room for the rest: joining a
+# slot is some ten round trips, which a slow network makes many seconds.
+A_POLL = 60
 
 failures = []
 
@@ -166,10 +167,21 @@ def talking(pair):
     a.wait(f'^SENT:{waiting}')
     pair.ok('one leaves, a message is cancelled; back again, the retry arrives as the same one')
 
-    a.say('/quit')
-    b.say('/quit')
+    b.say('/forget')
+    b.wait('^FORGOTTEN', 10)
+    a.say('and now')
+    b.wait(':and now$')
+    pair.ok('one side is forgotten while it is open, and goes on')
+
+    b.say('/forget')
+    time.sleep(1)
     for app in (a, b):
+        app.say('/quit')
         app.process.wait(20)
+    asked = [any(line.startswith('ASKED:Close') for line in app.lines) for app in (a, b)]
+    if asked != [True, False]:
+        raise Failed(f'asked before closing: {asked}')
+    pair.ok('closing asks where there is something to lose, and only there')
     after = pair.secrets()
     if after[0] != after[1] or after[0] == before[0]:
         raise Failed(f'secrets before {before}, after {after}')
@@ -188,8 +200,15 @@ def waiting(pair, mailbox):
     a.wait(rf'^FAILED:(?!{failed[0]})\w+:unanswered', 2)
     pair.ok(f'nobody there: it fails after {took:.0f} s, and the queue with it')
 
+    # Closing gives the slot back, which only the server's database shows.
+    a.say('closed on')
+    a.wait('^SENDING:.*:closed on$')
+    time.sleep(2)
+    a.say('/quit')
+    a.process.wait(20)
+    a = pair.chat(0)
     a.say('cut short')
-    a.wait(':cut short$')
+    a.wait('^SENDING:.*:cut short$')
     time.sleep(2)
     a.kill()
     a, b = pair.chat(0), pair.chat(1)
@@ -203,7 +222,7 @@ def waiting(pair, mailbox):
         return
     mark = len(b.lines)
     mailbox.stop()
-    b.wait('^NOTICE:server-trouble:true', 60)
+    b.wait('^NOTICE:server-trouble:true', 75)
     mailbox.start()
     b.wait('^NOTICE:server-trouble:false', 75, mark)
     a.say('and we are back')

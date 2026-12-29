@@ -1330,7 +1330,7 @@
           return dispatcher;
         }
         "undefined" !== typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ && "function" === typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart && __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart(Error());
-        var React6 = require_react(), Internals = {
+        var React7 = require_react(), Internals = {
           d: {
             f: noop2,
             r: function() {
@@ -1348,7 +1348,7 @@
           },
           p: 0,
           findDOMNode: null
-        }, REACT_PORTAL_TYPE = Symbol.for("react.portal"), ReactSharedInternals = React6.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
+        }, REACT_PORTAL_TYPE = Symbol.for("react.portal"), ReactSharedInternals = React7.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
         "function" === typeof Map && null != Map.prototype && "function" === typeof Map.prototype.forEach && "function" === typeof Set && null != Set.prototype && "function" === typeof Set.prototype.clear && "function" === typeof Set.prototype.forEach || console.error(
           "React depends on Map and Set built-in types. Make sure that you load a polyfill in older browsers. https://reactjs.org/link/react-polyfills"
         );
@@ -2165,9 +2165,9 @@
                   if ("string" === typeof entry.name) {
                     var JSCompiler_temp_const = info;
                     a: {
-                      var name = entry.name, env = entry.env, location2 = entry.debugLocation;
-                      if (null != location2) {
-                        var childStack = formatOwnerStack(location2), idx = childStack.lastIndexOf("\n"), lastLine = -1 === idx ? childStack : childStack.slice(idx + 1);
+                      var name = entry.name, env = entry.env, location = entry.debugLocation;
+                      if (null != location) {
+                        var childStack = formatOwnerStack(location), idx = childStack.lastIndexOf("\n"), lastLine = -1 === idx ? childStack : childStack.slice(idx + 1);
                         if (-1 !== lastLine.indexOf(name)) {
                           var JSCompiler_inline_result = "\n" + lastLine;
                           break a;
@@ -2883,7 +2883,7 @@
           "number" === type && getActiveElement(node.ownerDocument) === node || node.defaultValue === "" + value || (node.defaultValue = "" + value);
         }
         function validateOptionProps(element, props) {
-          null == props.value && ("object" === typeof props.children && null !== props.children ? React6.Children.forEach(props.children, function(child) {
+          null == props.value && ("object" === typeof props.children && null !== props.children ? React7.Children.forEach(props.children, function(child) {
             null == child || "string" === typeof child || "number" === typeof child || "bigint" === typeof child || didWarnInvalidChild || (didWarnInvalidChild = true, console.error(
               "Cannot infer the option value of complex children. Pass a `value` prop or use a plain string as children to <option>."
             ));
@@ -18515,14 +18515,14 @@
           ));
         }
         "undefined" !== typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ && "function" === typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart && __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart(Error());
-        var Scheduler = require_scheduler(), React6 = require_react(), ReactDOM = require_react_dom(), assign = Object.assign, REACT_LEGACY_ELEMENT_TYPE = Symbol.for("react.element"), REACT_ELEMENT_TYPE = Symbol.for("react.transitional.element"), REACT_PORTAL_TYPE = Symbol.for("react.portal"), REACT_FRAGMENT_TYPE = Symbol.for("react.fragment"), REACT_STRICT_MODE_TYPE = Symbol.for("react.strict_mode"), REACT_PROFILER_TYPE = Symbol.for("react.profiler"), REACT_CONSUMER_TYPE = Symbol.for("react.consumer"), REACT_CONTEXT_TYPE = Symbol.for("react.context"), REACT_FORWARD_REF_TYPE = Symbol.for("react.forward_ref"), REACT_SUSPENSE_TYPE = Symbol.for("react.suspense"), REACT_SUSPENSE_LIST_TYPE = Symbol.for("react.suspense_list"), REACT_MEMO_TYPE = Symbol.for("react.memo"), REACT_LAZY_TYPE = Symbol.for("react.lazy");
+        var Scheduler = require_scheduler(), React7 = require_react(), ReactDOM = require_react_dom(), assign = Object.assign, REACT_LEGACY_ELEMENT_TYPE = Symbol.for("react.element"), REACT_ELEMENT_TYPE = Symbol.for("react.transitional.element"), REACT_PORTAL_TYPE = Symbol.for("react.portal"), REACT_FRAGMENT_TYPE = Symbol.for("react.fragment"), REACT_STRICT_MODE_TYPE = Symbol.for("react.strict_mode"), REACT_PROFILER_TYPE = Symbol.for("react.profiler"), REACT_CONSUMER_TYPE = Symbol.for("react.consumer"), REACT_CONTEXT_TYPE = Symbol.for("react.context"), REACT_FORWARD_REF_TYPE = Symbol.for("react.forward_ref"), REACT_SUSPENSE_TYPE = Symbol.for("react.suspense"), REACT_SUSPENSE_LIST_TYPE = Symbol.for("react.suspense_list"), REACT_MEMO_TYPE = Symbol.for("react.memo"), REACT_LAZY_TYPE = Symbol.for("react.lazy");
         Symbol.for("react.scope");
         var REACT_ACTIVITY_TYPE = Symbol.for("react.activity");
         Symbol.for("react.legacy_hidden");
         Symbol.for("react.tracing_marker");
         var REACT_MEMO_CACHE_SENTINEL = Symbol.for("react.memo_cache_sentinel");
         Symbol.for("react.view_transition");
-        var MAYBE_ITERATOR_SYMBOL = Symbol.iterator, REACT_CLIENT_REFERENCE = Symbol.for("react.client.reference"), isArrayImpl = Array.isArray, ReactSharedInternals = React6.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, ReactDOMSharedInternals = ReactDOM.__DOM_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, NotPending = Object.freeze({
+        var MAYBE_ITERATOR_SYMBOL = Symbol.iterator, REACT_CLIENT_REFERENCE = Symbol.for("react.client.reference"), isArrayImpl = Array.isArray, ReactSharedInternals = React7.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, ReactDOMSharedInternals = ReactDOM.__DOM_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, NotPending = Object.freeze({
           pending: false,
           data: null,
           method: null,
@@ -21310,7 +21310,7 @@
           }
         };
         (function() {
-          var isomorphicReactPackageVersion = React6.version;
+          var isomorphicReactPackageVersion = React7.version;
           if ("19.2.7" !== isomorphicReactPackageVersion)
             throw Error(
               'Incompatible React versions: The "react" and "react-dom" packages must have the exact same version. Instead got:\n  - react:      ' + (isomorphicReactPackageVersion + "\n  - react-dom:  19.2.7\nLearn more: https://react.dev/warnings/version-mismatch")
@@ -21481,7 +21481,7 @@
           return x === y && (0 !== x || 1 / x === 1 / y) || x !== x && y !== y;
         }
         function useSyncExternalStore$2(subscribe, getSnapshot) {
-          didWarnOld18Alpha || void 0 === React6.startTransition || (didWarnOld18Alpha = true, console.error(
+          didWarnOld18Alpha || void 0 === React7.startTransition || (didWarnOld18Alpha = true, console.error(
             "You are using an outdated, pre-release alpha of React 18 that does not support useSyncExternalStore. The use-sync-external-store shim will not work correctly. Upgrade to a newer pre-release."
           ));
           var value = getSnapshot();
@@ -21491,11 +21491,11 @@
               "The result of getSnapshot should be cached to avoid an infinite loop"
             ), didWarnUncachedGetSnapshot = true);
           }
-          cachedValue = useState4({
+          cachedValue = useState5({
             inst: { value, getSnapshot }
           });
           var inst = cachedValue[0].inst, forceUpdate = cachedValue[1];
-          useLayoutEffect2(
+          useLayoutEffect3(
             function() {
               inst.value = value;
               inst.getSnapshot = getSnapshot;
@@ -21503,7 +21503,7 @@
             },
             [subscribe, value, getSnapshot]
           );
-          useEffect4(
+          useEffect5(
             function() {
               checkIfSnapshotChanged(inst) && forceUpdate({ inst });
               return subscribe(function() {
@@ -21529,8 +21529,8 @@
           return getSnapshot();
         }
         "undefined" !== typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ && "function" === typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart && __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart(Error());
-        var React6 = require_react(), objectIs = "function" === typeof Object.is ? Object.is : is, useState4 = React6.useState, useEffect4 = React6.useEffect, useLayoutEffect2 = React6.useLayoutEffect, useDebugValue = React6.useDebugValue, didWarnOld18Alpha = false, didWarnUncachedGetSnapshot = false, shim = "undefined" === typeof window || "undefined" === typeof window.document || "undefined" === typeof window.document.createElement ? useSyncExternalStore$1 : useSyncExternalStore$2;
-        exports.useSyncExternalStore = void 0 !== React6.useSyncExternalStore ? React6.useSyncExternalStore : shim;
+        var React7 = require_react(), objectIs = "function" === typeof Object.is ? Object.is : is, useState5 = React7.useState, useEffect5 = React7.useEffect, useLayoutEffect3 = React7.useLayoutEffect, useDebugValue = React7.useDebugValue, didWarnOld18Alpha = false, didWarnUncachedGetSnapshot = false, shim = "undefined" === typeof window || "undefined" === typeof window.document || "undefined" === typeof window.document.createElement ? useSyncExternalStore$1 : useSyncExternalStore$2;
+        exports.useSyncExternalStore = void 0 !== React7.useSyncExternalStore ? React7.useSyncExternalStore : shim;
         "undefined" !== typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ && "function" === typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStop && __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStop(Error());
       })();
     }
@@ -23627,7 +23627,7 @@
   });
 
   // src/renderer/index.tsx
-  var import_react15 = __toESM(require_react());
+  var import_react16 = __toESM(require_react());
   var import_client = __toESM(require_client());
 
   // ../core/src/tokens.ts
@@ -24445,8 +24445,8 @@
     return devices2.map((d) => d.id === id ? { ...d, lastUsedAt: nowMs } : d);
   }
   function sortByRecent(devices2) {
-    const when = (d) => d.lastUsedAt ?? d.addedAt ?? 0;
-    return devices2.map((device, index) => ({ device, index })).sort((a, b) => when(b.device) - when(a.device) || a.index - b.index).map(({ device }) => device);
+    const when2 = (d) => d.lastUsedAt ?? d.addedAt ?? 0;
+    return devices2.map((device, index) => ({ device, index })).sort((a, b) => when2(b.device) - when2(a.device) || a.index - b.index).map(({ device }) => device);
   }
   function newDeviceId() {
     return toBase64Url(randomBytes(9));
@@ -24921,6 +24921,9 @@
     return enabled ? "on" : "off";
   }
   var CHAT_WARNINGS = ["open", "saved", "keep", "device", "server"];
+  function canChat(device) {
+    return device.role !== void 0 && device.peerMaxText !== void 0;
+  }
   var CHAT_MAX_CHARS = 400;
   var MESSAGE = /^PGCHAT1:([0-9a-f]{16}):([rn]):/;
   function newMessageId() {
@@ -29932,6 +29935,40 @@
       received: "Poruka primljena",
       copy: "Kopiraj poruku",
       copied: "Kopirano!"
+    },
+    chat: {
+      open: "Chat",
+      bothOpen: "Poruke sti\u017Eu samo dok oboje imate otvoren ovaj chat.",
+      empty: "Jo\u0161 nema poruka.",
+      dropped: "Starijih poruka vi\u0161e nema. Chat \u010Duva posljednjih {{max}}.",
+      placeholder: "Napi\u0161i poruku",
+      queued: "\u010Ceka poruku prije nje",
+      waiting: "\u010Ceka se {{name}}\u2026",
+      sent: "Poslano",
+      failed: {
+        unanswered: "Nije isporu\u010Deno. Ure\u0111aj {{name}} nije preuzeo poruku u roku od dvije minute.",
+        cancelled: "Otkazano",
+        outOfStep: "Nije isporu\u010Deno. Ova dva ure\u0111aja treba ponovo upariti.",
+        error: "Nije isporu\u010Deno. Provjeri vezu i poku\u0161aj ponovo."
+      },
+      tooLong: "Poruka mo\u017Ee imati najvi\u0161e {{max}} znakova.",
+      tooLongFor: "Ovo je predugo za ure\u0111aj {{name}}. Skrati poruku ili je po\u0161alji u dijelovima.",
+      serverTrouble: "Server za povezivanje ne odgovara. Dok ne odgovori, poruke ne mogu sti\u0107i; chat nastavlja poku\u0161avati.",
+      pairAgain: "Ova dva ure\u0111aja vi\u0161e ne prepoznaju me\u0111usobno uparivanje. Ukloni uparivanje na oba ure\u0111aja i upari ih ponovo.",
+      more: "Vi\u0161e",
+      forget: "Zaboravi ovaj razgovor",
+      forgetConfirm: "Zaboraviti ovaj razgovor? Bri\u0161e se samo na tvojoj strani; na ure\u0111aju {{name}} ostaje.",
+      forgetNow: "Zaboravi",
+      remove: "Ukloni ovaj ure\u0111aj",
+      removeConfirm: "Ukloniti ovaj ure\u0111aj? Zaboravlja se i razgovor. Mo\u017Ee\u0161 ga ponovo upariti kad god \u017Eeli\u0161.",
+      oldPairing: "Ovo uparivanje je napravljeno starijom verzijom PortalGemsa i ne mo\u017Ee se koristiti za chat. A\u017Euriraj PortalGems na oba ure\u0111aja, ukloni uparivanje na oba i upari ih ponovo.",
+      off: "Chat je isklju\u010Den. Mo\u017Ee\u0161 ga uklju\u010Diti u Postavkama.",
+      openSettings: "Otvori Postavke",
+      quit: {
+        title: "Zatvoriti PortalGems?",
+        body: "Tvoji razgovori nisu sa\u010Duvani i bit \u0107e zaboravljeni.",
+        close: "Zatvori"
+      }
     }
   };
 
@@ -30265,6 +30302,40 @@
       received: "Nachricht empfangen",
       copy: "Nachricht kopieren",
       copied: "Kopiert!"
+    },
+    chat: {
+      open: "Chat",
+      bothOpen: "Nachrichten kommen nur an, solange ihr beide diesen Chat ge\xF6ffnet habt.",
+      empty: "Noch keine Nachrichten.",
+      dropped: "\xC4ltere Nachrichten sind weg. Ein Chat beh\xE4lt die letzten {{max}}.",
+      placeholder: "Nachricht schreiben",
+      queued: "Wartet auf die Nachricht davor",
+      waiting: "Warten auf {{name}}\u2026",
+      sent: "Gesendet",
+      failed: {
+        unanswered: "Nicht zugestellt. {{name}} hat sie nicht innerhalb von zwei Minuten abgeholt.",
+        cancelled: "Abgebrochen",
+        outOfStep: "Nicht zugestellt. Die beiden Ger\xE4te m\xFCssen neu gekoppelt werden.",
+        error: "Nicht zugestellt. Pr\xFCfe deine Verbindung und versuche es erneut."
+      },
+      tooLong: "Eine Nachricht kann h\xF6chstens {{max}} Zeichen haben.",
+      tooLongFor: "Das ist zu lang f\xFCr {{name}}. K\xFCrze die Nachricht oder sende sie in Teilen.",
+      serverTrouble: "Der Verbindungsserver antwortet nicht. Bis dahin k\xF6nnen keine Nachrichten ankommen; der Chat versucht es weiter.",
+      pairAgain: "Diese beiden Ger\xE4te erkennen ihre Kopplung gegenseitig nicht mehr. Entferne die Kopplung auf beiden Ger\xE4ten und kopple sie erneut.",
+      more: "Mehr",
+      forget: "Diese Unterhaltung vergessen",
+      forgetConfirm: "Diese Unterhaltung vergessen? Das leert nur deine Seite; bei {{name}} bleibt sie erhalten.",
+      forgetNow: "Vergessen",
+      remove: "Dieses Ger\xE4t entfernen",
+      removeConfirm: "Dieses Ger\xE4t entfernen? Auch die Unterhaltung wird vergessen. Du kannst es sp\xE4ter wieder koppeln.",
+      oldPairing: "Diese Kopplung stammt aus einer \xE4lteren Version von PortalGems und eignet sich nicht zum Chatten. Aktualisiere PortalGems auf beiden Ger\xE4ten, entferne die Kopplung auf beiden und kopple sie erneut.",
+      off: "Der Chat ist ausgeschaltet. Du kannst ihn in den Einstellungen einschalten.",
+      openSettings: "Einstellungen \xF6ffnen",
+      quit: {
+        title: "PortalGems schlie\xDFen?",
+        body: "Deine Unterhaltungen sind nicht gespeichert und werden vergessen.",
+        close: "Schlie\xDFen"
+      }
     }
   };
 
@@ -30598,6 +30669,40 @@
       received: "Message received",
       copy: "Copy message",
       copied: "Copied!"
+    },
+    chat: {
+      open: "Chat",
+      bothOpen: "Messages arrive only while both of you have this chat open.",
+      empty: "No messages yet.",
+      dropped: "Older messages are gone. A chat keeps the last {{max}}.",
+      placeholder: "Write a message",
+      queued: "Waiting for the message before it",
+      waiting: "Waiting for {{name}}\u2026",
+      sent: "Sent",
+      failed: {
+        unanswered: "Not delivered. {{name}} did not pick it up within two minutes.",
+        cancelled: "Cancelled",
+        outOfStep: "Not delivered. The two devices have to be paired again.",
+        error: "Not delivered. Check your connection and try again."
+      },
+      tooLong: "A message can have at most {{max}} characters.",
+      tooLongFor: "This is too long for {{name}}. Shorten it or send it in parts.",
+      serverTrouble: "The connection server is not answering. Messages cannot arrive until it does; the chat keeps trying.",
+      pairAgain: "These two devices no longer recognize each other's pairing. Remove the pairing on both devices and pair them again.",
+      more: "More",
+      forget: "Forget this conversation",
+      forgetConfirm: "Forget this conversation? This clears only your side; {{name}} keeps theirs.",
+      forgetNow: "Forget",
+      remove: "Remove this device",
+      removeConfirm: "Unpair this device? The conversation is forgotten too. You can pair with it again later.",
+      oldPairing: "This pairing was made with an older version of PortalGems and cannot be used to chat. Update PortalGems on both devices, remove the pairing on both, and pair them again.",
+      off: "Chat is switched off. You can switch it on in Settings.",
+      openSettings: "Open Settings",
+      quit: {
+        title: "Close PortalGems?",
+        body: "Your conversations are not saved and will be forgotten.",
+        close: "Close"
+      }
     }
   };
 
@@ -30931,6 +31036,40 @@
       received: "Mensaje recibido",
       copy: "Copiar mensaje",
       copied: "\xA1Copiado!"
+    },
+    chat: {
+      open: "Chat",
+      bothOpen: "Los mensajes solo llegan mientras ambos teng\xE1is este chat abierto.",
+      empty: "A\xFAn no hay mensajes.",
+      dropped: "Los mensajes m\xE1s antiguos ya no est\xE1n. Un chat conserva los \xFAltimos {{max}}.",
+      placeholder: "Escribe un mensaje",
+      queued: "Esperando al mensaje anterior",
+      waiting: "Esperando a {{name}}\u2026",
+      sent: "Enviado",
+      failed: {
+        unanswered: "No entregado. {{name}} no lo recogi\xF3 en dos minutos.",
+        cancelled: "Cancelado",
+        outOfStep: "No entregado. Hay que volver a emparejar los dos dispositivos.",
+        error: "No entregado. Comprueba tu conexi\xF3n e int\xE9ntalo de nuevo."
+      },
+      tooLong: "Un mensaje puede tener {{max}} caracteres como m\xE1ximo.",
+      tooLongFor: "Es demasiado largo para {{name}}. Ac\xF3rtalo o env\xEDalo por partes.",
+      serverTrouble: "El servidor de conexi\xF3n no responde. Hasta que lo haga no pueden llegar mensajes; el chat sigue intent\xE1ndolo.",
+      pairAgain: "Estos dos dispositivos ya no reconocen su emparejamiento. Quita el emparejamiento en ambos dispositivos y vuelve a emparejarlos.",
+      more: "M\xE1s",
+      forget: "Olvidar esta conversaci\xF3n",
+      forgetConfirm: "\xBFOlvidar esta conversaci\xF3n? Solo se borra en tu lado; {{name}} conserva la suya.",
+      forgetNow: "Olvidar",
+      remove: "Quitar este dispositivo",
+      removeConfirm: "\xBFQuitar este dispositivo? Tambi\xE9n se olvida la conversaci\xF3n. Puedes volver a emparejarlo m\xE1s tarde.",
+      oldPairing: "Este emparejamiento se hizo con una versi\xF3n anterior de PortalGems y no sirve para chatear. Actualiza PortalGems en ambos dispositivos, quita el emparejamiento en los dos y vuelve a emparejarlos.",
+      off: "El chat est\xE1 desactivado. Puedes activarlo en Ajustes.",
+      openSettings: "Abrir Ajustes",
+      quit: {
+        title: "\xBFCerrar PortalGems?",
+        body: "Tus conversaciones no se guardan y se olvidar\xE1n.",
+        close: "Cerrar"
+      }
     }
   };
 
@@ -31264,6 +31403,40 @@
       received: "Message re\xE7u",
       copy: "Copier le message",
       copied: "Copi\xE9 !"
+    },
+    chat: {
+      open: "Chat",
+      bothOpen: "Les messages n'arrivent que tant que vous avez tous les deux ce chat ouvert.",
+      empty: "Aucun message pour le moment.",
+      dropped: "Les messages plus anciens ont disparu. Un chat garde les {{max}} derniers.",
+      placeholder: "\xC9crire un message",
+      queued: "En attente du message pr\xE9c\xE9dent",
+      waiting: "En attente de {{name}}\u2026",
+      sent: "Envoy\xE9",
+      failed: {
+        unanswered: "Non remis. {{name}} ne l'a pas r\xE9cup\xE9r\xE9 en deux minutes.",
+        cancelled: "Annul\xE9",
+        outOfStep: "Non remis. Les deux appareils doivent \xEAtre associ\xE9s \xE0 nouveau.",
+        error: "Non remis. V\xE9rifiez votre connexion et r\xE9essayez."
+      },
+      tooLong: "Un message peut contenir au maximum {{max}} caract\xE8res.",
+      tooLongFor: "C'est trop long pour {{name}}. Raccourcissez-le ou envoyez-le en plusieurs parties.",
+      serverTrouble: "Le serveur de connexion ne r\xE9pond pas. D'ici l\xE0, aucun message ne peut arriver ; le chat continue d'essayer.",
+      pairAgain: "Ces deux appareils ne reconnaissent plus leur association. Retirez l'association sur les deux appareils et associez-les \xE0 nouveau.",
+      more: "Plus",
+      forget: "Oublier cette conversation",
+      forgetConfirm: "Oublier cette conversation ? Cela n'efface que votre c\xF4t\xE9 ; {{name}} garde le sien.",
+      forgetNow: "Oublier",
+      remove: "Retirer cet appareil",
+      removeConfirm: "Retirer cet appareil ? La conversation est oubli\xE9e elle aussi. Vous pourrez l'associer \xE0 nouveau plus tard.",
+      oldPairing: "Cette association a \xE9t\xE9 faite avec une ancienne version de PortalGems et ne permet pas de chatter. Mettez PortalGems \xE0 jour sur les deux appareils, retirez l'association sur les deux et associez-les \xE0 nouveau.",
+      off: "Le chat est d\xE9sactiv\xE9. Vous pouvez l'activer dans les Param\xE8tres.",
+      openSettings: "Ouvrir les Param\xE8tres",
+      quit: {
+        title: "Fermer PortalGems ?",
+        body: "Vos conversations ne sont pas enregistr\xE9es et seront oubli\xE9es.",
+        close: "Fermer"
+      }
     }
   };
 
@@ -31597,6 +31770,40 @@
       received: "\u0421\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u043F\u043E\u043B\u0443\u0447\u0435\u043D\u043E",
       copy: "\u041A\u043E\u043F\u0438\u0440\u043E\u0432\u0430\u0442\u044C \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435",
       copied: "\u0421\u043A\u043E\u043F\u0438\u0440\u043E\u0432\u0430\u043D\u043E!"
+    },
+    chat: {
+      open: "\u0427\u0430\u0442",
+      bothOpen: "\u0421\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F \u043F\u0440\u0438\u0445\u043E\u0434\u044F\u0442, \u0442\u043E\u043B\u044C\u043A\u043E \u043F\u043E\u043A\u0430 \u044D\u0442\u043E\u0442 \u0447\u0430\u0442 \u043E\u0442\u043A\u0440\u044B\u0442 \u0443 \u0432\u0430\u0441 \u043E\u0431\u043E\u0438\u0445.",
+      empty: "\u0421\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0439 \u043F\u043E\u043A\u0430 \u043D\u0435\u0442.",
+      dropped: "\u0411\u043E\u043B\u0435\u0435 \u0441\u0442\u0430\u0440\u044B\u0445 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0439 \u0443\u0436\u0435 \u043D\u0435\u0442. \u0427\u0430\u0442 \u0445\u0440\u0430\u043D\u0438\u0442 \u043F\u043E\u0441\u043B\u0435\u0434\u043D\u0438\u0435 {{max}}.",
+      placeholder: "\u041D\u0430\u043F\u0438\u0448\u0438\u0442\u0435 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435",
+      queued: "\u0416\u0434\u0451\u0442 \u043F\u0440\u0435\u0434\u044B\u0434\u0443\u0449\u0435\u0435 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435",
+      waiting: "\u041E\u0436\u0438\u0434\u0430\u043D\u0438\u0435: {{name}}\u2026",
+      sent: "\u041E\u0442\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u043E",
+      failed: {
+        unanswered: "\u041D\u0435 \u0434\u043E\u0441\u0442\u0430\u0432\u043B\u0435\u043D\u043E. \u0423\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E {{name}} \u043D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u043B\u043E \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u0437\u0430 \u0434\u0432\u0435 \u043C\u0438\u043D\u0443\u0442\u044B.",
+        cancelled: "\u041E\u0442\u043C\u0435\u043D\u0435\u043D\u043E",
+        outOfStep: "\u041D\u0435 \u0434\u043E\u0441\u0442\u0430\u0432\u043B\u0435\u043D\u043E. \u042D\u0442\u0438 \u0434\u0432\u0430 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u043D\u0443\u0436\u043D\u043E \u0441\u0432\u044F\u0437\u0430\u0442\u044C \u0437\u0430\u043D\u043E\u0432\u043E.",
+        error: "\u041D\u0435 \u0434\u043E\u0441\u0442\u0430\u0432\u043B\u0435\u043D\u043E. \u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u0435 \u0438 \u043F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u0435 \u043F\u043E\u043F\u044B\u0442\u043A\u0443."
+      },
+      tooLong: "\u0412 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0438 \u043C\u043E\u0436\u0435\u0442 \u0431\u044B\u0442\u044C \u043D\u0435 \u0431\u043E\u043B\u044C\u0448\u0435 {{max}} \u0441\u0438\u043C\u0432\u043E\u043B\u043E\u0432.",
+      tooLongFor: "\u042D\u0442\u043E \u0441\u043B\u0438\u0448\u043A\u043E\u043C \u0434\u043B\u0438\u043D\u043D\u043E \u0434\u043B\u044F \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 {{name}}. \u0421\u043E\u043A\u0440\u0430\u0442\u0438\u0442\u0435 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u0438\u043B\u0438 \u043E\u0442\u043F\u0440\u0430\u0432\u044C\u0442\u0435 \u0435\u0433\u043E \u043F\u043E \u0447\u0430\u0441\u0442\u044F\u043C.",
+      serverTrouble: "\u0421\u0435\u0440\u0432\u0435\u0440 \u0441\u043E\u0435\u0434\u0438\u043D\u0435\u043D\u0438\u044F \u043D\u0435 \u043E\u0442\u0432\u0435\u0447\u0430\u0435\u0442. \u041F\u043E\u043A\u0430 \u043E\u043D \u043D\u0435 \u043E\u0442\u0432\u0435\u0442\u0438\u0442, \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F \u043D\u0435 \u043F\u0440\u0438\u0434\u0443\u0442; \u0447\u0430\u0442 \u043F\u0440\u043E\u0434\u043E\u043B\u0436\u0430\u0435\u0442 \u043F\u043E\u043F\u044B\u0442\u043A\u0438.",
+      pairAgain: "\u042D\u0442\u0438 \u0434\u0432\u0430 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u0431\u043E\u043B\u044C\u0448\u0435 \u043D\u0435 \u0443\u0437\u043D\u0430\u044E\u0442 \u0441\u0432\u043E\u044E \u0441\u0432\u044F\u0437\u044C. \u0423\u0434\u0430\u043B\u0438\u0442\u0435 \u0441\u0432\u044F\u0437\u044C \u043D\u0430 \u043E\u0431\u043E\u0438\u0445 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430\u0445 \u0438 \u0441\u0432\u044F\u0436\u0438\u0442\u0435 \u0438\u0445 \u0437\u0430\u043D\u043E\u0432\u043E.",
+      more: "\u0415\u0449\u0451",
+      forget: "\u0417\u0430\u0431\u044B\u0442\u044C \u044D\u0442\u0443 \u043F\u0435\u0440\u0435\u043F\u0438\u0441\u043A\u0443",
+      forgetConfirm: "\u0417\u0430\u0431\u044B\u0442\u044C \u044D\u0442\u0443 \u043F\u0435\u0440\u0435\u043F\u0438\u0441\u043A\u0443? \u041E\u043D\u0430 \u0438\u0441\u0447\u0435\u0437\u043D\u0435\u0442 \u0442\u043E\u043B\u044C\u043A\u043E \u0443 \u0432\u0430\u0441; \u043D\u0430 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0435 {{name}} \u043E\u043D\u0430 \u043E\u0441\u0442\u0430\u043D\u0435\u0442\u0441\u044F.",
+      forgetNow: "\u0417\u0430\u0431\u044B\u0442\u044C",
+      remove: "\u0423\u0434\u0430\u043B\u0438\u0442\u044C \u044D\u0442\u043E \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E",
+      removeConfirm: "\u0423\u0434\u0430\u043B\u0438\u0442\u044C \u044D\u0442\u043E \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E? \u041F\u0435\u0440\u0435\u043F\u0438\u0441\u043A\u0430 \u0442\u043E\u0436\u0435 \u0431\u0443\u0434\u0435\u0442 \u0437\u0430\u0431\u044B\u0442\u0430. \u041F\u043E\u0437\u0436\u0435 \u0435\u0433\u043E \u043C\u043E\u0436\u043D\u043E \u0441\u0432\u044F\u0437\u0430\u0442\u044C \u0441\u043D\u043E\u0432\u0430.",
+      oldPairing: "\u042D\u0442\u0430 \u0441\u0432\u044F\u0437\u044C \u0441\u043E\u0437\u0434\u0430\u043D\u0430 \u0432 \u0441\u0442\u0430\u0440\u043E\u0439 \u0432\u0435\u0440\u0441\u0438\u0438 PortalGems \u0438 \u043D\u0435 \u043F\u043E\u0434\u0445\u043E\u0434\u0438\u0442 \u0434\u043B\u044F \u0447\u0430\u0442\u0430. \u041E\u0431\u043D\u043E\u0432\u0438\u0442\u0435 PortalGems \u043D\u0430 \u043E\u0431\u043E\u0438\u0445 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430\u0445, \u0443\u0434\u0430\u043B\u0438\u0442\u0435 \u0441\u0432\u044F\u0437\u044C \u043D\u0430 \u043E\u0431\u043E\u0438\u0445 \u0438 \u0441\u0432\u044F\u0436\u0438\u0442\u0435 \u0438\u0445 \u0437\u0430\u043D\u043E\u0432\u043E.",
+      off: "\u0427\u0430\u0442 \u0432\u044B\u043A\u043B\u044E\u0447\u0435\u043D. \u0415\u0433\u043E \u043C\u043E\u0436\u043D\u043E \u0432\u043A\u043B\u044E\u0447\u0438\u0442\u044C \u0432 \u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0430\u0445.",
+      openSettings: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438",
+      quit: {
+        title: "\u0417\u0430\u043A\u0440\u044B\u0442\u044C PortalGems?",
+        body: "\u0412\u0430\u0448\u0438 \u043F\u0435\u0440\u0435\u043F\u0438\u0441\u043A\u0438 \u043D\u0435 \u0441\u043E\u0445\u0440\u0430\u043D\u044F\u044E\u0442\u0441\u044F \u0438 \u0431\u0443\u0434\u0443\u0442 \u0437\u0430\u0431\u044B\u0442\u044B.",
+        close: "\u0417\u0430\u043A\u0440\u044B\u0442\u044C"
+      }
     }
   };
 
@@ -31631,7 +31838,7 @@
   }
 
   // src/renderer/App.tsx
-  var import_react14 = __toESM(require_react());
+  var import_react15 = __toESM(require_react());
   var import_qrcode = __toESM(require_browser());
 
   // src/renderer/server.ts
@@ -31981,33 +32188,8 @@
     return i > 0 ? p.slice(0, i) : "";
   }
 
-  // src/renderer/chatsetting.ts
-  var KEY5 = "pg-chat";
-  function loadChatEnabled() {
-    return localStorage.getItem(KEY5) === "1";
-  }
-  function saveChatEnabled(enabled) {
-    if (enabled) localStorage.setItem(KEY5, "1");
-    else localStorage.removeItem(KEY5);
-  }
-
-  // src/renderer/ids.ts
-  var next = 1;
-  var newId = () => next++;
-
-  // src/renderer/notifications.ts
-  var KEY6 = "pg-notifications";
-  function loadNotificationsEnabled() {
-    return localStorage.getItem(KEY6) !== "0";
-  }
-  function saveNotificationsEnabled(enabled) {
-    if (enabled) localStorage.removeItem(KEY6);
-    else localStorage.setItem(KEY6, "0");
-  }
-  function notify(title, body) {
-    if (!loadNotificationsEnabled()) return;
-    window.portalgems.notify(title, body).catch(() => void 0);
-  }
+  // src/renderer/ChatScreen.tsx
+  var import_react14 = __toESM(require_react());
 
   // src/renderer/components.tsx
   var import_react13 = __toESM(require_react());
@@ -32031,9 +32213,23 @@
   function Title({
     c,
     children,
-    onBack
+    onBack,
+    right
   }) {
-    const heading = /* @__PURE__ */ import_react13.default.createElement("h1", { style: { color: c.text, fontSize: fontSize.title, fontWeight: 700, margin: 0 } }, children);
+    const heading = /* @__PURE__ */ import_react13.default.createElement(
+      "h1",
+      {
+        style: {
+          color: c.text,
+          fontSize: fontSize.title,
+          fontWeight: 700,
+          margin: 0,
+          overflowWrap: "anywhere",
+          flex: right ? 1 : void 0
+        }
+      },
+      children
+    );
     if (!onBack) return heading;
     return (
       // Stays at the top while the page scrolls under it, so the way back is
@@ -32089,7 +32285,8 @@
             /* @__PURE__ */ import_react13.default.createElement("path", { d: "M12 19l-7-7 7-7" })
           )
         ),
-        heading
+        heading,
+        right
       )
     );
   }
@@ -32432,21 +32629,495 @@
     );
   }
 
+  // src/renderer/ids.ts
+  var next = 1;
+  var newId = () => next++;
+
+  // src/renderer/chat.ts
+  var pg2 = () => window.portalgems;
+  var cancel = (id) => void pg2().cancel(id).catch(() => void 0);
+  async function cancellable(id, signal, call) {
+    let again;
+    const stop = () => {
+      cancel(id);
+      again = setInterval(() => cancel(id), 250);
+    };
+    if (signal.aborted) {
+      cancel(id);
+      throw new Error("cancelled");
+    }
+    signal.addEventListener("abort", stop);
+    try {
+      return await call();
+    } finally {
+      clearInterval(again);
+      signal.removeEventListener("abort", stop);
+    }
+  }
+  async function connect(signal, call) {
+    const id = newId();
+    const handshake = await cancellable(id, signal, () => call(id));
+    const drop = () => cancel(id);
+    if (signal.aborted) {
+      drop();
+      throw new Error("cancelled");
+    }
+    return { id, met: { handshake, close: () => pg2().pairedClose(id), drop } };
+  }
+  var engine = {
+    async openPoll(signal) {
+      const id = newId();
+      const close = () => void pg2().pollClose(id).catch(() => void 0);
+      signal.addEventListener("abort", close);
+      try {
+        await pg2().pollOpen(id, currentServer());
+      } finally {
+        signal.removeEventListener("abort", close);
+      }
+      return { list: () => pg2().pollList(id), close };
+    },
+    async send(code, hello, signal) {
+      const { id, met } = await connect(
+        signal,
+        (id2) => pg2().pairedConnectSend(id2, code, currentServer(), hello)
+      );
+      return {
+        ...met,
+        sendText: (text, s) => cancellable(id, s, () => pg2().pairedSendText(id, text))
+      };
+    },
+    async receive(code, hello, signal) {
+      const { id, met } = await connect(
+        signal,
+        (id2) => pg2().pairedConnectReceive(id2, code, currentServer(), hello)
+      );
+      return {
+        ...met,
+        async readText(s) {
+          const text = await cancellable(id, s, () => pg2().pairedReadText(id));
+          return {
+            text,
+            acknowledge: (s2) => cancellable(id, s2, () => pg2().pairedAcknowledge(id)),
+            refuse: () => pg2().pairedRefuse(id)
+          };
+        }
+      };
+    }
+  };
+  var chats = new Chats({ store: devices, turns, rotatedAt, engine });
+  function openChat(device) {
+    void pg2().keepRunning(true);
+    const chat = chats.open(device);
+    return {
+      ...chat,
+      leave() {
+        chat.leave();
+        void pg2().keepRunning(false);
+      }
+    };
+  }
+
+  // src/renderer/chatsetting.ts
+  var KEY5 = "pg-chat";
+  function loadChatEnabled() {
+    return localStorage.getItem(KEY5) === "1";
+  }
+  function saveChatEnabled(enabled) {
+    if (enabled) localStorage.setItem(KEY5, "1");
+    else localStorage.removeItem(KEY5);
+  }
+
+  // src/renderer/ChatScreen.tsx
+  var COUNT_FROM = CHAT_MAX_CHARS - 50;
+  var FAILURE_KEYS = {
+    unanswered: "unanswered",
+    cancelled: "cancelled",
+    "out-of-step": "outOfStep",
+    error: "error"
+  };
+  function ChatScreen({
+    c,
+    device,
+    onHome,
+    onSettings
+  }) {
+    const { t: t2 } = useTranslation();
+    const [state] = (0, import_react14.useState)(() => chatState(loadChatEnabled(), loadServerSettings()));
+    if (state === "on" && canChat(device)) {
+      return /* @__PURE__ */ import_react14.default.createElement(Conversation, { c, device, onHome });
+    }
+    const why = state === "public-server" ? t2("settings.chat.publicServer") : state === "off" ? t2("chat.off") : t2("chat.oldPairing");
+    return /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Title, { c, onBack: onHome }, deviceLabel(device)), /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, why), state === "on" ? null : /* @__PURE__ */ import_react14.default.createElement(
+      PrimaryButton,
+      {
+        c,
+        label: t2("chat.openSettings"),
+        onClick: () => onSettings(state === "public-server")
+      }
+    )));
+  }
+  function Conversation({
+    c,
+    device,
+    onHome
+  }) {
+    const { t: t2 } = useTranslation();
+    const name = deviceLabel(device);
+    const view = (0, import_react14.useSyncExternalStore)(
+      (changed) => chats.subscribe(changed),
+      () => chats.view(device.id)
+    );
+    const { conversation, draft } = view;
+    const chat = (0, import_react14.useRef)(null);
+    (0, import_react14.useEffect)(() => {
+      const opened = openChat(device);
+      chat.current = opened;
+      return () => {
+        chat.current = null;
+        opened.leave();
+      };
+    }, [device]);
+    const [more, setMore] = (0, import_react14.useState)(false);
+    const [asking, setAsking] = (0, import_react14.useState)(null);
+    const closeMore = () => {
+      setMore(false);
+      setAsking(null);
+    };
+    const remove = () => {
+      chats.remove(device.id);
+      removeDevice(device.id).then(onHome, onHome);
+    };
+    const list = (0, import_react14.useRef)(null);
+    const atEnd = (0, import_react14.useRef)(true);
+    const toEnd = () => {
+      if (atEnd.current && list.current) list.current.scrollTop = list.current.scrollHeight;
+    };
+    (0, import_react14.useLayoutEffect)(toEnd);
+    (0, import_react14.useEffect)(() => {
+      const resized = new ResizeObserver(toEnd);
+      resized.observe(list.current);
+      return () => resized.disconnect();
+    }, []);
+    const typed = checkTyped(draft, device);
+    const length = chatLength(cleanChatText(draft).trim());
+    const say = () => {
+      if (!chat.current || !typed.ok) return;
+      atEnd.current = true;
+      chat.current.say(draft);
+    };
+    const entries = (0, import_react14.useMemo)(
+      () => conversation.entries.map((entry) => /* @__PURE__ */ import_react14.default.createElement(
+        Message,
+        {
+          key: entry.id,
+          c,
+          entry,
+          name,
+          onCancel: () => chat.current?.cancel(entry.id),
+          onRetry: () => {
+            atEnd.current = true;
+            chat.current?.retry(entry.id);
+          }
+        }
+      )),
+      [conversation, c, name, t2]
+    );
+    return (
+      // The window is one page that scrolls; here only the messages do, between
+      // a heading and a field that stay. The page's padding is spacing(6).
+      /* @__PURE__ */ import_react14.default.createElement(
+        "div",
+        {
+          style: {
+            height: `calc(100vh - ${spacing(12)}px)`,
+            display: "flex",
+            flexDirection: "column",
+            gap: spacing(3)
+          }
+        },
+        /* @__PURE__ */ import_react14.default.createElement(
+          Title,
+          {
+            c,
+            onBack: onHome,
+            right: /* @__PURE__ */ import_react14.default.createElement(
+              "button",
+              {
+                type: "button",
+                onClick: () => more ? closeMore() : setMore(true),
+                title: t2("chat.more"),
+                "aria-label": t2("chat.more"),
+                "aria-expanded": more,
+                style: {
+                  cursor: "pointer",
+                  display: "inline-flex",
+                  color: c.text,
+                  background: more ? c.codeBg : "transparent",
+                  border: "none",
+                  padding: spacing(1),
+                  borderRadius: radius.md
+                }
+              },
+              /* @__PURE__ */ import_react14.default.createElement("svg", { width: 22, height: 22, viewBox: "0 0 24 24", fill: "currentColor" }, /* @__PURE__ */ import_react14.default.createElement("circle", { cx: "12", cy: "5", r: "2" }), /* @__PURE__ */ import_react14.default.createElement("circle", { cx: "12", cy: "12", r: "2" }), /* @__PURE__ */ import_react14.default.createElement("circle", { cx: "12", cy: "19", r: "2" }))
+            )
+          },
+          name
+        ),
+        more ? /* @__PURE__ */ import_react14.default.createElement(Card, { c }, asking ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, asking === "forget" ? t2("chat.forgetConfirm", { name }) : t2("chat.removeConfirm")) : null, /* @__PURE__ */ import_react14.default.createElement("div", { style: { display: "flex", gap: spacing(2) } }, asking ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(
+          GhostButton,
+          {
+            c,
+            danger: true,
+            label: asking === "forget" ? t2("chat.forgetNow") : t2("devices.remove"),
+            onClick: () => {
+              if (asking === "remove") return remove();
+              chats.forget(device.id);
+              closeMore();
+            }
+          }
+        ), /* @__PURE__ */ import_react14.default.createElement(GhostButton, { c, label: t2("common.cancel"), onClick: closeMore })) : /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(GhostButton, { c, label: t2("chat.forget"), onClick: () => setAsking("forget") }), /* @__PURE__ */ import_react14.default.createElement(
+          GhostButton,
+          {
+            c,
+            danger: true,
+            label: t2("chat.remove"),
+            onClick: () => setAsking("remove")
+          }
+        )))) : null,
+        /* @__PURE__ */ import_react14.default.createElement("span", { style: { color: c.textMuted, fontSize: fontSize.small } }, t2("chat.bothOpen")),
+        view.outOfStep ? /* @__PURE__ */ import_react14.default.createElement(Notice, { c, what: "out-of-step", text: t2("chat.pairAgain") }) : null,
+        view.serverTrouble ? /* @__PURE__ */ import_react14.default.createElement(Notice, { c, what: "server-trouble", text: t2("chat.serverTrouble") }) : null,
+        /* @__PURE__ */ import_react14.default.createElement(
+          "div",
+          {
+            style: {
+              flex: 1,
+              minHeight: 0,
+              display: "flex",
+              overflow: "hidden",
+              background: c.surface,
+              border: `1px solid ${c.border}`,
+              borderRadius: radius.lg
+            }
+          },
+          /* @__PURE__ */ import_react14.default.createElement(
+            "div",
+            {
+              ref: list,
+              role: "log",
+              tabIndex: 0,
+              onScroll: (e2) => {
+                const { scrollHeight, scrollTop, clientHeight } = e2.currentTarget;
+                atEnd.current = scrollHeight - scrollTop - clientHeight < 40;
+              },
+              style: {
+                flex: 1,
+                minWidth: 0,
+                overflowY: "auto",
+                display: "flex",
+                flexDirection: "column",
+                gap: spacing(3),
+                padding: spacing(3)
+              }
+            },
+            conversation.droppedOlder ? /* @__PURE__ */ import_react14.default.createElement(Aside, { c }, t2("chat.dropped", { max: CHAT_KEEPS })) : null,
+            entries.length === 0 ? /* @__PURE__ */ import_react14.default.createElement(Aside, { c }, t2("chat.empty")) : entries
+          )
+        ),
+        /* @__PURE__ */ import_react14.default.createElement("div", { style: { display: "flex", gap: spacing(2), alignItems: "flex-end" } }, /* @__PURE__ */ import_react14.default.createElement(
+          "textarea",
+          {
+            value: draft,
+            onChange: (e2) => chats.setDraft(device.id, e2.target.value),
+            onKeyDown: (e2) => {
+              if (e2.key !== "Enter" || e2.shiftKey || e2.nativeEvent.isComposing) return;
+              e2.preventDefault();
+              say();
+            },
+            placeholder: t2("chat.placeholder"),
+            "aria-label": t2("chat.placeholder"),
+            autoFocus: true,
+            rows: Math.min(5, Math.max(1, draft.split("\n").length, Math.ceil(draft.length / 55))),
+            style: {
+              flex: 1,
+              minWidth: 0,
+              boxSizing: "border-box",
+              resize: "none",
+              border: `1px solid ${c.border}`,
+              borderRadius: radius.md,
+              padding: spacing(3),
+              fontSize: fontSize.body,
+              fontFamily: "inherit",
+              background: c.surface,
+              color: c.text
+            }
+          }
+        ), /* @__PURE__ */ import_react14.default.createElement("div", { style: { width: 110 } }, /* @__PURE__ */ import_react14.default.createElement(PrimaryButton, { c, label: t2("devices.send"), onClick: say, disabled: !typed.ok }))),
+        length >= COUNT_FROM || !typed.ok && typed.reason === "bytes" ? /* @__PURE__ */ import_react14.default.createElement(
+          "div",
+          {
+            style: {
+              display: "flex",
+              justifyContent: "space-between",
+              gap: spacing(3),
+              fontSize: fontSize.small,
+              color: typed.ok ? c.textMuted : c.danger
+            }
+          },
+          /* @__PURE__ */ import_react14.default.createElement("span", null, typed.ok ? null : typed.reason === "bytes" ? t2("chat.tooLongFor", { name }) : t2("chat.tooLong", { max: CHAT_MAX_CHARS })),
+          /* @__PURE__ */ import_react14.default.createElement("span", { style: { flexShrink: 0 } }, length, " / ", CHAT_MAX_CHARS)
+        ) : null
+      )
+    );
+  }
+  function Aside({ c, children }) {
+    return /* @__PURE__ */ import_react14.default.createElement("span", { style: { color: c.textMuted, fontSize: fontSize.small, textAlign: "center" } }, children);
+  }
+  function Notice({ c, what, text }) {
+    return /* @__PURE__ */ import_react14.default.createElement(
+      "div",
+      {
+        role: "status",
+        "data-notice": what,
+        style: {
+          color: c.danger,
+          border: `1px solid ${c.danger}`,
+          borderRadius: radius.md,
+          padding: `${spacing(2)}px ${spacing(3)}px`,
+          fontSize: fontSize.small,
+          lineHeight: 1.4
+        }
+      },
+      text
+    );
+  }
+  function when(atMs, language) {
+    const at = new Date(atMs);
+    const today = at.toDateString() === (/* @__PURE__ */ new Date()).toDateString();
+    return at.toLocaleString(language, {
+      ...today ? {} : { day: "numeric", month: "short" },
+      hour: "2-digit",
+      minute: "2-digit"
+    });
+  }
+  function Message({
+    c,
+    entry,
+    name,
+    onCancel,
+    onRetry
+  }) {
+    const { t: t2, i18n } = useTranslation();
+    const mine = entry.from === "me";
+    const failure = mine && entry.status === "failed" ? entry.failure ?? "error" : null;
+    const underneath = !mine ? null : failure ? t2(`chat.failed.${FAILURE_KEYS[failure]}`, { name }) : entry.status === "queued" ? t2("chat.queued") : entry.status === "sending" ? t2("chat.waiting", { name }) : t2("chat.sent");
+    const action = failure ? { label: t2("common.retry"), run: onRetry } : mine && entry.status !== "sent" ? { label: t2("common.cancel"), run: onCancel } : null;
+    return /* @__PURE__ */ import_react14.default.createElement(
+      "div",
+      {
+        "data-message": entry.id,
+        "data-state": mine ? failure ? `failed:${failure}` : entry.status : "received",
+        style: {
+          alignSelf: mine ? "flex-end" : "flex-start",
+          maxWidth: "82%",
+          display: "flex",
+          flexDirection: "column",
+          alignItems: mine ? "flex-end" : "flex-start",
+          gap: spacing(1)
+        }
+      },
+      /* @__PURE__ */ import_react14.default.createElement(
+        "div",
+        {
+          "data-text": true,
+          dir: "auto",
+          style: {
+            background: mine ? c.primary : c.codeBg,
+            color: mine ? c.onPrimary : c.text,
+            borderRadius: radius.md,
+            padding: `${spacing(2)}px ${spacing(3)}px`,
+            fontSize: fontSize.body,
+            lineHeight: 1.4,
+            whiteSpace: "pre-wrap",
+            overflowWrap: "anywhere",
+            userSelect: "text"
+          }
+        },
+        entry.text
+      ),
+      /* @__PURE__ */ import_react14.default.createElement(
+        "div",
+        {
+          style: {
+            display: "flex",
+            flexWrap: "wrap",
+            justifyContent: mine ? "flex-end" : "flex-start",
+            columnGap: spacing(2),
+            color: c.textMuted,
+            fontSize: fontSize.small
+          }
+        },
+        /* @__PURE__ */ import_react14.default.createElement("span", null, when(entry.atMs, i18n.language)),
+        underneath ? /* @__PURE__ */ import_react14.default.createElement(
+          "span",
+          {
+            style: {
+              color: failure && failure !== "cancelled" ? c.danger : void 0,
+              overflowWrap: "anywhere"
+            }
+          },
+          underneath
+        ) : null,
+        action ? /* @__PURE__ */ import_react14.default.createElement(
+          "button",
+          {
+            type: "button",
+            onClick: action.run,
+            style: {
+              cursor: "pointer",
+              background: "transparent",
+              border: "none",
+              padding: 0,
+              font: "inherit",
+              fontWeight: 600,
+              color: c.primary
+            }
+          },
+          action.label
+        ) : null
+      )
+    );
+  }
+
+  // src/renderer/notifications.ts
+  var KEY6 = "pg-notifications";
+  function loadNotificationsEnabled() {
+    return localStorage.getItem(KEY6) !== "0";
+  }
+  function saveNotificationsEnabled(enabled) {
+    if (enabled) localStorage.removeItem(KEY6);
+    else localStorage.setItem(KEY6, "0");
+  }
+  function notify(title, body) {
+    if (!loadNotificationsEnabled()) return;
+    window.portalgems.notify(title, body).catch(() => void 0);
+  }
+
   // src/renderer/App.tsx
   var CODE_RE = /^\d+(-[a-zA-Z0-9]+)+$/;
   var handlers = /* @__PURE__ */ new Map();
   window.portalgems.onEvent((ev) => handlers.get(ev.id)?.(ev));
   function App() {
-    const [themeName, setThemeNameState] = (0, import_react14.useState)(loadThemeName());
+    const [themeName, setThemeNameState] = (0, import_react15.useState)(loadThemeName());
     const c = usePalette(themeName);
-    (0, import_react14.useEffect)(() => {
+    (0, import_react15.useEffect)(() => {
       const stored = loadDownloadDir();
       if (!stored) return;
       window.portalgems.downloadDirValid(stored).then((valid) => {
         if (!valid) saveDownloadDir(null);
       });
     }, []);
-    (0, import_react14.useEffect)(() => {
+    (0, import_react15.useEffect)(() => {
       const refuse = (e2) => {
         if (e2.defaultPrevented) return;
         e2.preventDefault();
@@ -32459,14 +33130,14 @@
         window.removeEventListener("drop", refuse);
       };
     }, []);
-    const [stack, setStack] = (0, import_react14.useState)([{ name: "home" }]);
+    const [stack, setStack] = (0, import_react15.useState)([{ name: "home" }]);
     const route = stack[stack.length - 1];
     const navigate = (r) => setStack((s) => [...s, r]);
     const goBack = () => setStack((s) => s.length > 1 ? s.slice(0, -1) : s);
-    (0, import_react14.useLayoutEffect)(() => {
+    (0, import_react15.useLayoutEffect)(() => {
       window.scrollTo(0, 0);
     }, [route]);
-    (0, import_react14.useEffect)(() => {
+    (0, import_react15.useEffect)(() => {
       const onKey = (e2) => {
         if (e2.key !== "Escape" || e2.defaultPrevented) return;
         if (["settings", "explain", "guide", "about"].includes(route.name)) goBack();
@@ -32474,11 +33145,27 @@
       window.addEventListener("keydown", onKey);
       return () => window.removeEventListener("keydown", onKey);
     }, [route.name]);
+    const { t: t2 } = useTranslation();
+    const holdsChats = (0, import_react15.useSyncExternalStore)(
+      (changed) => chats.subscribe(changed),
+      () => chats.holdsAnything()
+    );
+    (0, import_react15.useEffect)(() => {
+      window.portalgems.askBeforeClosing(
+        holdsChats ? {
+          title: t2("chat.quit.title"),
+          body: t2("chat.quit.body"),
+          close: t2("chat.quit.close"),
+          cancel: t2("common.cancel")
+        } : null
+      );
+    }, [holdsChats, t2]);
+    (0, import_react15.useEffect)(() => window.portalgems.onClosing(() => chats.forgetAll()), []);
     const setThemeName = (name) => {
       setThemeNameState(name);
       saveThemeName(name);
     };
-    return /* @__PURE__ */ import_react14.default.createElement(
+    return /* @__PURE__ */ import_react15.default.createElement(
       "div",
       {
         style: {
@@ -32491,7 +33178,7 @@
           gap: spacing(5)
         }
       },
-      route.name === "home" ? /* @__PURE__ */ import_react14.default.createElement(
+      route.name === "home" ? /* @__PURE__ */ import_react15.default.createElement(
         Home,
         {
           c,
@@ -32499,13 +33186,14 @@
           onCompose: (device) => navigate({ name: "compose", device }),
           onReceive: (code) => navigate({ name: "receive", code }),
           onReceiveFrom: (device) => navigate({ name: "receive", device }),
+          onChat: (device) => navigate({ name: "chat", device }),
           onPair: () => navigate({ name: "pair" }),
           onSettings: () => navigate({ name: "settings" }),
           onExplain: () => navigate({ name: "explain" }),
           onGuide: () => navigate({ name: "guide" }),
           onAbout: () => navigate({ name: "about" })
         }
-      ) : route.name === "send" ? /* @__PURE__ */ import_react14.default.createElement(
+      ) : route.name === "send" ? /* @__PURE__ */ import_react15.default.createElement(
         Send,
         {
           c,
@@ -32514,14 +33202,22 @@
           onHome: goBack,
           onServerSettings: () => navigate({ name: "settings", scrollToServer: true })
         }
-      ) : route.name === "compose" ? /* @__PURE__ */ import_react14.default.createElement(
+      ) : route.name === "compose" ? /* @__PURE__ */ import_react15.default.createElement(
         Compose,
         {
           c,
           onHome: goBack,
           onSend: (text) => navigate({ name: "send", item: { kind: "text", text }, device: route.device })
         }
-      ) : route.name === "receive" ? /* @__PURE__ */ import_react14.default.createElement(Receive, { c, code: route.code, device: route.device, onHome: goBack }) : route.name === "settings" ? /* @__PURE__ */ import_react14.default.createElement(
+      ) : route.name === "receive" ? /* @__PURE__ */ import_react15.default.createElement(Receive, { c, code: route.code, device: route.device, onHome: goBack }) : route.name === "chat" ? /* @__PURE__ */ import_react15.default.createElement(
+        ChatScreen,
+        {
+          c,
+          device: route.device,
+          onHome: goBack,
+          onSettings: (toServer) => navigate({ name: "settings", scrollToServer: toServer })
+        }
+      ) : route.name === "settings" ? /* @__PURE__ */ import_react15.default.createElement(
         Settings,
         {
           c,
@@ -32530,7 +33226,7 @@
           onHome: goBack,
           scrollToServer: route.scrollToServer
         }
-      ) : route.name === "explain" ? /* @__PURE__ */ import_react14.default.createElement(Explain, { c, onHome: goBack }) : route.name === "guide" ? /* @__PURE__ */ import_react14.default.createElement(Guide, { c, onHome: goBack }) : route.name === "about" ? /* @__PURE__ */ import_react14.default.createElement(About, { c, onHome: goBack }) : /* @__PURE__ */ import_react14.default.createElement(
+      ) : route.name === "explain" ? /* @__PURE__ */ import_react15.default.createElement(Explain, { c, onHome: goBack }) : route.name === "guide" ? /* @__PURE__ */ import_react15.default.createElement(Guide, { c, onHome: goBack }) : route.name === "about" ? /* @__PURE__ */ import_react15.default.createElement(About, { c, onHome: goBack }) : /* @__PURE__ */ import_react15.default.createElement(
         Pair,
         {
           c,
@@ -32552,9 +33248,9 @@
     direct
   }) {
     const { t: t2 } = useTranslation();
-    const [choice] = (0, import_react14.useState)(() => loadServerSettings().choice);
-    if (direct) return /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2(`transfer.${kind}Direct`));
-    return /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2(direct === false ? `transfer.${kind}ViaRelay` : `transfer.${kind}Via`, {
+    const [choice] = (0, import_react15.useState)(() => loadServerSettings().choice);
+    if (direct) return /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2(`transfer.${kind}Direct`));
+    return /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2(direct === false ? `transfer.${kind}ViaRelay` : `transfer.${kind}Via`, {
       server: t2(`settings.server.${SERVER_CHOICE_KEYS[choice]}`)
     }));
   }
@@ -32564,6 +33260,7 @@
     onCompose,
     onReceive,
     onReceiveFrom,
+    onChat,
     onPair,
     onSettings,
     onExplain,
@@ -32571,10 +33268,10 @@
     onAbout
   }) {
     const { t: t2 } = useTranslation();
-    const [code, setCode] = (0, import_react14.useState)("");
-    const [devices2, setDevices] = (0, import_react14.useState)([]);
-    const [serverChoice] = (0, import_react14.useState)(() => loadServerSettings().choice);
-    (0, import_react14.useEffect)(() => {
+    const [code, setCode] = (0, import_react15.useState)("");
+    const [devices2, setDevices] = (0, import_react15.useState)([]);
+    const [serverChoice] = (0, import_react15.useState)(() => loadServerSettings().choice);
+    (0, import_react15.useEffect)(() => {
       loadDevices().then(setDevices);
     }, []);
     const pick = async (device) => {
@@ -32591,11 +33288,12 @@
         onSend({ kind: "folder", ...folder }, device);
       }
     };
-    const [renamingId, setRenamingId] = (0, import_react14.useState)(null);
-    const [renameValue, setRenameValue] = (0, import_react14.useState)("");
-    const [removingId, setRemovingId] = (0, import_react14.useState)(null);
+    const [renamingId, setRenamingId] = (0, import_react15.useState)(null);
+    const [renameValue, setRenameValue] = (0, import_react15.useState)("");
+    const [removingId, setRemovingId] = (0, import_react15.useState)(null);
     const remove = (device) => {
       setRemovingId(null);
+      chats.remove(device.id);
       removeDevice(device.id).then(() => loadDevices().then(setDevices));
     };
     const startRename = (device) => {
@@ -32608,8 +33306,8 @@
         loadDevices().then(setDevices);
       });
     };
-    const [dropId, setDropId] = (0, import_react14.useState)(null);
-    const [dropError, setDropError] = (0, import_react14.useState)(null);
+    const [dropId, setDropId] = (0, import_react15.useState)(null);
+    const [dropError, setDropError] = (0, import_react15.useState)(null);
     const carriesFiles = (e2) => e2.dataTransfer.types.includes("Files");
     const dropOn = async (e2, device) => {
       if (!carriesFiles(e2)) return;
@@ -32624,8 +33322,11 @@
       setDropError(null);
       onSend(item, device);
     };
-    const [expandedId, setExpandedId] = (0, import_react14.useState)(null);
+    const [expandedId, setExpandedId] = (0, import_react15.useState)(null);
     const moreActions = (device) => [
+      // There whenever chat is switched on. If it cannot run - on the public
+      // server, or with an older pairing - its page says why.
+      ...loadChatEnabled() ? [{ key: "chat", label: t2("chat.open"), onClick: () => onChat(device) }] : [],
       {
         key: "sendFolder",
         label: t2("devices.sendFolder"),
@@ -32648,7 +33349,7 @@
         onClick: () => setRemovingId(device.id)
       }
     ];
-    return /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Title, { c }, t2("app.name")), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("home.tagline")), /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("home.devicesTitle")), devices2.length === 0 ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("home.devicesEmpty")) : null, devices2.map((device) => /* @__PURE__ */ import_react14.default.createElement(
+    return /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement(Title, { c }, t2("app.name")), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("home.tagline")), /* @__PURE__ */ import_react15.default.createElement(Card, { c }, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, t2("home.devicesTitle")), devices2.length === 0 ? /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("home.devicesEmpty")) : null, devices2.map((device) => /* @__PURE__ */ import_react15.default.createElement(
       "div",
       {
         key: device.id,
@@ -32674,7 +33375,7 @@
           outlineOffset: spacing(1)
         }
       },
-      removingId === device.id ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement("div", { style: { flex: 1, minWidth: 0 } }, /* @__PURE__ */ import_react14.default.createElement(
+      removingId === device.id ? /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement("div", { style: { flex: 1, minWidth: 0 } }, /* @__PURE__ */ import_react15.default.createElement(
         "div",
         {
           style: {
@@ -32686,7 +33387,7 @@
           }
         },
         deviceLabel(device)
-      ), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("devices.removeConfirm"))), /* @__PURE__ */ import_react14.default.createElement("div", { style: { width: 110 } }, /* @__PURE__ */ import_react14.default.createElement(
+      ), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("devices.removeConfirm"))), /* @__PURE__ */ import_react15.default.createElement("div", { style: { width: 110 } }, /* @__PURE__ */ import_react15.default.createElement(
         GhostButton,
         {
           c,
@@ -32694,14 +33395,14 @@
           danger: true,
           onClick: () => remove(device)
         }
-      )), /* @__PURE__ */ import_react14.default.createElement("div", { style: { width: 110 } }, /* @__PURE__ */ import_react14.default.createElement(
+      )), /* @__PURE__ */ import_react15.default.createElement("div", { style: { width: 110 } }, /* @__PURE__ */ import_react15.default.createElement(
         GhostButton,
         {
           c,
           label: t2("common.cancel"),
           onClick: () => setRemovingId(null)
         }
-      ))) : renamingId === device.id ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement("div", { style: { flex: 1 } }, /* @__PURE__ */ import_react14.default.createElement(
+      ))) : renamingId === device.id ? /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement("div", { style: { flex: 1 } }, /* @__PURE__ */ import_react15.default.createElement(
         TextInput,
         {
           c,
@@ -32712,21 +33413,21 @@
           placeholder: device.name,
           monospace: false
         }
-      )), /* @__PURE__ */ import_react14.default.createElement("div", { style: { width: 110 } }, /* @__PURE__ */ import_react14.default.createElement(
+      )), /* @__PURE__ */ import_react15.default.createElement("div", { style: { width: 110 } }, /* @__PURE__ */ import_react15.default.createElement(
         PrimaryButton,
         {
           c,
           label: t2("common.save"),
           onClick: () => commitRename(device)
         }
-      )), /* @__PURE__ */ import_react14.default.createElement("div", { style: { width: 110 } }, /* @__PURE__ */ import_react14.default.createElement(
+      )), /* @__PURE__ */ import_react15.default.createElement("div", { style: { width: 110 } }, /* @__PURE__ */ import_react15.default.createElement(
         GhostButton,
         {
           c,
           label: t2("common.cancel"),
           onClick: () => setRenamingId(null)
         }
-      ))) : /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(
+      ))) : /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement(
         "button",
         {
           onClick: () => setExpandedId(expandedId === device.id ? null : device.id),
@@ -32749,7 +33450,7 @@
             cursor: "pointer"
           }
         },
-        /* @__PURE__ */ import_react14.default.createElement(
+        /* @__PURE__ */ import_react15.default.createElement(
           "svg",
           {
             width: 18,
@@ -32765,9 +33466,9 @@
               transform: expandedId === device.id ? "rotate(90deg)" : void 0
             }
           },
-          /* @__PURE__ */ import_react14.default.createElement("path", { d: "M9 6l6 6-6 6" })
+          /* @__PURE__ */ import_react15.default.createElement("path", { d: "M9 6l6 6-6 6" })
         ),
-        /* @__PURE__ */ import_react14.default.createElement("span", { style: { minWidth: 0, display: "flex", flexDirection: "column" } }, /* @__PURE__ */ import_react14.default.createElement(
+        /* @__PURE__ */ import_react15.default.createElement("span", { style: { minWidth: 0, display: "flex", flexDirection: "column" } }, /* @__PURE__ */ import_react15.default.createElement(
           "span",
           {
             style: {
@@ -32778,21 +33479,21 @@
           },
           deviceLabel(device)
         ))
-      ), /* @__PURE__ */ import_react14.default.createElement("div", { style: { width: 110 } }, /* @__PURE__ */ import_react14.default.createElement(
+      ), /* @__PURE__ */ import_react15.default.createElement("div", { style: { width: 110 } }, /* @__PURE__ */ import_react15.default.createElement(
         PrimaryButton,
         {
           c,
           label: t2("devices.send"),
           onClick: () => pick(device)
         }
-      )), /* @__PURE__ */ import_react14.default.createElement("div", { style: { width: 110 } }, /* @__PURE__ */ import_react14.default.createElement(
+      )), /* @__PURE__ */ import_react15.default.createElement("div", { style: { width: 110 } }, /* @__PURE__ */ import_react15.default.createElement(
         GhostButton,
         {
           c,
           label: t2("devices.receive"),
           onClick: () => onReceiveFrom(device)
         }
-      )), expandedId === device.id ? /* @__PURE__ */ import_react14.default.createElement(
+      )), expandedId === device.id ? /* @__PURE__ */ import_react15.default.createElement(
         "div",
         {
           style: {
@@ -32803,7 +33504,7 @@
             gap: spacing(2)
           }
         },
-        moreActions(device).map((action) => /* @__PURE__ */ import_react14.default.createElement("div", { key: action.key, style: { minWidth: 110 } }, /* @__PURE__ */ import_react14.default.createElement(
+        moreActions(device).map((action) => /* @__PURE__ */ import_react15.default.createElement("div", { key: action.key, style: { minWidth: 110 } }, /* @__PURE__ */ import_react15.default.createElement(
           GhostButton,
           {
             c,
@@ -32813,21 +33514,21 @@
           }
         )))
       ) : null)
-    )), devices2.length > 0 ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("devices.dropHint")) : null, dropError ? /* @__PURE__ */ import_react14.default.createElement("span", { style: { color: c.danger, fontSize: fontSize.small } }, dropError) : null, /* @__PURE__ */ import_react14.default.createElement(GhostButton, { c, label: t2("home.pairNew"), onClick: onPair })), /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("home.sendTitle")), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("home.sendHint")), /* @__PURE__ */ import_react14.default.createElement(PrimaryButton, { c, label: t2("home.sendFilesButton"), onClick: () => pick() }), /* @__PURE__ */ import_react14.default.createElement(
+    )), devices2.length > 0 ? /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("devices.dropHint")) : null, dropError ? /* @__PURE__ */ import_react15.default.createElement("span", { style: { color: c.danger, fontSize: fontSize.small } }, dropError) : null, /* @__PURE__ */ import_react15.default.createElement(GhostButton, { c, label: t2("home.pairNew"), onClick: onPair })), /* @__PURE__ */ import_react15.default.createElement(Card, { c }, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, t2("home.sendTitle")), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("home.sendHint")), /* @__PURE__ */ import_react15.default.createElement(PrimaryButton, { c, label: t2("home.sendFilesButton"), onClick: () => pick() }), /* @__PURE__ */ import_react15.default.createElement(
       GhostButton,
       {
         c,
         label: t2("home.sendFolderButton"),
         onClick: () => pickFolder()
       }
-    ), /* @__PURE__ */ import_react14.default.createElement(
+    ), /* @__PURE__ */ import_react15.default.createElement(
       GhostButton,
       {
         c,
         label: t2("home.sendTextButton"),
         onClick: () => onCompose()
       }
-    )), /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("home.receiveTitle")), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("home.receiveHint")), /* @__PURE__ */ import_react14.default.createElement(
+    )), /* @__PURE__ */ import_react15.default.createElement(Card, { c }, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, t2("home.receiveTitle")), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("home.receiveHint")), /* @__PURE__ */ import_react15.default.createElement(
       TextInput,
       {
         c,
@@ -32838,9 +33539,9 @@
         },
         placeholder: t2("home.receivePlaceholder")
       }
-    ), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("home.receiveServer", {
+    ), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("home.receiveServer", {
       server: t2(`settings.server.${SERVER_CHOICE_KEYS[serverChoice]}`)
-    })), /* @__PURE__ */ import_react14.default.createElement(
+    })), /* @__PURE__ */ import_react15.default.createElement(
       PrimaryButton,
       {
         c,
@@ -32848,7 +33549,7 @@
         onClick: () => onReceive(code.trim()),
         disabled: !CODE_RE.test(code.trim())
       }
-    )), /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("home.moreTitle")), /* @__PURE__ */ import_react14.default.createElement(GhostButton, { c, label: t2("home.explainLink"), onClick: onExplain }), /* @__PURE__ */ import_react14.default.createElement(GhostButton, { c, label: t2("home.guideLink"), onClick: onGuide }), /* @__PURE__ */ import_react14.default.createElement(GhostButton, { c, label: t2("home.settingsLink"), onClick: onSettings }), /* @__PURE__ */ import_react14.default.createElement(GhostButton, { c, label: t2("home.aboutLink"), onClick: onAbout })));
+    )), /* @__PURE__ */ import_react15.default.createElement(Card, { c }, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, t2("home.moreTitle")), /* @__PURE__ */ import_react15.default.createElement(GhostButton, { c, label: t2("home.explainLink"), onClick: onExplain }), /* @__PURE__ */ import_react15.default.createElement(GhostButton, { c, label: t2("home.guideLink"), onClick: onGuide }), /* @__PURE__ */ import_react15.default.createElement(GhostButton, { c, label: t2("home.settingsLink"), onClick: onSettings }), /* @__PURE__ */ import_react15.default.createElement(GhostButton, { c, label: t2("home.aboutLink"), onClick: onAbout })));
   }
   function Compose({
     c,
@@ -32856,9 +33557,9 @@
     onSend
   }) {
     const { t: t2 } = useTranslation();
-    const [text, setText] = (0, import_react14.useState)("");
+    const [text, setText] = (0, import_react15.useState)("");
     const ready = text.trim().length > 0;
-    return /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Title, { c, onBack: onHome }, t2("text.title")), /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("text.compose")), /* @__PURE__ */ import_react14.default.createElement(
+    return /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement(Title, { c, onBack: onHome }, t2("text.title")), /* @__PURE__ */ import_react15.default.createElement(Card, { c }, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, t2("text.compose")), /* @__PURE__ */ import_react15.default.createElement(
       TextArea,
       {
         c,
@@ -32870,7 +33571,7 @@
           if (ready) onSend(text);
         }
       }
-    ), /* @__PURE__ */ import_react14.default.createElement(
+    ), /* @__PURE__ */ import_react15.default.createElement(
       PrimaryButton,
       {
         c,
@@ -32878,7 +33579,7 @@
         onClick: () => onSend(text),
         disabled: !ready
       }
-    ), !ready ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("text.empty")) : null));
+    ), !ready ? /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("text.empty")) : null));
   }
   function Send({
     c,
@@ -32888,19 +33589,19 @@
     onServerSettings
   }) {
     const { t: t2 } = useTranslation();
-    const [phase, setPhase] = (0, import_react14.useState)("starting");
-    const [code, setCode] = (0, import_react14.useState)("");
-    const [direct, setDirect] = (0, import_react14.useState)(null);
-    const [pct, setPct] = (0, import_react14.useState)(0);
-    const [packPct, setPackPct] = (0, import_react14.useState)(0);
-    const [skippedLinks, setSkippedLinks] = (0, import_react14.useState)(0);
-    const [error, setError] = (0, import_react14.useState)("");
-    const [serverErr, setServerErr] = (0, import_react14.useState)(false);
-    const [pairAgain, setPairAgain] = (0, import_react14.useState)(false);
-    const [copied, setCopied] = (0, import_react14.useState)(false);
-    const idRef = (0, import_react14.useRef)(0);
-    const cancelledRef = (0, import_react14.useRef)(false);
-    (0, import_react14.useEffect)(() => {
+    const [phase, setPhase] = (0, import_react15.useState)("starting");
+    const [code, setCode] = (0, import_react15.useState)("");
+    const [direct, setDirect] = (0, import_react15.useState)(null);
+    const [pct, setPct] = (0, import_react15.useState)(0);
+    const [packPct, setPackPct] = (0, import_react15.useState)(0);
+    const [skippedLinks, setSkippedLinks] = (0, import_react15.useState)(0);
+    const [error, setError] = (0, import_react15.useState)("");
+    const [serverErr, setServerErr] = (0, import_react15.useState)(false);
+    const [pairAgain, setPairAgain] = (0, import_react15.useState)(false);
+    const [copied, setCopied] = (0, import_react15.useState)(false);
+    const idRef = (0, import_react15.useRef)(0);
+    const cancelledRef = (0, import_react15.useRef)(false);
+    (0, import_react15.useEffect)(() => {
       const id = newId();
       idRef.current = id;
       const what = item.kind === "text" ? t2("text.title") : item.kind === "bundle" ? itemsText(t2, item.counts) : item.name;
@@ -33042,26 +33743,26 @@
       count: item.fileCount,
       size: formatSize(item.totalBytes)
     }) : `${item.name} \xB7 ${formatSize(item.size)}`;
-    return /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Title, { c, onBack: onHome }, t2("send.title")), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, summary), skippedLinks > 0 ? (
+    return /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement(Title, { c, onBack: onHome }, t2("send.title")), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, summary), skippedLinks > 0 ? (
       // Said once packing is over and kept to the end: a folder that
       // arrives without its links looks complete and may not work, and
       // nothing on the receiving side can tell why.
-      /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("send.linksSkipped", { n: skippedLinks }))
-    ) : null, /* @__PURE__ */ import_react14.default.createElement(TransferRoute, { c, kind: "send", direct }), /* @__PURE__ */ import_react14.default.createElement(Card, { c }, phase === "starting" ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("receive.connecting")) : null, phase === "preparing" ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, item.kind === "bundle" ? t2("files.preparing") : t2("send.preparingFolder")), /* @__PURE__ */ import_react14.default.createElement(ProgressBar, { c, pct: packPct }), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("transfer.progress", { pct: packPct }))) : null, phase === "waiting" ? device ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("paired.sendWaiting", { name: deviceLabel(device) })) : /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("send.waitingForReceiver")), /* @__PURE__ */ import_react14.default.createElement(CodeBox, { c, code }), /* @__PURE__ */ import_react14.default.createElement(
+      /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("send.linksSkipped", { n: skippedLinks }))
+    ) : null, /* @__PURE__ */ import_react15.default.createElement(TransferRoute, { c, kind: "send", direct }), /* @__PURE__ */ import_react15.default.createElement(Card, { c }, phase === "starting" ? /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("receive.connecting")) : null, phase === "preparing" ? /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, item.kind === "bundle" ? t2("files.preparing") : t2("send.preparingFolder")), /* @__PURE__ */ import_react15.default.createElement(ProgressBar, { c, pct: packPct }), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("transfer.progress", { pct: packPct }))) : null, phase === "waiting" ? device ? /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("paired.sendWaiting", { name: deviceLabel(device) })) : /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, t2("send.waitingForReceiver")), /* @__PURE__ */ import_react15.default.createElement(CodeBox, { c, code }), /* @__PURE__ */ import_react15.default.createElement(
       PrimaryButton,
       {
         c,
         label: copied ? t2("send.codeCopied") : t2("send.copyCode"),
         onClick: copy2
       }
-    )) : null, phase === "transferring" ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, item.kind === "text" ? t2("send.sendingText") : item.kind === "bundle" ? bundleText(t2, "sending", item.counts) : item.kind === "folder" ? t2("send.sendingFolder", { name: item.name }) : t2("send.sending", { name: item.name })), /* @__PURE__ */ import_react14.default.createElement(ProgressBar, { c, pct }), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("transfer.progress", { pct }))) : null, phase === "done" ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, item.kind === "text" ? t2("send.successText") : item.kind === "bundle" ? bundleText(t2, "sent", item.counts) : item.kind === "folder" ? t2("send.successFolder") : t2("send.success")), /* @__PURE__ */ import_react14.default.createElement("p", { style: { color: c.success, margin: 0 } }, summary)) : null, phase === "error" ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("errors.title")), /* @__PURE__ */ import_react14.default.createElement("p", { style: { color: c.danger, margin: 0 } }, error)) : null, phase === "cancelled" ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("errors.cancelled")) : null, phase === "peerNotOpen" && device ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement("p", { style: { color: c.danger, margin: 0 } }, t2("paired.notOpen", { name: deviceLabel(device) })), pairAgain ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("paired.pairAgainHint", { name: deviceLabel(device) })) : null) : null), busy ? /* @__PURE__ */ import_react14.default.createElement(GhostButton, { c, label: t2("common.cancel"), danger: true, onClick: cancel2 }) : phase === "error" && serverErr ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(
+    )) : null, phase === "transferring" ? /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, item.kind === "text" ? t2("send.sendingText") : item.kind === "bundle" ? bundleText(t2, "sending", item.counts) : item.kind === "folder" ? t2("send.sendingFolder", { name: item.name }) : t2("send.sending", { name: item.name })), /* @__PURE__ */ import_react15.default.createElement(ProgressBar, { c, pct }), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("transfer.progress", { pct }))) : null, phase === "done" ? /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, item.kind === "text" ? t2("send.successText") : item.kind === "bundle" ? bundleText(t2, "sent", item.counts) : item.kind === "folder" ? t2("send.successFolder") : t2("send.success")), /* @__PURE__ */ import_react15.default.createElement("p", { style: { color: c.success, margin: 0 } }, summary)) : null, phase === "error" ? /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, t2("errors.title")), /* @__PURE__ */ import_react15.default.createElement("p", { style: { color: c.danger, margin: 0 } }, error)) : null, phase === "cancelled" ? /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("errors.cancelled")) : null, phase === "peerNotOpen" && device ? /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement("p", { style: { color: c.danger, margin: 0 } }, t2("paired.notOpen", { name: deviceLabel(device) })), pairAgain ? /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("paired.pairAgainHint", { name: deviceLabel(device) })) : null) : null), busy ? /* @__PURE__ */ import_react15.default.createElement(GhostButton, { c, label: t2("common.cancel"), danger: true, onClick: cancel2 }) : phase === "error" && serverErr ? /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement(
       PrimaryButton,
       {
         c,
         label: t2("settings.server.change"),
         onClick: onServerSettings
       }
-    ), /* @__PURE__ */ import_react14.default.createElement(GhostButton, { c, label: t2("common.done"), onClick: onHome })) : /* @__PURE__ */ import_react14.default.createElement(PrimaryButton, { c, label: t2("common.done"), onClick: onHome }));
+    ), /* @__PURE__ */ import_react15.default.createElement(GhostButton, { c, label: t2("common.done"), onClick: onHome })) : /* @__PURE__ */ import_react15.default.createElement(PrimaryButton, { c, label: t2("common.done"), onClick: onHome }));
   }
   function Receive({
     c,
@@ -33070,23 +33771,23 @@
     onHome
   }) {
     const { t: t2 } = useTranslation();
-    const [phase, setPhase] = (0, import_react14.useState)("connecting");
-    const [offer, setOffer] = (0, import_react14.useState)(null);
-    const [direct, setDirect] = (0, import_react14.useState)(null);
-    const [pct, setPct] = (0, import_react14.useState)(0);
-    const [savedName, setSavedName] = (0, import_react14.useState)("");
-    const [savedDir, setSavedDir] = (0, import_react14.useState)("");
-    const [usedFallback, setUsedFallback] = (0, import_react14.useState)(false);
-    const [landed, setLanded] = (0, import_react14.useState)(null);
-    const [existingSize, setExistingSize] = (0, import_react14.useState)(0);
-    const [copiedText, setCopiedText] = (0, import_react14.useState)(false);
-    const [error, setError] = (0, import_react14.useState)("");
-    const [pairAgain, setPairAgain] = (0, import_react14.useState)(false);
-    const idRef = (0, import_react14.useRef)(0);
-    const cancelledRef = (0, import_react14.useRef)(false);
-    const downloadDirRef = (0, import_react14.useRef)(loadDownloadDir());
-    const pairedRef = (0, import_react14.useRef)(null);
-    const undecidedRef = (0, import_react14.useRef)(false);
+    const [phase, setPhase] = (0, import_react15.useState)("connecting");
+    const [offer, setOffer] = (0, import_react15.useState)(null);
+    const [direct, setDirect] = (0, import_react15.useState)(null);
+    const [pct, setPct] = (0, import_react15.useState)(0);
+    const [savedName, setSavedName] = (0, import_react15.useState)("");
+    const [savedDir, setSavedDir] = (0, import_react15.useState)("");
+    const [usedFallback, setUsedFallback] = (0, import_react15.useState)(false);
+    const [landed, setLanded] = (0, import_react15.useState)(null);
+    const [existingSize, setExistingSize] = (0, import_react15.useState)(0);
+    const [copiedText, setCopiedText] = (0, import_react15.useState)(false);
+    const [error, setError] = (0, import_react15.useState)("");
+    const [pairAgain, setPairAgain] = (0, import_react15.useState)(false);
+    const idRef = (0, import_react15.useRef)(0);
+    const cancelledRef = (0, import_react15.useRef)(false);
+    const downloadDirRef = (0, import_react15.useRef)(loadDownloadDir());
+    const pairedRef = (0, import_react15.useRef)(null);
+    const undecidedRef = (0, import_react15.useRef)(false);
     const finishPaired = () => {
       const held = pairedRef.current;
       pairedRef.current = null;
@@ -33097,7 +33798,7 @@
       pairedRef.current = null;
       held?.end();
     };
-    (0, import_react14.useEffect)(() => {
+    (0, import_react15.useEffect)(() => {
       const id = newId();
       idRef.current = id;
       handlers.set(id, (ev) => {
@@ -33220,7 +33921,7 @@
       window.portalgems.cancel(idRef.current);
     };
     const busy = phase === "connecting" || phase === "transferring";
-    return /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Title, { c, onBack: onHome }, t2("receive.title")), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, device ? deviceLabel(device) : code), /* @__PURE__ */ import_react14.default.createElement(TransferRoute, { c, kind: "receive", direct }), /* @__PURE__ */ import_react14.default.createElement(Card, { c }, phase === "connecting" ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, device ? t2("paired.receiveWaiting", { name: deviceLabel(device) }) : t2("receive.connecting")) : null, phase === "message" && offer?.text != null ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("text.received")), /* @__PURE__ */ import_react14.default.createElement(MessageBox, { c, text: offer.text }), /* @__PURE__ */ import_react14.default.createElement(
+    return /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement(Title, { c, onBack: onHome }, t2("receive.title")), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, device ? deviceLabel(device) : code), /* @__PURE__ */ import_react15.default.createElement(TransferRoute, { c, kind: "receive", direct }), /* @__PURE__ */ import_react15.default.createElement(Card, { c }, phase === "connecting" ? /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, device ? t2("paired.receiveWaiting", { name: deviceLabel(device) }) : t2("receive.connecting")) : null, phase === "message" && offer?.text != null ? /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, t2("text.received")), /* @__PURE__ */ import_react15.default.createElement(MessageBox, { c, text: offer.text }), /* @__PURE__ */ import_react15.default.createElement(
       PrimaryButton,
       {
         c,
@@ -33231,23 +33932,23 @@
           setTimeout(() => setCopiedText(false), 1500);
         }
       }
-    )) : null, phase === "confirm" && offer ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, loose ? t2("files.incoming") : offer.folder ? t2("receive.incomingFolder") : t2("receive.incoming")), /* @__PURE__ */ import_react14.default.createElement("p", { style: { color: c.text, margin: 0 } }, loose ? bundleText(t2, "summary", loose, {
+    )) : null, phase === "confirm" && offer ? /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, loose ? t2("files.incoming") : offer.folder ? t2("receive.incomingFolder") : t2("receive.incoming")), /* @__PURE__ */ import_react15.default.createElement("p", { style: { color: c.text, margin: 0 } }, loose ? bundleText(t2, "summary", loose, {
       size: formatSize(offer.folder?.numBytes ?? 0)
     }) : offer.folder ? t2("folder.summary", {
       name: offer.folder.dirName,
       count: offer.folder.numFiles,
       size: formatSize(offer.folder.numBytes)
-    }) : `${offer.fileName} \xB7 ${formatSize(offer.fileSize)}`), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, loose ? t2("files.acceptQuestion") : offer.folder ? t2("receive.acceptQuestionFolder") : t2("receive.acceptQuestion")), /* @__PURE__ */ import_react14.default.createElement(PrimaryButton, { c, label: t2("common.accept"), onClick: accept }), /* @__PURE__ */ import_react14.default.createElement(GhostButton, { c, label: t2("common.decline"), danger: true, onClick: decline })) : null, phase === "conflict" && offer ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, offer.folder ? t2("receive.existsTitleFolder") : t2("receive.existsTitle")), /* @__PURE__ */ import_react14.default.createElement("p", { style: { color: c.text, margin: 0 } }, t2(offer.folder ? "receive.existsBodyFolder" : "receive.existsBody", {
+    }) : `${offer.fileName} \xB7 ${formatSize(offer.fileSize)}`), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, loose ? t2("files.acceptQuestion") : offer.folder ? t2("receive.acceptQuestionFolder") : t2("receive.acceptQuestion")), /* @__PURE__ */ import_react15.default.createElement(PrimaryButton, { c, label: t2("common.accept"), onClick: accept }), /* @__PURE__ */ import_react15.default.createElement(GhostButton, { c, label: t2("common.decline"), danger: true, onClick: decline })) : null, phase === "conflict" && offer ? /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, offer.folder ? t2("receive.existsTitleFolder") : t2("receive.existsTitle")), /* @__PURE__ */ import_react15.default.createElement("p", { style: { color: c.text, margin: 0 } }, t2(offer.folder ? "receive.existsBodyFolder" : "receive.existsBody", {
       name: targetName,
       size: formatSize(existingSize)
-    })), /* @__PURE__ */ import_react14.default.createElement(
+    })), /* @__PURE__ */ import_react15.default.createElement(
       PrimaryButton,
       {
         c,
         label: t2("receive.keepBoth"),
         onClick: () => startTransfer(false)
       }
-    ), /* @__PURE__ */ import_react14.default.createElement(
+    ), /* @__PURE__ */ import_react15.default.createElement(
       GhostButton,
       {
         c,
@@ -33255,7 +33956,7 @@
         danger: true,
         onClick: () => startTransfer(true)
       }
-    ), /* @__PURE__ */ import_react14.default.createElement(GhostButton, { c, label: t2("common.decline"), onClick: decline })) : null, phase === "transferring" ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, loose ? bundleText(t2, "receiving", loose) : offer?.folder ? t2("receive.receivingFolder") : t2("receive.receiving")), /* @__PURE__ */ import_react14.default.createElement(ProgressBar, { c, pct }), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("transfer.progress", { pct }))) : null, phase === "done" && landed ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(
+    ), /* @__PURE__ */ import_react15.default.createElement(GhostButton, { c, label: t2("common.decline"), onClick: decline })) : null, phase === "transferring" ? /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, loose ? bundleText(t2, "receiving", loose) : offer?.folder ? t2("receive.receivingFolder") : t2("receive.receiving")), /* @__PURE__ */ import_react15.default.createElement(ProgressBar, { c, pct }), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("transfer.progress", { pct }))) : null, phase === "done" && landed ? /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement(
       "p",
       {
         style: {
@@ -33268,7 +33969,7 @@
         expected: landed.expected,
         folder: downloadDirRef.current && !usedFallback ? savedDir : null
       })
-    ), usedFallback ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("files.folderFallback")) : null) : null, phase === "done" && !landed ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, offer?.folder ? t2("receive.successFolder") : t2("receive.success")), /* @__PURE__ */ import_react14.default.createElement("p", { style: { color: c.success, margin: 0 } }, downloadDirRef.current && !usedFallback ? t2("receive.savedAsIn", { name: savedName, folder: savedDir }) : t2("receive.savedAs", { name: savedName })), usedFallback ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("receive.folderFallback")) : null) : null, phase === "declined" ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("receive.declined")) : null, phase === "error" ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("errors.title")), /* @__PURE__ */ import_react14.default.createElement("p", { style: { color: c.danger, margin: 0 } }, error), pairAgain && device ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("paired.pairAgainHint", { name: deviceLabel(device) })) : null) : null, phase === "cancelled" ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("errors.cancelled")) : null), busy ? /* @__PURE__ */ import_react14.default.createElement(GhostButton, { c, label: t2("common.cancel"), danger: true, onClick: cancel2 }) : phase === "confirm" || phase === "conflict" ? null : /* @__PURE__ */ import_react14.default.createElement(PrimaryButton, { c, label: t2("common.done"), onClick: onHome }));
+    ), usedFallback ? /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("files.folderFallback")) : null) : null, phase === "done" && !landed ? /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, offer?.folder ? t2("receive.successFolder") : t2("receive.success")), /* @__PURE__ */ import_react15.default.createElement("p", { style: { color: c.success, margin: 0 } }, downloadDirRef.current && !usedFallback ? t2("receive.savedAsIn", { name: savedName, folder: savedDir }) : t2("receive.savedAs", { name: savedName })), usedFallback ? /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("receive.folderFallback")) : null) : null, phase === "declined" ? /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("receive.declined")) : null, phase === "error" ? /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, t2("errors.title")), /* @__PURE__ */ import_react15.default.createElement("p", { style: { color: c.danger, margin: 0 } }, error), pairAgain && device ? /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("paired.pairAgainHint", { name: deviceLabel(device) })) : null) : null, phase === "cancelled" ? /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("errors.cancelled")) : null), busy ? /* @__PURE__ */ import_react15.default.createElement(GhostButton, { c, label: t2("common.cancel"), danger: true, onClick: cancel2 }) : phase === "confirm" || phase === "conflict" ? null : /* @__PURE__ */ import_react15.default.createElement(PrimaryButton, { c, label: t2("common.done"), onClick: onHome }));
   }
   function Pair({
     c,
@@ -33277,30 +33978,30 @@
     onReceiveFrom
   }) {
     const { t: t2 } = useTranslation();
-    const [phase, setPhase] = (0, import_react14.useState)("menu");
-    const [qrDataUrl, setQrDataUrl] = (0, import_react14.useState)("");
-    const [payloadText, setPayloadText] = (0, import_react14.useState)("");
-    const [pairCode, setPairCode] = (0, import_react14.useState)("");
-    const [entry, setEntry] = (0, import_react14.useState)("");
-    const [peer, setPeer] = (0, import_react14.useState)(null);
-    const [label, setLabel] = (0, import_react14.useState)("");
-    const [error, setError] = (0, import_react14.useState)("");
-    const [copied, setCopied] = (0, import_react14.useState)(false);
-    const cancelledRef = (0, import_react14.useRef)(false);
-    const idRef = (0, import_react14.useRef)(0);
-    (0, import_react14.useEffect)(
+    const [phase, setPhase] = (0, import_react15.useState)("menu");
+    const [qrDataUrl, setQrDataUrl] = (0, import_react15.useState)("");
+    const [payloadText, setPayloadText] = (0, import_react15.useState)("");
+    const [pairCode, setPairCode] = (0, import_react15.useState)("");
+    const [entry, setEntry] = (0, import_react15.useState)("");
+    const [peer, setPeer] = (0, import_react15.useState)(null);
+    const [label, setLabel] = (0, import_react15.useState)("");
+    const [error, setError] = (0, import_react15.useState)("");
+    const [copied, setCopied] = (0, import_react15.useState)(false);
+    const cancelledRef = (0, import_react15.useRef)(false);
+    const idRef = (0, import_react15.useRef)(0);
+    (0, import_react15.useEffect)(
       () => () => {
         handlers.delete(idRef.current);
       },
       []
     );
-    const [earlier, setEarlier] = (0, import_react14.useState)(null);
+    const [earlier, setEarlier] = (0, import_react15.useState)(null);
     const succeed = (device) => {
       setPeer(device);
       setPhase("done");
       earlierPairingFor(device).then(setEarlier, () => void 0);
     };
-    const saving = (0, import_react14.useRef)(Promise.resolve());
+    const saving = (0, import_react15.useRef)(Promise.resolve());
     const rename = (value) => {
       setLabel(value);
       if (!peer) return;
@@ -33317,7 +34018,7 @@
       const { id } = peer;
       const carried = earlier.label?.trim() ?? "";
       setEarlier(null);
-      saving.current = saving.current.then(() => replaceEarlierPairing(id, earlier.id)).catch(() => void 0);
+      saving.current = saving.current.then(() => replaceEarlierPairing(id, earlier.id)).then(() => chats.remove(earlier.id)).catch(() => void 0);
       if (label.trim().length === 0 && carried.length > 0) setLabel(carried);
     };
     const sendFirst = async (device) => {
@@ -33438,7 +34139,7 @@
       window.portalgems.cancel(idRef.current);
       onHome();
     };
-    return /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Title, { c, onBack: onHome }, t2("pair.title")), phase === "menu" ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(PrimaryButton, { c, label: t2("pair.codeButton"), onClick: hostWithCode }), /* @__PURE__ */ import_react14.default.createElement(GhostButton, { c, label: t2("pair.showButton"), onClick: show })), /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(
+    return /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement(Title, { c, onBack: onHome }, t2("pair.title")), phase === "menu" ? /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement(Card, { c }, /* @__PURE__ */ import_react15.default.createElement(PrimaryButton, { c, label: t2("pair.codeButton"), onClick: hostWithCode }), /* @__PURE__ */ import_react15.default.createElement(GhostButton, { c, label: t2("pair.showButton"), onClick: show })), /* @__PURE__ */ import_react15.default.createElement(Card, { c }, /* @__PURE__ */ import_react15.default.createElement(
       TextInput,
       {
         c,
@@ -33449,7 +34150,7 @@
         },
         placeholder: t2("pair.entryPlaceholder")
       }
-    ), /* @__PURE__ */ import_react14.default.createElement(
+    ), /* @__PURE__ */ import_react15.default.createElement(
       PrimaryButton,
       {
         c,
@@ -33457,28 +34158,28 @@
         onClick: join,
         disabled: classifyPairingInput(entry) === null
       }
-    ))) : null, phase === "hosting" ? /* @__PURE__ */ import_react14.default.createElement(Card, { c }, pairCode ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("pair.codeHint")), /* @__PURE__ */ import_react14.default.createElement(CodeBox, { c, code: pairCode }), /* @__PURE__ */ import_react14.default.createElement(
+    ))) : null, phase === "hosting" ? /* @__PURE__ */ import_react15.default.createElement(Card, { c }, pairCode ? /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("pair.codeHint")), /* @__PURE__ */ import_react15.default.createElement(CodeBox, { c, code: pairCode }), /* @__PURE__ */ import_react15.default.createElement(
       PrimaryButton,
       {
         c,
         label: copied ? t2("send.codeCopied") : t2("send.copyCode"),
         onClick: () => copy2(pairCode)
       }
-    ), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("pair.hostWaiting"))) : /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("receive.connecting"))) : null, phase === "showing" ? /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("pair.showHint")), /* @__PURE__ */ import_react14.default.createElement("div", { style: { textAlign: "center" } }, /* @__PURE__ */ import_react14.default.createElement(
+    ), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("pair.hostWaiting"))) : /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("receive.connecting"))) : null, phase === "showing" ? /* @__PURE__ */ import_react15.default.createElement(Card, { c }, /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("pair.showHint")), /* @__PURE__ */ import_react15.default.createElement("div", { style: { textAlign: "center" } }, /* @__PURE__ */ import_react15.default.createElement(
       "img",
       {
         src: qrDataUrl,
         alt: "pairing QR",
         style: { background: "#fff", borderRadius: 8, padding: 8 }
       }
-    )), /* @__PURE__ */ import_react14.default.createElement(
+    )), /* @__PURE__ */ import_react15.default.createElement(
       PrimaryButton,
       {
         c,
         label: copied ? t2("pair.copied") : t2("pair.copyPayload"),
         onClick: () => copy2(payloadText)
       }
-    ), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("pair.waiting"))) : null, phase === "working" ? /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("pair.waiting"))) : null, phase === "done" && peer ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("pair.success", { name: shownName })), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("pair.successHint")), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("pair.renamePrompt")), /* @__PURE__ */ import_react14.default.createElement(
+    ), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("pair.waiting"))) : null, phase === "working" ? /* @__PURE__ */ import_react15.default.createElement(Card, { c }, /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("pair.waiting"))) : null, phase === "done" && peer ? /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement(Card, { c }, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, t2("pair.success", { name: shownName })), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("pair.successHint")), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("pair.renamePrompt")), /* @__PURE__ */ import_react15.default.createElement(
       TextInput,
       {
         c,
@@ -33487,21 +34188,21 @@
         placeholder: peer.name,
         monospace: false
       }
-    )), earlier ? /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("pair.sameName", { name: deviceLabel(earlier) })), /* @__PURE__ */ import_react14.default.createElement(GhostButton, { c, label: t2("pair.sameNameReplace"), onClick: replaceEarlier }), /* @__PURE__ */ import_react14.default.createElement(GhostButton, { c, label: t2("pair.sameNameKeep"), onClick: () => setEarlier(null) })) : null, /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("pair.firstHint")), /* @__PURE__ */ import_react14.default.createElement(
+    )), earlier ? /* @__PURE__ */ import_react15.default.createElement(Card, { c }, /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("pair.sameName", { name: deviceLabel(earlier) })), /* @__PURE__ */ import_react15.default.createElement(GhostButton, { c, label: t2("pair.sameNameReplace"), onClick: replaceEarlier }), /* @__PURE__ */ import_react15.default.createElement(GhostButton, { c, label: t2("pair.sameNameKeep"), onClick: () => setEarlier(null) })) : null, /* @__PURE__ */ import_react15.default.createElement(Card, { c }, /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("pair.firstHint")), /* @__PURE__ */ import_react15.default.createElement(
       PrimaryButton,
       {
         c,
         label: t2("pair.sendFirst", { name: shownName }),
         onClick: () => void sendFirst(peer)
       }
-    ), /* @__PURE__ */ import_react14.default.createElement(
+    ), /* @__PURE__ */ import_react15.default.createElement(
       GhostButton,
       {
         c,
         label: t2("pair.receiveFirst", { name: shownName }),
         onClick: () => void storedPeer(peer).then(onReceiveFrom)
       }
-    ))) : null, phase === "error" ? /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("errors.title")), /* @__PURE__ */ import_react14.default.createElement("p", { style: { color: c.danger, margin: 0 } }, error)) : null, phase === "done" ? /* @__PURE__ */ import_react14.default.createElement(GhostButton, { c, label: t2("common.done"), onClick: onHome }) : phase === "error" ? /* @__PURE__ */ import_react14.default.createElement(PrimaryButton, { c, label: t2("common.done"), onClick: onHome }) : /* @__PURE__ */ import_react14.default.createElement(GhostButton, { c, label: t2("common.cancel"), danger: true, onClick: cancelAndBack }));
+    ))) : null, phase === "error" ? /* @__PURE__ */ import_react15.default.createElement(Card, { c }, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, t2("errors.title")), /* @__PURE__ */ import_react15.default.createElement("p", { style: { color: c.danger, margin: 0 } }, error)) : null, phase === "done" ? /* @__PURE__ */ import_react15.default.createElement(GhostButton, { c, label: t2("common.done"), onClick: onHome }) : phase === "error" ? /* @__PURE__ */ import_react15.default.createElement(PrimaryButton, { c, label: t2("common.done"), onClick: onHome }) : /* @__PURE__ */ import_react15.default.createElement(GhostButton, { c, label: t2("common.cancel"), danger: true, onClick: cancelAndBack }));
   }
   var LANGUAGE_LABELS = {
     en: "English",
@@ -33519,11 +34220,11 @@
     scrollToServer
   }) {
     const { t: t2, i18n } = useTranslation();
-    const [server, setServer] = (0, import_react14.useState)(() => loadServerSettings());
-    const [downloadDir, setDownloadDir] = (0, import_react14.useState)(() => loadDownloadDir());
-    const [deviceName, setDeviceName] = (0, import_react14.useState)(() => loadDeviceNameOverride());
-    const [hostName, setHostName] = (0, import_react14.useState)("");
-    (0, import_react14.useEffect)(() => {
+    const [server, setServer] = (0, import_react15.useState)(() => loadServerSettings());
+    const [downloadDir, setDownloadDir] = (0, import_react15.useState)(() => loadDownloadDir());
+    const [deviceName, setDeviceName] = (0, import_react15.useState)(() => loadDeviceNameOverride());
+    const [hostName, setHostName] = (0, import_react15.useState)("");
+    (0, import_react15.useEffect)(() => {
       defaultDeviceName().then(setHostName);
     }, []);
     const chooseDownloadDir = async () => {
@@ -33536,8 +34237,8 @@
       saveDownloadDir(null);
       setDownloadDir(null);
     };
-    const serverRef = (0, import_react14.useRef)(null);
-    (0, import_react14.useEffect)(() => {
+    const serverRef = (0, import_react15.useRef)(null);
+    (0, import_react15.useEffect)(() => {
       if (scrollToServer) {
         serverRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
       }
@@ -33547,10 +34248,10 @@
       saveServerSettings(next2);
     };
     const chooseServer = (choice) => updateServer({ ...server, choice });
-    const [helpSeen, setHelpSeen] = (0, import_react14.useState)(
+    const [helpSeen, setHelpSeen] = (0, import_react15.useState)(
       () => localStorage.getItem("pg-server-help-seen") === "1"
     );
-    const [helpOpen, setHelpOpen] = (0, import_react14.useState)(false);
+    const [helpOpen, setHelpOpen] = (0, import_react15.useState)(false);
     const dismissHelp = () => {
       setHelpSeen(true);
       setHelpOpen(false);
@@ -33561,17 +34262,18 @@
       setLanguage(lng);
       localStorage.setItem("pg-language", lng);
     };
-    const [notifications, setNotifications] = (0, import_react14.useState)(loadNotificationsEnabled);
+    const [notifications, setNotifications] = (0, import_react15.useState)(loadNotificationsEnabled);
     const toggleNotifications = () => {
       saveNotificationsEnabled(!notifications);
       setNotifications(!notifications);
     };
-    const [chatEnabled, setChatEnabled] = (0, import_react14.useState)(loadChatEnabled);
-    const [chatWarning, setChatWarning] = (0, import_react14.useState)(false);
+    const [chatEnabled, setChatEnabled] = (0, import_react15.useState)(loadChatEnabled);
+    const [chatWarning, setChatWarning] = (0, import_react15.useState)(false);
     const chat = chatState(chatEnabled, server);
     const switchChat = (enabled) => {
       saveChatEnabled(enabled);
       setChatEnabled(enabled);
+      if (!enabled) chats.forgetAll();
       setChatWarning(false);
     };
     const row = (selected) => ({
@@ -33584,7 +34286,7 @@
       padding: `${spacing(2.5)}px ${spacing(3)}px`,
       cursor: "pointer"
     });
-    return /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Title, { c, onBack: onHome }, t2("settings.title")), /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("settings.language")), /* @__PURE__ */ import_react14.default.createElement(
+    return /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement(Title, { c, onBack: onHome }, t2("settings.title")), /* @__PURE__ */ import_react15.default.createElement(Card, { c }, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, t2("settings.language")), /* @__PURE__ */ import_react15.default.createElement(
       Dropdown,
       {
         c,
@@ -33595,7 +34297,7 @@
           label: LANGUAGE_LABELS[lng]
         }))
       }
-    )), /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("settings.theme")), THEME_NAMES.map((name) => /* @__PURE__ */ import_react14.default.createElement("div", { key: name, style: row(themeName === name), ...pressable(() => onTheme(name)) }, /* @__PURE__ */ import_react14.default.createElement("span", { style: { display: "flex", alignItems: "center", gap: spacing(2.5) } }, /* @__PURE__ */ import_react14.default.createElement(
+    )), /* @__PURE__ */ import_react15.default.createElement(Card, { c }, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, t2("settings.theme")), THEME_NAMES.map((name) => /* @__PURE__ */ import_react15.default.createElement("div", { key: name, style: row(themeName === name), ...pressable(() => onTheme(name)) }, /* @__PURE__ */ import_react15.default.createElement("span", { style: { display: "flex", alignItems: "center", gap: spacing(2.5) } }, /* @__PURE__ */ import_react15.default.createElement(
       "span",
       {
         style: {
@@ -33605,7 +34307,7 @@
           background: themes[name].light.primary
         }
       }
-    ), /* @__PURE__ */ import_react14.default.createElement("span", { style: { color: c.text } }, t2(`settings.themes.${name}`))), themeName === name ? /* @__PURE__ */ import_react14.default.createElement("span", { style: { color: c.primary, fontWeight: 700 } }, "\u2713") : null))), /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("settings.deviceName.title")), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("settings.deviceName.hint")), /* @__PURE__ */ import_react14.default.createElement(
+    ), /* @__PURE__ */ import_react15.default.createElement("span", { style: { color: c.text } }, t2(`settings.themes.${name}`))), themeName === name ? /* @__PURE__ */ import_react15.default.createElement("span", { style: { color: c.primary, fontWeight: 700 } }, "\u2713") : null))), /* @__PURE__ */ import_react15.default.createElement(Card, { c }, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, t2("settings.deviceName.title")), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("settings.deviceName.hint")), /* @__PURE__ */ import_react15.default.createElement(
       TextInput,
       {
         c,
@@ -33618,7 +34320,7 @@
         placeholder: hostName || t2("settings.deviceName.placeholder"),
         monospace: false
       }
-    ), deviceName.trim().length === 0 && hostName ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("settings.deviceName.defaultLabel", { name: hostName })) : null, deviceName.trim().length > 0 ? /* @__PURE__ */ import_react14.default.createElement(
+    ), deviceName.trim().length === 0 && hostName ? /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("settings.deviceName.defaultLabel", { name: hostName })) : null, deviceName.trim().length > 0 ? /* @__PURE__ */ import_react15.default.createElement(
       GhostButton,
       {
         c,
@@ -33628,7 +34330,7 @@
           setDeviceName("");
         }
       }
-    ) : null), /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("settings.downloads.title")), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("settings.downloads.hint")), /* @__PURE__ */ import_react14.default.createElement("div", { style: { ...row(false), cursor: "default" } }, /* @__PURE__ */ import_react14.default.createElement(
+    ) : null), /* @__PURE__ */ import_react15.default.createElement(Card, { c }, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, t2("settings.downloads.title")), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("settings.downloads.hint")), /* @__PURE__ */ import_react15.default.createElement("div", { style: { ...row(false), cursor: "default" } }, /* @__PURE__ */ import_react15.default.createElement(
       "span",
       {
         style: {
@@ -33639,30 +34341,30 @@
         }
       },
       downloadDir ?? t2("settings.downloads.defaultLabel")
-    )), /* @__PURE__ */ import_react14.default.createElement(
+    )), /* @__PURE__ */ import_react15.default.createElement(
       PrimaryButton,
       {
         c,
         label: t2("settings.downloads.choose"),
         onClick: chooseDownloadDir
       }
-    ), downloadDir ? /* @__PURE__ */ import_react14.default.createElement(
+    ), downloadDir ? /* @__PURE__ */ import_react15.default.createElement(
       GhostButton,
       {
         c,
         label: t2("settings.downloads.reset"),
         onClick: resetDownloadDir
       }
-    ) : null), /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("settings.notifications.title")), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("settings.notifications.hint")), /* @__PURE__ */ import_react14.default.createElement(
+    ) : null), /* @__PURE__ */ import_react15.default.createElement(Card, { c }, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, t2("settings.notifications.title")), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("settings.notifications.hint")), /* @__PURE__ */ import_react15.default.createElement(
       "div",
       {
         "aria-checked": notifications,
         style: row(notifications),
         ...pressable(toggleNotifications, "switch")
       },
-      /* @__PURE__ */ import_react14.default.createElement("span", { style: { color: c.text } }, t2("settings.notifications.title")),
-      /* @__PURE__ */ import_react14.default.createElement("span", { style: { color: notifications ? c.primary : c.textMuted } }, t2(notifications ? "settings.notifications.on" : "settings.notifications.off"))
-    )), /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("settings.chat.title")), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("settings.chat.hint")), chat === "public-server" ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(
+      /* @__PURE__ */ import_react15.default.createElement("span", { style: { color: c.text } }, t2("settings.notifications.title")),
+      /* @__PURE__ */ import_react15.default.createElement("span", { style: { color: notifications ? c.primary : c.textMuted } }, t2(notifications ? "settings.notifications.on" : "settings.notifications.off"))
+    )), /* @__PURE__ */ import_react15.default.createElement(Card, { c }, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, t2("settings.chat.title")), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("settings.chat.hint")), chat === "public-server" ? /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement(
       "div",
       {
         role: "switch",
@@ -33670,9 +34372,9 @@
         "aria-disabled": true,
         style: { ...row(false), cursor: "default" }
       },
-      /* @__PURE__ */ import_react14.default.createElement("span", { style: { color: c.textMuted } }, t2("settings.chat.title")),
-      /* @__PURE__ */ import_react14.default.createElement("span", { style: { color: c.textMuted } }, t2("settings.chat.unavailable"))
-    ), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("settings.chat.publicServer"))) : chat === "off" && chatWarning ? /* @__PURE__ */ import_react14.default.createElement(
+      /* @__PURE__ */ import_react15.default.createElement("span", { style: { color: c.textMuted } }, t2("settings.chat.title")),
+      /* @__PURE__ */ import_react15.default.createElement("span", { style: { color: c.textMuted } }, t2("settings.chat.unavailable"))
+    ), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("settings.chat.publicServer"))) : chat === "off" && chatWarning ? /* @__PURE__ */ import_react15.default.createElement(
       "div",
       {
         style: {
@@ -33685,11 +34387,11 @@
           gap: spacing(3)
         }
       },
-      /* @__PURE__ */ import_react14.default.createElement("div", { style: { color: c.text, fontWeight: 700 } }, t2("settings.chat.before")),
-      CHAT_WARNINGS.map((key) => /* @__PURE__ */ import_react14.default.createElement("div", { key, style: { color: c.text, fontSize: fontSize.small, lineHeight: 1.5 } }, /* @__PURE__ */ import_react14.default.createElement("div", { style: { fontWeight: 700 } }, t2(`settings.chat.warnings.${key}.title`)), t2(`settings.chat.warnings.${key}.body`))),
-      /* @__PURE__ */ import_react14.default.createElement(PrimaryButton, { c, label: t2("settings.chat.enable"), onClick: () => switchChat(true) }),
-      /* @__PURE__ */ import_react14.default.createElement(GhostButton, { c, label: t2("common.cancel"), onClick: () => setChatWarning(false) })
-    ) : /* @__PURE__ */ import_react14.default.createElement(
+      /* @__PURE__ */ import_react15.default.createElement("div", { style: { color: c.text, fontWeight: 700 } }, t2("settings.chat.before")),
+      CHAT_WARNINGS.map((key) => /* @__PURE__ */ import_react15.default.createElement("div", { key, style: { color: c.text, fontSize: fontSize.small, lineHeight: 1.5 } }, /* @__PURE__ */ import_react15.default.createElement("div", { style: { fontWeight: 700 } }, t2(`settings.chat.warnings.${key}.title`)), t2(`settings.chat.warnings.${key}.body`))),
+      /* @__PURE__ */ import_react15.default.createElement(PrimaryButton, { c, label: t2("settings.chat.enable"), onClick: () => switchChat(true) }),
+      /* @__PURE__ */ import_react15.default.createElement(GhostButton, { c, label: t2("common.cancel"), onClick: () => setChatWarning(false) })
+    ) : /* @__PURE__ */ import_react15.default.createElement(
       "div",
       {
         "aria-checked": chat === "on",
@@ -33699,15 +34401,15 @@
           "switch"
         )
       },
-      /* @__PURE__ */ import_react14.default.createElement("span", { style: { color: c.text } }, t2("settings.chat.title")),
-      /* @__PURE__ */ import_react14.default.createElement("span", { style: { color: chat === "on" ? c.primary : c.textMuted } }, t2(chat === "on" ? "settings.chat.on" : "settings.chat.off"))
-    )), /* @__PURE__ */ import_react14.default.createElement("div", { ref: serverRef, style: { scrollMarginTop: spacing(16) } }, /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(
+      /* @__PURE__ */ import_react15.default.createElement("span", { style: { color: c.text } }, t2("settings.chat.title")),
+      /* @__PURE__ */ import_react15.default.createElement("span", { style: { color: chat === "on" ? c.primary : c.textMuted } }, t2(chat === "on" ? "settings.chat.on" : "settings.chat.off"))
+    )), /* @__PURE__ */ import_react15.default.createElement("div", { ref: serverRef, style: { scrollMarginTop: spacing(16) } }, /* @__PURE__ */ import_react15.default.createElement(Card, { c }, /* @__PURE__ */ import_react15.default.createElement(
       "div",
       {
         style: { display: "flex", alignItems: "center", justifyContent: "space-between" }
       },
-      /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("settings.server.title")),
-      /* @__PURE__ */ import_react14.default.createElement(
+      /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, t2("settings.server.title")),
+      /* @__PURE__ */ import_react15.default.createElement(
         "span",
         {
           ...pressable(() => setHelpOpen(true)),
@@ -33717,7 +34419,7 @@
         },
         "\u24D8"
       )
-    ), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("settings.server.hint")), showHelp ? /* @__PURE__ */ import_react14.default.createElement(
+    ), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("settings.server.hint")), showHelp ? /* @__PURE__ */ import_react15.default.createElement(
       "div",
       {
         style: {
@@ -33728,9 +34430,9 @@
           marginTop: spacing(1)
         }
       },
-      /* @__PURE__ */ import_react14.default.createElement("div", { style: { color: c.text, fontWeight: 700, marginBottom: spacing(1.5) } }, t2("explain.choosingTitle")),
-      /* @__PURE__ */ import_react14.default.createElement("div", { style: { color: c.text, fontSize: fontSize.small, lineHeight: 1.5 } }, t2("explain.choosingBody")),
-      /* @__PURE__ */ import_react14.default.createElement("div", { style: { display: "flex", justifyContent: "flex-end", marginTop: spacing(2) } }, /* @__PURE__ */ import_react14.default.createElement(
+      /* @__PURE__ */ import_react15.default.createElement("div", { style: { color: c.text, fontWeight: 700, marginBottom: spacing(1.5) } }, t2("explain.choosingTitle")),
+      /* @__PURE__ */ import_react15.default.createElement("div", { style: { color: c.text, fontSize: fontSize.small, lineHeight: 1.5 } }, t2("explain.choosingBody")),
+      /* @__PURE__ */ import_react15.default.createElement("div", { style: { display: "flex", justifyContent: "flex-end", marginTop: spacing(2) } }, /* @__PURE__ */ import_react15.default.createElement(
         "span",
         {
           ...pressable(dismissHelp),
@@ -33740,17 +34442,17 @@
       ))
     ) : null, availableServerChoices().map((choice) => {
       const key = choice === "public" ? "choicePublic" : choice === "portalgems" ? "choicePortalgems" : "choiceCustom";
-      return /* @__PURE__ */ import_react14.default.createElement(
+      return /* @__PURE__ */ import_react15.default.createElement(
         "div",
         {
           key: choice,
           style: row(server.choice === choice),
           ...pressable(() => chooseServer(choice))
         },
-        /* @__PURE__ */ import_react14.default.createElement("span", { style: { display: "flex", flexDirection: "column" } }, /* @__PURE__ */ import_react14.default.createElement("span", { style: { color: c.text } }, t2(`settings.server.${key}`)), /* @__PURE__ */ import_react14.default.createElement("span", { style: { color: c.textMuted, fontSize: fontSize.small } }, t2(`settings.server.${key}Hint`))),
-        server.choice === choice ? /* @__PURE__ */ import_react14.default.createElement("span", { style: { color: c.primary, fontWeight: 700 } }, "\u2713") : null
+        /* @__PURE__ */ import_react15.default.createElement("span", { style: { display: "flex", flexDirection: "column" } }, /* @__PURE__ */ import_react15.default.createElement("span", { style: { color: c.text } }, t2(`settings.server.${key}`)), /* @__PURE__ */ import_react15.default.createElement("span", { style: { color: c.textMuted, fontSize: fontSize.small } }, t2(`settings.server.${key}Hint`))),
+        server.choice === choice ? /* @__PURE__ */ import_react15.default.createElement("span", { style: { color: c.primary, fontWeight: 700 } }, "\u2713") : null
       );
-    }), server.choice === "custom" ? /* @__PURE__ */ import_react14.default.createElement("div", { style: { display: "flex", flexDirection: "column", gap: spacing(2) } }, /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("settings.server.leaveBlankHint")), /* @__PURE__ */ import_react14.default.createElement("span", { style: { color: c.textMuted, fontSize: fontSize.small } }, t2("settings.server.rendezvousLabel")), /* @__PURE__ */ import_react14.default.createElement(
+    }), server.choice === "custom" ? /* @__PURE__ */ import_react15.default.createElement("div", { style: { display: "flex", flexDirection: "column", gap: spacing(2) } }, /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("settings.server.leaveBlankHint")), /* @__PURE__ */ import_react15.default.createElement("span", { style: { color: c.textMuted, fontSize: fontSize.small } }, t2("settings.server.rendezvousLabel")), /* @__PURE__ */ import_react15.default.createElement(
       TextInput,
       {
         c,
@@ -33758,7 +34460,7 @@
         onChange: (v) => updateServer({ ...server, customRendezvousUrl: v }),
         placeholder: "wss://relay.example/v1"
       }
-    ), /* @__PURE__ */ import_react14.default.createElement("span", { style: { color: c.textMuted, fontSize: fontSize.small } }, t2("settings.server.transitLabel")), /* @__PURE__ */ import_react14.default.createElement(
+    ), /* @__PURE__ */ import_react15.default.createElement("span", { style: { color: c.textMuted, fontSize: fontSize.small } }, t2("settings.server.transitLabel")), /* @__PURE__ */ import_react15.default.createElement(
       TextInput,
       {
         c,
@@ -33766,7 +34468,7 @@
         onChange: (v) => updateServer({ ...server, customTransitUrl: v }),
         placeholder: "tcp://transit.example:4001"
       }
-    ), !isCustomServerUsable(server) ? /* @__PURE__ */ import_react14.default.createElement("span", { style: { color: c.danger, fontSize: fontSize.small } }, t2("settings.server.invalidUrl")) : null) : null)), /* @__PURE__ */ import_react14.default.createElement(PrimaryButton, { c, label: t2("common.done"), onClick: onHome }));
+    ), !isCustomServerUsable(server) ? /* @__PURE__ */ import_react15.default.createElement("span", { style: { color: c.danger, fontSize: fontSize.small } }, t2("settings.server.invalidUrl")) : null) : null)), /* @__PURE__ */ import_react15.default.createElement(PrimaryButton, { c, label: t2("common.done"), onClick: onHome }));
   }
   var EXPLAIN_SECTIONS = ["codes", "e2e", "direct", "servers", "choosing", "pairing", "limits"];
   var GUIDE_SECTIONS = [
@@ -33783,12 +34485,12 @@
   ];
   function Guide({ c, onHome }) {
     const { t: t2 } = useTranslation();
-    return /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Title, { c, onBack: onHome }, t2("guide.title")), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("guide.intro")), GUIDE_SECTIONS.map((key) => /* @__PURE__ */ import_react14.default.createElement(Card, { key, c }, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2(`guide.${key}Title`)), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2(`guide.${key}Body`)))), /* @__PURE__ */ import_react14.default.createElement(PrimaryButton, { c, label: t2("common.done"), onClick: onHome }));
+    return /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement(Title, { c, onBack: onHome }, t2("guide.title")), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("guide.intro")), GUIDE_SECTIONS.map((key) => /* @__PURE__ */ import_react15.default.createElement(Card, { key, c }, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, t2(`guide.${key}Title`)), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2(`guide.${key}Body`)))), /* @__PURE__ */ import_react15.default.createElement(PrimaryButton, { c, label: t2("common.done"), onClick: onHome }));
   }
   function About({ c, onHome }) {
     const { t: t2 } = useTranslation();
-    const [version, setVersion] = (0, import_react14.useState)("");
-    (0, import_react14.useEffect)(() => {
+    const [version, setVersion] = (0, import_react15.useState)("");
+    (0, import_react15.useEffect)(() => {
       window.portalgems.version().then(setVersion, () => void 0);
     }, []);
     const selectable = {
@@ -33798,107 +34500,20 @@
       overflowWrap: "anywhere",
       userSelect: "text"
     };
-    return /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Title, { c, onBack: onHome }, t2("about.title")), version ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("about.version", { version })) : null, /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("about.licenseTitle")), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("about.licenseBody"))), /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("about.sourceTitle")), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("about.sourceBody")), /* @__PURE__ */ import_react14.default.createElement("div", { style: selectable }, SOURCE_URL)), /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("about.privacyTitle")), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("about.privacyBody"))), /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("about.componentsTitle")), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("about.componentsBody")), /* @__PURE__ */ import_react14.default.createElement("div", { style: { ...selectable, color: c.textMuted, whiteSpace: "pre-wrap" } }, COMPONENTS.desktop.map(componentLine).join("\n"))), /* @__PURE__ */ import_react14.default.createElement(PrimaryButton, { c, label: t2("common.done"), onClick: onHome }));
+    return /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement(Title, { c, onBack: onHome }, t2("about.title")), version ? /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("about.version", { version })) : null, /* @__PURE__ */ import_react15.default.createElement(Card, { c }, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, t2("about.licenseTitle")), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("about.licenseBody"))), /* @__PURE__ */ import_react15.default.createElement(Card, { c }, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, t2("about.sourceTitle")), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("about.sourceBody")), /* @__PURE__ */ import_react15.default.createElement("div", { style: selectable }, SOURCE_URL)), /* @__PURE__ */ import_react15.default.createElement(Card, { c }, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, t2("about.privacyTitle")), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("about.privacyBody"))), /* @__PURE__ */ import_react15.default.createElement(Card, { c }, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, t2("about.componentsTitle")), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("about.componentsBody")), /* @__PURE__ */ import_react15.default.createElement("div", { style: { ...selectable, color: c.textMuted, whiteSpace: "pre-wrap" } }, COMPONENTS.desktop.map(componentLine).join("\n"))), /* @__PURE__ */ import_react15.default.createElement(PrimaryButton, { c, label: t2("common.done"), onClick: onHome }));
   }
   function Explain({ c, onHome }) {
     const { t: t2 } = useTranslation();
-    return /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Title, { c, onBack: onHome }, t2("explain.title")), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("explain.intro")), EXPLAIN_SECTIONS.map((key) => /* @__PURE__ */ import_react14.default.createElement(Card, { key, c }, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2(`explain.${key}Title`)), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2(`explain.${key}Body`)))), /* @__PURE__ */ import_react14.default.createElement(PrimaryButton, { c, label: t2("common.done"), onClick: onHome }));
-  }
-
-  // src/renderer/chat.ts
-  var pg2 = () => window.portalgems;
-  var cancel = (id) => void pg2().cancel(id).catch(() => void 0);
-  async function cancellable(id, signal, call) {
-    let again;
-    const stop = () => {
-      cancel(id);
-      again = setInterval(() => cancel(id), 250);
-    };
-    if (signal.aborted) {
-      cancel(id);
-      throw new Error("cancelled");
-    }
-    signal.addEventListener("abort", stop);
-    try {
-      return await call();
-    } finally {
-      clearInterval(again);
-      signal.removeEventListener("abort", stop);
-    }
-  }
-  async function connect(signal, call) {
-    const id = newId();
-    const handshake = await cancellable(id, signal, () => call(id));
-    const drop = () => cancel(id);
-    if (signal.aborted) {
-      drop();
-      throw new Error("cancelled");
-    }
-    return { id, met: { handshake, close: () => pg2().pairedClose(id), drop } };
-  }
-  var engine = {
-    async openPoll(signal) {
-      const id = newId();
-      const close = () => void pg2().pollClose(id).catch(() => void 0);
-      signal.addEventListener("abort", close);
-      try {
-        await pg2().pollOpen(id, currentServer());
-      } finally {
-        signal.removeEventListener("abort", close);
-      }
-      return { list: () => pg2().pollList(id), close };
-    },
-    async send(code, hello, signal) {
-      const { id, met } = await connect(
-        signal,
-        (id2) => pg2().pairedConnectSend(id2, code, currentServer(), hello)
-      );
-      return {
-        ...met,
-        sendText: (text, s) => cancellable(id, s, () => pg2().pairedSendText(id, text))
-      };
-    },
-    async receive(code, hello, signal) {
-      const { id, met } = await connect(
-        signal,
-        (id2) => pg2().pairedConnectReceive(id2, code, currentServer(), hello)
-      );
-      return {
-        ...met,
-        async readText(s) {
-          const text = await cancellable(id, s, () => pg2().pairedReadText(id));
-          return {
-            text,
-            acknowledge: (s2) => cancellable(id, s2, () => pg2().pairedAcknowledge(id)),
-            refuse: () => pg2().pairedRefuse(id)
-          };
-        }
-      };
-    }
-  };
-  var chats = new Chats({ store: devices, turns, rotatedAt, engine });
-  function openChat(device) {
-    void pg2().keepRunning(true);
-    const chat = chats.open(device);
-    return {
-      ...chat,
-      leave() {
-        chat.leave();
-        void pg2().keepRunning(false);
-      }
-    };
+    return /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement(Title, { c, onBack: onHome }, t2("explain.title")), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("explain.intro")), EXPLAIN_SECTIONS.map((key) => /* @__PURE__ */ import_react15.default.createElement(Card, { key, c }, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, t2(`explain.${key}Title`)), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2(`explain.${key}Body`)))), /* @__PURE__ */ import_react15.default.createElement(PrimaryButton, { c, label: t2("common.done"), onClick: onHome }));
   }
 
   // src/renderer/index.tsx
-  if (new URLSearchParams(location.search).has("smoke-chat")) {
-    Object.assign(window, { pgChat: { chats, openChat, loadDevices } });
-  }
   async function boot() {
     const saved = localStorage.getItem("pg-language");
     const locale = saved ?? await window.portalgems.locale().catch(() => "en");
     initI18n(locale);
     const root = (0, import_client.createRoot)(document.getElementById("root"));
-    root.render(/* @__PURE__ */ import_react15.default.createElement(App, null));
+    root.render(/* @__PURE__ */ import_react16.default.createElement(App, null));
   }
   boot();
 })();

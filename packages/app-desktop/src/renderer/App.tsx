@@ -1,4 +1,10 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import QRCodeLib from 'qrcode';
 import {
@@ -75,6 +81,8 @@ import { loadThemeName, saveThemeName } from './theme';
 import { currentServer, loadServerSettings, saveServerSettings } from './server';
 import { loadDownloadDir, saveDownloadDir } from './downloads';
 import { loadLastSendDir, rememberSendLocation } from './sendlocation';
+import { ChatScreen } from './ChatScreen';
+import { chats } from './chat';
 import { loadChatEnabled, saveChatEnabled } from './chatsetting';
 import { newId } from './ids';
 import { loadNotificationsEnabled, notify, saveNotificationsEnabled } from './notifications';
@@ -157,6 +165,10 @@ declare global {
       pollList(id: number): Promise<string[]>;
       pollClose(id: number): Promise<void>;
       keepRunning(on: boolean): Promise<void>;
+      askBeforeClosing(
+        words: { title: string; body: string; close: string; cancel: string } | null
+      ): Promise<void>;
+      onClosing(cb: () => void): () => void;
       listNameplates(server?: ServerConfig): Promise<string[]>;
       accept(id: number, destDir: string): Promise<string>;
       acceptDownload(
@@ -232,6 +244,7 @@ type Route =
   | { name: 'send'; item: SendItem; device?: PairedDevice }
   | { name: 'compose'; device?: PairedDevice }
   | { name: 'receive'; code?: string; device?: PairedDevice }
+  | { name: 'chat'; device: PairedDevice }
   | { name: 'pair' }
   | { name: 'settings'; scrollToServer?: boolean }
   | { name: 'explain' }
@@ -283,8 +296,8 @@ export default function App() {
     window.scrollTo(0, 0);
   }, [route]);
   // Escape goes back from a page that is only for reading or adjusting.
-  // Not from a transfer or a pairing in progress: leaving those cancels
-  // them, which is too much to hang on one key.
+  // Not from a transfer, a pairing in progress or a chat: leaving those
+  // cancels what is on its way, which is too much to hang on one key.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
@@ -293,6 +306,28 @@ export default function App() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [route.name]);
+  // Closing the app forgets every conversation, so the main process asks
+  // first, in words it is given here: it has none of its own. Told ahead,
+  // so that a window that hangs can still be closed.
+  const { t } = useTranslation();
+  const holdsChats = useSyncExternalStore(
+    (changed) => chats.subscribe(changed),
+    () => chats.holdsAnything()
+  );
+  useEffect(() => {
+    window.portalgems.askBeforeClosing(
+      holdsChats
+        ? {
+            title: t('chat.quit.title'),
+            body: t('chat.quit.body'),
+            close: t('chat.quit.close'),
+            cancel: t('common.cancel'),
+          }
+        : null
+    );
+  }, [holdsChats, t]);
+  // The user said yes: give back the slot of a message still waiting.
+  useEffect(() => window.portalgems.onClosing(() => chats.forgetAll()), []);
   const setThemeName = (name: ThemeName) => {
     setThemeNameState(name);
     saveThemeName(name);
@@ -316,6 +351,7 @@ export default function App() {
           onCompose={(device) => navigate({ name: 'compose', device })}
           onReceive={(code) => navigate({ name: 'receive', code })}
           onReceiveFrom={(device) => navigate({ name: 'receive', device })}
+          onChat={(device) => navigate({ name: 'chat', device })}
           onPair={() => navigate({ name: 'pair' })}
           onSettings={() => navigate({ name: 'settings' })}
           onExplain={() => navigate({ name: 'explain' })}
@@ -340,6 +376,13 @@ export default function App() {
         />
       ) : route.name === 'receive' ? (
         <Receive c={c} code={route.code} device={route.device} onHome={goBack} />
+      ) : route.name === 'chat' ? (
+        <ChatScreen
+          c={c}
+          device={route.device}
+          onHome={goBack}
+          onSettings={(toServer) => navigate({ name: 'settings', scrollToServer: toServer })}
+        />
       ) : route.name === 'settings' ? (
         <Settings
           c={c}
@@ -407,6 +450,7 @@ function Home({
   onCompose,
   onReceive,
   onReceiveFrom,
+  onChat,
   onPair,
   onSettings,
   onExplain,
@@ -418,6 +462,7 @@ function Home({
   onCompose: (device?: PairedDevice) => void;
   onReceive: (code: string) => void;
   onReceiveFrom: (device: PairedDevice) => void;
+  onChat: (device: PairedDevice) => void;
   onPair: () => void;
   onSettings: () => void;
   onExplain: () => void;
@@ -462,6 +507,7 @@ function Home({
   const [removingId, setRemovingId] = useState<string | null>(null);
   const remove = (device: PairedDevice) => {
     setRemovingId(null);
+    chats.remove(device.id);
     removeDevice(device.id).then(() => loadDevices().then(setDevices));
   };
 
@@ -510,6 +556,11 @@ function Home({
   const moreActions = (
     device: PairedDevice,
   ): { key: string; label: string; danger?: boolean; onClick: () => void }[] => [
+    // There whenever chat is switched on. If it cannot run - on the public
+    // server, or with an older pairing - its page says why.
+    ...(loadChatEnabled()
+      ? [{ key: 'chat', label: t('chat.open'), onClick: () => onChat(device) }]
+      : []),
     {
       key: 'sendFolder',
       label: t('devices.sendFolder'),
@@ -1606,6 +1657,7 @@ function Pair({
     setEarlier(null);
     saving.current = saving.current
       .then(() => replaceEarlierPairing(id, earlier.id))
+      .then(() => chats.remove(earlier.id))
       .catch(() => undefined);
     if (label.trim().length === 0 && carried.length > 0) setLabel(carried);
   };
@@ -1966,6 +2018,7 @@ function Settings({
   const switchChat = (enabled: boolean) => {
     saveChatEnabled(enabled);
     setChatEnabled(enabled);
+    if (!enabled) chats.forgetAll();
     setChatWarning(false);
   };
 

@@ -378,6 +378,52 @@ ipcMain.handle('pg:keepRunning', (_e, on: boolean) =>
   win?.webContents.setBackgroundThrottling(!on)
 );
 
+// What to ask before the window closes, in the app's language; null while
+// closing it loses nothing.
+interface ClosingWords {
+  title: string;
+  body: string;
+  close: string;
+  cancel: string;
+}
+let closingWords: ClosingWords | null = null;
+ipcMain.handle('pg:askBeforeClosing', (_e, words: ClosingWords | null) => {
+  closingWords = words;
+});
+
+/** Conversations live in this window and nowhere else, so closing it asks. */
+function askBeforeClosing(window: BrowserWindow): void {
+  let asking = false;
+  window.on('close', (event) => {
+    if (!closingWords) return;
+    event.preventDefault();
+    if (asking) return;
+    asking = true;
+    const { title, body, close, cancel } = closingWords;
+    dialog
+      .showMessageBox(window, {
+        type: 'question',
+        title: 'PortalGems',
+        message: title,
+        detail: body,
+        buttons: [close, cancel],
+        defaultId: 1,
+        cancelId: 1,
+        noLink: true,
+      })
+      .then(({ response }) => {
+        asking = false;
+        if (response !== 0) return;
+        // A message still waiting holds a slot on the server, which is given
+        // back in the background: a process that ends at once would leave it.
+        window.webContents.send('pg:closing');
+        window.hide();
+        setTimeout(() => window.destroy(), 1000);
+      })
+      .catch(() => window.destroy());
+  });
+}
+
 ipcMain.handle('pg:listNameplates', (_e, server?: ServerConfig) =>
   engine.listNameplates(server ?? {})
 );
@@ -563,11 +609,9 @@ app.whenReady().then(async () => {
   // the app navigates or opens a window, so anything that tries - a dropped
   // link, text that somehow became markup - is refused here.
   win.webContents.on('will-navigate', (event) => event.preventDefault());
+  askBeforeClosing(win);
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  await win.loadFile(
-    path.join(__dirname, '..', 'src', 'renderer', 'index.html'),
-    process.env.PG_SMOKE_CHAT ? { search: 'smoke-chat' } : {}
-  );
+  await win.loadFile(path.join(__dirname, '..', 'src', 'renderer', 'index.html'));
 
   // One setting for both sides of a smoke run: PG_SMOKE_RENDEZVOUS (and
   // _TRANSIT) is also what the renderer uses, as a custom server, so the UI
@@ -953,75 +997,93 @@ async function runSmokePairedText(message: string) {
   app.exit(0);
 }
 
-/* One end of a chat with the first paired device. Every line on stdin is a
- * message; `/cancel` stops the one on its way, `/retry` tries the last one
- * that failed again, and `/leave`, `/open`, `/forget` and `/quit` do what they
- * say. It prints what native/wormhole-core/examples/chat.rs prints, so one
- * script can drive either: READY, SENDING:<id>:<text>, SENT:<id>,
- * FAILED:<id>:<why>, RECEIVED:<id>:<text> - and NOTICE:<what>:<true|false>
- * for what the chat says at its top. */
+/* One end of a chat with the first paired device, through its screen. Every
+ * line on stdin is typed and sent; `/cancel` and `/retry` press the button of
+ * the last message that has one, `/leave` goes back, `/open` comes again,
+ * `/forget` forgets, and `/quit` closes the window and answers the question
+ * that asks with "Close". It prints what native/wormhole-core/examples/chat.rs
+ * prints, so one script can drive either: READY, SENDING:<id>:<text>,
+ * SENT:<id>, FAILED:<id>:<why>, RECEIVED:<id>:<text> - and
+ * NOTICE:<what>:<true|false> for what the chat says at its top. */
 async function runSmokeChat() {
   await smokeWaitFor('PortalGems', 10000);
-  await smokeExec(`(async () => {
-    const { chats, openChat, loadDevices } = window.pgChat;
-    const [device] = await loadDevices();
-    const failed = () => chats.view(device.id).conversation.entries.filter((e) => e.status === 'failed');
-    let chat = openChat(device);
-    window.pgChat.view = () => chats.view(device.id);
-    window.pgChat.run = (line) => {
-      if (line === '/open') chat = openChat(device);
-      else if (line === '/leave') chat.leave();
-      else if (line === '/forget') chats.forget(device.id);
-      else if (line === '/cancel') {
-        const e = window.pgChat.view().conversation.entries.find((x) => x.status === 'sending');
-        if (e) chat.cancel(e.id);
-      } else if (line === '/retry') {
-        const e = failed().at(-1);
-        if (e) chat.retry(e.id);
-      } else chat.say(line);
-    };
-  })()`);
+  await smokeExec(`localStorage.setItem('pg-chat', '1')`);
+  const open = async () => {
+    await smokeWaitForDevices();
+    await smokeOpenFirstDevice();
+    await smokeClick('Chat');
+    await smokeWaitFor('Messages arrive only while', 5000);
+  };
+  // The question before closing, answered with its first button.
+  (dialog as unknown as { showMessageBox: unknown }).showMessageBox = async (
+    _w: unknown,
+    { message }: { message: string }
+  ) => {
+    console.log(`ASKED:${message}`);
+    return { response: 0 };
+  };
+  const pressLast = (label: string) =>
+    smokeExec(`[...document.querySelectorAll('[data-message] button')]
+      .filter((b) => b.textContent === ${JSON.stringify(label)}).at(-1)?.click() ?? 'missing'`);
+  const run = async (line: string) => {
+    if (line === '/open') await open();
+    else if (line === '/leave') {
+      await smokeExec(`document.querySelector('button[aria-label="Back"]').click()`);
+    } else if (line === '/cancel') await pressLast('Cancel');
+    else if (line === '/retry') await pressLast('Try again');
+    else if (line === '/forget') {
+      await smokeExec(`document.querySelector('button[aria-label="More"]').click()`);
+      await smokeClick('Forget this conversation');
+      await smokeClick('Forget');
+      await smokeWaitFor('No messages yet.', 5000);
+      console.log('FORGOTTEN');
+    } else if (line === '/quit') win!.close();
+    else {
+      await smokeExec(`(() => {
+        const el = document.querySelector('textarea');
+        const setter = Object.getOwnPropertyDescriptor(
+          window.HTMLTextAreaElement.prototype, 'value').set;
+        setter.call(el, ${JSON.stringify(line)});
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      })()`);
+    }
+  };
+  await open();
   console.log('READY');
-  let quit = false;
+  let doing: Promise<unknown> = Promise.resolve();
   let rest = '';
   process.stdin.setEncoding('utf8').on('data', (chunk) => {
     const lines = (rest + chunk).split('\n');
     rest = lines.pop() ?? '';
     for (const line of lines) {
-      if (line === '/quit') quit = true;
-      else void smokeExec(`window.pgChat.run(${JSON.stringify(line)})`);
+      doing = doing.then(() => run(line)).catch((e) => console.log(`SMOKE:ERROR:${e}`));
     }
   });
-  interface Shown {
-    conversation: {
-      entries: { from: string; id: string; text: string; status?: string; failure?: string }[];
-    };
-    serverTrouble: boolean;
-    outOfStep: boolean;
-  }
   const said = new Map<string, string>();
   const say = (key: string, line: string) => {
     if (said.get(key) === line) return;
     said.set(key, line);
     console.log(line.replace(/\n/g, '\\n'));
   };
-  said.set('server', 'NOTICE:server-trouble:false').set('step', 'NOTICE:out-of-step:false');
-  while (!quit) {
-    const view = await smokeExec<Shown>('window.pgChat.view()');
-    for (const { from, id, text, status, failure } of view.conversation.entries) {
-      if (from === 'them') say(id, `RECEIVED:${id}:${text}`);
-      else if (status === 'sending') say(id, `SENDING:${id}:${text}`);
+  const notices = ['server-trouble', 'out-of-step'];
+  for (const what of notices) said.set(what, `NOTICE:${what}:false`);
+  while (win && !win.isDestroyed()) {
+    const shown = await smokeExec<{ messages: string[][]; notices: string[] }>(`({
+      messages: [...document.querySelectorAll('[data-message]')].map((m) =>
+        [m.dataset.message, m.dataset.state, m.querySelector('[data-text]').textContent]),
+      notices: [...document.querySelectorAll('[data-notice]')].map((n) => n.dataset.notice),
+    })`).catch(() => null);
+    if (!shown) return;
+    for (const [id, state, text] of shown.messages) {
+      const [status, failure] = state.split(':');
+      if (status === 'received' || status === 'sending') say(id, `${status.toUpperCase()}:${id}:${text}`);
       else if (status === 'sent') say(id, `SENT:${id}`);
       else if (status === 'failed') say(id, `FAILED:${id}:${failure}`);
     }
-    say('server', `NOTICE:server-trouble:${view.serverTrouble}`);
-    say('step', `NOTICE:out-of-step:${view.outOfStep}`);
+    for (const what of notices) say(what, `NOTICE:${what}:${shown.notices.includes(what)}`);
     await new Promise((r) => setTimeout(r, 100));
   }
-  await smokeExec(`window.pgChat.run('/leave')`);
-  // The slot of a message on its way is given back in the background.
-  await new Promise((r) => setTimeout(r, 1000));
-  app.exit(0);
 }
 
 async function runSmokePickDefault(seedDir: string, fakeFile: string) {

@@ -327,5 +327,39 @@
     "received": "Message reçu",
     "copy": "Copier le message",
     "copied": "Copié !"
+  },
+  "chat": {
+    "open": "Chat",
+    "bothOpen": "Les messages n'arrivent que tant que vous avez tous les deux ce chat ouvert.",
+    "empty": "Aucun message pour le moment.",
+    "dropped": "Les messages plus anciens ont disparu. Un chat garde les {{max}} derniers.",
+    "placeholder": "Écrire un message",
+    "queued": "En attente du message précédent",
+    "waiting": "En attente de {{name}}…",
+    "sent": "Envoyé",
+    "failed": {
+      "unanswered": "Non remis. {{name}} ne l'a pas récupéré en deux minutes.",
+      "cancelled": "Annulé",
+      "outOfStep": "Non remis. Les deux appareils doivent être associés à nouveau.",
+      "error": "Non remis. Vérifiez votre connexion et réessayez."
+    },
+    "tooLong": "Un message peut contenir au maximum {{max}} caractères.",
+    "tooLongFor": "C'est trop long pour {{name}}. Raccourcissez-le ou envoyez-le en plusieurs parties.",
+    "serverTrouble": "Le serveur de connexion ne répond pas. D'ici là, aucun message ne peut arriver ; le chat continue d'essayer.",
+    "pairAgain": "Ces deux appareils ne reconnaissent plus leur association. Retirez l'association sur les deux appareils et associez-les à nouveau.",
+    "more": "Plus",
+    "forget": "Oublier cette conversation",
+    "forgetConfirm": "Oublier cette conversation ? Cela n'efface que votre côté ; {{name}} garde le sien.",
+    "forgetNow": "Oublier",
+    "remove": "Retirer cet appareil",
+    "removeConfirm": "Retirer cet appareil ? La conversation est oubliée elle aussi. Vous pourrez l'associer à nouveau plus tard.",
+    "oldPairing": "Cette association a été faite avec une ancienne version de PortalGems et ne permet pas de chatter. Mettez PortalGems à jour sur les deux appareils, retirez l'association sur les deux et associez-les à nouveau.",
+    "off": "Le chat est désactivé. Vous pouvez l'activer dans les Paramètres.",
+    "openSettings": "Ouvrir les Paramètres",
+    "quit": {
+      "title": "Fermer PortalGems ?",
+      "body": "Vos conversations ne sont pas enregistrées et seront oubliées.",
+      "close": "Fermer"
+    }
   }
 }
