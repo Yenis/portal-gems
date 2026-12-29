@@ -75,7 +75,7 @@ export default function ChatScreen({
 }: {
   device: PairedDevice;
   onHome: () => void;
-  onSettings: (toServer: boolean) => void;
+  onSettings: (section: 'server' | 'chat') => void;
 }) {
   const { t } = useTranslation();
   const c = useTheme();
@@ -107,7 +107,7 @@ export default function ChatScreen({
           {state === 'on' ? null : (
             <PrimaryButton
               label={t('chat.openSettings')}
-              onPress={() => onSettings(state === 'public-server')}
+              onPress={() => onSettings(state === 'public-server' ? 'server' : 'chat')}
             />
           )}
         </Card>

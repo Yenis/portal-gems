@@ -231,6 +231,8 @@
     "pairBody": "Upari novi uređaj povezuje dva uređaja jednom zauvijek, pa između njih više nikad ne kucaš kod. Prikaži QR kod na jednom i skeniraj ga drugim, ili koristi kod za uparivanje kad nema kamere. Odmah nakon uparivanja možeš uređaju dati svoje ime i isprobati prvi prijenos. Ako ponovo upariš isti uređaj, PortalGems nudi da ukloni ranije uparivanje, jer ono više ne radi.",
     "devicesTitle": "Pošalji na upareni uređaj",
     "devicesBody": "Svaki upareni uređaj ima dugmad Pošalji i Primi: jedno od vas dodirne Pošalji, a drugo Primi pored imena pošiljaoca. PortalGems mora biti otvoren na oba. Dodirni ime uređaja za više - pošalji folder, pošalji poruku, preimenuj ga ili ukloni. Uređaj koji si zadnji koristio je na vrhu.",
+    "chatTitle": "Chat s uparenim uređajem",
+    "chatBody": "Prvo uključi Chat u Postavkama, na oba uređaja. Zatim dodirni ime uređaja na listi i izaberi Chat, a druga osoba neka uradi isto: poruke stižu samo dok oboje imate otvoren chat. Prva može trajati pola minute, a poslije ide brže. Ako poruku niko ne preuzme u roku od dvije minute, to će pisati ispod nje, a \"Pokušaj ponovo\" je šalje još jednom. Ništa se ne sprema: razgovor nestaje kada se aplikacija zatvori, a možeš ga zaboraviti i ranije preko menija na vrhu chata. Chat radi na PortalGems serveru ili na tvom vlastitom, a ne na javnom.",
     "shareTitle": "Dijeli iz drugih aplikacija",
     "shareBody": "U galeriji ili upravitelju datoteka označi jednu ili više datoteka, odaberi Dijeli, pa PortalGems. Zatim ih možeš poslati na jedan od uparenih uređaja, ili bilo kome pomoću jednokratnog koda. Više datoteka podijeljenih zajedno ide kao jedan prijenos.",
     "dropTitle": "Prevuci i pusti",
@@ -261,6 +263,24 @@
     "limitsBody": "Ko god vidi tvoj ekran dok je kod ili QR za uparivanje prikazan, može ga iskoristiti. Ko ima pun pristup tvom otključanom uređaju, može čitati šta je na njemu. A posmatrač tvoje mreže može znati da si nešto prenio/la i otprilike koliko je bilo veliko - ali nikada šta je bilo.",
     "choosingTitle": "Odabir servera",
     "choosingBody": "PortalGems treba mailbox server da spoji dva uređaja, a u Postavkama biraš koji. Javni server je onaj koji vodi zajednica (magic-wormhole) - radi s drugim wormhole aplikacijama, iako u rijetkim slučajevima može biti preopterećen ili nedostupan. PortalGems server vodimo mi i trudimo se da bude pouzdan i uvijek dostupan, zato je zadani izbor. „Prilagođeni\" ti omogućava da usmjeriš aplikaciju na bilo koji server, uključujući onaj koji sam hostuješ - pogledaj vodič za samostalno hostanje ako te zanima. Šta god odabereš, tvoje datoteke ostaju end-to-end šifrovane, a server uvijek vidi samo nečitljive podatke."
+  },
+  "explainChat": {
+    "title": "Kako radi chat",
+    "intro": "U chatu dva uparena uređaja mogu pisati jedan drugom. Namjerno je jednostavan. Evo šta se dešava s porukom, a šta ne.",
+    "openTitle": "Dva voki-tokija, a ne telefonska linija",
+    "openBody": "Chat radi dok ga oboje imate otvorenog. Ne postoji sanduče na nekom serveru koje čuva poruke za kasnije. Ako drugi uređaj nije u chatu, tvoja poruka čeka dvije minute, a zatim ti javi da nije isporučena. Na telefonu izlazak iz aplikacije ili zaključavanje ekrana znači i izlazak iz chata.",
+    "wayTitle": "Kako poruka stigne",
+    "wayBody": "Kada upariš dva uređaja, oni dogovore tajnu koju znaju samo njih dva. Iz nje za svaku poruku oba izračunaju isto mjesto susreta na serveru za povezivanje, a da ga nikome ne kažu. Tvoj uređaj ode tamo i čeka. Drugi provjerava svakih deset sekundi dok se dopisujete, a svakih trideset kada je mirno - zato prva poruka može trajati pola minute. Kada se sretnu, dogovore potpuno novi ključ, poruka pređe šifrirana tim ključem, a ključ se baci. Sljedeća poruka počinje ispočetka.",
+    "accountTitle": "Zašto nema naloga",
+    "accountBody": "Nalog postoji da bi te neka firma mogla pronaći i čuvati tvoje poruke dok ne dođeš online. PortalGems ne radi ni jedno ni drugo. Dva uređaja se pronalaze pomoću tajne iz uparivanja, a poruka se predaje samo dok oboje imate otvoren chat.",
+    "serverTitle": "Šta server vidi",
+    "serverBody": "Server za povezivanje je mjesto susreta, a ne pošta. Vidi da su dvije internet adrese u kontaktu, kada, i otprilike koliko razmjenjuju. Poruku ne može pročitati i nema šta da čuva: poruka koja je preuzeta prođe u trenu, a ona koja nije preuzeta nikada ne napusti tvoj uređaj.",
+    "keptTitle": "Ništa se ne čuva",
+    "keptBody": "Razgovor postoji samo u memoriji aplikacije. Ne zapisuje se na tvoj uređaj niti se sprema igdje drugdje. I dalje je tu kada izađeš iz chata i vratiš se, a nestaje kada se aplikacija zatvori, kada izabereš \"Zaboravi ovaj razgovor\" ili kada isključiš chat. Android može bez pitanja zatvoriti aplikaciju u pozadini. Šta će druga osoba uraditi s onim što pročita, zavisi od nje.",
+    "whichTitle": "Koji server",
+    "whichBody": "Za chat ti treba PortalGems server ili tvoj vlastiti. Nije dostupan na javnom magic-wormhole serveru, koji vode volonteri za prijenos datoteka i koji ne treba nositi promet cijelih razgovora.",
+    "limitsTitle": "Od čega ovo ne štiti",
+    "limitsBody": "Ko vidi tvoj ekran, može čitati. Ko ima tvoj otključan uređaj, može otvoriti chat u tvoje ime. Ko ima kopiju tajne iz uparivanja, može se predstavljati kao jedan od uređaja dok je njih dva ne zamijene - ako izgubiš uređaj, ukloni njegovo uparivanje na drugom. Ko posmatra tvoju mrežu, može vidjeti da je tvoj uređaj u kontaktu sa serverom za povezivanje, ali ne i šta se piše. A neko drugi na tom serveru mogao bi omesti poruku, pa je moraš poslati ponovo, ali je ne može pročitati ni izmijeniti."
   },
   "transfer": {
     "sendVia": "Slanje preko: {{server}}",

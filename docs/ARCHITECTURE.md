@@ -553,7 +553,9 @@ Consumed by both apps as **npm `file:` symlinks** (see §5 build gotchas).
 - Whether chat is available: `chatState(enabled, server)` in `chat.ts` gives
   `off`, `on` or `public-server`. The switch is in both apps' Settings, off
   by default, stored under `pg-chat` (`chatsetting.ts` in each app), and
-  switching it on shows `CHAT_WARNINGS` first. `isPublicServer` in
+  switching it on shows `CHAT_WARNINGS` first. The page behind it, "How chat
+  works", is `explainChat.*` in the order of `CHAT_EXPLAINED`, drawn by each
+  app's "How it works" page. `isPublicServer` in
   `servers.ts` goes by the address that would be used: a custom server with a
   blank rendezvous field is the public one.
 - `chats.ts` - `Chats` runs the chats of an app: `open(device)` starts

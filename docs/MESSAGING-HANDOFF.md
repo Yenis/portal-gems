@@ -26,8 +26,8 @@ The design's order of work (its section 14):
 | 8a. What runs a chat (`Chats` in core), on the desktop; smoke script | Built on `messaging` |
 | 8b. The desktop screen, the question on quit, forgetting, the texts | Built on `messaging` |
 | 9. The Android chat | Built on `messaging` |
-| 10. The explanation, the guide, `PRIVACY.md`, the README | **Next** |
-| 11. The load test, the database in memory | Not started |
+| 10. The explanation, the guide, `PRIVACY.md`, the README | Built on `messaging` |
+| 11. The load test, the database in memory | **Next** |
 | 12. New transfer codes, in all three apps at once | Not started; in the same release as chat |
 
 Branch `messaging` has master up to 1.4.11.
@@ -158,11 +158,14 @@ the devices to be paired again.
   in all six languages.
 
 Before release: a lawyer in Bosnia and Herzegovina is consulted (design,
-section 12). Worth arranging early.
+section 12). Worth arranging early. Of the list in revision 1, section 8,
+these belong to no step yet: a stated contact for complaints and legal
+requests, in About and in the repository; short terms of use; and the two
+notes, on why content cannot be inspected and on the risks.
 
 ## 6. A prompt to start with
 
 > Read docs/MESSAGING-HANDOFF.md, then docs/MESSAGING-DESIGN-REVISION-3.md
 > (on branch messaging). We are building chat, one step and one commit at a
-> time. Next is step 10 of the design's section 14, the explanation, the guide,
-> `PRIVACY.md` and the README: agree it with me, then write it.
+> time. Next is step 11 of the design's section 14, the load test on the real
+> server and its database in memory: agree it with me first.

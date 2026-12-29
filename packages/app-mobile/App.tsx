@@ -48,8 +48,8 @@ type Route =
   | { name: 'receive'; code?: string; device?: PairedDevice }
   | { name: 'chat'; device: PairedDevice }
   | { name: 'pair' }
-  | { name: 'settings'; scrollToServer?: boolean }
-  | { name: 'explain' }
+  | { name: 'settings'; section?: 'server' | 'chat' }
+  | { name: 'explain'; chat?: boolean }
   | { name: 'guide' }
   | { name: 'about' };
 
@@ -152,7 +152,7 @@ function AppShell() {
           item={route.item}
           device={route.device}
           onHome={goBack}
-          onServerSettings={() => navigate({ name: 'settings', scrollToServer: true })}
+          onServerSettings={() => navigate({ name: 'settings', section: 'server' })}
         />
       ) : route.name === 'shareTarget' ? (
         <ShareTargetScreen
@@ -187,12 +187,28 @@ function AppShell() {
         <ChatScreen
           device={route.device}
           onHome={goBack}
-          onSettings={(toServer) => navigate({ name: 'settings', scrollToServer: toServer })}
+          onSettings={(section) => navigate({ name: 'settings', section })}
         />
       ) : route.name === 'settings' ? (
-        <SettingsScreen onHome={goBack} scrollToServer={route.scrollToServer} />
+        <SettingsScreen
+          onHome={goBack}
+          section={route.section}
+          // Coming back leads to where this was read from.
+          onExplainChat={() =>
+            setStack((s) => [
+              ...s.slice(0, -1),
+              { name: 'settings', section: 'chat' },
+              { name: 'explain', chat: true },
+            ])
+          }
+        />
       ) : route.name === 'explain' ? (
-        <ExplainerScreen onHome={goBack} />
+        <ExplainerScreen
+          key={route.chat ? 'chat' : 'transfers'}
+          chat={route.chat}
+          onHome={goBack}
+          onChat={route.chat ? undefined : () => navigate({ name: 'explain', chat: true })}
+        />
       ) : route.name === 'guide' ? (
         <GuideScreen onHome={goBack} />
       ) : route.name === 'about' ? (

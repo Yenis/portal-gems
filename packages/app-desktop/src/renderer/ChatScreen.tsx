@@ -55,7 +55,7 @@ export function ChatScreen({
   c: Palette;
   device: PairedDevice;
   onHome: () => void;
-  onSettings: (toServer: boolean) => void;
+  onSettings: (section: 'server' | 'chat') => void;
 }) {
   const { t } = useTranslation();
   // Asked once per visit: both can only change on another page.
@@ -81,7 +81,7 @@ export function ChatScreen({
           <PrimaryButton
             c={c}
             label={t('chat.openSettings')}
-            onClick={() => onSettings(state === 'public-server')}
+            onClick={() => onSettings(state === 'public-server' ? 'server' : 'chat')}
           />
         )}
       </Card>

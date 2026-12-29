@@ -7,6 +7,7 @@ import {
   Text,
   TextInput,
   View,
+  type LayoutChangeEvent,
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useTranslation } from 'react-i18next';
@@ -58,10 +59,14 @@ const LANGUAGE_LABELS: Record<string, string> = {
 
 export default function SettingsScreen({
   onHome,
-  scrollToServer,
+  onExplainChat,
+  section,
 }: {
   onHome: () => void;
-  scrollToServer?: boolean;
+  onExplainChat: () => void;
+  /** What to show first. `chat` also opens what is said before switching it
+   *  on, if it is off. */
+  section?: 'server' | 'chat';
 }) {
   const { t, i18n } = useTranslation();
   const c = useTheme();
@@ -79,14 +84,16 @@ export default function SettingsScreen({
   }, []);
 
   // Deep-link target: scroll to the server section when arriving from the
-  // send-screen "Change server" shortcut.
+  // send-screen "Change server" shortcut, and to the chat section from a chat
+  // that is switched off or from the page about it.
   const scrollRef = useRef<ScrollView>(null);
-  const [serverY, setServerY] = useState(0);
+  const [sectionY, setSectionY] = useState(0);
   useEffect(() => {
-    if (scrollToServer && serverY > 0) {
-      scrollRef.current?.scrollTo({ y: serverY - spacing(3), animated: true });
+    if (sectionY > 0) {
+      scrollRef.current?.scrollTo({ y: sectionY - spacing(3), animated: true });
     }
-  }, [scrollToServer, serverY]);
+  }, [sectionY]);
+  const sectionShown = (e: LayoutChangeEvent) => setSectionY(e.nativeEvent.layout.y);
 
   const [server, setServer] = useState<ServerSettings>(DEFAULT_SERVER_SETTINGS);
   useEffect(() => {
@@ -126,7 +133,7 @@ export default function SettingsScreen({
 
   // Follows the server as it is changed further down.
   const [chatEnabled, setChatEnabled] = useState(false);
-  const [chatWarning, setChatWarning] = useState(false);
+  const [chatWarning, setChatWarning] = useState(section === 'chat');
   useEffect(() => {
     loadChatEnabled().then(setChatEnabled);
   }, []);
@@ -347,6 +354,7 @@ export default function SettingsScreen({
         </Pressable>
       </Card>
 
+      <View onLayout={section === 'chat' ? sectionShown : undefined}>
       <Card>
         <Subtitle>{t('settings.chat.title')}</Subtitle>
         <Text style={{ color: c.textMuted, fontSize: fontSize.small }}>
@@ -377,6 +385,7 @@ export default function SettingsScreen({
               </View>
             ))}
             <PrimaryButton label={t('settings.chat.enable')} onPress={() => switchChat(true)} />
+            <GhostButton label={t('explainChat.title')} onPress={onExplainChat} />
             <GhostButton label={t('common.cancel')} onPress={() => setChatWarning(false)} />
           </View>
         ) : (
@@ -410,9 +419,13 @@ export default function SettingsScreen({
             {t('settings.chat.publicServer')}
           </Text>
         ) : null}
+        {chat === 'off' ? null : (
+          <GhostButton label={t('explainChat.title')} onPress={onExplainChat} />
+        )}
       </Card>
+      </View>
 
-      <View onLayout={(e) => setServerY(e.nativeEvent.layout.y)}>
+      <View onLayout={section === 'server' ? sectionShown : undefined}>
       <Card>
         <View style={styles.serverHeader}>
           <Subtitle>{t('settings.server.title')}</Subtitle>

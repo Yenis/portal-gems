@@ -250,6 +250,8 @@
     "pairBody": "Pair a new device links two devices once, so you never type a code between them again. Show a QR code on one and scan it with the other, or use a pairing code when there is no camera. Right after pairing you can give the device a name of your own and try a first transfer. Pairing a device again? PortalGems offers to remove the earlier pairing, which no longer works.",
     "devicesTitle": "Send to a paired device",
     "devicesBody": "Every paired device has Send and Receive buttons: one of you taps Send, the other taps Receive next to the sender's name. PortalGems must be open on both. Tap the device's name for more - send a folder, send a message, rename it or remove it. The device you used last is at the top.",
+    "chatTitle": "Chat with a paired device",
+    "chatBody": "First switch on Chat in Settings, on both devices. Then tap the device's name in the list and choose Chat, and have the other person do the same: messages arrive only while both of you have the chat open. The first one can take half a minute; after that they are quicker. If nobody picks a message up within two minutes, it says so, and \"Try again\" sends it once more. Nothing is saved: the conversation is gone when the app closes, and the menu at the top of the chat can forget it sooner. Chat works on the PortalGems server or your own, not on the public one.",
     "shareTitle": "Share from other apps",
     "shareBody": "In your gallery or file manager, select one or more files, choose Share and pick PortalGems. You can then send them to one of your paired devices, or to anyone with a one-time code. Several files shared together go as one transfer.",
     "dropTitle": "Drag and drop",
@@ -280,6 +282,24 @@
     "limitsBody": "Anyone who can see your screen while a code or pairing QR is visible can use it. Anyone with full access to your unlocked device can read what is stored on it. And an observer of your network can tell that you transferred something and roughly how large it was - but never what it was.",
     "choosingTitle": "Choosing a server",
     "choosingBody": "PortalGems needs a mailbox server to introduce two devices, and you pick which one in Settings. The Public server is the community-run magic-wormhole one - it works with other wormhole apps, though on rare occasions it can be overloaded or unavailable. The PortalGems server is run by us, and we work to keep it reliable and always running, which is why it is the default. Custom lets you point the app at any server, including one you host yourself - see the self-hosting guide if you are interested. Whichever you choose, your files stay end-to-end encrypted and the server only ever sees scrambled data."
+  },
+  "explainChat": {
+    "title": "How chat works",
+    "intro": "Chat lets two paired devices write to each other. It is deliberately simple. Here is what happens to a message, and what does not.",
+    "openTitle": "Two walkie-talkies, not a phone line",
+    "openBody": "Chat works while both of you have it open. There is no inbox on a server somewhere holding messages for later. If the other device is not in the chat, your message waits for two minutes and then tells you it was not delivered. On a phone, leaving the app or locking the screen leaves the chat.",
+    "wayTitle": "How a message gets there",
+    "wayBody": "When you pair two devices, they agree on a secret that only those two know. For every message, both devices use it to work out the same meeting point on the connection server, without telling anyone. Your device goes there and waits. The other one looks in every ten seconds while you are writing to each other, and every thirty when it is quiet - so the first message can take half a minute. When they meet, they agree on a brand-new key, the message crosses under that key, and the key is thrown away. The next message starts from nothing.",
+    "accountTitle": "Why there is no account",
+    "accountBody": "An account exists so that a company can find you and hold your messages until you are online. PortalGems does neither. The two devices find each other with the secret from pairing, and a message is only handed over while both of you have the chat open.",
+    "serverTitle": "What the server sees",
+    "serverBody": "The connection server is a meeting place, not a post office. It sees that two internet addresses are in contact, when, and roughly how much they exchange. It cannot read a message, and it has nothing to keep: a message that is picked up passes through in a moment, and one that is not picked up never leaves your device.",
+    "keptTitle": "Nothing is kept",
+    "keptBody": "The conversation lives in the app's memory. It is not written to your device and not stored anywhere else. It is still there when you leave the chat and come back, and gone when the app closes, when you choose \"Forget this conversation\", or when you switch chat off. Android can close an app in the background without asking. What the other person does with what they read is up to them.",
+    "whichTitle": "Which server",
+    "whichBody": "Chat needs the PortalGems server or your own. It is not available on the public magic-wormhole server, which is run by volunteers for file transfers and should not carry a conversation's worth of traffic.",
+    "limitsTitle": "What this does not protect against",
+    "limitsBody": "Someone who can see your screen can read it. Someone with your unlocked device can open the chat as you. A copy of the pairing secret lets its holder pretend to be one of the devices until the two have replaced it - if a device is lost, remove its pairing on the other. An observer of your network can tell that your device is in contact with the connection server, though not what is said. And someone else on that server could get in the way of a message, so that you have to send it again, but not read or change it."
   },
   "errors": {
     "title": "Something went wrong",

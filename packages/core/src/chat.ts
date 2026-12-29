@@ -30,6 +30,20 @@ export function chatState(enabled: boolean, server: ServerSettings): ChatState {
  */
 export const CHAT_WARNINGS = ['open', 'saved', 'keep', 'device', 'server'] as const;
 
+/**
+ * The page on how chat works, in order: `explainChat`, each with a `Title`
+ * and a `Body`.
+ */
+export const CHAT_EXPLAINED = [
+  'open',
+  'way',
+  'account',
+  'server',
+  'kept',
+  'which',
+  'limits',
+] as const;
+
 // ---------------------------------------------------------------------------
 // Which devices can chat
 

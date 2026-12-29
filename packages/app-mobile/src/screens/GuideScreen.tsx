@@ -14,6 +14,7 @@ const SECTIONS = [
   'receive',
   'pair',
   'devices',
+  'chat',
   'share',
   'settings',
   'server',

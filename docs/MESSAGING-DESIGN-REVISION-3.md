@@ -472,13 +472,15 @@ Every step of the build ships with its tests. What is wanted in total:
 
 ## 11. Words
 
-- The explanation screen: revision 1, section 7, with "every half minute"
-  changed to match the polling above. Liked as drafted.
+- The explanation screen: `explainChat` in the translations. It began as
+  revision 1, section 7, and says what was built since: the polling, that a
+  conversation outlasts leaving the chat, that a message passes through the
+  server, and that a stranger there can get in its way.
 - The disclaimer shown when chat is switched on: `settings.chat` in the
-  translations. It gets a link to the explanation once that is there.
-- Still to draft: the guide entries (`guide.*` in six languages, both guide
-  screens, and the Symbian help text when Symbian gets chat); the chat
-  sections of `PRIVACY.md` and the README.
+  translations, with a link to the explanation.
+- The guide: `guide.chatTitle` and `guide.chatBody`. The Symbian help text
+  follows when Symbian gets chat.
+- `PRIVACY.md` and the README have a section on chat each.
 - Every string goes into `en.json` first and then all five translations.
 
 ## 12. Compliance
@@ -529,7 +531,7 @@ tests:
    the smoke script; then the screen, the question on quit, and
    forgetting. (Done.)
 9. The Android chat. (Done.)
-10. The explanation, the guide, `PRIVACY.md`, the README.
+10. The explanation, the guide, `PRIVACY.md`, the README. (Done.)
 11. The load test against the real VPS; the database moved to memory.
 12. The new transfer codes (section 3, "Versions"), in `packages/core` and
     `native/wormhole-mini` at once, with new vectors in both. What only

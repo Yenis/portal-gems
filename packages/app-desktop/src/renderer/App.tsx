@@ -8,6 +8,7 @@ import React, {
 import { useTranslation } from 'react-i18next';
 import QRCodeLib from 'qrcode';
 import {
+  CHAT_EXPLAINED,
   CHAT_WARNINGS,
   chatState,
   deviceLabel,
@@ -246,8 +247,8 @@ type Route =
   | { name: 'receive'; code?: string; device?: PairedDevice }
   | { name: 'chat'; device: PairedDevice }
   | { name: 'pair' }
-  | { name: 'settings'; scrollToServer?: boolean }
-  | { name: 'explain' }
+  | { name: 'settings'; section?: 'server' | 'chat' }
+  | { name: 'explain'; chat?: boolean }
   | { name: 'guide' }
   | { name: 'about' };
 
@@ -364,7 +365,7 @@ export default function App() {
           item={route.item}
           device={route.device}
           onHome={goBack}
-          onServerSettings={() => navigate({ name: 'settings', scrollToServer: true })}
+          onServerSettings={() => navigate({ name: 'settings', section: 'server' })}
         />
       ) : route.name === 'compose' ? (
         <Compose
@@ -381,7 +382,7 @@ export default function App() {
           c={c}
           device={route.device}
           onHome={goBack}
-          onSettings={(toServer) => navigate({ name: 'settings', scrollToServer: toServer })}
+          onSettings={(section) => navigate({ name: 'settings', section })}
         />
       ) : route.name === 'settings' ? (
         <Settings
@@ -389,10 +390,23 @@ export default function App() {
           themeName={themeName}
           onTheme={setThemeName}
           onHome={goBack}
-          scrollToServer={route.scrollToServer}
+          section={route.section}
+          // Coming back leads to where this was read from.
+          onExplainChat={() =>
+            setStack((st) => [
+              ...st.slice(0, -1),
+              { name: 'settings', section: 'chat' },
+              { name: 'explain', chat: true },
+            ])
+          }
         />
       ) : route.name === 'explain' ? (
-        <Explain c={c} onHome={goBack} />
+        <Explain
+          c={c}
+          chat={route.chat}
+          onHome={goBack}
+          onChat={route.chat ? undefined : () => navigate({ name: 'explain', chat: true })}
+        />
       ) : route.name === 'guide' ? (
         <Guide c={c} onHome={goBack} />
       ) : route.name === 'about' ? (
@@ -1941,13 +1955,17 @@ function Settings({
   themeName,
   onTheme,
   onHome,
-  scrollToServer,
+  onExplainChat,
+  section,
 }: {
   c: Palette;
   themeName: ThemeName;
   onTheme: (name: ThemeName) => void;
   onHome: () => void;
-  scrollToServer?: boolean;
+  onExplainChat: () => void;
+  /** What to show first. `chat` also opens what is said before switching it
+   *  on, if it is off. */
+  section?: 'server' | 'chat';
 }) {
   const { t, i18n } = useTranslation();
   const [server, setServer] = useState<ServerSettings>(() => loadServerSettings());
@@ -1973,13 +1991,14 @@ function Settings({
   };
 
   // Deep-link target: scroll to the server section when arriving from the
-  // send-screen "Change server" shortcut.
+  // send-screen "Change server" shortcut, and to the chat section from a chat
+  // that is switched off or from the page about it.
   const serverRef = useRef<HTMLDivElement>(null);
+  const chatRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (scrollToServer) {
-      serverRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  }, [scrollToServer]);
+    const target = section === 'server' ? serverRef : section === 'chat' ? chatRef : null;
+    target?.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [section]);
 
   const updateServer = (next: ServerSettings) => {
     setServer(next);
@@ -2013,7 +2032,7 @@ function Settings({
 
   // Follows the server as it is changed further down.
   const [chatEnabled, setChatEnabled] = useState(loadChatEnabled);
-  const [chatWarning, setChatWarning] = useState(false);
+  const [chatWarning, setChatWarning] = useState(section === 'chat');
   const chat = chatState(chatEnabled, server);
   const switchChat = (enabled: boolean) => {
     saveChatEnabled(enabled);
@@ -2140,6 +2159,7 @@ function Settings({
           </span>
         </div>
       </Card>
+      <div ref={chatRef} style={{ scrollMarginTop: spacing(16) }}>
       <Card c={c}>
         <Subtitle c={c}>{t('settings.chat.title')}</Subtitle>
         <Muted c={c}>{t('settings.chat.hint')}</Muted>
@@ -2174,6 +2194,7 @@ function Settings({
               </div>
             ))}
             <PrimaryButton c={c} label={t('settings.chat.enable')} onClick={() => switchChat(true)} />
+            <GhostButton c={c} label={t('explainChat.title')} onClick={onExplainChat} />
             <GhostButton c={c} label={t('common.cancel')} onClick={() => setChatWarning(false)} />
           </div>
         ) : (
@@ -2190,7 +2211,11 @@ function Settings({
             </span>
           </div>
         )}
+        {chat === 'off' ? null : (
+          <GhostButton c={c} label={t('explainChat.title')} onClick={onExplainChat} />
+        )}
       </Card>
+      </div>
       <div ref={serverRef} style={{ scrollMarginTop: spacing(16) }}>
       <Card c={c}>
         <div
@@ -2300,6 +2325,7 @@ const GUIDE_SECTIONS = [
   'receive',
   'pair',
   'devices',
+  'chat',
   'drop',
   'settings',
   'server',
@@ -2369,18 +2395,32 @@ function About({ c, onHome }: { c: Palette; onHome: () => void }) {
   );
 }
 
-function Explain({ c, onHome }: { c: Palette; onHome: () => void }) {
+/** How transfers work, or how chat does: two pages of the same kind. */
+function Explain({
+  c,
+  chat,
+  onHome,
+  onChat,
+}: {
+  c: Palette;
+  chat?: boolean;
+  onHome: () => void;
+  /** To the page about chat, from the other one. */
+  onChat?: () => void;
+}) {
   const { t } = useTranslation();
+  const page = chat ? 'explainChat' : 'explain';
   return (
     <>
-      <Title c={c} onBack={onHome}>{t('explain.title')}</Title>
-      <Muted c={c}>{t('explain.intro')}</Muted>
-      {EXPLAIN_SECTIONS.map((key) => (
+      <Title c={c} onBack={onHome}>{t(`${page}.title`)}</Title>
+      <Muted c={c}>{t(`${page}.intro`)}</Muted>
+      {(chat ? CHAT_EXPLAINED : EXPLAIN_SECTIONS).map((key) => (
         <Card key={key} c={c}>
-          <Subtitle c={c}>{t(`explain.${key}Title`)}</Subtitle>
-          <Muted c={c}>{t(`explain.${key}Body`)}</Muted>
+          <Subtitle c={c}>{t(`${page}.${key}Title`)}</Subtitle>
+          <Muted c={c}>{t(`${page}.${key}Body`)}</Muted>
         </Card>
       ))}
+      {onChat ? <GhostButton c={c} label={t('explainChat.title')} onClick={onChat} /> : null}
       <PrimaryButton c={c} label={t('common.done')} onClick={onHome} />
     </>
   );
