@@ -691,6 +691,51 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
     }
 
+    /// Cancelled by the signal, as the desktop does it. The engine used to
+    /// report success and leave the part that had arrived, which the desktop
+    /// then saved as the file - over an existing one, if asked to replace it.
+    #[test]
+    fn a_receive_cancelled_by_signal_is_an_error_and_leaves_nothing() {
+        let mailbox = TestMailbox::start();
+        let server = ServerConfig {
+            transit_url: Some("tcp://127.0.0.1:9".into()),
+            ..mailbox.server.clone()
+        };
+        let dir = std::env::temp_dir().join(format!("pg-paired-cut-{}", std::process::id()));
+        let (out, inbox) = (dir.join("out"), dir.join("in"));
+        std::fs::create_dir_all(&out).unwrap();
+        std::fs::create_dir_all(&inbox).unwrap();
+        // Too much to cross before the cancel is noticed.
+        std::fs::write(out.join("big.bin"), vec![7u8; 64_000_000]).unwrap();
+        within(60, async {
+            let (s, r) = open(&server, "15-purple-sausages").await;
+            let (cut, cancel) = async_channel::bounded::<()>(1);
+            let (sent, saved) = futures_lite::future::zip(
+                s.send_file(out.join("big.bin"), |_| {}, |_, _| {}, pending::<()>()),
+                async {
+                    let offer = r.request(pending::<()>()).await?;
+                    let on_bytes = move |done: u64, _: u64| {
+                        if done > 0 {
+                            let _ = cut.try_send(());
+                        }
+                    };
+                    offer
+                        .accept(&inbox, |_| {}, on_bytes, async move {
+                            let _ = cancel.recv().await;
+                        })
+                        .await
+                },
+            )
+            .await;
+            assert!(matches!(saved, Err(Error::Cancelled)), "{saved:?}");
+            // The sender hears about it, and does not think it was delivered.
+            assert!(sent.is_err());
+            let left: Vec<_> = std::fs::read_dir(&inbox).unwrap().collect();
+            assert!(left.is_empty(), "left behind: {left:?}");
+        });
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
     #[test]
     fn closing_after_the_handshake_ends_the_other_side_with_the_reason() {
         let mailbox = TestMailbox::start();
@@ -839,8 +884,9 @@ mod tests {
         });
     }
 
-    /// A sender that claims `code` and dies after `ms`, its claim left behind.
-    async fn sender_that_dies(server: &ServerConfig, code: &str, ms: u64) {
+    /// A send on `code` abandoned after `ms` by dropping its future, as the
+    /// Android app cancels.
+    async fn sender_dropped(server: &ServerConfig, code: &str, ms: u64) {
         futures_lite::future::or(
             async {
                 let _ = paired_connect_send(code, server, &hello(A), pending::<()>()).await;
@@ -851,6 +897,164 @@ mod tests {
             },
         )
         .await;
+    }
+
+    /// A sender that claims `code` and dies after `ms`, its claim left behind:
+    /// the server never hears the goodbye, as from a crash or a lost network.
+    async fn sender_that_dies(mailbox: &TestMailbox, code: &str, ms: u64) {
+        mailbox.lose_goodbyes(true);
+        sender_dropped(&mailbox.server, code, ms).await;
+        async_io::Timer::after(Duration::from_millis(300)).await;
+        mailbox.lose_goodbyes(false);
+    }
+
+    /// Wait for the server to have no nameplates, for at most `secs`.
+    async fn nothing_claimed_within(server: &ServerConfig, secs: u64) {
+        let deadline = Instant::now() + Duration::from_secs(secs);
+        loop {
+            let left = list_nameplates(server).await.unwrap();
+            if left.is_empty() {
+                return;
+            }
+            assert!(Instant::now() < deadline, "still claimed: {left:?}");
+            async_io::Timer::after(Duration::from_millis(50)).await;
+        }
+    }
+
+    #[test]
+    fn a_cancelled_send_gives_its_code_back() {
+        let mailbox = TestMailbox::start();
+        let server = &mailbox.server;
+        within(30, async {
+            // Cancelled by the signal, as on the desktop.
+            let cancelled = paired_connect_send(
+                "21-purple-sausages",
+                server,
+                &hello(A),
+                later(300, std::future::ready(())),
+            )
+            .await;
+            assert!(matches!(cancelled, Err(Error::Cancelled)));
+            nothing_claimed_within(server, 5).await;
+
+            // Cancelled by dropping the future, as on Android.
+            sender_dropped(server, "21-purple-sausages", 300).await;
+            nothing_claimed_within(server, 5).await;
+
+            // A receiver hears at once that nobody is there, where it used to
+            // sit out the silence limit on the dead code.
+            let started = Instant::now();
+            let joined = paired_connect_receive(
+                "21-purple-sausages",
+                server,
+                &hello(B),
+                pending::<()>(),
+            )
+            .await;
+            assert!(joined.is_err());
+            assert!(started.elapsed() < Duration::from_secs(2));
+
+            // And the same code still works for the next send.
+            let (s, r) = open(server, "21-purple-sausages").await;
+            assert_eq!(text_across(s, r, "again").await, "again");
+        });
+    }
+
+    #[test]
+    fn a_cancelled_one_time_code_is_given_back() {
+        let mailbox = TestMailbox::start();
+        let server = &mailbox.server;
+        within(30, async {
+            for code in [None, Some("22-purple-sausages")] {
+                let sent = crate::send_text(
+                    "nobody comes",
+                    code,
+                    server,
+                    |_| {},
+                    later(300, std::future::ready(())),
+                )
+                .await;
+                assert!(matches!(sent, Err(Error::Cancelled)));
+                nothing_claimed_within(server, 5).await;
+            }
+        });
+    }
+
+    #[test]
+    fn a_send_cancelled_while_it_is_still_claiming_leaves_nothing() {
+        // Every message from the server takes 100 ms, and the send is cut at
+        // each point on the way: before the claim, while it is unanswered,
+        // while the mailbox opens, and waiting. A nameplate taken by a claim
+        // whose answer nobody read must come back as well.
+        let mailbox = TestMailbox::start();
+        let server = &mailbox.server;
+        within(60, async {
+            mailbox.set_delay(Duration::from_millis(100));
+            for ms in (30..=1000).step_by(60) {
+                let code = format!("{}-purple-sausages", 3000 + ms);
+                sender_dropped(server, &code, ms).await;
+                // The same with the server choosing the nameplate.
+                let sent = crate::send_text(
+                    "nobody comes",
+                    None,
+                    server,
+                    |_| {},
+                    later(ms, std::future::ready(())),
+                )
+                .await;
+                assert!(matches!(sent, Err(Error::Cancelled)));
+            }
+            mailbox.set_delay(Duration::ZERO);
+            // A claim cut before it reached the server may still arrive.
+            async_io::Timer::after(Duration::from_millis(500)).await;
+            nothing_claimed_within(server, 5).await;
+        });
+    }
+
+    #[test]
+    fn a_receiver_that_leaves_takes_only_its_own_claim() {
+        // The sender is still there, so the code must still be listed - and
+        // its wait must not end because a receiver came and went.
+        let mailbox = TestMailbox::start();
+        let server = &mailbox.server;
+        within(30, async {
+            mailbox.set_delay(Duration::from_millis(100));
+            let sender = async {
+                let waited =
+                    crate::send_text("hi", Some("23-purple-sausages"), server, |_| {}, pending::<()>())
+                        .await;
+                panic!("the sender must still be waiting, got {waited:?}");
+            };
+            let receiver = async {
+                async_io::Timer::after(Duration::from_millis(1200)).await;
+                // Cut after its claim and before it has said anything: a
+                // paired receive joins with list, claim, open, then speaks.
+                let joined = paired_connect_receive(
+                    "23-purple-sausages",
+                    server,
+                    &hello(B),
+                    later(650, std::future::ready(())),
+                )
+                .await;
+                assert!(matches!(joined, Err(Error::Cancelled)));
+                mailbox.set_delay(Duration::ZERO);
+                async_io::Timer::after(Duration::from_millis(700)).await;
+                let listed = list_nameplates(server).await.unwrap();
+                // Proof that it had claimed: the server has seen two devices
+                // on this code and refuses a third.
+                let third = paired_connect_receive(
+                    "23-purple-sausages",
+                    server,
+                    &hello(B),
+                    pending::<()>(),
+                )
+                .await;
+                assert!(matches!(third, Err(Error::Crowded)));
+                listed
+            };
+            let listed = futures_lite::future::or(sender, receiver).await;
+            assert_eq!(listed, vec!["23".to_string()]);
+        });
     }
 
     #[test]
@@ -894,7 +1098,7 @@ mod tests {
         mailbox.ping_when_idle();
         let server = &mailbox.server;
         within(30, async {
-            sender_that_dies(server, "12-purple-sausages", 300).await;
+            sender_that_dies(&mailbox, "12-purple-sausages", 300).await;
             let b = hello(B);
             let join = || {
                 connect_receive(
@@ -910,7 +1114,8 @@ mod tests {
             assert!(matches!(first, Err(Error::ConnectTimeout)));
             let took = started.elapsed();
             assert!(took >= limit && took < 3 * limit, "{took:?}");
-            // Its own claim is on the code now, so another look costs nothing.
+            // The server counts it as the second device on the code, so
+            // another look costs nothing.
             assert!(matches!(join().await, Err(Error::Crowded)));
         });
     }

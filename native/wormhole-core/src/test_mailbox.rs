@@ -14,6 +14,8 @@
 //! And it can be slow (`set_delay`): every message it sends waits its turn
 //! and then the delay, as from a server with too much to do. Or it can ping
 //! idle connections (`ping_when_idle`), as a real one does now and then.
+//! Or it can lose a client the moment it says goodbye (`lose_goodbyes`): to
+//! the server, a client that crashed or lost its network.
 //!
 //! What it leaves out: permissions (`submit-permission`), the `server_tx`
 //! timestamps, nameplate and mailbox expiry, and moods. A claim nobody
@@ -47,12 +49,16 @@ pub(crate) struct TestMailbox {
 struct Pace {
     delay_ms: AtomicU64,
     pings: AtomicBool,
+    lose_goodbyes: AtomicBool,
 }
 
 #[derive(Default)]
 struct Nameplate {
     mailbox: String,
     claims: HashSet<String>,
+    /// Everyone who ever claimed it, released or not. The real server counts
+    /// these when it calls a nameplate crowded.
+    sides: HashSet<String>,
 }
 
 #[derive(Default)]
@@ -120,6 +126,12 @@ impl TestMailbox {
     pub(crate) fn ping_when_idle(&self) {
         self.pace.pings.store(true, Ordering::SeqCst);
     }
+
+    /// While this is on, a client that releases or closes is cut off instead,
+    /// so its claims stay behind as a crashed client's do.
+    pub(crate) fn lose_goodbyes(&self, on: bool) {
+        self.pace.lose_goodbyes.store(on, Ordering::SeqCst);
+    }
 }
 
 fn serve(state: Arc<Mutex<State>>, pace: Arc<Pace>, stream: TcpStream) {
@@ -130,6 +142,7 @@ fn serve(state: Arc<Mutex<State>>, pace: Arc<Pace>, stream: TcpStream) {
         let (tx, rx) = async_channel::unbounded::<String>();
         let _ = tx.send(json!({"type": "welcome", "welcome": {}}).to_string()).await;
 
+        let lose_goodbyes = pace.clone();
         let writer = async move {
             loop {
                 let next = futures_lite::future::or(async { Some(rx.recv().await) }, async {
@@ -162,6 +175,10 @@ fn serve(state: Arc<Mutex<State>>, pace: Arc<Pace>, stream: TcpStream) {
             while let Some(Ok(frame)) = source.next().await {
                 let Message::Text(text) = frame else { continue };
                 let Ok(msg) = serde_json::from_str::<Value>(&text) else { continue };
+                let goodbye = matches!(msg["type"].as_str(), Some("release" | "close"));
+                if goodbye && lose_goodbyes.lose_goodbyes.load(Ordering::SeqCst) {
+                    break;
+                }
                 conn.handle(&state, &tx, &msg);
             }
             conn.hang_up(&state);
@@ -222,8 +239,8 @@ impl Connection {
                 }
                 let nameplate = st.nameplates.get_mut(&id).unwrap();
                 nameplate.claims.insert(self.side.clone());
-                if nameplate.claims.len() > 2 {
-                    nameplate.claims.remove(&self.side);
+                nameplate.sides.insert(self.side.clone());
+                if nameplate.sides.len() > 2 {
                     send(tx, json!({"type": "error", "error": "crowded", "orig": msg}));
                 } else {
                     send(tx, json!({"type": "claimed", "mailbox": nameplate.mailbox}));

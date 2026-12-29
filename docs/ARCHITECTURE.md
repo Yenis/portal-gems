@@ -141,6 +141,13 @@ cancel must cover more than the transfer phase):
   lists the nameplates first and fails at once if the code's is missing,
   but on a fresh connection per code; a receiver with many codes to look
   for asks once and joins only those listed.
+- **A dropped connection gives its code back** (the eighth patch in
+  `native/magic-wormhole/PORTALGEMS-PATCH.md`). Whatever ends an exchange
+  early - the `cancel` future, an app aborting the call, an error, a timeout
+  - drops the server connection, and a short background thread then releases
+  the nameplate and closes the mailbox. The call returns without waiting for
+  it. A crash or a lost network still leaves the claim until the server
+  expires it, so the attempt codes below stay.
 - `create_test_file(dir, size_kb)` - dev/test helper.
 - File names from the network are sanitized (`sanitize_file_name` strips path
   components; empty/dot names → `received.bin`; folder names via
@@ -292,9 +299,11 @@ Consumed by both apps as **npm `file:` symlinks** (see §5 build gotchas).
   Each bucket holds `PAIRED_CODE_ATTEMPTS` (3) codes: attempt 0 hashes the
   label above unchanged, later attempts append `":"+attempt`. A sender only
   moves past attempt 0 after one of its own sends failed to finish, because
-  the server keeps that send's claim on the nameplate until the bucket rolls
-  over and a second claim on it makes the receiver a third, which the server
-  rejects (`crowded`). Which attempt to use comes from an in-flight marker
+  that send may still hold its claim on the nameplate, and a second claim on
+  it makes the receiver a third, which the server rejects (`crowded`). A
+  send that is cancelled gives its claim back ("A dropped connection gives
+  its code back", section 2); one that crashed or lost its network cannot,
+  and the sender does not know which it was. Which attempt to use comes from an in-flight marker
   (`SEND_ATTEMPTS_KEY`, `nextSendAttempt`/`withSendStarted`/
   `withSendFinished`) written before a paired send and cleared only when one
   completes - so a crash, a cancel and a timeout all step the next send on.
@@ -438,8 +447,10 @@ Consumed by both apps as **npm `file:` symlinks** (see §5 build gotchas).
     receive indefinitely. Found while testing pairing: the harness's
     timed-out senders left exactly such claims. Reproduced on purpose (one
     SIGKILLed sender on `b+1`) and shown abandoned after 10 s before the real
-    offer was found. An abandoned attempt leaves our own claim, so the stale
-    nameplate reports "crowded" and fails fast from then on.
+    offer was found. The server counts everyone who ever claimed a nameplate,
+    so after one abandoned attempt the stale one reports "crowded" and fails
+    fast from then on. (A sender that was cancelled leaves no claim any more;
+    this is about one that could not say goodbye.)
     The wait for the offer once the two have met is limited too
     (`OFFER_SILENCE_LIMIT`, 20 s): a sender that died right after the
     handshake held the Receive screen open until the user left it. It is
@@ -1085,8 +1096,7 @@ folder E2E runs - and is the app's default choice; note the CLI examples and
 the reference CLI default to the PUBLIC server, so cross-testing needs
 explicit server flags on one side.
 
-Gaps, each with its reasoning in `docs/BACKLOG.md`: a sender that does not
-finish never releases its nameplate; a connection lost while
+Gaps, each with its reasoning in `docs/BACKLOG.md`: a connection lost while
 waiting goes unnoticed. Not yet
 verified end to end: QR *camera* scan (needs a real phone), cancel in the
 middle of a transfer, and the paired-transfer buttons in the UI (smoke modes

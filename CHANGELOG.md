@@ -5,6 +5,19 @@ All notable changes to PortalGems are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **Desktop: cancelling a receive partway no longer keeps a broken file.**
+  The part that had arrived was saved and shown as received. If you had
+  chosen to replace a file of the same name, the broken one took its place.
+  A cancelled receive now leaves nothing behind and touches no other file.
+- **A cancelled transfer frees its code at once.** The server used to keep
+  the code in use for several minutes, and a device that tried it waited
+  for a sender that was no longer there. The same goes for a transfer that
+  timed out or failed. This is in the desktop and Android apps.
+
 ## [1.4.10] - 2026-12-28
 
 Android: transfers work on a phone that is short of storage.

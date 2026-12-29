@@ -225,6 +225,58 @@ Tested in the engine, in `native/wormhole-core/src/paired.rs`:
 `a_sender_gone_after_the_handshake_is_given_up_on` and
 `the_limit_ends_with_the_offer`.
 
+## The eighth patch: giving the code back when an exchange is dropped
+
+`src/core/rendezvous.rs`: `RendezvousServer` has a `Drop` that releases the
+nameplate and closes the mailbox it still holds.
+
+Stock 0.8.1 does both only in `shutdown`, at the end of an exchange that ran
+its course. One that is cancelled never gets there. Cancelling means dropping
+the future with the connection inside it: the Android app aborts it, and the
+engine's own `cancel` wins a race against it. An error or a timeout drops it
+too. The server then kept the nameplate claimed until it expired (11 minutes
+on the stock server), listed for everyone, and a receiver that joined it
+waited for a sender that was gone.
+
+- `Drop` cannot wait, so it hands the connection to a short-lived thread
+  (`wormhole-goodbye`) that says goodbye and ends within `GOODBYE_LIMIT`,
+  10 s. There is no runtime to use instead: the caller's may be stopping.
+- `goodbye` assumes nothing about where the exchange was cut. It sends
+  `release` and `close` without waiting for each acknowledgement, then reads
+  past whatever is still on its way until both are confirmed.
+- `Asked` records an `allocate` or `claim` that has not been answered. The
+  server may have acted on it already, so the goodbye releases that nameplate
+  too, and closes the mailbox once the late answer names it.
+- `shutdown` forgets what it has given back piece by piece, so a `shutdown`
+  that is itself cut short is finished by `Drop`.
+- `read_message` returns an error where it had an `expect`, when the stream
+  has ended: the goodbye may be reading a connection that is already gone.
+- Not on wasm, which has no threads. There a dropped connection leaves its
+  nameplate to expire, as before.
+
+A crash, a lost network or a process that ends at once still leaves the claim
+behind: nobody is there to give it back.
+
+Tested in the engine, in `native/wormhole-core/src/paired.rs`:
+`a_cancelled_send_gives_its_code_back`,
+`a_cancelled_one_time_code_is_given_back`,
+`a_send_cancelled_while_it_is_still_claiming_leaves_nothing` and
+`a_receiver_that_leaves_takes_only_its_own_claim`; and through the desktop
+addon against the stock Python server 0.8.0, reading its database.
+
+## The ninth patch: a cancelled receive is an error
+
+`src/transfer/v1.rs`, `ReceiveRequest::accept`: cancelled through its `cancel`
+future, it returned `Ok(())`, as for a file that had arrived. It now returns
+the new `TransferError::Cancelled` (`src/transfer.rs`). A cancel after the
+last byte only cuts the goodbye short, and is still `Ok`.
+
+The desktop cancels this way, and took the part that had arrived for the
+whole file: it was saved, and replaced an existing file if the user had asked
+for that. Android cancels by dropping the future and was not affected.
+
+Tested in the engine: `a_receive_cancelled_by_signal_is_an_error_and_leaves_nothing`.
+
 ## Upgrading
 
 To move to a newer upstream release: re-vendor the new version and re-apply

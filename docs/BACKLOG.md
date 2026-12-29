@@ -6,18 +6,16 @@ not have to rediscover it. Reviewed against the code at 1.4.10 (2026-12-28).
 
 ## Open gaps, in the order they are to be worked
 
-1. The stale claim is never released
-2. What has not been verified end to end
-3. A connection lost while waiting goes unnoticed
-
-The first is under "Paired send" below, with the findings it comes from.
+1. What has not been verified end to end
+2. A connection lost while waiting goes unnoticed
+3. On Android 15 and later the keyboard covers what is being typed
 
 ### What has not been verified end to end
 
 - QR *camera* scan, which needs a real phone.
-- Cancel in the middle of a transfer. Cancel while waiting is verified on
-  both engines; `cancelled_receive_leaves_no_partial_file` covers the
-  engine's side of a dropped receive, not the apps' screens.
+- Cancel in the middle of a transfer, on the desktop's screens. The engine's
+  side is covered by tests both ways, and on Android a receive cancelled
+  partway was watched in an emulator (2026-12-29).
 - The paired-transfer buttons in the UI. The desktop smoke modes drive the
   same code underneath them.
 - The 1.4.6 folder changes on the screens. The engine's half - packing
@@ -78,6 +76,17 @@ still shows a code nobody can use until the user cancels. Telling that apart
 from an ordinary wait needs a liveness check on the mailbox connection
 (a WebSocket ping), inside the vendored crate.
 
+### On Android 15 and later the keyboard covers what is being typed
+
+Seen on 2026-12-29 in an Android 16 emulator: tapping the code field on the
+home screen opens the keyboard over it, so the code is typed blind, and the
+Receive button is covered too until the keyboard is closed. The app targets
+SDK 36, for which Android draws every app edge to edge; `adjustResize` in the
+manifest no longer shrinks the window, and `edgeToEdgeEnabled=false` does not
+bring that back. `ComposeScreen` has a `KeyboardAvoidingView`; the home screen
+does not, and the other screens with a field (pairing, settings) have not been
+looked at. Older Android versions are not affected.
+
 ### Left from the security review (2026-10-11)
 
 The review and its fixes are in `docs/ARCHITECTURE.md` section 7, and
@@ -122,7 +131,14 @@ written down so that they are not forgotten:
   should send the transfer protocol's error message first, as a decline
   does.
 
-**Done since, and released in 1.4.10** (PortalGems Mini stays 0.13.5): on
+**Done since 1.4.10, not released yet:** a cancelled exchange gives its code
+back to the server (under "Paired send" below), and a receive cancelled
+partway on the desktop is no longer taken for a finished one. It used to save
+the part that had arrived, over an existing file if asked to replace it
+(`PORTALGEMS-PATCH.md`, "The ninth patch"). Desktop and Android need a
+release; the Nokia app does not change.
+
+**Released in 1.4.10** (PortalGems Mini stays 0.13.5): on
 Android, files being sent or received no longer wait in the cache
 directory, which Android empties when storage runs low, and a transfer
 that fails at once no longer crashes the app (ARCHITECTURE,
@@ -248,20 +264,22 @@ bounded 10 s attempt on the dead code and then completes on the next one -
 where before, the same retry left the receiver with `crowded` and no way
 through until the bucket rolled over.
 
-What that does **not** cover, in the order it is worth doing:
+**Fixed since, after 1.4.10: a cancelled send gives its code back,** on the
+desktop and Android. The vendored crate releases the nameplate and closes the
+mailbox whenever a connection is dropped (`PORTALGEMS-PATCH.md`, "The eighth
+patch"), so a cancel, a timeout and an error no longer leave a claim behind.
+On the stock server a receiver joining such a code used to wait 10 s, and the
+code was then unusable; now it hears at once that nobody is there, and the
+code works again. The attempt codes stay, for what cannot say goodbye: a
+crash, a killed app, a lost network.
 
-- **The stale claim is still never released.** The cheap-sounding fix - hand
-  the engine a real cancel future instead of cancel-by-drop - does not work:
-  `sender_connect` claims the nameplate in `MailboxConnection::connect` and
-  then waits inside `Wormhole::connect(mailbox)`, which consumes the mailbox,
-  and `wormhole-core` races that whole future against `cancel`, so the losing
-  side is dropped either way. `MailboxConnection::shutdown` (it sends
-  `release` then `close`) can only be reached by keeping the mailbox alive
-  across cancellation, which means patching the vendored crate. Worth doing
-  only if stale claims turn out to matter beyond the retry case, since the
-  attempt codes already route around them.
-- **A different device's dead send still burns the code.** The derivation is
-  direction-agnostic, so if the peer was the one that died mid-send, the
+What that does **not** cover:
+
+- **The Nokia app's cancelled send still leaves its claim.** Its cancel stops
+  every network call at once, the goodbye included. Its own attempt marker
+  routes around the claim, as the other apps' did.
+- **A different device's crashed send still burns the code.** The derivation
+  is direction-agnostic, so if the peer was the one that died mid-send, the
   marker on this device knows nothing about it. Ground truth would be a
   `list_nameplates` probe in the engine before claiming; it costs a round
   trip per send and a rebuild of both bindings.

@@ -112,6 +112,7 @@ impl From<transfer::TransferError> for Error {
     fn from(e: transfer::TransferError) -> Self {
         use magic_wormhole::{rendezvous::RendezvousError, WormholeError};
         match e {
+            transfer::TransferError::Cancelled => Error::Cancelled,
             transfer::TransferError::Wormhole(WormholeError::ServerError(
                 RendezvousError::Silent(_),
             )) => Error::ConnectTimeout,

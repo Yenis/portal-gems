@@ -876,7 +876,15 @@ impl ReceiveRequest {
 
         futures::pin_mut!(cancel);
         let result = cancel::cancellable_2(run, cancel).await;
-        cancel::handle_run_result(self.wormhole, result).await
+        // PortalGems patch: this returned `Ok` for a cancelled transfer, so a
+        // file cut short looked like one that had arrived. A cancel that comes
+        // after the last byte only shortens the goodbye, and is not one.
+        let cancelled = result.is_err();
+        cancel::handle_run_result(self.wormhole, result).await?;
+        if cancelled {
+            return Err(TransferError::Cancelled);
+        }
+        Ok(())
     }
 
     /**
