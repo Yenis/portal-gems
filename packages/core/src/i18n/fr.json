@@ -328,6 +328,8 @@
     "sourceBody": "Le code source complet, la licence et la page de confidentialité se trouvent à l'adresse :",
     "privacyTitle": "Confidentialité",
     "privacyBody": "Pas de compte, pas d'analyse, pas de télémétrie. Vos fichiers et messages sont chiffrés sur votre appareil, et personne entre les deux ne peut les lire.",
+    "termsTitle": "Conditions d'utilisation",
+    "termsBody": "N'utilisez pas PortalGems à des fins illégales. Le serveur PortalGems est gratuit et sans garantie : il peut être lent, limité ou arrêté. Les conditions complètes, en anglais, sont dans TERMS.md à l'adresse ci-dessus.",
     "componentsTitle": "Construit sur",
     "componentsBody": "PortalGems s'appuie sur le travail d'autres personnes. Ces composants font partie de cette application, chacun sous sa propre licence. Les textes complets des licences se trouvent dans THIRD-PARTY-LICENSES.txt à l'adresse ci-dessus."
   },

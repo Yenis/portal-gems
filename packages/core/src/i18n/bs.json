@@ -328,6 +328,8 @@
     "sourceBody": "Cijeli izvorni kod, licenca i stranica o privatnosti nalaze se na:",
     "privacyTitle": "Privatnost",
     "privacyBody": "Bez naloga, bez analitike, bez telemetrije. Tvoje datoteke i poruke šifriraju se na tvom uređaju i niko između ih ne može pročitati.",
+    "termsTitle": "Uslovi korištenja",
+    "termsBody": "Ne koristi PortalGems ni za šta nezakonito. PortalGems server je besplatan i bez garancija: može biti spor, ograničen ili ugašen. Potpuni uslovi su u datoteci TERMS.md na gornjoj adresi, na engleskom.",
     "componentsTitle": "Izgrađeno na",
     "componentsBody": "PortalGems je izgrađen na radu drugih. Ove komponente su dio ove aplikacije, svaka pod svojom licencom. Puni tekstovi licenci nalaze se u THIRD-PARTY-LICENSES.txt na adresi iznad."
   },

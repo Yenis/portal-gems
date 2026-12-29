@@ -328,6 +328,8 @@
     "sourceBody": "El código fuente completo, la licencia y la página de privacidad están en:",
     "privacyTitle": "Privacidad",
     "privacyBody": "Sin cuentas, sin analíticas, sin telemetría. Tus archivos y mensajes se cifran en tu dispositivo, y nadie en medio puede leerlos.",
+    "termsTitle": "Condiciones de uso",
+    "termsBody": "No uses PortalGems para nada ilegal. El servidor de PortalGems es gratuito y no ofrece garantías: puede ir lento, limitarse o apagarse. Las condiciones completas están en inglés, en TERMS.md, en la dirección de arriba.",
     "componentsTitle": "Construido sobre",
     "componentsBody": "PortalGems se apoya en el trabajo de otros. Estos componentes forman parte de esta aplicación, cada uno bajo su propia licencia. Los textos completos de las licencias están en THIRD-PARTY-LICENSES.txt en la dirección de arriba."
   },

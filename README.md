@@ -254,7 +254,9 @@ file or one folder at a time.
   transferred something and roughly how large it was, but not *what*).
 
 What leaves your device, who can see it and what is kept is set out in
-[PRIVACY.md](PRIVACY.md). To report a security flaw, see
+[PRIVACY.md](PRIVACY.md). What PortalGems asks of you in return is in
+[TERMS.md](TERMS.md), and how chat could be misused and what limits that in
+[docs/CHAT-SAFETY.md](docs/CHAT-SAFETY.md). To report a security flaw, see
 [SECURITY.md](SECURITY.md).
 
 ## Device pairing (no backend)

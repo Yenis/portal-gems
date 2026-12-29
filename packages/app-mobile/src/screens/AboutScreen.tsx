@@ -42,6 +42,10 @@ export default function AboutScreen({ onHome }: { onHome: () => void }) {
         <Muted>{t('about.privacyBody')}</Muted>
       </Card>
       <Card>
+        <Subtitle>{t('about.termsTitle')}</Subtitle>
+        <Muted>{t('about.termsBody')}</Muted>
+      </Card>
+      <Card>
         <Subtitle>{t('about.componentsTitle')}</Subtitle>
         <Muted>{t('about.componentsBody')}</Muted>
         <Text selectable style={[styles.mono, { color: c.textMuted }]}>

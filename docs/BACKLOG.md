@@ -6,8 +6,16 @@ not have to rediscover it. Reviewed against the code at 1.4.11 (2026-12-29).
 
 ## Open gaps, in the order they are to be worked
 
-1. What has not been verified end to end
-2. A connection lost while waiting goes unnoticed
+1. TODO before the chat release: a contact for complaints
+2. What has not been verified end to end
+3. A connection lost while waiting goes unnoticed
+
+### TODO before the chat release: a contact for complaints
+
+There is no private way to send a complaint or a legal request: GitHub issues
+are public, and `SECURITY.md` is for vulnerabilities. Yenis is getting an email
+address for it (2026-12-29). It then goes into About in both apps, `TERMS.md`,
+`docs/CHAT-SAFETY.md` (each has a comment where) and `PRIVACY.md`.
 
 ### What has not been verified end to end
 

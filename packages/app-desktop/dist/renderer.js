@@ -29954,6 +29954,8 @@
       sourceBody: "Cijeli izvorni kod, licenca i stranica o privatnosti nalaze se na:",
       privacyTitle: "Privatnost",
       privacyBody: "Bez naloga, bez analitike, bez telemetrije. Tvoje datoteke i poruke \u0161ifriraju se na tvom ure\u0111aju i niko izme\u0111u ih ne mo\u017Ee pro\u010Ditati.",
+      termsTitle: "Uslovi kori\u0161tenja",
+      termsBody: "Ne koristi PortalGems ni za \u0161ta nezakonito. PortalGems server je besplatan i bez garancija: mo\u017Ee biti spor, ograni\u010Den ili uga\u0161en. Potpuni uslovi su u datoteci TERMS.md na gornjoj adresi, na engleskom.",
       componentsTitle: "Izgra\u0111eno na",
       componentsBody: "PortalGems je izgra\u0111en na radu drugih. Ove komponente su dio ove aplikacije, svaka pod svojom licencom. Puni tekstovi licenci nalaze se u THIRD-PARTY-LICENSES.txt na adresi iznad."
     },
@@ -30347,6 +30349,8 @@
       sourceBody: "Der vollst\xE4ndige Quellcode, die Lizenz und die Datenschutzseite stehen unter:",
       privacyTitle: "Datenschutz",
       privacyBody: "Keine Konten, keine Analyse, keine Telemetrie. Deine Dateien und Nachrichten werden auf deinem Ger\xE4t verschl\xFCsselt, und niemand dazwischen kann sie lesen.",
+      termsTitle: "Nutzungsbedingungen",
+      termsBody: "Nutze PortalGems nicht f\xFCr etwas Illegales. Der PortalGems-Server ist kostenlos und ohne Zusagen: Er kann langsam sein, eingeschr\xE4nkt oder abgeschaltet werden. Die vollst\xE4ndigen Bedingungen stehen auf Englisch in TERMS.md unter der Adresse oben.",
       componentsTitle: "Gebaut auf",
       componentsBody: "PortalGems baut auf der Arbeit anderer auf. Diese Komponenten sind Teil dieser App, jede unter ihrer eigenen Lizenz. Die vollst\xE4ndigen Lizenztexte stehen in THIRD-PARTY-LICENSES.txt unter der Adresse oben."
     },
@@ -30740,6 +30744,8 @@
       sourceBody: "The complete source code, the license and the privacy page are at:",
       privacyTitle: "Privacy",
       privacyBody: "No accounts, no analytics, no telemetry. Your files and messages are encrypted on your device, and nobody in between can read them.",
+      termsTitle: "Terms of use",
+      termsBody: "Do not use PortalGems for anything illegal. The PortalGems server is free and comes with no promises: it can be slow, limited or switched off. The full terms are in TERMS.md at the address above.",
       componentsTitle: "Built on",
       componentsBody: "PortalGems is built on the work of others. These components are part of this app, each under its own license. The full license texts are in THIRD-PARTY-LICENSES.txt at the address above."
     },
@@ -31133,6 +31139,8 @@
       sourceBody: "El c\xF3digo fuente completo, la licencia y la p\xE1gina de privacidad est\xE1n en:",
       privacyTitle: "Privacidad",
       privacyBody: "Sin cuentas, sin anal\xEDticas, sin telemetr\xEDa. Tus archivos y mensajes se cifran en tu dispositivo, y nadie en medio puede leerlos.",
+      termsTitle: "Condiciones de uso",
+      termsBody: "No uses PortalGems para nada ilegal. El servidor de PortalGems es gratuito y no ofrece garant\xEDas: puede ir lento, limitarse o apagarse. Las condiciones completas est\xE1n en ingl\xE9s, en TERMS.md, en la direcci\xF3n de arriba.",
       componentsTitle: "Construido sobre",
       componentsBody: "PortalGems se apoya en el trabajo de otros. Estos componentes forman parte de esta aplicaci\xF3n, cada uno bajo su propia licencia. Los textos completos de las licencias est\xE1n en THIRD-PARTY-LICENSES.txt en la direcci\xF3n de arriba."
     },
@@ -31526,6 +31534,8 @@
       sourceBody: "Le code source complet, la licence et la page de confidentialit\xE9 se trouvent \xE0 l'adresse :",
       privacyTitle: "Confidentialit\xE9",
       privacyBody: "Pas de compte, pas d'analyse, pas de t\xE9l\xE9m\xE9trie. Vos fichiers et messages sont chiffr\xE9s sur votre appareil, et personne entre les deux ne peut les lire.",
+      termsTitle: "Conditions d'utilisation",
+      termsBody: "N'utilisez pas PortalGems \xE0 des fins ill\xE9gales. Le serveur PortalGems est gratuit et sans garantie : il peut \xEAtre lent, limit\xE9 ou arr\xEAt\xE9. Les conditions compl\xE8tes, en anglais, sont dans TERMS.md \xE0 l'adresse ci-dessus.",
       componentsTitle: "Construit sur",
       componentsBody: "PortalGems s'appuie sur le travail d'autres personnes. Ces composants font partie de cette application, chacun sous sa propre licence. Les textes complets des licences se trouvent dans THIRD-PARTY-LICENSES.txt \xE0 l'adresse ci-dessus."
     },
@@ -31919,6 +31929,8 @@
       sourceBody: "\u041F\u043E\u043B\u043D\u044B\u0439 \u0438\u0441\u0445\u043E\u0434\u043D\u044B\u0439 \u043A\u043E\u0434, \u043B\u0438\u0446\u0435\u043D\u0437\u0438\u044F \u0438 \u0441\u0442\u0440\u0430\u043D\u0438\u0446\u0430 \u043E \u043A\u043E\u043D\u0444\u0438\u0434\u0435\u043D\u0446\u0438\u0430\u043B\u044C\u043D\u043E\u0441\u0442\u0438 \u043D\u0430\u0445\u043E\u0434\u044F\u0442\u0441\u044F \u043F\u043E \u0430\u0434\u0440\u0435\u0441\u0443:",
       privacyTitle: "\u041A\u043E\u043D\u0444\u0438\u0434\u0435\u043D\u0446\u0438\u0430\u043B\u044C\u043D\u043E\u0441\u0442\u044C",
       privacyBody: "\u041D\u0438\u043A\u0430\u043A\u0438\u0445 \u0443\u0447\u0451\u0442\u043D\u044B\u0445 \u0437\u0430\u043F\u0438\u0441\u0435\u0439, \u0430\u043D\u0430\u043B\u0438\u0442\u0438\u043A\u0438 \u0438 \u0442\u0435\u043B\u0435\u043C\u0435\u0442\u0440\u0438\u0438. \u0412\u0430\u0448\u0438 \u0444\u0430\u0439\u043B\u044B \u0438 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F \u0448\u0438\u0444\u0440\u0443\u044E\u0442\u0441\u044F \u043D\u0430 \u0432\u0430\u0448\u0435\u043C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0435, \u0438 \u043D\u0438\u043A\u0442\u043E \u043F\u043E \u043F\u0443\u0442\u0438 \u043D\u0435 \u043C\u043E\u0436\u0435\u0442 \u0438\u0445 \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C.",
+      termsTitle: "\u0423\u0441\u043B\u043E\u0432\u0438\u044F \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u043D\u0438\u044F",
+      termsBody: "\u041D\u0435 \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u0439\u0442\u0435 PortalGems \u043D\u0438 \u0434\u043B\u044F \u0447\u0435\u0433\u043E \u043D\u0435\u0437\u0430\u043A\u043E\u043D\u043D\u043E\u0433\u043E. \u0421\u0435\u0440\u0432\u0435\u0440 PortalGems \u0431\u0435\u0441\u043F\u043B\u0430\u0442\u043D\u044B\u0439 \u0438 \u043D\u0438\u0447\u0435\u0433\u043E \u043D\u0435 \u0433\u0430\u0440\u0430\u043D\u0442\u0438\u0440\u0443\u0435\u0442: \u043E\u043D \u043C\u043E\u0436\u0435\u0442 \u0440\u0430\u0431\u043E\u0442\u0430\u0442\u044C \u043C\u0435\u0434\u043B\u0435\u043D\u043D\u043E, \u0441 \u043E\u0433\u0440\u0430\u043D\u0438\u0447\u0435\u043D\u0438\u044F\u043C\u0438 \u0438\u043B\u0438 \u0431\u044B\u0442\u044C \u043E\u0442\u043A\u043B\u044E\u0447\u0451\u043D. \u041F\u043E\u043B\u043D\u044B\u0435 \u0443\u0441\u043B\u043E\u0432\u0438\u044F - \u043D\u0430 \u0430\u043D\u0433\u043B\u0438\u0439\u0441\u043A\u043E\u043C, \u0432 \u0444\u0430\u0439\u043B\u0435 TERMS.md \u043F\u043E \u0430\u0434\u0440\u0435\u0441\u0443 \u0432\u044B\u0448\u0435.",
       componentsTitle: "\u0412 \u043E\u0441\u043D\u043E\u0432\u0435",
       componentsBody: "PortalGems \u043F\u043E\u0441\u0442\u0440\u043E\u0435\u043D \u043D\u0430 \u0440\u0430\u0431\u043E\u0442\u0435 \u0434\u0440\u0443\u0433\u0438\u0445. \u042D\u0442\u0438 \u043A\u043E\u043C\u043F\u043E\u043D\u0435\u043D\u0442\u044B \u0432\u0445\u043E\u0434\u044F\u0442 \u0432 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435, \u043A\u0430\u0436\u0434\u044B\u0439 \u043F\u043E\u0434 \u0441\u0432\u043E\u0435\u0439 \u043B\u0438\u0446\u0435\u043D\u0437\u0438\u0435\u0439. \u041F\u043E\u043B\u043D\u044B\u0435 \u0442\u0435\u043A\u0441\u0442\u044B \u043B\u0438\u0446\u0435\u043D\u0437\u0438\u0439 \u043D\u0430\u0445\u043E\u0434\u044F\u0442\u0441\u044F \u0432 \u0444\u0430\u0439\u043B\u0435 THIRD-PARTY-LICENSES.txt \u043F\u043E \u0430\u0434\u0440\u0435\u0441\u0443 \u0432\u044B\u0448\u0435."
     },
@@ -34690,7 +34702,7 @@
       overflowWrap: "anywhere",
       userSelect: "text"
     };
-    return /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement(Title, { c, onBack: onHome }, t2("about.title")), version ? /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("about.version", { version })) : null, /* @__PURE__ */ import_react15.default.createElement(Card, { c }, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, t2("about.licenseTitle")), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("about.licenseBody"))), /* @__PURE__ */ import_react15.default.createElement(Card, { c }, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, t2("about.sourceTitle")), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("about.sourceBody")), /* @__PURE__ */ import_react15.default.createElement("div", { style: selectable }, SOURCE_URL)), /* @__PURE__ */ import_react15.default.createElement(Card, { c }, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, t2("about.privacyTitle")), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("about.privacyBody"))), /* @__PURE__ */ import_react15.default.createElement(Card, { c }, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, t2("about.componentsTitle")), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("about.componentsBody")), /* @__PURE__ */ import_react15.default.createElement("div", { style: { ...selectable, color: c.textMuted, whiteSpace: "pre-wrap" } }, COMPONENTS.desktop.map(componentLine).join("\n"))), /* @__PURE__ */ import_react15.default.createElement(PrimaryButton, { c, label: t2("common.done"), onClick: onHome }));
+    return /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement(Title, { c, onBack: onHome }, t2("about.title")), version ? /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("about.version", { version })) : null, /* @__PURE__ */ import_react15.default.createElement(Card, { c }, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, t2("about.licenseTitle")), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("about.licenseBody"))), /* @__PURE__ */ import_react15.default.createElement(Card, { c }, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, t2("about.sourceTitle")), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("about.sourceBody")), /* @__PURE__ */ import_react15.default.createElement("div", { style: selectable }, SOURCE_URL)), /* @__PURE__ */ import_react15.default.createElement(Card, { c }, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, t2("about.privacyTitle")), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("about.privacyBody"))), /* @__PURE__ */ import_react15.default.createElement(Card, { c }, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, t2("about.termsTitle")), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("about.termsBody"))), /* @__PURE__ */ import_react15.default.createElement(Card, { c }, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, t2("about.componentsTitle")), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("about.componentsBody")), /* @__PURE__ */ import_react15.default.createElement("div", { style: { ...selectable, color: c.textMuted, whiteSpace: "pre-wrap" } }, COMPONENTS.desktop.map(componentLine).join("\n"))), /* @__PURE__ */ import_react15.default.createElement(PrimaryButton, { c, label: t2("common.done"), onClick: onHome }));
   }
   function Explain({
     c,

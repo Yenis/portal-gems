@@ -160,10 +160,20 @@ the devices to be paired again.
   in all six languages.
 
 Before release: a lawyer in Bosnia and Herzegovina is consulted (design,
-section 12). Worth arranging early. Of the list in revision 1, section 8,
-these belong to no step yet: a stated contact for complaints and legal
-requests, in About and in the repository; short terms of use; and the two
-notes, on why content cannot be inspected and on the risks.
+section 12). Worth arranging early. For the lawyer to check: `TERMS.md`, and
+`docs/CHAT-SAFETY.md`, which has the risks and why content cannot be
+inspected. Both are drafts until then. Questions to bring:
+
+- Do the UK, EU and Australian rules in section 6 of `MESSAGING-DESIGN.md`
+  apply to a free project run by one person at all?
+- Do the terms fit beside the GPL? They ask people not to use the app for
+  anything illegal, and the GPL allows no further restrictions.
+- Should the terms name a law and a court, and who the operator is?
+- Would a paid version later change the answers?
+
+**TODO, missing:** a private contact for complaints and legal requests, in
+About, `TERMS.md`, `docs/CHAT-SAFETY.md` and `PRIVACY.md`. Yenis is getting an
+address for it (`docs/BACKLOG.md`).
 
 ## 6. A prompt to start with
 

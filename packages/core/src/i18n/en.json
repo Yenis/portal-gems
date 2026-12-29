@@ -328,6 +328,8 @@
     "sourceBody": "The complete source code, the license and the privacy page are at:",
     "privacyTitle": "Privacy",
     "privacyBody": "No accounts, no analytics, no telemetry. Your files and messages are encrypted on your device, and nobody in between can read them.",
+    "termsTitle": "Terms of use",
+    "termsBody": "Do not use PortalGems for anything illegal. The PortalGems server is free and comes with no promises: it can be slow, limited or switched off. The full terms are in TERMS.md at the address above.",
     "componentsTitle": "Built on",
     "componentsBody": "PortalGems is built on the work of others. These components are part of this app, each under its own license. The full license texts are in THIRD-PARTY-LICENSES.txt at the address above."
   },

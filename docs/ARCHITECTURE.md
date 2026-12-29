@@ -975,8 +975,9 @@ source is, and the components it bundles have notices of their own. So:
   settings card, show the installed version (`pg:version` ->
   `app.getVersion()`; `appVersion` from the package manager, not a number
   copied into the JavaScript), the GPL notice, `SOURCE_URL`, a line on
-  privacy, and the component list for that platform. The address is text
-  to copy, not a link - the desktop window never navigates. Symbian has an
+  privacy, one on the terms of use (`TERMS.md`), and the component list for that
+  platform. The address is text to copy, not a link - the desktop window never
+  navigates. Symbian has an
   ABOUT paragraph at the end of `KHelpText`.
 - The list is `COMPONENTS` in `packages/core/src/about.ts`, read from
   `licenses.json`, which is **generated** by `node scripts/gen-licenses.mjs`

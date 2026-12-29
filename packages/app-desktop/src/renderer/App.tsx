@@ -2384,6 +2384,10 @@ function About({ c, onHome }: { c: Palette; onHome: () => void }) {
         <Muted c={c}>{t('about.privacyBody')}</Muted>
       </Card>
       <Card c={c}>
+        <Subtitle c={c}>{t('about.termsTitle')}</Subtitle>
+        <Muted c={c}>{t('about.termsBody')}</Muted>
+      </Card>
+      <Card c={c}>
         <Subtitle c={c}>{t('about.componentsTitle')}</Subtitle>
         <Muted c={c}>{t('about.componentsBody')}</Muted>
         <div style={{ ...selectable, color: c.textMuted, whiteSpace: 'pre-wrap' }}>
