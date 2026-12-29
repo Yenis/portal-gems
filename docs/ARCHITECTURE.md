@@ -141,6 +141,15 @@ cancel must cover more than the transfer phase):
   lists the nameplates first and fails at once if the code's is missing,
   but on a fresh connection per code; a receiver with many codes to look
   for asks once and joins only those listed.
+- `NameplatePoll` (`src/poll.rs`) - the same question on one connection,
+  for a chat on screen: `new()`, `open(server)`, `list()` as often as
+  wanted, `close()` (the tenth patch). When to ask and what to look for is
+  for `packages/core` to decide. A `list` that failed or was dropped halfway
+  ends the poll, because its answer may still come and would pass for the
+  next one's: every call after it gives `PollNotOpen`, and the caller opens
+  a new one. `close()` works at any time and ends an `open` or a `list` that
+  is still waiting. Each wait for the server is limited to
+  `CONNECT_TIMEOUT` (20 s) of silence. No app uses it yet.
 - **A dropped connection gives its code back** (the eighth patch in
   `native/magic-wormhole/PORTALGEMS-PATCH.md`). Whatever ends an exchange
   early - the `cancel` future, an app aborting the call, an error, a timeout
@@ -242,6 +251,8 @@ the host and under qemu-arm. The `--ignored` round trips stay manual.
   `sendZipAsFolder` / `sendText`, the receiver with `request()`, which
   returns an `IncomingFile`; either can `close()`. Each object is used
   once (a second call fails with `AlreadyConsumed`). `listNameplates(server)`.
+- The poll of a chat: `openNameplatePoll(server)` returns a `NameplatePoll`
+  with `list()` and `close()`. Aborting `list` ends the poll.
 - TS signatures generated in `src/generated/wormhole_core.ts`: u64 → `bigint`,
   async fns take `{ signal: AbortSignal }` (abort = drop the Rust future =
   cancellation; this is how mobile cancel works).
@@ -277,6 +288,9 @@ the host and under qemu-arm. The `--ignored` round trips stay manual.
   for `acceptReceive`/`rejectReceive` like `requestReceive`'s;
   `pairedClose(id)` ends it and tells the other side. `cancelTransfer(id)`
   drops a parked connection silently. `listNameplates(server)`.
+- The poll of a chat: `pollOpen(id, server)`, `pollList(id)`,
+  `pollClose(id)`, with ids of their own. `pollClose` also ends a `pollOpen`
+  that is still connecting. Not reachable from the renderer yet.
 - Loaded in the Electron **main** process (`src/engine.ts`); renderer talks
   via IPC (`pg:*` handlers in `src/main.ts`, exposed by `src/preload.ts`,
   events streamed on `pg:event {id, event, ...}`).

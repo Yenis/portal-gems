@@ -264,12 +264,30 @@ extern "C" {
         uint64_t total, 
         RustCallStatus *uniffi_out_err
     );
+    /*handle*/ uint64_t uniffi_wormhole_core_fn_clone_nameplatepoll(
+        /*handle*/ uint64_t handle, 
+        RustCallStatus *uniffi_out_err
+    );
+    void uniffi_wormhole_core_fn_free_nameplatepoll(
+        /*handle*/ uint64_t handle, 
+        RustCallStatus *uniffi_out_err
+    );
+    void uniffi_wormhole_core_fn_method_nameplatepoll_close(
+        /*handle*/ uint64_t ptr, 
+        RustCallStatus *uniffi_out_err
+    );
+    /*handle*/ uint64_t uniffi_wormhole_core_fn_method_nameplatepoll_list(
+        /*handle*/ uint64_t ptr
+    );
     RustBuffer uniffi_wormhole_core_fn_func_create_test_file(
         RustBuffer dir, 
         uint32_t size_kb, 
         RustCallStatus *uniffi_out_err
     );
     /*handle*/ uint64_t uniffi_wormhole_core_fn_func_list_nameplates(
+        RustBuffer server
+    );
+    /*handle*/ uint64_t uniffi_wormhole_core_fn_func_open_nameplate_poll(
         RustBuffer server
     );
     /*handle*/ uint64_t uniffi_wormhole_core_fn_func_paired_connect_receive(
@@ -521,6 +539,8 @@ extern "C" {
     );
     uint16_t uniffi_wormhole_core_checksum_func_list_nameplates(
     );
+    uint16_t uniffi_wormhole_core_checksum_func_open_nameplate_poll(
+    );
     uint16_t uniffi_wormhole_core_checksum_func_paired_connect_receive(
     );
     uint16_t uniffi_wormhole_core_checksum_func_paired_connect_send(
@@ -570,6 +590,10 @@ extern "C" {
     uint16_t uniffi_wormhole_core_checksum_method_transferlistener_on_transit(
     );
     uint16_t uniffi_wormhole_core_checksum_method_transferlistener_on_progress(
+    );
+    uint16_t uniffi_wormhole_core_checksum_method_nameplatepoll_close(
+    );
+    uint16_t uniffi_wormhole_core_checksum_method_nameplatepoll_list(
     );
     uint32_t ffi_wormhole_core_uniffi_contract_version(
     );
@@ -2920,6 +2944,38 @@ NativeWormholeCore::NativeWormholeCore(
             return this->cpp_uniffi_wormhole_core_fn_method_transferlistener_on_progress(rt, thisVal, args, count);
         }
     );
+    props["ubrn_uniffi_wormhole_core_fn_clone_nameplatepoll"] = jsi::Function::createFromHostFunction(
+        rt,
+        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_wormhole_core_fn_clone_nameplatepoll"),
+        1,
+        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
+            return this->cpp_uniffi_wormhole_core_fn_clone_nameplatepoll(rt, thisVal, args, count);
+        }
+    );
+    props["ubrn_uniffi_wormhole_core_fn_free_nameplatepoll"] = jsi::Function::createFromHostFunction(
+        rt,
+        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_wormhole_core_fn_free_nameplatepoll"),
+        1,
+        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
+            return this->cpp_uniffi_wormhole_core_fn_free_nameplatepoll(rt, thisVal, args, count);
+        }
+    );
+    props["ubrn_uniffi_wormhole_core_fn_method_nameplatepoll_close"] = jsi::Function::createFromHostFunction(
+        rt,
+        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_wormhole_core_fn_method_nameplatepoll_close"),
+        1,
+        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
+            return this->cpp_uniffi_wormhole_core_fn_method_nameplatepoll_close(rt, thisVal, args, count);
+        }
+    );
+    props["ubrn_uniffi_wormhole_core_fn_method_nameplatepoll_list"] = jsi::Function::createFromHostFunction(
+        rt,
+        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_wormhole_core_fn_method_nameplatepoll_list"),
+        1,
+        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
+            return this->cpp_uniffi_wormhole_core_fn_method_nameplatepoll_list(rt, thisVal, args, count);
+        }
+    );
     props["ubrn_uniffi_wormhole_core_fn_func_create_test_file"] = jsi::Function::createFromHostFunction(
         rt,
         jsi::PropNameID::forAscii(rt, "ubrn_uniffi_wormhole_core_fn_func_create_test_file"),
@@ -2934,6 +2990,14 @@ NativeWormholeCore::NativeWormholeCore(
         1,
         [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
             return this->cpp_uniffi_wormhole_core_fn_func_list_nameplates(rt, thisVal, args, count);
+        }
+    );
+    props["ubrn_uniffi_wormhole_core_fn_func_open_nameplate_poll"] = jsi::Function::createFromHostFunction(
+        rt,
+        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_wormhole_core_fn_func_open_nameplate_poll"),
+        1,
+        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
+            return this->cpp_uniffi_wormhole_core_fn_func_open_nameplate_poll(rt, thisVal, args, count);
         }
     );
     props["ubrn_uniffi_wormhole_core_fn_func_paired_connect_receive"] = jsi::Function::createFromHostFunction(
@@ -3400,6 +3464,14 @@ NativeWormholeCore::NativeWormholeCore(
             return this->cpp_uniffi_wormhole_core_checksum_func_list_nameplates(rt, thisVal, args, count);
         }
     );
+    props["ubrn_uniffi_wormhole_core_checksum_func_open_nameplate_poll"] = jsi::Function::createFromHostFunction(
+        rt,
+        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_wormhole_core_checksum_func_open_nameplate_poll"),
+        0,
+        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
+            return this->cpp_uniffi_wormhole_core_checksum_func_open_nameplate_poll(rt, thisVal, args, count);
+        }
+    );
     props["ubrn_uniffi_wormhole_core_checksum_func_paired_connect_receive"] = jsi::Function::createFromHostFunction(
         rt,
         jsi::PropNameID::forAscii(rt, "ubrn_uniffi_wormhole_core_checksum_func_paired_connect_receive"),
@@ -3600,6 +3672,22 @@ NativeWormholeCore::NativeWormholeCore(
             return this->cpp_uniffi_wormhole_core_checksum_method_transferlistener_on_progress(rt, thisVal, args, count);
         }
     );
+    props["ubrn_uniffi_wormhole_core_checksum_method_nameplatepoll_close"] = jsi::Function::createFromHostFunction(
+        rt,
+        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_wormhole_core_checksum_method_nameplatepoll_close"),
+        0,
+        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
+            return this->cpp_uniffi_wormhole_core_checksum_method_nameplatepoll_close(rt, thisVal, args, count);
+        }
+    );
+    props["ubrn_uniffi_wormhole_core_checksum_method_nameplatepoll_list"] = jsi::Function::createFromHostFunction(
+        rt,
+        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_wormhole_core_checksum_method_nameplatepoll_list"),
+        0,
+        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
+            return this->cpp_uniffi_wormhole_core_checksum_method_nameplatepoll_list(rt, thisVal, args, count);
+        }
+    );
     props["ubrn_ffi_wormhole_core_uniffi_contract_version"] = jsi::Function::createFromHostFunction(
         rt,
         jsi::PropNameID::forAscii(rt, "ubrn_ffi_wormhole_core_uniffi_contract_version"),
@@ -3638,6 +3726,14 @@ NativeWormholeCore::NativeWormholeCore(
         1,
         [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
             return this->cpp_uniffi_internal_fn_method_transferlistener_ffi__bless_pointer(rt, thisVal, args, count);
+        }
+    );
+    props["ubrn_uniffi_internal_fn_method_nameplatepoll_ffi__bless_pointer"] = jsi::Function::createFromHostFunction(
+        rt,
+        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_internal_fn_method_nameplatepoll_ffi__bless_pointer"),
+        1,
+        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
+            return this->cpp_uniffi_internal_fn_method_nameplatepoll_ffi__bless_pointer(rt, thisVal, args, count);
         }
     );
 
@@ -3813,6 +3909,15 @@ jsi::Value NativeWormholeCore::cpp_uniffi_internal_fn_func_ffi__read_string_from
     auto static destructor = [](uint64_t p) {
         RustCallStatus status = {0};
         uniffi_wormhole_core_fn_free_transferlistener(p, &status);
+    };
+    auto ptrObj = std::make_shared<uniffi_jsi::DestructibleObject>(pointer, destructor);
+    auto obj = jsi::Object::createFromHostObject(rt, ptrObj);
+    return jsi::Value(rt, obj);
+}jsi::Value NativeWormholeCore::cpp_uniffi_internal_fn_method_nameplatepoll_ffi__bless_pointer(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
+    auto pointer = uniffi_jsi::Bridging<uint64_t>::fromJs(rt, callInvoker, args[0]);
+    auto static destructor = [](uint64_t p) {
+        RustCallStatus status = {0};
+        uniffi_wormhole_core_fn_free_nameplatepoll(p, &status);
     };
     auto ptrObj = std::make_shared<uniffi_jsi::DestructibleObject>(pointer, destructor);
     auto obj = jsi::Object::createFromHostObject(rt, ptrObj);
@@ -4063,6 +4168,43 @@ jsi::Value NativeWormholeCore::cpp_uniffi_wormhole_core_fn_method_transferlisten
         
         return jsi::Value::undefined();
 }
+jsi::Value NativeWormholeCore::cpp_uniffi_wormhole_core_fn_clone_nameplatepoll(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
+        RustCallStatus status = uniffi::wormhole_core::Bridging<RustCallStatus>::rustSuccess(rt);
+        auto value = uniffi_wormhole_core_fn_clone_nameplatepoll(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), 
+            &status
+        );
+        uniffi::wormhole_core::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);
+
+        
+        return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker, value);
+}
+jsi::Value NativeWormholeCore::cpp_uniffi_wormhole_core_fn_free_nameplatepoll(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
+        RustCallStatus status = uniffi::wormhole_core::Bridging<RustCallStatus>::rustSuccess(rt);
+        uniffi_wormhole_core_fn_free_nameplatepoll(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), 
+            &status
+        );
+        uniffi::wormhole_core::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);
+
+        
+        return jsi::Value::undefined();
+}
+jsi::Value NativeWormholeCore::cpp_uniffi_wormhole_core_fn_method_nameplatepoll_close(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
+        RustCallStatus status = uniffi::wormhole_core::Bridging<RustCallStatus>::rustSuccess(rt);
+        uniffi_wormhole_core_fn_method_nameplatepoll_close(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), 
+            &status
+        );
+        uniffi::wormhole_core::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);
+
+        
+        return jsi::Value::undefined();
+}
+jsi::Value NativeWormholeCore::cpp_uniffi_wormhole_core_fn_method_nameplatepoll_list(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
+        auto value = uniffi_wormhole_core_fn_method_nameplatepoll_list(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0])
+        );
+
+        
+        return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker, value);
+}
 jsi::Value NativeWormholeCore::cpp_uniffi_wormhole_core_fn_func_create_test_file(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
         RustCallStatus status = uniffi::wormhole_core::Bridging<RustCallStatus>::rustSuccess(rt);
         auto value = uniffi_wormhole_core_fn_func_create_test_file(uniffi::wormhole_core::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[0]), uniffi_jsi::Bridging<uint32_t>::fromJs(rt, callInvoker, args[1]), 
@@ -4075,6 +4217,13 @@ jsi::Value NativeWormholeCore::cpp_uniffi_wormhole_core_fn_func_create_test_file
 }
 jsi::Value NativeWormholeCore::cpp_uniffi_wormhole_core_fn_func_list_nameplates(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
         auto value = uniffi_wormhole_core_fn_func_list_nameplates(uniffi::wormhole_core::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[0])
+        );
+
+        
+        return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker, value);
+}
+jsi::Value NativeWormholeCore::cpp_uniffi_wormhole_core_fn_func_open_nameplate_poll(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
+        auto value = uniffi_wormhole_core_fn_func_open_nameplate_poll(uniffi::wormhole_core::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[0])
         );
 
         
@@ -4522,6 +4671,13 @@ jsi::Value NativeWormholeCore::cpp_uniffi_wormhole_core_checksum_func_list_namep
         
         return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
 }
+jsi::Value NativeWormholeCore::cpp_uniffi_wormhole_core_checksum_func_open_nameplate_poll(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
+        auto value = uniffi_wormhole_core_checksum_func_open_nameplate_poll(
+        );
+
+        
+        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
+}
 jsi::Value NativeWormholeCore::cpp_uniffi_wormhole_core_checksum_func_paired_connect_receive(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
         auto value = uniffi_wormhole_core_checksum_func_paired_connect_receive(
         );
@@ -4692,6 +4848,20 @@ jsi::Value NativeWormholeCore::cpp_uniffi_wormhole_core_checksum_method_transfer
 }
 jsi::Value NativeWormholeCore::cpp_uniffi_wormhole_core_checksum_method_transferlistener_on_progress(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
         auto value = uniffi_wormhole_core_checksum_method_transferlistener_on_progress(
+        );
+
+        
+        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
+}
+jsi::Value NativeWormholeCore::cpp_uniffi_wormhole_core_checksum_method_nameplatepoll_close(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
+        auto value = uniffi_wormhole_core_checksum_method_nameplatepoll_close(
+        );
+
+        
+        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
+}
+jsi::Value NativeWormholeCore::cpp_uniffi_wormhole_core_checksum_method_nameplatepoll_list(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
+        auto value = uniffi_wormhole_core_checksum_method_nameplatepoll_list(
         );
 
         

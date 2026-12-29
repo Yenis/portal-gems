@@ -19,11 +19,12 @@ The design's order of work (its section 14):
 | 2. Rotation, with role and byte ceiling in the pairing record | Released in 1.4.8, working on Android, desktop and the E72 |
 | 3. Release on cancel | Released in 1.4.11, on desktop and Android |
 | Between them: how a chat rotates, rules and model | Built on `messaging` |
-| 4. The poll in the engine, through both bindings | **Next** |
-| 5 to 11 | Not started |
+| 4. The poll in the engine, through both bindings | Built on `messaging` |
+| 5. Chat codes and the other rules in `packages/core` | **Next** |
+| 6 to 11 | Not started |
 
-Of chat itself, only those rules exist. Branch `messaging` has master up to
-1.4.11.
+Of chat itself, only those rules and the poll exist; no app uses either.
+Branch `messaging` has master up to 1.4.11.
 
 ## 2. Settled before any code
 
@@ -42,7 +43,7 @@ What they still need from existing code, when their step comes:
 - `finishPairedExchange` writes "last used", which a chat must not.
 - The vendored crate acknowledges a text as soon as it reads the offer
   (`request` in `native/magic-wormhole/src/transfer/v1.rs`). The chat receive
-  needs a patch there, the tenth, in the design's step 6.
+  needs a patch there, the eleventh, in the design's step 6.
 
 ## 3. Settled since the design was written
 
@@ -72,16 +73,18 @@ Also known now:
   shrinks for the keyboard on every version, so a chat input at the bottom of
   the screen needs no `KeyboardAvoidingView` (ARCHITECTURE, section 5, item
   10).
-- **The poll needs its own engine call.** `list_nameplates` opens a new
-  connection each time. The server connection type is internal to the
-  vendored crate, so holding one open and asking repeatedly needs a small
-  patch there.
+- **A question to the server that is cut off ends the connection.** Its
+  answer may still come and would pass for the next one's, so after a
+  `list` that failed or was aborted the app opens a new poll
+  (`native/wormhole-core/src/poll.rs`).
 
 ## 4. Where things are
 
 | What | Where |
 |---|---|
 | Paired connections, hello, silence limits | `native/wormhole-core/src/paired.rs` |
+| The poll of a chat | `native/wormhole-core/src/poll.rs` |
+| How a chat rotates | `packages/core/src/chatrotation.ts` |
 | Vendored crate, every patch explained | `native/magic-wormhole/PORTALGEMS-PATCH.md` |
 | Bindings: desktop, Android | `native/wormhole-node`, `packages/wormhole-rn` |
 | Rotation rules; the steps of an exchange | `packages/core/src/rotation.ts`, `pairedexchange.ts` |
@@ -123,5 +126,6 @@ section 12). Worth arranging early.
 
 > Read docs/MESSAGING-HANDOFF.md, then docs/MESSAGING-DESIGN-REVISION-3.md
 > (on branch messaging). We are building chat, one step and one commit at a
-> time. Next is step 4 of the design's section 14, the poll in the engine:
-> agree it with me, then build it with its tests.
+> time. Next is step 5 of the design's section 14, the chat codes and the
+> other rules in `packages/core`: agree it with me, then build it with its
+> tests.

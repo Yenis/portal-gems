@@ -13,12 +13,14 @@ uniffi::setup_scaffolding!();
 
 mod ffi;
 mod paired;
+mod poll;
 #[cfg(test)]
 mod test_mailbox;
 pub use paired::{
     list_nameplates, paired_connect_receive, paired_connect_send, PairedHandshake,
     PairedReceiver, PairedSender, RotationHello, ROTATION_VALUE_LABEL,
 };
+pub use poll::NameplatePoll;
 pub use ffi::{
     create_test_file, FolderOfferInfo, IncomingFile, LooseBundleInfo, TransferListener,
 };
@@ -76,6 +78,8 @@ pub enum Error {
     Archive(String),
     #[error("invalid secret fingerprint: {0}")]
     InvalidFingerprint(String),
+    #[error("this connection for listing codes is not open")]
+    PollNotOpen,
     #[error(transparent)]
     Wormhole(magic_wormhole::WormholeError),
     #[error(transparent)]

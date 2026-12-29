@@ -269,19 +269,54 @@ impl<V: serde::Serialize + Send + Sync + 'static> MailboxConnection<V> {
     }
 }
 
+/// A connection to the rendezvous server that only asks which nameplates are
+/// claimed, as often as wanted. It takes nothing, so dropping it leaves
+/// nothing behind. (PortalGems patch: the server connection type is
+/// crate-internal, and `MailboxConnection::connect` only lists as part of
+/// joining a single code. A device looking for any of many codes asks this
+/// and joins only those that exist.)
+#[derive(Debug)]
+pub struct NameplateLister {
+    server: RendezvousServer,
+}
+
+impl NameplateLister {
+    /// Connect to the server `config` names.
+    pub async fn connect<V>(config: &AppConfig<V>) -> Result<Self, WormholeError> {
+        let (server, _welcome) =
+            RendezvousServer::connect(&config.id, &config.rendezvous_url).await?;
+        Ok(Self { server })
+    }
+
+    /// See [`Wormhole::limit_silence`].
+    pub fn limit_silence(&mut self, limit: Option<std::time::Duration>) {
+        self.server.limit_silence(limit);
+    }
+
+    /// The nameplates claimed right now.
+    ///
+    /// Not to be used again once this has failed or its future was dropped:
+    /// the answer may still be on its way, and the next call would take it
+    /// for its own.
+    pub async fn list(&mut self) -> Result<Vec<Nameplate>, WormholeError> {
+        Ok(self.server.list_nameplates().await?)
+    }
+
+    /// Say goodbye to the server.
+    pub async fn close(self) -> Result<(), WormholeError> {
+        Ok(self.server.shutdown(Mood::Happy).await?)
+    }
+}
+
 /// The nameplates currently claimed on the rendezvous server `config` names:
-/// one connection, one `list`, closed again. (PortalGems patch: the server
-/// connection type is crate-internal, and `MailboxConnection::connect` only
-/// lists as part of joining a single code. A device looking for any of many
-/// codes asks once and joins only those that exist.)
+/// one connection, one `list`, closed again. (PortalGems patch.)
 pub async fn list_nameplates<V>(config: &AppConfig<V>) -> Result<Vec<Nameplate>, WormholeError> {
-    let (mut server, _welcome) =
-        RendezvousServer::connect(&config.id, &config.rendezvous_url).await?;
-    let listed = server.list_nameplates().await;
+    let mut lister = NameplateLister::connect(config).await?;
+    let listed = lister.list().await;
     // The list is the answer either way; a server that drops the line
     // while being told goodbye changes nothing about it.
-    let _ = server.shutdown(Mood::Happy).await;
-    Ok(listed?)
+    let _ = lister.close().await;
+    listed
 }
 
 /// A wormhole is an open connection to a peer via the rendezvous server.

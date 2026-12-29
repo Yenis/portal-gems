@@ -4,7 +4,7 @@ Status: **final for step one, agreed 2026-10-12** (branch `messaging`).
 Corrected on 2026-12-29, once rotation had been built: how a chat rotates
 (section 4), the mark in the message, what the app resends by itself, and
 how the poll is divided (section 3). The rules of section 4 are built and
-modelled; nothing else of chat is. Section 15 lists what still has to be
+modelled, and so is the poll in the engine; nothing else of chat is. Section 15 lists what still has to be
 verified while building.
 
 This is the consolidated design. It stands on its own for what is to be
@@ -456,7 +456,7 @@ tests:
 3. Release on cancel, in the Rust crate. (1 to 3 are done and released, 3
    from master.) Then the rules of rotation in a chat, with their model
    (section 4).
-4. The poll in the engine, through both bindings.
+4. The poll in the engine, through both bindings. (Done.)
 5. Chat codes and the other rules in `packages/core`.
 6. The chat receive in the engine; the command-line example.
 7. The setting, the disclaimer, and the refusal on the public server.

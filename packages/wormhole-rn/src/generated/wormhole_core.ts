@@ -128,6 +128,52 @@ export async function listNameplates(
 }
 
 /**
+ * Connect to the server for a poll: `list` as often as wanted, then `close`.
+ * Aborting this call closes it as well.
+ */
+export async function openNameplatePoll(
+  server: ServerConfig,
+  asyncOpts_?: { signal: AbortSignal }
+): Promise<NameplatePollLike> /*throws*/ {
+  const __stack = uniffiIsDebug ? new Error().stack : undefined;
+  try {
+    return await uniffiRustCallAsync(
+      /*rustCaller:*/ uniffiCaller,
+      /*rustFutureFunc:*/ () => {
+        return nativeModule().ubrn_uniffi_wormhole_core_fn_func_open_nameplate_poll(
+          FfiConverterTypeServerConfig.lower(
+            server,
+            nativeModule().rustbuffer_alloc
+          )
+        );
+      },
+      /*pollFunc:*/ nativeModule().ubrn_ffi_wormhole_core_rust_future_poll_u64,
+      /*cancelFunc:*/ nativeModule()
+        .ubrn_ffi_wormhole_core_rust_future_cancel_u64,
+      /*completeFunc:*/ nativeModule()
+        .ubrn_ffi_wormhole_core_rust_future_complete_u64,
+      /*freeFunc:*/ nativeModule().ubrn_ffi_wormhole_core_rust_future_free_u64,
+      // Async returns always go through the JS-side converter: the
+      // FFI symbol returns the future handle (u64), and the user-level
+      // RustBuffer comes back via the shared `rust_future_complete_*`
+      // export. The bytes the runtime hands back must be deserialized
+      // here using the per-callable return-type converter.
+      /*liftFunc:*/ FfiConverterTypeNameplatePoll.lift.bind(
+        FfiConverterTypeNameplatePoll
+      ),
+      /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
+      /*asyncOpts:*/ asyncOpts_,
+      /*errorHandler:*/ FfiConverterTypeError.lift.bind(FfiConverterTypeError)
+    );
+  } catch (__error: any) {
+    if (uniffiIsDebug && __error instanceof Error) {
+      __error.stack = __stack;
+    }
+    throw __error;
+  }
+}
+
+/**
  * Join `code` as the receiver of a paired transfer, up to the end of the
  * handshake. Nothing has been read or acknowledged yet, a text included.
  */
@@ -925,6 +971,7 @@ export enum Exception_Tags {
   Crowded = 'Crowded',
   Archive = 'Archive',
   InvalidFingerprint = 'InvalidFingerprint',
+  PollNotOpen = 'PollNotOpen',
   Wormhole = 'Wormhole',
   Transfer = 'Transfer',
   Io = 'Io',
@@ -1128,7 +1175,7 @@ export const Exception = (() => {
       return instanceOf(e) && (e as any)[variantOrdinalSymbol] === 9;
     }
   }
-  class Wormhole extends UniffiError {
+  class PollNotOpen extends UniffiError {
     /**
      * @private
      * This field is private and should not be used.
@@ -1140,6 +1187,28 @@ export const Exception = (() => {
      */
     readonly [variantOrdinalSymbol] = 10;
 
+    readonly tag = Exception_Tags.PollNotOpen;
+
+    constructor(message: string) {
+      super('Exception', 'PollNotOpen', message);
+    }
+
+    static instanceOf(e: any): e is PollNotOpen {
+      return instanceOf(e) && (e as any)[variantOrdinalSymbol] === 10;
+    }
+  }
+  class Wormhole extends UniffiError {
+    /**
+     * @private
+     * This field is private and should not be used.
+     */
+    readonly [uniffiTypeNameSymbol]: string = 'Exception';
+    /**
+     * @private
+     * This field is private and should not be used.
+     */
+    readonly [variantOrdinalSymbol] = 11;
+
     readonly tag = Exception_Tags.Wormhole;
 
     constructor(message: string) {
@@ -1147,7 +1216,7 @@ export const Exception = (() => {
     }
 
     static instanceOf(e: any): e is Wormhole {
-      return instanceOf(e) && (e as any)[variantOrdinalSymbol] === 10;
+      return instanceOf(e) && (e as any)[variantOrdinalSymbol] === 11;
     }
   }
   class Transfer extends UniffiError {
@@ -1160,7 +1229,7 @@ export const Exception = (() => {
      * @private
      * This field is private and should not be used.
      */
-    readonly [variantOrdinalSymbol] = 11;
+    readonly [variantOrdinalSymbol] = 12;
 
     readonly tag = Exception_Tags.Transfer;
 
@@ -1169,7 +1238,7 @@ export const Exception = (() => {
     }
 
     static instanceOf(e: any): e is Transfer {
-      return instanceOf(e) && (e as any)[variantOrdinalSymbol] === 11;
+      return instanceOf(e) && (e as any)[variantOrdinalSymbol] === 12;
     }
   }
   class Io extends UniffiError {
@@ -1182,7 +1251,7 @@ export const Exception = (() => {
      * @private
      * This field is private and should not be used.
      */
-    readonly [variantOrdinalSymbol] = 12;
+    readonly [variantOrdinalSymbol] = 13;
 
     readonly tag = Exception_Tags.Io;
 
@@ -1191,7 +1260,7 @@ export const Exception = (() => {
     }
 
     static instanceOf(e: any): e is Io {
-      return instanceOf(e) && (e as any)[variantOrdinalSymbol] === 12;
+      return instanceOf(e) && (e as any)[variantOrdinalSymbol] === 13;
     }
   }
 
@@ -1209,6 +1278,7 @@ export const Exception = (() => {
     Crowded,
     Archive,
     InvalidFingerprint,
+    PollNotOpen,
     Wormhole,
     Transfer,
     Io,
@@ -1228,6 +1298,7 @@ export type Exception = InstanceType<
     | 'Crowded'
     | 'Archive'
     | 'InvalidFingerprint'
+    | 'PollNotOpen'
     | 'Wormhole'
     | 'Transfer'
     | 'Io']
@@ -1269,12 +1340,15 @@ const FfiConverterTypeError = (() => {
           );
 
         case 10:
-          return new Exception.Wormhole(FfiConverterString.read(from));
+          return new Exception.PollNotOpen(FfiConverterString.read(from));
 
         case 11:
-          return new Exception.Transfer(FfiConverterString.read(from));
+          return new Exception.Wormhole(FfiConverterString.read(from));
 
         case 12:
+          return new Exception.Transfer(FfiConverterString.read(from));
+
+        case 13:
           return new Exception.Io(FfiConverterString.read(from));
 
         default:
@@ -1857,6 +1931,193 @@ const uniffiTypeIncomingFileObjectFactory: UniffiObjectFactory<IncomingFileLike>
   })();
 const FfiConverterTypeIncomingFile = new FfiConverterObject(
   uniffiTypeIncomingFileObjectFactory
+);
+
+/**
+ * See the module's description.
+ *
+ * `close` may be called at any time, from anywhere: it ends an `open` or a
+ * `list` that is still running. Dropping one closes it too.
+ */
+export interface NameplatePollLike {
+  /**
+   * Close the connection. Safe at any time; ends a `list` still waiting.
+   */
+  close(): void;
+  /**
+   * The nameplates claimed right now. Once this has failed, or was
+   * aborted, the poll is over: open a new one.
+   */
+  list(asyncOpts_?: {
+    signal: AbortSignal;
+  }) /*throws*/ : Promise<Array<string>>;
+}
+/**
+ * @deprecated Use `NameplatePollLike` instead.
+ */
+export type NameplatePollInterface = NameplatePollLike;
+
+/**
+ * See the module's description.
+ *
+ * `close` may be called at any time, from anywhere: it ends an `open` or a
+ * `list` that is still running. Dropping one closes it too.
+ */
+export class NameplatePoll
+  extends UniffiAbstractObject
+  implements NameplatePollLike
+{
+  readonly [uniffiTypeNameSymbol] = 'NameplatePoll';
+  readonly [destructorGuardSymbol]: UniffiGcObject;
+  readonly [pointerLiteralSymbol]: UniffiHandle;
+  // No primary constructor declared for this class.
+  private constructor(pointer: UniffiHandle) {
+    super();
+    this[pointerLiteralSymbol] = pointer;
+    this[destructorGuardSymbol] =
+      uniffiTypeNameplatePollObjectFactory.bless(pointer);
+  }
+
+  /**
+   * Close the connection. Safe at any time; ends a `list` still waiting.
+   */
+  close(): void {
+    uniffiCaller.rustCall(
+      /*caller:*/ (callStatus) => {
+        nativeModule().ubrn_uniffi_wormhole_core_fn_method_nameplatepoll_close(
+          uniffiTypeNameplatePollObjectFactory.clonePointer(this),
+          callStatus
+        );
+      },
+      /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString)
+    );
+  }
+
+  /**
+   * The nameplates claimed right now. Once this has failed, or was
+   * aborted, the poll is over: open a new one.
+   */
+  async list(asyncOpts_?: {
+    signal: AbortSignal;
+  }): Promise<Array<string>> /*throws*/ {
+    const __stack = uniffiIsDebug ? new Error().stack : undefined;
+    try {
+      return await uniffiRustCallAsync(
+        /*rustCaller:*/ uniffiCaller,
+        /*rustFutureFunc:*/ () => {
+          return nativeModule().ubrn_uniffi_wormhole_core_fn_method_nameplatepoll_list(
+            uniffiTypeNameplatePollObjectFactory.clonePointer(this)
+          );
+        },
+        /*pollFunc:*/ nativeModule()
+          .ubrn_ffi_wormhole_core_rust_future_poll_rust_buffer,
+        /*cancelFunc:*/ nativeModule()
+          .ubrn_ffi_wormhole_core_rust_future_cancel_rust_buffer,
+        /*completeFunc:*/ nativeModule()
+          .ubrn_ffi_wormhole_core_rust_future_complete_rust_buffer,
+        /*freeFunc:*/ nativeModule()
+          .ubrn_ffi_wormhole_core_rust_future_free_rust_buffer,
+        // Async returns always go through the JS-side converter: the
+        // FFI symbol returns the future handle (u64), and the user-level
+        // RustBuffer comes back via the shared `rust_future_complete_*`
+        // export. The bytes the runtime hands back must be deserialized
+        // here using the per-callable return-type converter.
+        /*liftFunc:*/ FfiConverterSequenceString.lift.bind(
+          FfiConverterSequenceString
+        ),
+        /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
+        /*asyncOpts:*/ asyncOpts_,
+        /*errorHandler:*/ FfiConverterTypeError.lift.bind(FfiConverterTypeError)
+      );
+    } catch (__error: any) {
+      if (uniffiIsDebug && __error instanceof Error) {
+        __error.stack = __stack;
+      }
+      throw __error;
+    }
+  }
+
+  uniffiDestroy(): void {
+    const ptr = (this as any)[destructorGuardSymbol];
+    if (ptr !== undefined) {
+      const pointer = uniffiTypeNameplatePollObjectFactory.pointer(this);
+      uniffiTypeNameplatePollObjectFactory.freePointer(pointer);
+      uniffiTypeNameplatePollObjectFactory.unbless(ptr);
+      delete (this as any)[destructorGuardSymbol];
+    }
+  }
+
+  static instanceOf(obj_: any): obj_ is NameplatePoll {
+    return uniffiTypeNameplatePollObjectFactory.isConcreteType(obj_);
+  }
+}
+
+const uniffiTypeNameplatePollObjectFactory: UniffiObjectFactory<NameplatePollLike> =
+  (() => {
+    return {
+      create(pointer: UniffiHandle): NameplatePollLike {
+        const instance = Object.create(NameplatePoll.prototype);
+        instance[pointerLiteralSymbol] = pointer;
+        instance[destructorGuardSymbol] = this.bless(pointer);
+        instance[uniffiTypeNameSymbol] = 'NameplatePoll';
+        return instance;
+      },
+
+      bless(p: UniffiHandle): UniffiGcObject {
+        return uniffiCaller.rustCall(
+          /*caller:*/ (status) =>
+            nativeModule().ubrn_uniffi_internal_fn_method_nameplatepoll_ffi__bless_pointer(
+              p,
+              status
+            ),
+          /*liftString:*/ FfiConverterString.lift
+        );
+      },
+
+      unbless(ptr_: UniffiGcObject) {
+        ptr_.markDestroyed();
+      },
+
+      pointer(obj_: NameplatePollLike): UniffiHandle {
+        if ((obj_ as any)[destructorGuardSymbol] === undefined) {
+          throw new UniffiInternalError.UnexpectedNullPointer();
+        }
+        return (obj_ as any)[pointerLiteralSymbol];
+      },
+
+      clonePointer(obj_: NameplatePollLike): UniffiHandle {
+        const pointer = this.pointer(obj_);
+        return uniffiCaller.rustCall(
+          /*caller:*/ (callStatus) =>
+            nativeModule().ubrn_uniffi_wormhole_core_fn_clone_nameplatepoll(
+              pointer,
+              callStatus
+            ),
+          /*liftString:*/ FfiConverterString.lift
+        );
+      },
+
+      freePointer(pointer: UniffiHandle): void {
+        uniffiCaller.rustCall(
+          /*caller:*/ (callStatus) =>
+            nativeModule().ubrn_uniffi_wormhole_core_fn_free_nameplatepoll(
+              pointer,
+              callStatus
+            ),
+          /*liftString:*/ FfiConverterString.lift
+        );
+      },
+
+      isConcreteType(obj_: any): obj_ is NameplatePollLike {
+        return (
+          obj_[destructorGuardSymbol] &&
+          obj_[uniffiTypeNameSymbol] === 'NameplatePoll'
+        );
+      },
+    };
+  })();
+const FfiConverterTypeNameplatePoll = new FfiConverterObject(
+  uniffiTypeNameplatePollObjectFactory
 );
 
 /**
@@ -2473,6 +2734,14 @@ function uniffiEnsureInitialized() {
     );
   }
   if (
+    nativeModule().ubrn_uniffi_wormhole_core_checksum_func_open_nameplate_poll() !==
+    10706
+  ) {
+    throw new UniffiInternalError.ApiChecksumMismatch(
+      'uniffi_wormhole_core_checksum_func_open_nameplate_poll'
+    );
+  }
+  if (
     nativeModule().ubrn_uniffi_wormhole_core_checksum_func_paired_connect_receive() !==
     64389
   ) {
@@ -2583,6 +2852,22 @@ function uniffiEnsureInitialized() {
     );
   }
   if (
+    nativeModule().ubrn_uniffi_wormhole_core_checksum_method_nameplatepoll_close() !==
+    32539
+  ) {
+    throw new UniffiInternalError.ApiChecksumMismatch(
+      'uniffi_wormhole_core_checksum_method_nameplatepoll_close'
+    );
+  }
+  if (
+    nativeModule().ubrn_uniffi_wormhole_core_checksum_method_nameplatepoll_list() !==
+    49012
+  ) {
+    throw new UniffiInternalError.ApiChecksumMismatch(
+      'uniffi_wormhole_core_checksum_method_nameplatepoll_list'
+    );
+  }
+  if (
     nativeModule().ubrn_uniffi_wormhole_core_checksum_method_pairedreceiveconnection_close() !==
     19171
   ) {
@@ -2681,6 +2966,7 @@ export default Object.freeze({
     FfiConverterTypeFolderOfferInfo,
     FfiConverterTypeIncomingFile,
     FfiConverterTypeLooseBundleInfo,
+    FfiConverterTypeNameplatePoll,
     FfiConverterTypePairedHandshakeInfo,
     FfiConverterTypePairedReceiveConnection,
     FfiConverterTypePairedSendConnection,

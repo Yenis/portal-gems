@@ -277,6 +277,24 @@ for that. Android cancels by dropping the future and was not affected.
 
 Tested in the engine: `a_receive_cancelled_by_signal_is_an_error_and_leaves_nothing`.
 
+## The tenth patch: listing nameplates more than once
+
+`src/core.rs` gains a public `NameplateLister`, exported from `src/lib.rs`:
+`connect`, `list` as often as wanted, `limit_silence`, `close`.
+`list_nameplates` (the sixth patch) is now one use of it. Nothing else
+changes.
+
+A chat asks the server every 10 to 30 seconds for as long as it is on
+screen, and a new connection each time would cost a phone more than the
+question does.
+
+A `list` whose future is dropped leaves its answer on the way, and the next
+`list` would read that as its own, one behind from then on. The type says so
+and does not guard against it; the engine does
+(`native/wormhole-core/src/poll.rs`).
+
+Tested in the engine, in `native/wormhole-core/src/poll.rs`.
+
 ## Upgrading
 
 To move to a newer upstream release: re-vendor the new version and re-apply

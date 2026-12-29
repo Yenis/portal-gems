@@ -172,6 +172,14 @@ interface NativeModuleInterface {
     ptr: bigint,
     uniffi_out_err: UniffiRustCallStatus
   ): void;
+  ubrn_uniffi_wormhole_core_fn_clone_nameplatepoll(
+    ptr: bigint,
+    uniffi_out_err: UniffiRustCallStatus
+  ): bigint;
+  ubrn_uniffi_wormhole_core_fn_free_nameplatepoll(
+    ptr: bigint,
+    uniffi_out_err: UniffiRustCallStatus
+  ): void;
   ubrn_uniffi_wormhole_core_fn_clone_pairedreceiveconnection(
     ptr: bigint,
     uniffi_out_err: UniffiRustCallStatus
@@ -205,6 +213,9 @@ interface NativeModuleInterface {
     uniffi_out_err: UniffiRustCallStatus
   ): Uint8Array;
   ubrn_uniffi_wormhole_core_fn_func_list_nameplates(server: Uint8Array): bigint;
+  ubrn_uniffi_wormhole_core_fn_func_open_nameplate_poll(
+    server: Uint8Array
+  ): bigint;
   ubrn_uniffi_wormhole_core_fn_func_paired_connect_receive(
     code: Uint8Array,
     server: Uint8Array,
@@ -277,6 +288,13 @@ interface NativeModuleInterface {
     uniffiSelf: bigint,
     uniffi_out_err: UniffiRustCallStatus
   ): Uint8Array;
+  ubrn_uniffi_wormhole_core_fn_method_nameplatepoll_close(
+    uniffiSelf: bigint,
+    uniffi_out_err: UniffiRustCallStatus
+  ): void;
+  ubrn_uniffi_wormhole_core_fn_method_nameplatepoll_list(
+    uniffiSelf: bigint
+  ): bigint;
   ubrn_uniffi_wormhole_core_fn_method_pairedreceiveconnection_close(
     uniffiSelf: bigint
   ): bigint;
@@ -331,6 +349,7 @@ interface NativeModuleInterface {
   ubrn_ffi_wormhole_core_uniffi_contract_version(): number;
   ubrn_uniffi_wormhole_core_checksum_func_create_test_file(): number;
   ubrn_uniffi_wormhole_core_checksum_func_list_nameplates(): number;
+  ubrn_uniffi_wormhole_core_checksum_func_open_nameplate_poll(): number;
   ubrn_uniffi_wormhole_core_checksum_func_paired_connect_receive(): number;
   ubrn_uniffi_wormhole_core_checksum_func_paired_connect_send(): number;
   ubrn_uniffi_wormhole_core_checksum_func_receive_file(): number;
@@ -345,6 +364,8 @@ interface NativeModuleInterface {
   ubrn_uniffi_wormhole_core_checksum_method_incomingfile_folder_offer(): number;
   ubrn_uniffi_wormhole_core_checksum_method_incomingfile_reject(): number;
   ubrn_uniffi_wormhole_core_checksum_method_incomingfile_text(): number;
+  ubrn_uniffi_wormhole_core_checksum_method_nameplatepoll_close(): number;
+  ubrn_uniffi_wormhole_core_checksum_method_nameplatepoll_list(): number;
   ubrn_uniffi_wormhole_core_checksum_method_pairedreceiveconnection_close(): number;
   ubrn_uniffi_wormhole_core_checksum_method_pairedreceiveconnection_handshake(): number;
   ubrn_uniffi_wormhole_core_checksum_method_pairedreceiveconnection_request(): number;
@@ -361,6 +382,10 @@ interface NativeModuleInterface {
     uniffi_out_err: UniffiRustCallStatus
   ): UniffiGcObject;
   ubrn_uniffi_internal_fn_method_incomingfile_ffi__bless_pointer(
+    pointer: bigint,
+    uniffi_out_err: UniffiRustCallStatus
+  ): UniffiGcObject;
+  ubrn_uniffi_internal_fn_method_nameplatepoll_ffi__bless_pointer(
     pointer: bigint,
     uniffi_out_err: UniffiRustCallStatus
   ): UniffiGcObject;

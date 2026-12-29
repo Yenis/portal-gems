@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 
 use futures_lite::future::pending;
 
-use crate::{Error, PendingReceive, ServerConfig};
+use crate::{Error, NameplatePoll, PendingReceive, ServerConfig};
 
 /// Implemented by the app (Kotlin/TypeScript) to observe a running transfer.
 #[uniffi::export(with_foreign)]
@@ -369,6 +369,35 @@ pub async fn paired_connect_receive(
 #[uniffi::export]
 pub async fn list_nameplates(server: ServerConfig) -> Result<Vec<String>, Error> {
     crate::list_nameplates(&server).await
+}
+
+// ---- The poll of an open chat (src/poll.rs) ----
+
+/// Connect to the server for a poll: `list` as often as wanted, then `close`.
+/// Aborting this call closes it as well.
+#[uniffi::export]
+pub async fn open_nameplate_poll(
+    server: ServerConfig,
+) -> Result<Arc<NameplatePoll>, Error> {
+    let poll = NameplatePoll::new();
+    poll.open(&server).await?;
+    Ok(Arc::new(poll))
+}
+
+#[uniffi::export]
+impl NameplatePoll {
+    /// The nameplates claimed right now. Once this has failed, or was
+    /// aborted, the poll is over: open a new one.
+    #[uniffi::method(name = "list")]
+    pub async fn ffi_list(&self) -> Result<Vec<String>, Error> {
+        self.list().await
+    }
+
+    /// Close the connection. Safe at any time; ends a `list` still waiting.
+    #[uniffi::method(name = "close")]
+    pub fn ffi_close(&self) {
+        self.close()
+    }
 }
 
 /// The sending side of a paired connection, between handshake and payload.
