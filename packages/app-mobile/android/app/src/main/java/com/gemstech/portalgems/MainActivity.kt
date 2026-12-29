@@ -93,10 +93,9 @@ class MainActivity : ReactActivity() {
     @Volatile var pendingShareUris: List<String> = emptyList()
 
     /**
-     * Window flags the screen now shown asks for (`setScreenPrivate` and
-     * `setScreenAwake` in PortalGemsNativeModule). Kept here because the
-     * system can replace the activity under a screen that stays: the new
-     * window starts with them.
+     * Window flags the screen now shown asks for (`setScreenPrivate` in
+     * PortalGemsNativeModule). Kept here because the system can replace the
+     * activity under a screen that stays: the new window starts with them.
      */
     @Volatile var screenFlags: Int = 0
       private set

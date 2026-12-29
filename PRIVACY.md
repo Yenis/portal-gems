@@ -54,6 +54,11 @@ conversation is held in the app's memory and nowhere else:
   whom.
 - On Android a chat cannot be captured in a screenshot and is not shown among
   the recent apps. On the desktop it can.
+- On Android a chat goes on when the screen is off or another app is in front,
+  until an hour has passed without a message. A notification says that a chat
+  is open, and that a message has come if one has; it never says from whom, or
+  what. If you have switched on Android's own notification history, Android
+  notes those two notifications there.
 
 Some things are beyond the app. The other person can copy what you write, or
 photograph it. A message you copy is on your clipboard, like anything else
@@ -74,7 +79,7 @@ contacts anything:
 A chat makes only the first kind: every message is encrypted on your device
 and passed to the other one through the connection server. A message leaves
 your device only once the other one is there to take it. For as long as a chat
-is on your screen, your device also stays connected to the server and keeps
+is open, your device also stays connected to the server and keeps
 asking it, usually every 10 to 30 seconds, which meeting slots are in use.
 
 Your files and messages, their names and their sizes are encrypted on your
@@ -145,8 +150,11 @@ on the other platforms only the server sees.
 
 - **Internet** - to make the two connections above.
 - **Notifications** and **foreground service** - to keep a transfer alive
-  while the screen is off and to tell you when one ends. Notifications can
-  be switched off in Settings.
+  while the screen is off and to tell you when one ends, and to keep an open
+  chat going in the same way and tell you when a message has come. What tells
+  you of an end or a message can be switched off in Settings.
+- **Keeping the phone awake** - only while a chat goes on in the background,
+  so that it can ask for messages.
 - **Camera** - asked for only when you scan a pairing QR code.
 - **Storage** - on Android 9 and older only, to save received files.
   Newer versions need no storage permission.

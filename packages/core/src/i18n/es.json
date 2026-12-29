@@ -175,6 +175,7 @@
     "notifications": {
       "title": "Notificaciones",
       "hint": "Avisarte cuando una transferencia termina o falla, y cuando una carpeta está empaquetada y lista para enviar, mientras PortalGems está en segundo plano.",
+      "chatHint": "También cuando llega un mensaje del chat. La notificación no dice quién ha escrito ni qué.",
       "on": "Activadas",
       "off": "Desactivadas"
     },
@@ -232,7 +233,7 @@
     "devicesTitle": "Enviar a un dispositivo emparejado",
     "devicesBody": "Cada dispositivo emparejado tiene los botones Enviar y Recibir: uno pulsa Enviar y el otro pulsa Recibir junto al nombre de quien envía. PortalGems debe estar abierto en ambos. Pulsa el nombre del dispositivo para ver más: enviar una carpeta, enviar un mensaje, cambiarle el nombre o quitarlo. El último que usaste aparece arriba.",
     "chatTitle": "Chatear con un dispositivo emparejado",
-    "chatBody": "Primero activa el chat en Ajustes, en ambos dispositivos. Luego pulsa el nombre del dispositivo en la lista y elige Chat, y que la otra persona haga lo mismo: los mensajes solo llegan mientras ambos tengáis el chat abierto. El primero puede tardar medio minuto; después van más rápido. Si nadie recoge un mensaje en dos minutos, te lo indica, y «Reintentar» lo envía otra vez. No se guarda nada: la conversación desaparece cuando la aplicación se cierra, y el menú de la parte superior del chat permite olvidarla antes. El chat funciona en el servidor de PortalGems o en el tuyo, no en el público.",
+    "chatBody": "Primero activa el chat en Ajustes, en ambos dispositivos. Luego pulsa el nombre del dispositivo en la lista y elige Chat, y que la otra persona haga lo mismo: los mensajes solo llegan mientras ambos tengáis el chat abierto. El primero puede tardar medio minuto; después van más rápido. Si nadie recoge un mensaje en dos minutos, te lo indica, y «Reintentar» lo envía otra vez. En un teléfono, el chat sigue abierto cuando la pantalla se apaga o cambias a otra aplicación, hasta que pasa una hora sin mensajes. Una notificación indica que está abierto. No se guarda nada: la conversación desaparece cuando la aplicación se cierra, y el menú de la parte superior del chat permite olvidarla antes. El chat funciona en el servidor de PortalGems o en el tuyo, no en el público.",
     "shareTitle": "Compartir desde otras apps",
     "shareBody": "En la galería o el gestor de archivos, selecciona uno o varios archivos, elige Compartir y selecciona PortalGems. Después puedes enviarlos a uno de tus dispositivos emparejados, o a cualquiera con un código de un solo uso. Varios archivos compartidos juntos van en una sola transferencia.",
     "dropTitle": "Arrastrar y soltar",
@@ -268,7 +269,7 @@
     "title": "Cómo funciona el chat",
     "intro": "El chat permite que dos dispositivos emparejados se escriban. Es sencillo a propósito. Esto es lo que pasa con un mensaje, y lo que no.",
     "openTitle": "Dos walkie-talkies, no una línea telefónica",
-    "openBody": "El chat funciona mientras ambos lo tengáis abierto. No hay ningún buzón en un servidor que guarde mensajes para más tarde. Si el otro dispositivo no está en el chat, tu mensaje espera dos minutos y luego te avisa de que no se entregó. En un teléfono, salir de la aplicación o bloquear la pantalla es salir del chat.",
+    "openBody": "El chat funciona mientras ambos lo tengáis abierto. No hay ningún buzón en un servidor que guarde mensajes para más tarde. Si el otro dispositivo no está en el chat, tu mensaje espera dos minutos y luego te avisa de que no se entregó. En un teléfono, el chat sigue abierto cuando la pantalla se apaga o cambias a otra aplicación, hasta que pasa una hora sin mensajes. Una notificación indica que está abierto.",
     "wayTitle": "Cómo llega un mensaje",
     "wayBody": "Al emparejar dos dispositivos, acuerdan un secreto que solo ellos conocen. Para cada mensaje, ambos calculan con él el mismo punto de encuentro en el servidor de conexión, sin decírselo a nadie. Tu dispositivo va allí y espera. El otro se asoma cada diez segundos mientras os escribís, y cada treinta cuando hay calma - por eso el primer mensaje puede tardar medio minuto. Cuando se encuentran, acuerdan una clave totalmente nueva, el mensaje pasa cifrado con ella y la clave se desecha. El siguiente mensaje empieza de cero.",
     "accountTitle": "Por qué no hay cuenta",
@@ -376,6 +377,11 @@
     "oldPairing": "Este emparejamiento se hizo con una versión anterior de PortalGems y no sirve para chatear. Actualiza PortalGems en ambos dispositivos, quita el emparejamiento en los dos y vuelve a emparejarlos.",
     "off": "El chat está desactivado. Puedes activarlo en Ajustes.",
     "openSettings": "Abrir Ajustes",
+    "background": {
+      "open": "El chat está abierto",
+      "close": "Cerrar",
+      "arrived": "Mensaje nuevo"
+    },
     "quit": {
       "title": "¿Cerrar PortalGems?",
       "body": "Tus conversaciones no se guardan y se olvidarán.",

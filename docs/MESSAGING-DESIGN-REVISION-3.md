@@ -26,9 +26,9 @@ built on master before chat.
 ## 1. What it is
 
 **Two walkie-talkies, not a phone line.** Two paired devices open a chat
-with each other and exchange text. It works while both have the chat on
-screen. Nothing runs in the background, nothing is delivered to a device
-that is not in the chat, nothing is kept, and there are no accounts.
+with each other and exchange text. It works while both have the chat open.
+Nothing is delivered to a device that is not in the chat, nothing is kept,
+and there are no accounts.
 
 - **Off by default.** Switched on in Settings, which shows a disclaimer
   and a guide: how to use it, the security model, what it does not do.
@@ -161,9 +161,10 @@ If the connection turns out to be gone when it is asked - the device slept,
 or changed networks - the device connects again at once, and only then counts
 the server as not answering.
 
-Polling stops when the chat screen is left, and on Android also when the app
-leaves the foreground. On the desktop a chat goes on behind other windows and
-minimised (decided 2026-12-29). A message in flight when it stops is
+Polling stops when the chat screen is left. On the desktop a chat goes on
+behind other windows and minimised, and on Android with the screen off or
+another app in front, for an hour after the last message (section 7; both
+decided 2026-12-29). A message in flight when it stops is
 cancelled, released, and marked failed.
 
 ### The message
@@ -336,9 +337,13 @@ copied to the clipboard.
   Android.** The desktop is left as it is.
 - **The keyboard is asked to learn nothing** from what is typed in the chat on
   Android. Whether it obeys is up to the keyboard.
-- **On Android the screen stays on** for five minutes after the last message
-  or key. When it goes off the chat is left, and phones do that after half a
-  minute.
+- **On Android an open chat goes on in the background,** sending and
+  receiving, until an hour has passed without a message; then it is left, and
+  opened again when the user is back. Android allows this only with a
+  notification, so there is one for as long as it lasts, with a button that
+  closes the chat (decided 2026-12-29; before that, leaving the app left the
+  chat, and the screen was kept on). Swiping the app away ends it and forgets
+  every conversation.
 - **Removing a pairing** drops its conversation at once. It is also the
   only block there is, and it is reachable from inside the chat.
 - **Chat does not touch the "last used" time** of a paired device. That
@@ -352,7 +357,9 @@ copied to the clipboard.
   mostly means that the other person is not there. A message that meets the
   other device clears that count. The words on a failed message may name
   pairing again as one possible cause.
-- **No notifications** for chat. It only works while it is on screen.
+- **The notification says "Chat is open" or "New message"** and never from
+  whom or what. The second makes a sound, and does not appear if notifications
+  are switched off in Settings. There is none on the desktop.
 - A transfer and a chat with the same device can run at once.
 - A peer with chat switched off and a peer that is not there look the same:
   the message times out. So does a pairing so far out of step that the two

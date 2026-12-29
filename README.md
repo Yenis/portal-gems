@@ -117,7 +117,7 @@ PortalGems takes a different approach, inherited from magic-wormhole:
 | Device pairing | Scan a QR once; from then on, transfers need only a confirmation tap |
 | Drag and drop | On the desktop, drop files and folders on a paired device to send them there - any number, in one transfer |
 | Share-sheet integration | Select one photo or fifty in any Android app, "Share → PortalGems", then pick a paired device or a one-time code |
-| Notifications | Told when a transfer finishes or fails while the app is in the background - and when a large folder has been packed and the other device should tap Receive. Nothing in the notification opens a file, a message's text is never shown in it, and you can switch them off in Settings |
+| Notifications | Told when a transfer finishes or fails while the app is in the background, when a chat message arrives on the phone - and when a large folder has been packed and the other device should tap Receive. Nothing in the notification opens a file, a message's text is never shown in it, and you can switch them off in Settings |
 | Built-in user guide | Every feature on one page, in the app, in your language |
 | 6 languages | English, Deutsch, Bosanski, Русский, Français, Español |
 | 5 gem themes | Diamond, Sapphire, Emerald, Ruby, Amethyst - each in light & dark |
@@ -303,9 +303,11 @@ Two walkie-talkies, not a phone line. On Android and the desktop, two paired
 devices can write to each other - and that is all there is to it:
 
 - **It works while both of you have the chat open.** There is no inbox on a
-  server holding messages for later, and nothing runs in the background. A
-  message waits two minutes for the other device; if it does not turn up, the
-  app says so and offers to try again.
+  server holding messages for later. A message waits two minutes for the other
+  device; if it does not turn up, the app says so and offers to try again.
+- **An open chat stays open.** Turn off the phone's screen or switch to another
+  app: messages still arrive, until an hour has passed without one. A
+  notification shows that the chat is open and closes it with one tap.
 - **Nothing is saved.** A conversation lives in the app's memory and is gone
   when the app closes. "Forget this conversation" clears it sooner. On
   Android, screenshots and the recent-apps preview are blocked in the chat.

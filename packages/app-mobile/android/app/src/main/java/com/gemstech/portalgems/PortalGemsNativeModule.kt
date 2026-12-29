@@ -9,6 +9,8 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.provider.Settings
@@ -36,12 +38,14 @@ import com.facebook.react.modules.core.DeviceEventManagerModule
 import com.facebook.react.uimanager.UIManagerHelper
 import com.google.zxing.integration.android.IntentIntegrator
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * App-side helpers the Rust engine cannot provide:
  *  - SAF: copy a content:// URI into app storage so Rust gets a real path
  *  - MediaStore: publish a received file into the public Downloads collection
- *  - Foreground service control for the duration of a transfer
+ *  - Foreground service control for the duration of a transfer, and for a chat
+ *    while the app is not on screen
  */
 class PortalGemsNativeModule(reactContext: ReactApplicationContext) :
   ReactContextBaseJavaModule(reactContext) {
@@ -55,6 +59,8 @@ class PortalGemsNativeModule(reactContext: ReactApplicationContext) :
     private const val FIRST_FINISHED_ID = 5000
     // How far the packing of an outgoing folder or bundle has got.
     private const val PACK_PROGRESS_EVENT = "pgPackProgress"
+    // A chat was closed from its notification, or with the whole app.
+    private const val CHAT_CLOSED_EVENT = "pgChatClosed"
   }
 
   /**
@@ -198,11 +204,6 @@ class PortalGemsNativeModule(reactContext: ReactApplicationContext) :
   fun setScreenPrivate(on: Boolean, promise: Promise) =
     setScreenFlag(WindowManager.LayoutParams.FLAG_SECURE, on, promise)
 
-  /** The screen does not go off by itself. */
-  @ReactMethod
-  fun setScreenAwake(on: Boolean, promise: Promise) =
-    setScreenFlag(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON, on, promise)
-
   /**
    * Ask the keyboard to learn nothing from the text field `tag`, which has the
    * focus. React Native has no property for it. The keyboard is told again if
@@ -232,6 +233,73 @@ class PortalGemsNativeModule(reactContext: ReactApplicationContext) :
       MainActivity.setScreenFlag(reactApplicationContext.currentActivity, flag, on)
       promise.resolve(null)
     }
+  }
+
+  // ---- A chat while the app is not on screen ----
+
+  @ReactMethod
+  fun startChatService(open: String, close: String, promise: Promise) {
+    try {
+      ChatService.start(reactApplicationContext, open, close)
+      promise.resolve(null)
+    } catch (e: Exception) {
+      promise.reject("service_start_failed", e.message, e)
+    }
+  }
+
+  @ReactMethod
+  fun chatMessageArrived(text: String, promise: Promise) {
+    ChatService.arrived(reactApplicationContext, text)
+    promise.resolve(null)
+  }
+
+  @ReactMethod
+  fun stopChatService(unread: Boolean, promise: Promise) {
+    ChatService.stop(reactApplicationContext, unread)
+    promise.resolve(null)
+  }
+
+  @ReactMethod
+  fun chatSeen(promise: Promise) {
+    ChatService.seen(reactApplicationContext)
+    promise.resolve(null)
+  }
+
+  override fun initialize() {
+    super.initialize()
+    ChatService.onClosed = { appClosed ->
+      reactApplicationContext
+        .getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
+        .emit(CHAT_CLOSED_EVENT, appClosed)
+    }
+  }
+
+  override fun invalidate() {
+    ChatService.onClosed = null
+    waits.values.forEach { it() }
+    super.invalidate()
+  }
+
+  // React Native stops setTimeout while the app is not on screen, so a chat
+  // measures its time here. Each wait ends with true once it is over, or with
+  // false when it was called off.
+  private val waits = ConcurrentHashMap<Int, () -> Unit>()
+  private val waiting = Handler(Looper.getMainLooper())
+
+  @ReactMethod
+  fun startWait(id: Double, ms: Double, promise: Promise) {
+    val key = id.toInt()
+    val over = Runnable { if (waits.remove(key) != null) promise.resolve(true) }
+    waits[key] = {
+      waiting.removeCallbacks(over)
+      if (waits.remove(key) != null) promise.resolve(false)
+    }
+    waiting.postDelayed(over, ms.toLong())
+  }
+
+  @ReactMethod
+  fun endWait(id: Double) {
+    waits[id.toInt()]?.invoke()
   }
 
   // ---- Pairing secret storage (Android Keystore-backed) ----

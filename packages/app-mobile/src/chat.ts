@@ -2,7 +2,8 @@
 // (chats.ts) wants them. It uses the store and the turns of the paired
 // transfers (pairing.ts).
 
-import { Chats, type ChatEngine } from '@portalgems/core';
+import i18next from 'i18next';
+import { Chats, KeptChat, type ChatDevice, type ChatEngine } from '@portalgems/core';
 import {
   openNameplatePoll,
   pairedConnectReceive,
@@ -10,6 +11,14 @@ import {
   type PairedReceiveConnectionLike,
   type PairedSendConnectionLike,
 } from 'wormhole-rn';
+import {
+  afterEvenHidden,
+  chatMessageArrived,
+  onChatClosed,
+  startChatService,
+  stopChatService,
+} from './native';
+import { loadNotificationsEnabled } from './notify';
 import { devices, rotatedAt, turns } from './pairing';
 import { currentServer } from './server';
 
@@ -81,4 +90,35 @@ const engine: ChatEngine = {
 };
 
 /** Every conversation since the app started. */
-export const chats = new Chats({ store: devices, turns, rotatedAt, engine });
+export const chats = new Chats({
+  store: devices,
+  turns,
+  rotatedAt,
+  engine,
+  after: afterEvenHidden,
+});
+
+// Swiping the app away closes it, and that forgets everything. Android spares
+// the process of an app that holds a foreground service.
+onChatClosed((appClosed) => {
+  if (appClosed) chats.forgetAll();
+});
+
+/** The chat of a screen: open while that is shown, and on in the background. */
+export function keptChat(device: ChatDevice): KeptChat {
+  return new KeptChat({
+    chats,
+    deviceId: device.id,
+    open: () => chats.open(device),
+    keeper: {
+      start: () => startChatService(i18next.t('chat.background.open'), i18next.t('chat.background.close')),
+      arrived: async () => {
+        if (await loadNotificationsEnabled()) {
+          await chatMessageArrived(i18next.t('chat.background.arrived'));
+        }
+      },
+      stop: stopChatService,
+    },
+    after: afterEvenHidden,
+  });
+}

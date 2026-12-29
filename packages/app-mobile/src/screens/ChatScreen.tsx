@@ -40,26 +40,25 @@ import {
   type ChatEntry,
   type ChatFailure,
   type ChatState,
-  type OpenChat,
+  type KeptChat,
   type PairedDevice,
 } from '@portalgems/core';
-import { chats } from '../chat';
+import { chats, keptChat } from '../chat';
 import { loadChatEnabled } from '../chatsetting';
 import { Card, GhostButton, Muted, PrimaryButton, Title } from '../components';
-import { keepFromKeyboard, setScreenAwake, setScreenPrivate } from '../native';
+import {
+  askToNotify,
+  chatSeen,
+  keepFromKeyboard,
+  onChatClosed,
+  setScreenPrivate,
+} from '../native';
 import { removeDevice } from '../pairing';
 import { loadServerSettings } from '../server';
 import { useTheme } from '../theme';
 
 /** Characters from which the count is shown. */
 const COUNT_FROM = CHAT_MAX_CHARS - 50;
-
-/**
- * How long the screen is kept from going off after the last message or key.
- * When it goes off the chat is left, and nothing can arrive: phones do that
- * after half a minute, which is shorter than it takes to write an answer.
- */
-const AWAKE_MS = 5 * 60_000;
 
 const FAILURE_KEYS: Record<ChatFailure, string> = {
   unanswered: 'unanswered',
@@ -126,23 +125,27 @@ function Conversation({ device, onHome }: { device: ChatDevice; onHome: () => vo
   );
   const { conversation, draft } = view;
 
-  // On screen means open: looking for messages from here until it is left.
-  // Leaving the app is leaving the chat, and coming back opens it again.
-  const chat = useRef<OpenChat | null>(null);
+  // Looking for messages from here until this screen is left. That goes on
+  // while the app is not on screen, for as long as `KeptChat` lets it.
+  const kept = useRef<KeptChat | null>(null);
   useEffect(() => {
-    const leave = () => {
-      chat.current?.leave();
-      chat.current = null;
-    };
+    const chat = keptChat(device);
+    kept.current = chat;
     const follow = (state: string) => {
-      if (state !== 'active') leave();
-      else chat.current ??= chats.open(device);
+      if (state !== 'active') return chat.hidden();
+      chat.shown();
+      chatSeen().catch(() => undefined);
     };
     follow(AppState.currentState ?? 'active');
     const sub = AppState.addEventListener('change', follow);
+    const unsubscribe = onChatClosed(() => chat.end());
+    // It is only by a notification that a chat can go on in the background.
+    askToNotify();
     return () => {
       sub.remove();
-      leave();
+      unsubscribe();
+      chat.end();
+      kept.current = null;
     };
   }, [device]);
 
@@ -150,16 +153,8 @@ function Conversation({ device, onHome }: { device: ChatDevice; onHome: () => vo
     setScreenPrivate(true).catch(() => undefined);
     return () => {
       setScreenPrivate(false).catch(() => undefined);
-      setScreenAwake(false).catch(() => undefined);
     };
   }, []);
-  useEffect(() => {
-    setScreenAwake(true).catch(() => undefined);
-    const timer = setTimeout(() => {
-      setScreenAwake(false).catch(() => undefined);
-    }, AWAKE_MS);
-    return () => clearTimeout(timer);
-  }, [conversation, draft]);
 
   const [more, setMore] = useState(false);
   const confirm = (question: string, action: string, run: () => void) => {
@@ -186,14 +181,14 @@ function Conversation({ device, onHome }: { device: ChatDevice; onHome: () => vo
   const typed = checkTyped(draft, device);
   const length = chatLength(cleanChatText(draft).trim());
   const say = () => {
-    if (!chat.current || !typed.ok) return;
+    if (!kept.current?.current || !typed.ok) return;
     atEnd.current = true;
-    chat.current.say(draft);
+    kept.current.current.say(draft);
   };
-  const cancel = useCallback((id: string) => chat.current?.cancel(id), []);
+  const cancel = useCallback((id: string) => kept.current?.current?.cancel(id), []);
   const retry = useCallback((id: string) => {
     atEnd.current = true;
-    chat.current?.retry(id);
+    kept.current?.current?.retry(id);
   }, []);
 
   // A chat can hold hundreds, and every key pressed draws this screen again:

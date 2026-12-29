@@ -2305,6 +2305,9 @@ var CHAT_ROTATION_INTERVAL_MS = 24 * 60 * 60 * 1e3;
 var CHAT_WAIT_MS = 2 * 6e4;
 var CHAT_CLOCK_TOLERANCE_S = 5 * 60;
 
+// ../core/src/chatbackground.ts
+var CHAT_BACKGROUND_MS = 60 * 6e4;
+
 // ../core/src/files.ts
 function planSend(items) {
   if (items.length === 0) return "nothing";

@@ -175,6 +175,7 @@
     "notifications": {
       "title": "Notifications",
       "hint": "Vous prévenir quand un transfert se termine ou échoue, et quand un dossier est prêt à envoyer, pendant que PortalGems est en arrière-plan.",
+      "chatHint": "Aussi quand un message arrive dans le chat. La notification ne dit ni qui a écrit, ni quoi.",
       "on": "Activées",
       "off": "Désactivées"
     },
@@ -232,7 +233,7 @@
     "devicesTitle": "Envoyer à un appareil associé",
     "devicesBody": "Chaque appareil associé a des boutons Envoyer et Recevoir : l'un appuie sur Envoyer, l'autre sur Recevoir à côté du nom de l'expéditeur. PortalGems doit être ouvert sur les deux. Appuyez sur le nom de l'appareil pour en voir plus - envoyer un dossier, envoyer un message, le renommer ou le retirer. Le dernier appareil utilisé est en haut.",
     "chatTitle": "Chatter avec un appareil associé",
-    "chatBody": "Activez d'abord le chat dans les Paramètres, sur les deux appareils. Appuyez ensuite sur le nom de l'appareil dans la liste et choisissez Chat, et demandez à l'autre personne de faire de même : les messages n'arrivent que tant que vous avez tous les deux le chat ouvert. Le premier peut prendre une demi-minute, les suivants sont plus rapides. Si personne ne récupère un message en deux minutes, c'est indiqué, et « Réessayer » l'envoie une nouvelle fois. Rien n'est enregistré : la conversation disparaît quand l'application se ferme, et le menu en haut du chat permet de l'oublier plus tôt. Le chat fonctionne sur le serveur PortalGems ou le vôtre, pas sur le serveur public.",
+    "chatBody": "Activez d'abord le chat dans les Paramètres, sur les deux appareils. Appuyez ensuite sur le nom de l'appareil dans la liste et choisissez Chat, et demandez à l'autre personne de faire de même : les messages n'arrivent que tant que vous avez tous les deux le chat ouvert. Le premier peut prendre une demi-minute, les suivants sont plus rapides. Si personne ne récupère un message en deux minutes, c'est indiqué, et « Réessayer » l'envoie une nouvelle fois. Sur un téléphone, le chat reste ouvert quand l'écran s'éteint ou que vous passez à une autre application, jusqu'à ce qu'une heure se soit écoulée sans message. Une notification indique qu'il est ouvert. Rien n'est enregistré : la conversation disparaît quand l'application se ferme, et le menu en haut du chat permet de l'oublier plus tôt. Le chat fonctionne sur le serveur PortalGems ou le vôtre, pas sur le serveur public.",
     "shareTitle": "Partager depuis d'autres applications",
     "shareBody": "Dans votre galerie ou votre gestionnaire de fichiers, sélectionnez un ou plusieurs fichiers, choisissez Partager puis PortalGems. Vous pouvez alors les envoyer à l'un de vos appareils associés, ou à n'importe qui avec un code à usage unique. Plusieurs fichiers partagés ensemble partent en un seul transfert.",
     "dropTitle": "Glisser-déposer",
@@ -268,7 +269,7 @@
     "title": "Comment fonctionne le chat",
     "intro": "Le chat permet à deux appareils associés de s'écrire. Il est volontairement simple. Voici ce qui arrive à un message, et ce qui n'arrive pas.",
     "openTitle": "Deux talkies-walkies, pas une ligne téléphonique",
-    "openBody": "Le chat fonctionne tant que vous l'avez tous les deux ouvert. Aucune boîte de réception sur un serveur ne garde les messages pour plus tard. Si l'autre appareil n'est pas dans le chat, votre message attend deux minutes, puis vous apprenez qu'il n'a pas été remis. Sur un téléphone, quitter l'application ou verrouiller l'écran fait quitter le chat.",
+    "openBody": "Le chat fonctionne tant que vous l'avez tous les deux ouvert. Aucune boîte de réception sur un serveur ne garde les messages pour plus tard. Si l'autre appareil n'est pas dans le chat, votre message attend deux minutes, puis vous apprenez qu'il n'a pas été remis. Sur un téléphone, le chat reste ouvert quand l'écran s'éteint ou que vous passez à une autre application, jusqu'à ce qu'une heure se soit écoulée sans message. Une notification indique qu'il est ouvert.",
     "wayTitle": "Comment un message arrive",
     "wayBody": "Quand vous associez deux appareils, ils conviennent d'un secret qu'eux seuls connaissent. Pour chaque message, tous deux en déduisent le même point de rencontre sur le serveur de connexion, sans le dire à personne. Votre appareil s'y rend et attend. L'autre vient voir toutes les dix secondes tant que vous vous écrivez, et toutes les trente quand c'est calme - le premier message peut donc prendre une demi-minute. Quand ils se rencontrent, ils conviennent d'une clé toute neuve, le message passe chiffré avec cette clé, et la clé est jetée. Le message suivant repart de zéro.",
     "accountTitle": "Pourquoi il n'y a pas de compte",
@@ -376,6 +377,11 @@
     "oldPairing": "Cette association a été faite avec une ancienne version de PortalGems et ne permet pas de chatter. Mettez PortalGems à jour sur les deux appareils, retirez l'association sur les deux et associez-les à nouveau.",
     "off": "Le chat est désactivé. Vous pouvez l'activer dans les Paramètres.",
     "openSettings": "Ouvrir les Paramètres",
+    "background": {
+      "open": "Le chat est ouvert",
+      "close": "Fermer",
+      "arrived": "Nouveau message"
+    },
     "quit": {
       "title": "Fermer PortalGems ?",
       "body": "Vos conversations ne sont pas enregistrées et seront oubliées.",

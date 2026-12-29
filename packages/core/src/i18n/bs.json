@@ -175,6 +175,7 @@
     "notifications": {
       "title": "Obavijesti",
       "hint": "Javi kada se prijenos završi ili ne uspije, i kada je folder spakovan i spreman za slanje, dok je PortalGems u pozadini.",
+      "chatHint": "Također i kada stigne poruka u chatu. Obavještenje ne kaže ko je pisao ni šta.",
       "on": "Uključeno",
       "off": "Isključeno"
     },
@@ -232,7 +233,7 @@
     "devicesTitle": "Pošalji na upareni uređaj",
     "devicesBody": "Svaki upareni uređaj ima dugmad Pošalji i Primi: jedno od vas dodirne Pošalji, a drugo Primi pored imena pošiljaoca. PortalGems mora biti otvoren na oba. Dodirni ime uređaja za više - pošalji folder, pošalji poruku, preimenuj ga ili ukloni. Uređaj koji si zadnji koristio je na vrhu.",
     "chatTitle": "Chat s uparenim uređajem",
-    "chatBody": "Prvo uključi Chat u Postavkama, na oba uređaja. Zatim dodirni ime uređaja na listi i izaberi Chat, a druga osoba neka uradi isto: poruke stižu samo dok oboje imate otvoren chat. Prva može trajati pola minute, a poslije ide brže. Ako poruku niko ne preuzme u roku od dvije minute, to će pisati ispod nje, a \"Pokušaj ponovo\" je šalje još jednom. Ništa se ne sprema: razgovor nestaje kada se aplikacija zatvori, a možeš ga zaboraviti i ranije preko menija na vrhu chata. Chat radi na PortalGems serveru ili na tvom vlastitom, a ne na javnom.",
+    "chatBody": "Prvo uključi Chat u Postavkama, na oba uređaja. Zatim dodirni ime uređaja na listi i izaberi Chat, a druga osoba neka uradi isto: poruke stižu samo dok oboje imate otvoren chat. Prva može trajati pola minute, a poslije ide brže. Ako poruku niko ne preuzme u roku od dvije minute, to će pisati ispod nje, a \"Pokušaj ponovo\" je šalje još jednom. Na telefonu chat ostaje otvoren i kada se ekran ugasi ili pređeš u drugu aplikaciju, sve dok ne prođe sat vremena bez poruke. Obavještenje pokazuje da je otvoren. Ništa se ne sprema: razgovor nestaje kada se aplikacija zatvori, a možeš ga zaboraviti i ranije preko menija na vrhu chata. Chat radi na PortalGems serveru ili na tvom vlastitom, a ne na javnom.",
     "shareTitle": "Dijeli iz drugih aplikacija",
     "shareBody": "U galeriji ili upravitelju datoteka označi jednu ili više datoteka, odaberi Dijeli, pa PortalGems. Zatim ih možeš poslati na jedan od uparenih uređaja, ili bilo kome pomoću jednokratnog koda. Više datoteka podijeljenih zajedno ide kao jedan prijenos.",
     "dropTitle": "Prevuci i pusti",
@@ -268,7 +269,7 @@
     "title": "Kako radi chat",
     "intro": "U chatu dva uparena uređaja mogu pisati jedan drugom. Namjerno je jednostavan. Evo šta se dešava s porukom, a šta ne.",
     "openTitle": "Dva voki-tokija, a ne telefonska linija",
-    "openBody": "Chat radi dok ga oboje imate otvorenog. Ne postoji sanduče na nekom serveru koje čuva poruke za kasnije. Ako drugi uređaj nije u chatu, tvoja poruka čeka dvije minute, a zatim ti javi da nije isporučena. Na telefonu izlazak iz aplikacije ili zaključavanje ekrana znači i izlazak iz chata.",
+    "openBody": "Chat radi dok ga oboje imate otvorenog. Ne postoji sanduče na nekom serveru koje čuva poruke za kasnije. Ako drugi uređaj nije u chatu, tvoja poruka čeka dvije minute, a zatim ti javi da nije isporučena. Na telefonu chat ostaje otvoren i kada se ekran ugasi ili pređeš u drugu aplikaciju, sve dok ne prođe sat vremena bez poruke. Obavještenje pokazuje da je otvoren.",
     "wayTitle": "Kako poruka stigne",
     "wayBody": "Kada upariš dva uređaja, oni dogovore tajnu koju znaju samo njih dva. Iz nje za svaku poruku oba izračunaju isto mjesto susreta na serveru za povezivanje, a da ga nikome ne kažu. Tvoj uređaj ode tamo i čeka. Drugi provjerava svakih deset sekundi dok se dopisujete, a svakih trideset kada je mirno - zato prva poruka može trajati pola minute. Kada se sretnu, dogovore potpuno novi ključ, poruka pređe šifrirana tim ključem, a ključ se baci. Sljedeća poruka počinje ispočetka.",
     "accountTitle": "Zašto nema naloga",
@@ -376,6 +377,11 @@
     "oldPairing": "Ovo uparivanje je napravljeno starijom verzijom PortalGemsa i ne može se koristiti za chat. Ažuriraj PortalGems na oba uređaja, ukloni uparivanje na oba i upari ih ponovo.",
     "off": "Chat je isključen. Možeš ga uključiti u Postavkama.",
     "openSettings": "Otvori Postavke",
+    "background": {
+      "open": "Chat je otvoren",
+      "close": "Zatvori",
+      "arrived": "Nova poruka"
+    },
     "quit": {
       "title": "Zatvoriti PortalGems?",
       "body": "Tvoji razgovori nisu sačuvani i bit će zaboravljeni.",

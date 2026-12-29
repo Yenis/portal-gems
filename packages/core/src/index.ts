@@ -9,6 +9,7 @@ export * from './chat';
 export * from './conversation';
 export * from './chatexchange';
 export * from './chats';
+export * from './chatbackground';
 export * from './about';
 export * from './files';
 export * from './servers';

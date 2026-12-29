@@ -67,9 +67,10 @@ alone. In both apps a completed transfer that rotated notes its time in the
 map that `Chats` gets as `rotatedAt`, and removing a pairing anywhere calls
 `remove`. On Android besides:
 
-- Leaving the app's foreground is leaving the chat; coming back opens it again.
+- An open chat goes on while the app is not on screen, until an hour after the
+  last message (`packages/core/src/chatbackground.ts`), held by a foreground
+  service with a notification. Coming back opens one that was left.
 - Screenshots and the recent-apps preview are blocked in the chat.
-- The screen is kept on for five minutes after the last message or key.
 - Enter starts a new line; only the button sends.
 
 ## 3. Settled since the design was written
@@ -121,6 +122,7 @@ Also known now:
 | One end of a chat on the command line | `native/wormhole-core/examples/chat.rs` |
 | How a chat rotates; the steps of an exchange | `packages/core/src/chatrotation.ts`, `chatexchange.ts` |
 | What runs a chat, for both apps; each app's engine calls | `packages/core/src/chats.ts`; `packages/app-desktop/src/renderer/chat.ts`, `packages/app-mobile/src/chat.ts` |
+| A chat while the phone's app is not on screen | `packages/core/src/chatbackground.ts`, `ChatService.kt` in the Android app |
 | Two desktop apps chatting, as a script | `scripts/chat-smoke.py` |
 | Chat codes; message, limits, poll timing; queue and conversation | `packages/core/src/chatcodes.ts`, `chat.ts`, `conversation.ts` |
 | Vendored crate, every patch explained | `native/magic-wormhole/PORTALGEMS-PATCH.md` |

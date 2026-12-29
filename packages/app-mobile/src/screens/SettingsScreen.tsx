@@ -337,7 +337,7 @@ export default function SettingsScreen({
       <Card>
         <Subtitle>{t('settings.notifications.title')}</Subtitle>
         <Text style={{ color: c.textMuted, fontSize: fontSize.small }}>
-          {t('settings.notifications.hint')}
+          {t('settings.notifications.hint')} {t('settings.notifications.chatHint')}
         </Text>
         <Pressable
           onPress={toggleNotifications}

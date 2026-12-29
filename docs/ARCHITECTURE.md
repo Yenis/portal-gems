@@ -678,15 +678,21 @@ alternatives that were turned down are in `docs/MULTI-FILE-DESIGN.md`):
   aborted through its `AbortSignal` is dropped by the engine, which gives the
   slot back; a connection that is no longer wanted is dropped with
   `uniffiDestroy()`. The screen is `src/screens/ChatScreen.tsx`, opened from an
-  expanded device. It opens the chat while the app is in the foreground
-  (`AppState`) and leaves it otherwise; the conversation stays in memory, in
-  `chats`. `setScreenPrivate` sets `FLAG_SECURE` for as long as the
-  conversation is on screen, and `setScreenAwake` keeps the screen from going
-  off for five minutes after the last message or key; `MainActivity` keeps
-  both for a window the system makes anew. `keepFromKeyboard` asks the
-  keyboard to learn nothing from the chat's field. Unlike the other screens it does
-  not scroll as a whole, so it keeps clear of the navigation bar with
-  `SafeAreaView`. Whatever drops a pairing calls `chats.remove`, and switching
+  expanded device. While the app is not on screen (`AppState`) the chat goes
+  on, for as long as core's `KeptChat` (`chatbackground.ts`) lets it: until an
+  hour after the last message, or until it is closed from the notification.
+  `ChatService` is the foreground service that takes: `remoteMessaging` from
+  Android 14 on, which unlike `dataSync` has no limit of six hours a day,
+  with a wake lock and the one notification. React Native stops `setTimeout`
+  while its activity is paused, so everything a chat times goes through
+  `afterEvenHidden`, a wait in Kotlin, passed to `Chats` as `after`. Android
+  does not end the process of an app that is swiped away while it holds such
+  a service, so `onTaskRemoved` has the conversations forgotten
+  (`onChatClosed`). `setScreenPrivate` sets `FLAG_SECURE` for as long as the
+  conversation is on screen; `MainActivity` keeps it for a window the system
+  makes anew. `keepFromKeyboard` asks the keyboard to learn nothing from the
+  chat's field. Unlike the other screens it does not scroll as a whole, so it
+  keeps clear of the navigation bar with `SafeAreaView`. Whatever drops a pairing calls `chats.remove`, and switching
   chat off `chats.forgetAll`. To see it in a screenshot of an emulator:
   `settings put secure disable_secure_windows 1`.
 - Kotlin support module `PortalGemsNative` (registered manually in

@@ -194,6 +194,7 @@
     "notifications": {
       "title": "Notifications",
       "hint": "Tell you when a transfer finishes or fails, and when a folder is packed and ready to send, while PortalGems is in the background.",
+      "chatHint": "Also when a chat message arrives. The notification does not say who wrote or what.",
       "on": "On",
       "off": "Off"
     },
@@ -251,7 +252,7 @@
     "devicesTitle": "Send to a paired device",
     "devicesBody": "Every paired device has Send and Receive buttons: one of you taps Send, the other taps Receive next to the sender's name. PortalGems must be open on both. Tap the device's name for more - send a folder, send a message, rename it or remove it. The device you used last is at the top.",
     "chatTitle": "Chat with a paired device",
-    "chatBody": "First switch on Chat in Settings, on both devices. Then tap the device's name in the list and choose Chat, and have the other person do the same: messages arrive only while both of you have the chat open. The first one can take half a minute; after that they are quicker. If nobody picks a message up within two minutes, it says so, and \"Try again\" sends it once more. Nothing is saved: the conversation is gone when the app closes, and the menu at the top of the chat can forget it sooner. Chat works on the PortalGems server or your own, not on the public one.",
+    "chatBody": "First switch on Chat in Settings, on both devices. Then tap the device's name in the list and choose Chat, and have the other person do the same: messages arrive only while both of you have the chat open. The first one can take half a minute; after that they are quicker. If nobody picks a message up within two minutes, it says so, and \"Try again\" sends it once more. On a phone, the chat stays open when the screen goes off or you switch to another app, until an hour has passed without a message. A notification shows that it is open. Nothing is saved: the conversation is gone when the app closes, and the menu at the top of the chat can forget it sooner. Chat works on the PortalGems server or your own, not on the public one.",
     "shareTitle": "Share from other apps",
     "shareBody": "In your gallery or file manager, select one or more files, choose Share and pick PortalGems. You can then send them to one of your paired devices, or to anyone with a one-time code. Several files shared together go as one transfer.",
     "dropTitle": "Drag and drop",
@@ -287,7 +288,7 @@
     "title": "How chat works",
     "intro": "Chat lets two paired devices write to each other. It is deliberately simple. Here is what happens to a message, and what does not.",
     "openTitle": "Two walkie-talkies, not a phone line",
-    "openBody": "Chat works while both of you have it open. There is no inbox on a server somewhere holding messages for later. If the other device is not in the chat, your message waits for two minutes and then tells you it was not delivered. On a phone, leaving the app or locking the screen leaves the chat.",
+    "openBody": "Chat works while both of you have it open. There is no inbox on a server somewhere holding messages for later. If the other device is not in the chat, your message waits for two minutes and then tells you it was not delivered. On a phone, the chat stays open when the screen goes off or you switch to another app, until an hour has passed without a message. A notification shows that it is open.",
     "wayTitle": "How a message gets there",
     "wayBody": "When you pair two devices, they agree on a secret that only those two know. For every message, both devices use it to work out the same meeting point on the connection server, without telling anyone. Your device goes there and waits. The other one looks in every ten seconds while you are writing to each other, and every thirty when it is quiet - so the first message can take half a minute. When they meet, they agree on a brand-new key, the message crosses under that key, and the key is thrown away. The next message starts from nothing.",
     "accountTitle": "Why there is no account",
@@ -376,6 +377,11 @@
     "oldPairing": "This pairing was made with an older version of PortalGems and cannot be used to chat. Update PortalGems on both devices, remove the pairing on both, and pair them again.",
     "off": "Chat is switched off. You can switch it on in Settings.",
     "openSettings": "Open Settings",
+    "background": {
+      "open": "Chat is open",
+      "close": "Close",
+      "arrived": "New message"
+    },
     "quit": {
       "title": "Close PortalGems?",
       "body": "Your conversations are not saved and will be forgotten.",

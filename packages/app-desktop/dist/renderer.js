@@ -25178,11 +25178,16 @@
     serverTrouble: false,
     outOfStep: false
   };
+  var afterTimeout = (ms, run) => {
+    const timer = setTimeout(run, ms);
+    return () => clearTimeout(timer);
+  };
   var Unanswered = class extends Error {
   };
   var Chats = class {
     constructor(options) {
       this.options = options;
+      this.after = options.after ?? afterTimeout;
     }
     rooms = /* @__PURE__ */ new Map();
     session = null;
@@ -25191,6 +25196,7 @@
     // used for two messages, and a slot that was joined not be joined again.
     lastSecond = /* @__PURE__ */ new Map();
     codes = /* @__PURE__ */ new Map();
+    after;
     /** What to show for a device. The same object until something changes. */
     view(deviceId) {
       return this.rooms.get(deviceId)?.view ?? EMPTY_VIEW;
@@ -25342,15 +25348,15 @@
       const stopped = delivery.stopped.signal;
       const { second, waitMs } = nextChatSecond(this.lastSecond.get(id), Date.now());
       this.lastSecond.set(id, second);
-      if (waitMs > 0) await sleep(waitMs, stopped);
+      if (waitMs > 0) await sleep(this.after, waitMs, stopped);
       const claimed = await pairedDeviceNow(store, id);
       const due = chatRotationDue(rotatedAt2.get(id), Date.now());
       const waiting = linked(stopped);
       const wait = { over: false, codeSpent: false };
-      const timer = setTimeout(() => {
+      const callOff = this.after(Math.max(0, deadline - Date.now()), () => {
         wait.over = true;
         waiting.abort();
-      }, Math.max(0, deadline - Date.now()));
+      });
       delivery.checkCode = (now) => {
         if (!chatCodeIsSpent(claimed, now)) return;
         wait.codeSpent = true;
@@ -25366,7 +25372,7 @@
         if (wait.codeSpent) return false;
         throw e2;
       } finally {
-        clearTimeout(timer);
+        callOff();
         delivery.checkCode = () => void 0;
         waiting.done();
       }
@@ -25384,7 +25390,7 @@
           throw e2;
         }
         const message = encodeChatMessage({ id: delivery.messageId, rotates: rotation !== null, text });
-        await within(CHAT_ANSWER_MS, stopped, (signal) => connection.sendText(message, signal));
+        await within(this.after, CHAT_ANSWER_MS, stopped, (signal) => connection.sendText(message, signal));
         await this.finish(id, rotation);
       } finally {
         release?.();
@@ -25408,7 +25414,7 @@
     async receiveAll(session) {
       const { room } = session;
       const left = session.left.signal;
-      const pause2 = pauses(left);
+      const pause2 = pauses(this.after, left);
       session.askNow = pause2.skip;
       let poll = null;
       let easing = 1;
@@ -25462,7 +25468,7 @@
       if (!codes) this.codes.set(id, codes = new ChatCodes(otherRole(role)));
       const secrets = lookSecrets(deviceSlots(await pairedDeviceNow(this.options.store, id)));
       while (!codes.update(secrets, Date.now(), CODES_AT_ONCE)) {
-        await sleep(0, left);
+        await sleep(this.after, 0, left);
         if (left.aborted) return null;
       }
       return codes.newest(listed);
@@ -25505,7 +25511,7 @@
           outOfStep: false
         });
         try {
-          await within(CHAT_ANSWER_MS, null, (signal) => arrived.acknowledge(signal));
+          await within(this.after, CHAT_ANSWER_MS, null, (signal) => arrived.acknowledge(signal));
         } catch {
           return true;
         }
@@ -25527,29 +25533,29 @@
       done: () => parent?.removeEventListener("abort", abort)
     };
   }
-  async function within(ms, parent, work) {
+  async function within(after, ms, parent, work) {
     const limit = linked(parent);
-    const timer = setTimeout(limit.abort, ms);
+    const callOff = after(ms, limit.abort);
     try {
       return await work(limit.signal);
     } finally {
-      clearTimeout(timer);
+      callOff();
       limit.done();
     }
   }
-  function sleep(ms, signal) {
+  function sleep(after, ms, signal) {
     return new Promise((resolve) => {
       if (signal.aborted) return resolve();
       const finish = () => {
-        clearTimeout(timer);
+        callOff();
         signal.removeEventListener("abort", finish);
         resolve();
       };
-      const timer = setTimeout(finish, ms);
+      const callOff = after(ms, finish);
       signal.addEventListener("abort", finish);
     });
   }
-  function pauses(signal) {
+  function pauses(after, signal) {
     let skipped = false;
     let end = null;
     return {
@@ -25561,7 +25567,7 @@
         if (!skipped) {
           const pausing = linked(signal);
           end = pausing.abort;
-          await sleep(ms, pausing.signal);
+          await sleep(after, ms, pausing.signal);
           end = null;
           pausing.done();
         }
@@ -25569,6 +25575,9 @@
       }
     };
   }
+
+  // ../core/src/chatbackground.ts
+  var CHAT_BACKGROUND_MS = 60 * 6e4;
 
   // ../core/src/licenses.json
   var licenses_default = { desktop: [
@@ -29792,6 +29801,7 @@
       notifications: {
         title: "Obavijesti",
         hint: "Javi kada se prijenos zavr\u0161i ili ne uspije, i kada je folder spakovan i spreman za slanje, dok je PortalGems u pozadini.",
+        chatHint: "Tako\u0111er i kada stigne poruka u chatu. Obavje\u0161tenje ne ka\u017Ee ko je pisao ni \u0161ta.",
         on: "Uklju\u010Deno",
         off: "Isklju\u010Deno"
       },
@@ -29849,7 +29859,7 @@
       devicesTitle: "Po\u0161alji na upareni ure\u0111aj",
       devicesBody: "Svaki upareni ure\u0111aj ima dugmad Po\u0161alji i Primi: jedno od vas dodirne Po\u0161alji, a drugo Primi pored imena po\u0161iljaoca. PortalGems mora biti otvoren na oba. Dodirni ime ure\u0111aja za vi\u0161e - po\u0161alji folder, po\u0161alji poruku, preimenuj ga ili ukloni. Ure\u0111aj koji si zadnji koristio je na vrhu.",
       chatTitle: "Chat s uparenim ure\u0111ajem",
-      chatBody: 'Prvo uklju\u010Di Chat u Postavkama, na oba ure\u0111aja. Zatim dodirni ime ure\u0111aja na listi i izaberi Chat, a druga osoba neka uradi isto: poruke sti\u017Eu samo dok oboje imate otvoren chat. Prva mo\u017Ee trajati pola minute, a poslije ide br\u017Ee. Ako poruku niko ne preuzme u roku od dvije minute, to \u0107e pisati ispod nje, a "Poku\u0161aj ponovo" je \u0161alje jo\u0161 jednom. Ni\u0161ta se ne sprema: razgovor nestaje kada se aplikacija zatvori, a mo\u017Ee\u0161 ga zaboraviti i ranije preko menija na vrhu chata. Chat radi na PortalGems serveru ili na tvom vlastitom, a ne na javnom.',
+      chatBody: 'Prvo uklju\u010Di Chat u Postavkama, na oba ure\u0111aja. Zatim dodirni ime ure\u0111aja na listi i izaberi Chat, a druga osoba neka uradi isto: poruke sti\u017Eu samo dok oboje imate otvoren chat. Prva mo\u017Ee trajati pola minute, a poslije ide br\u017Ee. Ako poruku niko ne preuzme u roku od dvije minute, to \u0107e pisati ispod nje, a "Poku\u0161aj ponovo" je \u0161alje jo\u0161 jednom. Na telefonu chat ostaje otvoren i kada se ekran ugasi ili pre\u0111e\u0161 u drugu aplikaciju, sve dok ne pro\u0111e sat vremena bez poruke. Obavje\u0161tenje pokazuje da je otvoren. Ni\u0161ta se ne sprema: razgovor nestaje kada se aplikacija zatvori, a mo\u017Ee\u0161 ga zaboraviti i ranije preko menija na vrhu chata. Chat radi na PortalGems serveru ili na tvom vlastitom, a ne na javnom.',
       shareTitle: "Dijeli iz drugih aplikacija",
       shareBody: "U galeriji ili upravitelju datoteka ozna\u010Di jednu ili vi\u0161e datoteka, odaberi Dijeli, pa PortalGems. Zatim ih mo\u017Ee\u0161 poslati na jedan od uparenih ure\u0111aja, ili bilo kome pomo\u0107u jednokratnog koda. Vi\u0161e datoteka podijeljenih zajedno ide kao jedan prijenos.",
       dropTitle: "Prevuci i pusti",
@@ -29885,7 +29895,7 @@
       title: "Kako radi chat",
       intro: "U chatu dva uparena ure\u0111aja mogu pisati jedan drugom. Namjerno je jednostavan. Evo \u0161ta se de\u0161ava s porukom, a \u0161ta ne.",
       openTitle: "Dva voki-tokija, a ne telefonska linija",
-      openBody: "Chat radi dok ga oboje imate otvorenog. Ne postoji sandu\u010De na nekom serveru koje \u010Duva poruke za kasnije. Ako drugi ure\u0111aj nije u chatu, tvoja poruka \u010Deka dvije minute, a zatim ti javi da nije isporu\u010Dena. Na telefonu izlazak iz aplikacije ili zaklju\u010Davanje ekrana zna\u010Di i izlazak iz chata.",
+      openBody: "Chat radi dok ga oboje imate otvorenog. Ne postoji sandu\u010De na nekom serveru koje \u010Duva poruke za kasnije. Ako drugi ure\u0111aj nije u chatu, tvoja poruka \u010Deka dvije minute, a zatim ti javi da nije isporu\u010Dena. Na telefonu chat ostaje otvoren i kada se ekran ugasi ili pre\u0111e\u0161 u drugu aplikaciju, sve dok ne pro\u0111e sat vremena bez poruke. Obavje\u0161tenje pokazuje da je otvoren.",
       wayTitle: "Kako poruka stigne",
       wayBody: "Kada upari\u0161 dva ure\u0111aja, oni dogovore tajnu koju znaju samo njih dva. Iz nje za svaku poruku oba izra\u010Dunaju isto mjesto susreta na serveru za povezivanje, a da ga nikome ne ka\u017Eu. Tvoj ure\u0111aj ode tamo i \u010Deka. Drugi provjerava svakih deset sekundi dok se dopisujete, a svakih trideset kada je mirno - zato prva poruka mo\u017Ee trajati pola minute. Kada se sretnu, dogovore potpuno novi klju\u010D, poruka pre\u0111e \u0161ifrirana tim klju\u010Dem, a klju\u010D se baci. Sljede\u0107a poruka po\u010Dinje ispo\u010Detka.",
       accountTitle: "Za\u0161to nema naloga",
@@ -29993,6 +30003,11 @@
       oldPairing: "Ovo uparivanje je napravljeno starijom verzijom PortalGemsa i ne mo\u017Ee se koristiti za chat. A\u017Euriraj PortalGems na oba ure\u0111aja, ukloni uparivanje na oba i upari ih ponovo.",
       off: "Chat je isklju\u010Den. Mo\u017Ee\u0161 ga uklju\u010Diti u Postavkama.",
       openSettings: "Otvori Postavke",
+      background: {
+        open: "Chat je otvoren",
+        close: "Zatvori",
+        arrived: "Nova poruka"
+      },
       quit: {
         title: "Zatvoriti PortalGems?",
         body: "Tvoji razgovori nisu sa\u010Duvani i bit \u0107e zaboravljeni.",
@@ -30179,6 +30194,7 @@
       notifications: {
         title: "Benachrichtigungen",
         hint: "Melden, wenn eine \xDCbertragung fertig ist oder fehlschl\xE4gt und wenn ein Ordner gepackt und bereit zum Senden ist, w\xE4hrend PortalGems im Hintergrund ist.",
+        chatHint: "Auch, wenn eine Chat-Nachricht ankommt. Wer geschrieben hat und was, steht nicht in der Benachrichtigung.",
         on: "An",
         off: "Aus"
       },
@@ -30236,7 +30252,7 @@
       devicesTitle: "An ein gekoppeltes Ger\xE4t senden",
       devicesBody: "Jedes gekoppelte Ger\xE4t hat die Schaltfl\xE4chen Senden und Empfangen: Einer tippt auf Senden, der andere auf Empfangen neben dem Namen des Absenders. PortalGems muss auf beiden ge\xF6ffnet sein. Tippe auf den Ger\xE4tenamen f\xFCr mehr - Ordner senden, Nachricht senden, umbenennen oder entfernen. Das zuletzt genutzte Ger\xE4t steht oben.",
       chatTitle: "Mit einem gekoppelten Ger\xE4t chatten",
-      chatBody: "Schalte zuerst auf beiden Ger\xE4ten in den Einstellungen den Chat ein. Tippe dann in der Liste auf den Ger\xE4tenamen und w\xE4hle Chat; die andere Person macht dasselbe: Nachrichten kommen nur an, solange ihr beide den Chat ge\xF6ffnet habt. Die erste kann eine halbe Minute brauchen, danach geht es schneller. Holt niemand eine Nachricht innerhalb von zwei Minuten ab, steht das dabei, und \u201EErneut versuchen\u201C sendet sie noch einmal. Nichts wird gespeichert: Die Unterhaltung ist weg, wenn die App geschlossen wird, und \xFCber das Men\xFC oben im Chat kannst du sie auch vorher vergessen lassen. Der Chat funktioniert auf dem PortalGems-Server oder deinem eigenen, nicht auf dem \xF6ffentlichen.",
+      chatBody: "Schalte zuerst auf beiden Ger\xE4ten in den Einstellungen den Chat ein. Tippe dann in der Liste auf den Ger\xE4tenamen und w\xE4hle Chat; die andere Person macht dasselbe: Nachrichten kommen nur an, solange ihr beide den Chat ge\xF6ffnet habt. Die erste kann eine halbe Minute brauchen, danach geht es schneller. Holt niemand eine Nachricht innerhalb von zwei Minuten ab, steht das dabei, und \u201EErneut versuchen\u201C sendet sie noch einmal. Auf dem Handy bleibt der Chat offen, wenn der Bildschirm ausgeht oder du zu einer anderen App wechselst, bis eine Stunde lang keine Nachricht kommt. Eine Benachrichtigung zeigt, dass er offen ist. Nichts wird gespeichert: Die Unterhaltung ist weg, wenn die App geschlossen wird, und \xFCber das Men\xFC oben im Chat kannst du sie auch vorher vergessen lassen. Der Chat funktioniert auf dem PortalGems-Server oder deinem eigenen, nicht auf dem \xF6ffentlichen.",
       shareTitle: "Aus anderen Apps teilen",
       shareBody: "Markiere in der Galerie oder im Dateimanager eine oder mehrere Dateien, w\xE4hle Teilen und dann PortalGems. Du kannst sie an eines deiner gekoppelten Ger\xE4te senden oder mit einem Einmalcode an jeden. Mehrere zusammen geteilte Dateien gehen als eine \xDCbertragung.",
       dropTitle: "Ziehen und Ablegen",
@@ -30272,7 +30288,7 @@
       title: "So funktioniert der Chat",
       intro: "Im Chat k\xF6nnen sich zwei gekoppelte Ger\xE4te schreiben. Er ist bewusst einfach gehalten. Hier steht, was mit einer Nachricht geschieht und was nicht.",
       openTitle: "Zwei Funkger\xE4te, keine Telefonleitung",
-      openBody: "Der Chat funktioniert, solange ihr ihn beide ge\xF6ffnet habt. Es gibt kein Postfach auf einem Server, das Nachrichten f\xFCr sp\xE4ter aufhebt. Ist das andere Ger\xE4t nicht im Chat, wartet deine Nachricht zwei Minuten, dann erf\xE4hrst du, dass sie nicht zugestellt wurde. Wer auf dem Handy die App verl\xE4sst oder den Bildschirm sperrt, verl\xE4sst auch den Chat.",
+      openBody: "Der Chat funktioniert, solange ihr ihn beide ge\xF6ffnet habt. Es gibt kein Postfach auf einem Server, das Nachrichten f\xFCr sp\xE4ter aufhebt. Ist das andere Ger\xE4t nicht im Chat, wartet deine Nachricht zwei Minuten, dann erf\xE4hrst du, dass sie nicht zugestellt wurde. Auf dem Handy bleibt der Chat offen, wenn der Bildschirm ausgeht oder du zu einer anderen App wechselst, bis eine Stunde lang keine Nachricht kommt. Eine Benachrichtigung zeigt, dass er offen ist.",
       wayTitle: "Wie eine Nachricht ankommt",
       wayBody: "Beim Koppeln einigen sich zwei Ger\xE4te auf ein Geheimnis, das nur sie kennen. Daraus berechnen beide f\xFCr jede Nachricht denselben Treffpunkt auf dem Verbindungsserver, ohne ihn jemandem mitzuteilen. Dein Ger\xE4t geht dorthin und wartet. Das andere schaut alle zehn Sekunden nach, solange ihr euch schreibt, und alle drei\xDFig, wenn es ruhig ist - die erste Nachricht kann also eine halbe Minute brauchen. Wenn sie sich treffen, vereinbaren sie einen ganz neuen Schl\xFCssel, die Nachricht wird damit verschl\xFCsselt \xFCbertragen, und der Schl\xFCssel wird weggeworfen. Die n\xE4chste Nachricht f\xE4ngt bei null an.",
       accountTitle: "Warum es kein Konto gibt",
@@ -30380,6 +30396,11 @@
       oldPairing: "Diese Kopplung stammt aus einer \xE4lteren Version von PortalGems und eignet sich nicht zum Chatten. Aktualisiere PortalGems auf beiden Ger\xE4ten, entferne die Kopplung auf beiden und kopple sie erneut.",
       off: "Der Chat ist ausgeschaltet. Du kannst ihn in den Einstellungen einschalten.",
       openSettings: "Einstellungen \xF6ffnen",
+      background: {
+        open: "Chat ist ge\xF6ffnet",
+        close: "Schlie\xDFen",
+        arrived: "Neue Nachricht"
+      },
       quit: {
         title: "PortalGems schlie\xDFen?",
         body: "Deine Unterhaltungen sind nicht gespeichert und werden vergessen.",
@@ -30585,6 +30606,7 @@
       notifications: {
         title: "Notifications",
         hint: "Tell you when a transfer finishes or fails, and when a folder is packed and ready to send, while PortalGems is in the background.",
+        chatHint: "Also when a chat message arrives. The notification does not say who wrote or what.",
         on: "On",
         off: "Off"
       },
@@ -30642,7 +30664,7 @@
       devicesTitle: "Send to a paired device",
       devicesBody: "Every paired device has Send and Receive buttons: one of you taps Send, the other taps Receive next to the sender's name. PortalGems must be open on both. Tap the device's name for more - send a folder, send a message, rename it or remove it. The device you used last is at the top.",
       chatTitle: "Chat with a paired device",
-      chatBody: `First switch on Chat in Settings, on both devices. Then tap the device's name in the list and choose Chat, and have the other person do the same: messages arrive only while both of you have the chat open. The first one can take half a minute; after that they are quicker. If nobody picks a message up within two minutes, it says so, and "Try again" sends it once more. Nothing is saved: the conversation is gone when the app closes, and the menu at the top of the chat can forget it sooner. Chat works on the PortalGems server or your own, not on the public one.`,
+      chatBody: `First switch on Chat in Settings, on both devices. Then tap the device's name in the list and choose Chat, and have the other person do the same: messages arrive only while both of you have the chat open. The first one can take half a minute; after that they are quicker. If nobody picks a message up within two minutes, it says so, and "Try again" sends it once more. On a phone, the chat stays open when the screen goes off or you switch to another app, until an hour has passed without a message. A notification shows that it is open. Nothing is saved: the conversation is gone when the app closes, and the menu at the top of the chat can forget it sooner. Chat works on the PortalGems server or your own, not on the public one.`,
       shareTitle: "Share from other apps",
       shareBody: "In your gallery or file manager, select one or more files, choose Share and pick PortalGems. You can then send them to one of your paired devices, or to anyone with a one-time code. Several files shared together go as one transfer.",
       dropTitle: "Drag and drop",
@@ -30678,7 +30700,7 @@
       title: "How chat works",
       intro: "Chat lets two paired devices write to each other. It is deliberately simple. Here is what happens to a message, and what does not.",
       openTitle: "Two walkie-talkies, not a phone line",
-      openBody: "Chat works while both of you have it open. There is no inbox on a server somewhere holding messages for later. If the other device is not in the chat, your message waits for two minutes and then tells you it was not delivered. On a phone, leaving the app or locking the screen leaves the chat.",
+      openBody: "Chat works while both of you have it open. There is no inbox on a server somewhere holding messages for later. If the other device is not in the chat, your message waits for two minutes and then tells you it was not delivered. On a phone, the chat stays open when the screen goes off or you switch to another app, until an hour has passed without a message. A notification shows that it is open.",
       wayTitle: "How a message gets there",
       wayBody: "When you pair two devices, they agree on a secret that only those two know. For every message, both devices use it to work out the same meeting point on the connection server, without telling anyone. Your device goes there and waits. The other one looks in every ten seconds while you are writing to each other, and every thirty when it is quiet - so the first message can take half a minute. When they meet, they agree on a brand-new key, the message crosses under that key, and the key is thrown away. The next message starts from nothing.",
       accountTitle: "Why there is no account",
@@ -30767,6 +30789,11 @@
       oldPairing: "This pairing was made with an older version of PortalGems and cannot be used to chat. Update PortalGems on both devices, remove the pairing on both, and pair them again.",
       off: "Chat is switched off. You can switch it on in Settings.",
       openSettings: "Open Settings",
+      background: {
+        open: "Chat is open",
+        close: "Close",
+        arrived: "New message"
+      },
       quit: {
         title: "Close PortalGems?",
         body: "Your conversations are not saved and will be forgotten.",
@@ -30953,6 +30980,7 @@
       notifications: {
         title: "Notificaciones",
         hint: "Avisarte cuando una transferencia termina o falla, y cuando una carpeta est\xE1 empaquetada y lista para enviar, mientras PortalGems est\xE1 en segundo plano.",
+        chatHint: "Tambi\xE9n cuando llega un mensaje del chat. La notificaci\xF3n no dice qui\xE9n ha escrito ni qu\xE9.",
         on: "Activadas",
         off: "Desactivadas"
       },
@@ -31010,7 +31038,7 @@
       devicesTitle: "Enviar a un dispositivo emparejado",
       devicesBody: "Cada dispositivo emparejado tiene los botones Enviar y Recibir: uno pulsa Enviar y el otro pulsa Recibir junto al nombre de quien env\xEDa. PortalGems debe estar abierto en ambos. Pulsa el nombre del dispositivo para ver m\xE1s: enviar una carpeta, enviar un mensaje, cambiarle el nombre o quitarlo. El \xFAltimo que usaste aparece arriba.",
       chatTitle: "Chatear con un dispositivo emparejado",
-      chatBody: "Primero activa el chat en Ajustes, en ambos dispositivos. Luego pulsa el nombre del dispositivo en la lista y elige Chat, y que la otra persona haga lo mismo: los mensajes solo llegan mientras ambos teng\xE1is el chat abierto. El primero puede tardar medio minuto; despu\xE9s van m\xE1s r\xE1pido. Si nadie recoge un mensaje en dos minutos, te lo indica, y \xABReintentar\xBB lo env\xEDa otra vez. No se guarda nada: la conversaci\xF3n desaparece cuando la aplicaci\xF3n se cierra, y el men\xFA de la parte superior del chat permite olvidarla antes. El chat funciona en el servidor de PortalGems o en el tuyo, no en el p\xFAblico.",
+      chatBody: "Primero activa el chat en Ajustes, en ambos dispositivos. Luego pulsa el nombre del dispositivo en la lista y elige Chat, y que la otra persona haga lo mismo: los mensajes solo llegan mientras ambos teng\xE1is el chat abierto. El primero puede tardar medio minuto; despu\xE9s van m\xE1s r\xE1pido. Si nadie recoge un mensaje en dos minutos, te lo indica, y \xABReintentar\xBB lo env\xEDa otra vez. En un tel\xE9fono, el chat sigue abierto cuando la pantalla se apaga o cambias a otra aplicaci\xF3n, hasta que pasa una hora sin mensajes. Una notificaci\xF3n indica que est\xE1 abierto. No se guarda nada: la conversaci\xF3n desaparece cuando la aplicaci\xF3n se cierra, y el men\xFA de la parte superior del chat permite olvidarla antes. El chat funciona en el servidor de PortalGems o en el tuyo, no en el p\xFAblico.",
       shareTitle: "Compartir desde otras apps",
       shareBody: "En la galer\xEDa o el gestor de archivos, selecciona uno o varios archivos, elige Compartir y selecciona PortalGems. Despu\xE9s puedes enviarlos a uno de tus dispositivos emparejados, o a cualquiera con un c\xF3digo de un solo uso. Varios archivos compartidos juntos van en una sola transferencia.",
       dropTitle: "Arrastrar y soltar",
@@ -31046,7 +31074,7 @@
       title: "C\xF3mo funciona el chat",
       intro: "El chat permite que dos dispositivos emparejados se escriban. Es sencillo a prop\xF3sito. Esto es lo que pasa con un mensaje, y lo que no.",
       openTitle: "Dos walkie-talkies, no una l\xEDnea telef\xF3nica",
-      openBody: "El chat funciona mientras ambos lo teng\xE1is abierto. No hay ning\xFAn buz\xF3n en un servidor que guarde mensajes para m\xE1s tarde. Si el otro dispositivo no est\xE1 en el chat, tu mensaje espera dos minutos y luego te avisa de que no se entreg\xF3. En un tel\xE9fono, salir de la aplicaci\xF3n o bloquear la pantalla es salir del chat.",
+      openBody: "El chat funciona mientras ambos lo teng\xE1is abierto. No hay ning\xFAn buz\xF3n en un servidor que guarde mensajes para m\xE1s tarde. Si el otro dispositivo no est\xE1 en el chat, tu mensaje espera dos minutos y luego te avisa de que no se entreg\xF3. En un tel\xE9fono, el chat sigue abierto cuando la pantalla se apaga o cambias a otra aplicaci\xF3n, hasta que pasa una hora sin mensajes. Una notificaci\xF3n indica que est\xE1 abierto.",
       wayTitle: "C\xF3mo llega un mensaje",
       wayBody: "Al emparejar dos dispositivos, acuerdan un secreto que solo ellos conocen. Para cada mensaje, ambos calculan con \xE9l el mismo punto de encuentro en el servidor de conexi\xF3n, sin dec\xEDrselo a nadie. Tu dispositivo va all\xED y espera. El otro se asoma cada diez segundos mientras os escrib\xEDs, y cada treinta cuando hay calma - por eso el primer mensaje puede tardar medio minuto. Cuando se encuentran, acuerdan una clave totalmente nueva, el mensaje pasa cifrado con ella y la clave se desecha. El siguiente mensaje empieza de cero.",
       accountTitle: "Por qu\xE9 no hay cuenta",
@@ -31154,6 +31182,11 @@
       oldPairing: "Este emparejamiento se hizo con una versi\xF3n anterior de PortalGems y no sirve para chatear. Actualiza PortalGems en ambos dispositivos, quita el emparejamiento en los dos y vuelve a emparejarlos.",
       off: "El chat est\xE1 desactivado. Puedes activarlo en Ajustes.",
       openSettings: "Abrir Ajustes",
+      background: {
+        open: "El chat est\xE1 abierto",
+        close: "Cerrar",
+        arrived: "Mensaje nuevo"
+      },
       quit: {
         title: "\xBFCerrar PortalGems?",
         body: "Tus conversaciones no se guardan y se olvidar\xE1n.",
@@ -31340,6 +31373,7 @@
       notifications: {
         title: "Notifications",
         hint: "Vous pr\xE9venir quand un transfert se termine ou \xE9choue, et quand un dossier est pr\xEAt \xE0 envoyer, pendant que PortalGems est en arri\xE8re-plan.",
+        chatHint: "Aussi quand un message arrive dans le chat. La notification ne dit ni qui a \xE9crit, ni quoi.",
         on: "Activ\xE9es",
         off: "D\xE9sactiv\xE9es"
       },
@@ -31397,7 +31431,7 @@
       devicesTitle: "Envoyer \xE0 un appareil associ\xE9",
       devicesBody: "Chaque appareil associ\xE9 a des boutons Envoyer et Recevoir : l'un appuie sur Envoyer, l'autre sur Recevoir \xE0 c\xF4t\xE9 du nom de l'exp\xE9diteur. PortalGems doit \xEAtre ouvert sur les deux. Appuyez sur le nom de l'appareil pour en voir plus - envoyer un dossier, envoyer un message, le renommer ou le retirer. Le dernier appareil utilis\xE9 est en haut.",
       chatTitle: "Chatter avec un appareil associ\xE9",
-      chatBody: "Activez d'abord le chat dans les Param\xE8tres, sur les deux appareils. Appuyez ensuite sur le nom de l'appareil dans la liste et choisissez Chat, et demandez \xE0 l'autre personne de faire de m\xEAme : les messages n'arrivent que tant que vous avez tous les deux le chat ouvert. Le premier peut prendre une demi-minute, les suivants sont plus rapides. Si personne ne r\xE9cup\xE8re un message en deux minutes, c'est indiqu\xE9, et \xAB R\xE9essayer \xBB l'envoie une nouvelle fois. Rien n'est enregistr\xE9 : la conversation dispara\xEEt quand l'application se ferme, et le menu en haut du chat permet de l'oublier plus t\xF4t. Le chat fonctionne sur le serveur PortalGems ou le v\xF4tre, pas sur le serveur public.",
+      chatBody: "Activez d'abord le chat dans les Param\xE8tres, sur les deux appareils. Appuyez ensuite sur le nom de l'appareil dans la liste et choisissez Chat, et demandez \xE0 l'autre personne de faire de m\xEAme : les messages n'arrivent que tant que vous avez tous les deux le chat ouvert. Le premier peut prendre une demi-minute, les suivants sont plus rapides. Si personne ne r\xE9cup\xE8re un message en deux minutes, c'est indiqu\xE9, et \xAB R\xE9essayer \xBB l'envoie une nouvelle fois. Sur un t\xE9l\xE9phone, le chat reste ouvert quand l'\xE9cran s'\xE9teint ou que vous passez \xE0 une autre application, jusqu'\xE0 ce qu'une heure se soit \xE9coul\xE9e sans message. Une notification indique qu'il est ouvert. Rien n'est enregistr\xE9 : la conversation dispara\xEEt quand l'application se ferme, et le menu en haut du chat permet de l'oublier plus t\xF4t. Le chat fonctionne sur le serveur PortalGems ou le v\xF4tre, pas sur le serveur public.",
       shareTitle: "Partager depuis d'autres applications",
       shareBody: "Dans votre galerie ou votre gestionnaire de fichiers, s\xE9lectionnez un ou plusieurs fichiers, choisissez Partager puis PortalGems. Vous pouvez alors les envoyer \xE0 l'un de vos appareils associ\xE9s, ou \xE0 n'importe qui avec un code \xE0 usage unique. Plusieurs fichiers partag\xE9s ensemble partent en un seul transfert.",
       dropTitle: "Glisser-d\xE9poser",
@@ -31433,7 +31467,7 @@
       title: "Comment fonctionne le chat",
       intro: "Le chat permet \xE0 deux appareils associ\xE9s de s'\xE9crire. Il est volontairement simple. Voici ce qui arrive \xE0 un message, et ce qui n'arrive pas.",
       openTitle: "Deux talkies-walkies, pas une ligne t\xE9l\xE9phonique",
-      openBody: "Le chat fonctionne tant que vous l'avez tous les deux ouvert. Aucune bo\xEEte de r\xE9ception sur un serveur ne garde les messages pour plus tard. Si l'autre appareil n'est pas dans le chat, votre message attend deux minutes, puis vous apprenez qu'il n'a pas \xE9t\xE9 remis. Sur un t\xE9l\xE9phone, quitter l'application ou verrouiller l'\xE9cran fait quitter le chat.",
+      openBody: "Le chat fonctionne tant que vous l'avez tous les deux ouvert. Aucune bo\xEEte de r\xE9ception sur un serveur ne garde les messages pour plus tard. Si l'autre appareil n'est pas dans le chat, votre message attend deux minutes, puis vous apprenez qu'il n'a pas \xE9t\xE9 remis. Sur un t\xE9l\xE9phone, le chat reste ouvert quand l'\xE9cran s'\xE9teint ou que vous passez \xE0 une autre application, jusqu'\xE0 ce qu'une heure se soit \xE9coul\xE9e sans message. Une notification indique qu'il est ouvert.",
       wayTitle: "Comment un message arrive",
       wayBody: "Quand vous associez deux appareils, ils conviennent d'un secret qu'eux seuls connaissent. Pour chaque message, tous deux en d\xE9duisent le m\xEAme point de rencontre sur le serveur de connexion, sans le dire \xE0 personne. Votre appareil s'y rend et attend. L'autre vient voir toutes les dix secondes tant que vous vous \xE9crivez, et toutes les trente quand c'est calme - le premier message peut donc prendre une demi-minute. Quand ils se rencontrent, ils conviennent d'une cl\xE9 toute neuve, le message passe chiffr\xE9 avec cette cl\xE9, et la cl\xE9 est jet\xE9e. Le message suivant repart de z\xE9ro.",
       accountTitle: "Pourquoi il n'y a pas de compte",
@@ -31541,6 +31575,11 @@
       oldPairing: "Cette association a \xE9t\xE9 faite avec une ancienne version de PortalGems et ne permet pas de chatter. Mettez PortalGems \xE0 jour sur les deux appareils, retirez l'association sur les deux et associez-les \xE0 nouveau.",
       off: "Le chat est d\xE9sactiv\xE9. Vous pouvez l'activer dans les Param\xE8tres.",
       openSettings: "Ouvrir les Param\xE8tres",
+      background: {
+        open: "Le chat est ouvert",
+        close: "Fermer",
+        arrived: "Nouveau message"
+      },
       quit: {
         title: "Fermer PortalGems ?",
         body: "Vos conversations ne sont pas enregistr\xE9es et seront oubli\xE9es.",
@@ -31727,6 +31766,7 @@
       notifications: {
         title: "\u0423\u0432\u0435\u0434\u043E\u043C\u043B\u0435\u043D\u0438\u044F",
         hint: "\u0421\u043E\u043E\u0431\u0449\u0430\u0442\u044C, \u043A\u043E\u0433\u0434\u0430 \u043F\u0435\u0440\u0435\u0434\u0430\u0447\u0430 \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043D\u0430 \u0438\u043B\u0438 \u043D\u0435 \u0443\u0434\u0430\u043B\u0430\u0441\u044C, \u0430 \u0442\u0430\u043A\u0436\u0435 \u043A\u043E\u0433\u0434\u0430 \u043F\u0430\u043F\u043A\u0430 \u0443\u043F\u0430\u043A\u043E\u0432\u0430\u043D\u0430 \u0438 \u0433\u043E\u0442\u043E\u0432\u0430 \u043A \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u0435, \u043F\u043E\u043A\u0430 PortalGems \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u0432 \u0444\u043E\u043D\u0435.",
+        chatHint: "\u0410 \u0442\u0430\u043A\u0436\u0435 \u043A\u043E\u0433\u0434\u0430 \u043F\u0440\u0438\u0445\u043E\u0434\u0438\u0442 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u0432 \u0447\u0430\u0442\u0435. \u041A\u0442\u043E \u043D\u0430\u043F\u0438\u0441\u0430\u043B \u0438 \u0447\u0442\u043E, \u0432 \u0443\u0432\u0435\u0434\u043E\u043C\u043B\u0435\u043D\u0438\u0438 \u043D\u0435 \u0443\u043A\u0430\u0437\u0430\u043D\u043E.",
         on: "\u0412\u043A\u043B.",
         off: "\u0412\u044B\u043A\u043B."
       },
@@ -31784,7 +31824,7 @@
       devicesTitle: "\u041E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u043D\u0430 \u0441\u0432\u044F\u0437\u0430\u043D\u043D\u043E\u0435 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E",
       devicesBody: "\u0423 \u043A\u0430\u0436\u0434\u043E\u0433\u043E \u0441\u0432\u044F\u0437\u0430\u043D\u043D\u043E\u0433\u043E \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u0435\u0441\u0442\u044C \u043A\u043D\u043E\u043F\u043A\u0438 \xAB\u041E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C\xBB \u0438 \xAB\u041F\u043E\u043B\u0443\u0447\u0438\u0442\u044C\xBB: \u043E\u0434\u0438\u043D \u043D\u0430\u0436\u0438\u043C\u0430\u0435\u0442 \xAB\u041E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C\xBB, \u0434\u0440\u0443\u0433\u043E\u0439 - \xAB\u041F\u043E\u043B\u0443\u0447\u0438\u0442\u044C\xBB \u0440\u044F\u0434\u043E\u043C \u0441 \u0438\u043C\u0435\u043D\u0435\u043C \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u0435\u043B\u044F. PortalGems \u0434\u043E\u043B\u0436\u0435\u043D \u0431\u044B\u0442\u044C \u043E\u0442\u043A\u0440\u044B\u0442 \u043D\u0430 \u043E\u0431\u043E\u0438\u0445. \u041D\u0430\u0436\u043C\u0438\u0442\u0435 \u043D\u0430 \u0438\u043C\u044F \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430, \u0447\u0442\u043E\u0431\u044B \u0443\u0432\u0438\u0434\u0435\u0442\u044C \u0431\u043E\u043B\u044C\u0448\u0435: \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u043F\u0430\u043F\u043A\u0443, \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435, \u043F\u0435\u0440\u0435\u0438\u043C\u0435\u043D\u043E\u0432\u0430\u0442\u044C \u0438\u043B\u0438 \u0443\u0434\u0430\u043B\u0438\u0442\u044C. \u041F\u043E\u0441\u043B\u0435\u0434\u043D\u0435\u0435 \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u043D\u043D\u043E\u0435 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E \u0441\u0442\u043E\u0438\u0442 \u043F\u0435\u0440\u0432\u044B\u043C.",
       chatTitle: "\u0427\u0430\u0442 \u0441\u043E \u0441\u0432\u044F\u0437\u0430\u043D\u043D\u044B\u043C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E\u043C",
-      chatBody: "\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u0432\u043A\u043B\u044E\u0447\u0438\u0442\u0435 \u0447\u0430\u0442 \u0432 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0430\u0445 \u043D\u0430 \u043E\u0431\u043E\u0438\u0445 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430\u0445. \u0417\u0430\u0442\u0435\u043C \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \u043D\u0430 \u0438\u043C\u044F \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u0432 \u0441\u043F\u0438\u0441\u043A\u0435 \u0438 \u0432\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \xAB\u0427\u0430\u0442\xBB, \u0438 \u043F\u0443\u0441\u0442\u044C \u0434\u0440\u0443\u0433\u043E\u0439 \u0447\u0435\u043B\u043E\u0432\u0435\u043A \u0441\u0434\u0435\u043B\u0430\u0435\u0442 \u0442\u043E \u0436\u0435 \u0441\u0430\u043C\u043E\u0435: \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F \u043F\u0440\u0438\u0445\u043E\u0434\u044F\u0442, \u0442\u043E\u043B\u044C\u043A\u043E \u043F\u043E\u043A\u0430 \u0447\u0430\u0442 \u043E\u0442\u043A\u0440\u044B\u0442 \u0443 \u0432\u0430\u0441 \u043E\u0431\u043E\u0438\u0445. \u041F\u0435\u0440\u0432\u043E\u0435 \u043C\u043E\u0436\u0435\u0442 \u0438\u0434\u0442\u0438 \u043F\u043E\u043B\u043C\u0438\u043D\u0443\u0442\u044B, \u0434\u0430\u043B\u044C\u0448\u0435 \u0431\u044B\u0441\u0442\u0440\u0435\u0435. \u0415\u0441\u043B\u0438 \u0437\u0430 \u0434\u0432\u0435 \u043C\u0438\u043D\u0443\u0442\u044B \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u043D\u0438\u043A\u0442\u043E \u043D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u043B, \u043F\u043E\u0434 \u043D\u0438\u043C \u0431\u0443\u0434\u0435\u0442 \u043E\u0431 \u044D\u0442\u043E\u043C \u043D\u0430\u043F\u0438\u0441\u0430\u043D\u043E, \u0430 \xAB\u041F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u044C\xBB \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442 \u0435\u0433\u043E \u0435\u0449\u0451 \u0440\u0430\u0437. \u041D\u0438\u0447\u0435\u0433\u043E \u043D\u0435 \u0441\u043E\u0445\u0440\u0430\u043D\u044F\u0435\u0442\u0441\u044F: \u043F\u0435\u0440\u0435\u043F\u0438\u0441\u043A\u0430 \u0438\u0441\u0447\u0435\u0437\u0430\u0435\u0442, \u043A\u043E\u0433\u0434\u0430 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435 \u0437\u0430\u043A\u0440\u044B\u0432\u0430\u0435\u0442\u0441\u044F, \u0430 \u0447\u0435\u0440\u0435\u0437 \u043C\u0435\u043D\u044E \u0432\u0432\u0435\u0440\u0445\u0443 \u0447\u0430\u0442\u0430 \u0435\u0451 \u043C\u043E\u0436\u043D\u043E \u0437\u0430\u0431\u044B\u0442\u044C \u0438 \u0440\u0430\u043D\u044C\u0448\u0435. \u0427\u0430\u0442 \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u043D\u0430 \u0441\u0435\u0440\u0432\u0435\u0440\u0435 PortalGems \u0438\u043B\u0438 \u043D\u0430 \u0432\u0430\u0448\u0435\u043C \u0441\u043E\u0431\u0441\u0442\u0432\u0435\u043D\u043D\u043E\u043C, \u043D\u043E \u043D\u0435 \u043D\u0430 \u043F\u0443\u0431\u043B\u0438\u0447\u043D\u043E\u043C.",
+      chatBody: "\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u0432\u043A\u043B\u044E\u0447\u0438\u0442\u0435 \u0447\u0430\u0442 \u0432 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0430\u0445 \u043D\u0430 \u043E\u0431\u043E\u0438\u0445 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430\u0445. \u0417\u0430\u0442\u0435\u043C \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \u043D\u0430 \u0438\u043C\u044F \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u0432 \u0441\u043F\u0438\u0441\u043A\u0435 \u0438 \u0432\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \xAB\u0427\u0430\u0442\xBB, \u0438 \u043F\u0443\u0441\u0442\u044C \u0434\u0440\u0443\u0433\u043E\u0439 \u0447\u0435\u043B\u043E\u0432\u0435\u043A \u0441\u0434\u0435\u043B\u0430\u0435\u0442 \u0442\u043E \u0436\u0435 \u0441\u0430\u043C\u043E\u0435: \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F \u043F\u0440\u0438\u0445\u043E\u0434\u044F\u0442, \u0442\u043E\u043B\u044C\u043A\u043E \u043F\u043E\u043A\u0430 \u0447\u0430\u0442 \u043E\u0442\u043A\u0440\u044B\u0442 \u0443 \u0432\u0430\u0441 \u043E\u0431\u043E\u0438\u0445. \u041F\u0435\u0440\u0432\u043E\u0435 \u043C\u043E\u0436\u0435\u0442 \u0438\u0434\u0442\u0438 \u043F\u043E\u043B\u043C\u0438\u043D\u0443\u0442\u044B, \u0434\u0430\u043B\u044C\u0448\u0435 \u0431\u044B\u0441\u0442\u0440\u0435\u0435. \u0415\u0441\u043B\u0438 \u0437\u0430 \u0434\u0432\u0435 \u043C\u0438\u043D\u0443\u0442\u044B \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u043D\u0438\u043A\u0442\u043E \u043D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u043B, \u043F\u043E\u0434 \u043D\u0438\u043C \u0431\u0443\u0434\u0435\u0442 \u043E\u0431 \u044D\u0442\u043E\u043C \u043D\u0430\u043F\u0438\u0441\u0430\u043D\u043E, \u0430 \xAB\u041F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u044C\xBB \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442 \u0435\u0433\u043E \u0435\u0449\u0451 \u0440\u0430\u0437. \u041D\u0430 \u0442\u0435\u043B\u0435\u0444\u043E\u043D\u0435 \u0447\u0430\u0442 \u043E\u0441\u0442\u0430\u0451\u0442\u0441\u044F \u043E\u0442\u043A\u0440\u044B\u0442\u044B\u043C, \u043A\u043E\u0433\u0434\u0430 \u044D\u043A\u0440\u0430\u043D \u0433\u0430\u0441\u043D\u0435\u0442 \u0438\u043B\u0438 \u0432\u044B \u043F\u0435\u0440\u0435\u0445\u043E\u0434\u0438\u0442\u0435 \u0432 \u0434\u0440\u0443\u0433\u043E\u0435 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435, \u043F\u043E\u043A\u0430 \u043D\u0435 \u043F\u0440\u043E\u0439\u0434\u0451\u0442 \u0447\u0430\u0441 \u0431\u0435\u0437 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0439. \u041E \u0442\u043E\u043C, \u0447\u0442\u043E \u043E\u043D \u043E\u0442\u043A\u0440\u044B\u0442, \u043D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u0435\u0442 \u0443\u0432\u0435\u0434\u043E\u043C\u043B\u0435\u043D\u0438\u0435. \u041D\u0438\u0447\u0435\u0433\u043E \u043D\u0435 \u0441\u043E\u0445\u0440\u0430\u043D\u044F\u0435\u0442\u0441\u044F: \u043F\u0435\u0440\u0435\u043F\u0438\u0441\u043A\u0430 \u0438\u0441\u0447\u0435\u0437\u0430\u0435\u0442, \u043A\u043E\u0433\u0434\u0430 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435 \u0437\u0430\u043A\u0440\u044B\u0432\u0430\u0435\u0442\u0441\u044F, \u0430 \u0447\u0435\u0440\u0435\u0437 \u043C\u0435\u043D\u044E \u0432\u0432\u0435\u0440\u0445\u0443 \u0447\u0430\u0442\u0430 \u0435\u0451 \u043C\u043E\u0436\u043D\u043E \u0437\u0430\u0431\u044B\u0442\u044C \u0438 \u0440\u0430\u043D\u044C\u0448\u0435. \u0427\u0430\u0442 \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u043D\u0430 \u0441\u0435\u0440\u0432\u0435\u0440\u0435 PortalGems \u0438\u043B\u0438 \u043D\u0430 \u0432\u0430\u0448\u0435\u043C \u0441\u043E\u0431\u0441\u0442\u0432\u0435\u043D\u043D\u043E\u043C, \u043D\u043E \u043D\u0435 \u043D\u0430 \u043F\u0443\u0431\u043B\u0438\u0447\u043D\u043E\u043C.",
       shareTitle: "\u041F\u043E\u0434\u0435\u043B\u0438\u0442\u044C\u0441\u044F \u0438\u0437 \u0434\u0440\u0443\u0433\u0438\u0445 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0439",
       shareBody: "\u0412 \u0433\u0430\u043B\u0435\u0440\u0435\u0435 \u0438\u043B\u0438 \u0444\u0430\u0439\u043B\u043E\u0432\u043E\u043C \u043C\u0435\u043D\u0435\u0434\u0436\u0435\u0440\u0435 \u043E\u0442\u043C\u0435\u0442\u044C\u0442\u0435 \u043E\u0434\u0438\u043D \u0438\u043B\u0438 \u043D\u0435\u0441\u043A\u043E\u043B\u044C\u043A\u043E \u0444\u0430\u0439\u043B\u043E\u0432, \u0432\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \xAB\u041F\u043E\u0434\u0435\u043B\u0438\u0442\u044C\u0441\u044F\xBB, \u0437\u0430\u0442\u0435\u043C PortalGems. \u041F\u043E\u0441\u043B\u0435 \u044D\u0442\u043E\u0433\u043E \u0438\u0445 \u043C\u043E\u0436\u043D\u043E \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u043D\u0430 \u043E\u0434\u043D\u043E \u0438\u0437 \u0441\u0432\u044F\u0437\u0430\u043D\u043D\u044B\u0445 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432 \u0438\u043B\u0438 \u043A\u043E\u043C\u0443 \u0443\u0433\u043E\u0434\u043D\u043E \u043F\u043E \u043E\u0434\u043D\u043E\u0440\u0430\u0437\u043E\u0432\u043E\u043C\u0443 \u043A\u043E\u0434\u0443. \u041D\u0435\u0441\u043A\u043E\u043B\u044C\u043A\u043E \u0444\u0430\u0439\u043B\u043E\u0432, \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u043D\u044B\u0445 \u0432\u043C\u0435\u0441\u0442\u0435, \u0438\u0434\u0443\u0442 \u043E\u0434\u043D\u043E\u0439 \u043F\u0435\u0440\u0435\u0434\u0430\u0447\u0435\u0439.",
       dropTitle: "\u041F\u0435\u0440\u0435\u0442\u0430\u0441\u043A\u0438\u0432\u0430\u043D\u0438\u0435",
@@ -31820,7 +31860,7 @@
       title: "\u041A\u0430\u043A \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u0447\u0430\u0442",
       intro: "\u0412 \u0447\u0430\u0442\u0435 \u0434\u0432\u0430 \u0441\u0432\u044F\u0437\u0430\u043D\u043D\u044B\u0445 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u043C\u043E\u0433\u0443\u0442 \u043F\u0435\u0440\u0435\u043F\u0438\u0441\u044B\u0432\u0430\u0442\u044C\u0441\u044F \u0434\u0440\u0443\u0433 \u0441 \u0434\u0440\u0443\u0433\u043E\u043C. \u041E\u043D \u043D\u0430\u043C\u0435\u0440\u0435\u043D\u043D\u043E \u043F\u0440\u043E\u0441\u0442\u043E\u0439. \u0412\u043E\u0442 \u0447\u0442\u043E \u043F\u0440\u043E\u0438\u0441\u0445\u043E\u0434\u0438\u0442 \u0441 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435\u043C, \u0430 \u0447\u0442\u043E - \u043D\u0435\u0442.",
       openTitle: "\u0414\u0432\u0435 \u0440\u0430\u0446\u0438\u0438, \u0430 \u043D\u0435 \u0442\u0435\u043B\u0435\u0444\u043E\u043D\u043D\u0430\u044F \u043B\u0438\u043D\u0438\u044F",
-      openBody: "\u0427\u0430\u0442 \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442, \u043F\u043E\u043A\u0430 \u043E\u043D \u043E\u0442\u043A\u0440\u044B\u0442 \u0443 \u0432\u0430\u0441 \u043E\u0431\u043E\u0438\u0445. \u041D\u0435\u0442 \u043D\u0438\u043A\u0430\u043A\u043E\u0433\u043E \u043F\u043E\u0447\u0442\u043E\u0432\u043E\u0433\u043E \u044F\u0449\u0438\u043A\u0430 \u043D\u0430 \u0441\u0435\u0440\u0432\u0435\u0440\u0435, \u043A\u043E\u0442\u043E\u0440\u044B\u0439 \u0445\u0440\u0430\u043D\u0438\u043B \u0431\u044B \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F \u043D\u0430 \u043F\u043E\u0442\u043E\u043C. \u0415\u0441\u043B\u0438 \u0434\u0440\u0443\u0433\u043E\u0433\u043E \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u0432 \u0447\u0430\u0442\u0435 \u043D\u0435\u0442, \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u0436\u0434\u0451\u0442 \u0434\u0432\u0435 \u043C\u0438\u043D\u0443\u0442\u044B, \u0430 \u0437\u0430\u0442\u0435\u043C \u0432\u044B \u0443\u0437\u043D\u0430\u0435\u0442\u0435, \u0447\u0442\u043E \u043E\u043D\u043E \u043D\u0435 \u0434\u043E\u0441\u0442\u0430\u0432\u043B\u0435\u043D\u043E. \u041D\u0430 \u0442\u0435\u043B\u0435\u0444\u043E\u043D\u0435 \u0432\u044B\u0439\u0442\u0438 \u0438\u0437 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044F \u0438\u043B\u0438 \u0437\u0430\u0431\u043B\u043E\u043A\u0438\u0440\u043E\u0432\u0430\u0442\u044C \u044D\u043A\u0440\u0430\u043D - \u0437\u043D\u0430\u0447\u0438\u0442 \u0432\u044B\u0439\u0442\u0438 \u0438\u0437 \u0447\u0430\u0442\u0430.",
+      openBody: "\u0427\u0430\u0442 \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442, \u043F\u043E\u043A\u0430 \u043E\u043D \u043E\u0442\u043A\u0440\u044B\u0442 \u0443 \u0432\u0430\u0441 \u043E\u0431\u043E\u0438\u0445. \u041D\u0435\u0442 \u043D\u0438\u043A\u0430\u043A\u043E\u0433\u043E \u043F\u043E\u0447\u0442\u043E\u0432\u043E\u0433\u043E \u044F\u0449\u0438\u043A\u0430 \u043D\u0430 \u0441\u0435\u0440\u0432\u0435\u0440\u0435, \u043A\u043E\u0442\u043E\u0440\u044B\u0439 \u0445\u0440\u0430\u043D\u0438\u043B \u0431\u044B \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F \u043D\u0430 \u043F\u043E\u0442\u043E\u043C. \u0415\u0441\u043B\u0438 \u0434\u0440\u0443\u0433\u043E\u0433\u043E \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u0432 \u0447\u0430\u0442\u0435 \u043D\u0435\u0442, \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u0436\u0434\u0451\u0442 \u0434\u0432\u0435 \u043C\u0438\u043D\u0443\u0442\u044B, \u0430 \u0437\u0430\u0442\u0435\u043C \u0432\u044B \u0443\u0437\u043D\u0430\u0435\u0442\u0435, \u0447\u0442\u043E \u043E\u043D\u043E \u043D\u0435 \u0434\u043E\u0441\u0442\u0430\u0432\u043B\u0435\u043D\u043E. \u041D\u0430 \u0442\u0435\u043B\u0435\u0444\u043E\u043D\u0435 \u0447\u0430\u0442 \u043E\u0441\u0442\u0430\u0451\u0442\u0441\u044F \u043E\u0442\u043A\u0440\u044B\u0442\u044B\u043C, \u043A\u043E\u0433\u0434\u0430 \u044D\u043A\u0440\u0430\u043D \u0433\u0430\u0441\u043D\u0435\u0442 \u0438\u043B\u0438 \u0432\u044B \u043F\u0435\u0440\u0435\u0445\u043E\u0434\u0438\u0442\u0435 \u0432 \u0434\u0440\u0443\u0433\u043E\u0435 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435, \u043F\u043E\u043A\u0430 \u043D\u0435 \u043F\u0440\u043E\u0439\u0434\u0451\u0442 \u0447\u0430\u0441 \u0431\u0435\u0437 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0439. \u041E \u0442\u043E\u043C, \u0447\u0442\u043E \u043E\u043D \u043E\u0442\u043A\u0440\u044B\u0442, \u043D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u0435\u0442 \u0443\u0432\u0435\u0434\u043E\u043C\u043B\u0435\u043D\u0438\u0435.",
       wayTitle: "\u041A\u0430\u043A \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u0434\u043E\u0445\u043E\u0434\u0438\u0442",
       wayBody: "\u041F\u0440\u0438 \u0441\u0432\u044F\u0437\u044B\u0432\u0430\u043D\u0438\u0438 \u0434\u0432\u0430 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u0434\u043E\u0433\u043E\u0432\u0430\u0440\u0438\u0432\u0430\u044E\u0442\u0441\u044F \u043E \u0441\u0435\u043A\u0440\u0435\u0442\u0435, \u043A\u043E\u0442\u043E\u0440\u044B\u0439 \u0437\u043D\u0430\u044E\u0442 \u0442\u043E\u043B\u044C\u043A\u043E \u043E\u043D\u0438. \u0414\u043B\u044F \u043A\u0430\u0436\u0434\u043E\u0433\u043E \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F \u043E\u0431\u0430 \u0432\u044B\u0447\u0438\u0441\u043B\u044F\u044E\u0442 \u043F\u043E \u043D\u0435\u043C\u0443 \u043E\u0434\u043D\u043E \u0438 \u0442\u043E \u0436\u0435 \u043C\u0435\u0441\u0442\u043E \u0432\u0441\u0442\u0440\u0435\u0447\u0438 \u043D\u0430 \u0441\u0435\u0440\u0432\u0435\u0440\u0435 \u0441\u043E\u0435\u0434\u0438\u043D\u0435\u043D\u0438\u044F, \u043D\u0438\u043A\u043E\u043C\u0443 \u0435\u0433\u043E \u043D\u0435 \u0441\u043E\u043E\u0431\u0449\u0430\u044F. \u0412\u0430\u0448\u0435 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E \u043F\u0440\u0438\u0445\u043E\u0434\u0438\u0442 \u0442\u0443\u0434\u0430 \u0438 \u0436\u0434\u0451\u0442. \u0414\u0440\u0443\u0433\u043E\u0435 \u0437\u0430\u0433\u043B\u044F\u0434\u044B\u0432\u0430\u0435\u0442 \u043A\u0430\u0436\u0434\u044B\u0435 \u0434\u0435\u0441\u044F\u0442\u044C \u0441\u0435\u043A\u0443\u043D\u0434, \u043F\u043E\u043A\u0430 \u0432\u044B \u043F\u0435\u0440\u0435\u043F\u0438\u0441\u044B\u0432\u0430\u0435\u0442\u0435\u0441\u044C, \u0438 \u043A\u0430\u0436\u0434\u044B\u0435 \u0442\u0440\u0438\u0434\u0446\u0430\u0442\u044C, \u043A\u043E\u0433\u0434\u0430 \u0442\u0438\u0445\u043E, - \u043F\u043E\u044D\u0442\u043E\u043C\u0443 \u043F\u0435\u0440\u0432\u043E\u0435 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u043C\u043E\u0436\u0435\u0442 \u0438\u0434\u0442\u0438 \u043F\u043E\u043B\u043C\u0438\u043D\u0443\u0442\u044B. \u0412\u0441\u0442\u0440\u0435\u0442\u0438\u0432\u0448\u0438\u0441\u044C, \u043E\u043D\u0438 \u0434\u043E\u0433\u043E\u0432\u0430\u0440\u0438\u0432\u0430\u044E\u0442\u0441\u044F \u043E \u0441\u043E\u0432\u0435\u0440\u0448\u0435\u043D\u043D\u043E \u043D\u043E\u0432\u043E\u043C \u043A\u043B\u044E\u0447\u0435, \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u043F\u0435\u0440\u0435\u0434\u0430\u0451\u0442\u0441\u044F \u0437\u0430\u0448\u0438\u0444\u0440\u043E\u0432\u0430\u043D\u043D\u044B\u043C \u044D\u0442\u0438\u043C \u043A\u043B\u044E\u0447\u043E\u043C, \u0438 \u043A\u043B\u044E\u0447 \u0432\u044B\u0431\u0440\u0430\u0441\u044B\u0432\u0430\u0435\u0442\u0441\u044F. \u0421\u043B\u0435\u0434\u0443\u044E\u0449\u0435\u0435 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u043D\u0430\u0447\u0438\u043D\u0430\u0435\u0442 \u0441 \u043D\u0443\u043B\u044F.",
       accountTitle: "\u041F\u043E\u0447\u0435\u043C\u0443 \u043D\u0435\u0442 \u0430\u043A\u043A\u0430\u0443\u043D\u0442\u0430",
@@ -31928,6 +31968,11 @@
       oldPairing: "\u042D\u0442\u0430 \u0441\u0432\u044F\u0437\u044C \u0441\u043E\u0437\u0434\u0430\u043D\u0430 \u0432 \u0441\u0442\u0430\u0440\u043E\u0439 \u0432\u0435\u0440\u0441\u0438\u0438 PortalGems \u0438 \u043D\u0435 \u043F\u043E\u0434\u0445\u043E\u0434\u0438\u0442 \u0434\u043B\u044F \u0447\u0430\u0442\u0430. \u041E\u0431\u043D\u043E\u0432\u0438\u0442\u0435 PortalGems \u043D\u0430 \u043E\u0431\u043E\u0438\u0445 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430\u0445, \u0443\u0434\u0430\u043B\u0438\u0442\u0435 \u0441\u0432\u044F\u0437\u044C \u043D\u0430 \u043E\u0431\u043E\u0438\u0445 \u0438 \u0441\u0432\u044F\u0436\u0438\u0442\u0435 \u0438\u0445 \u0437\u0430\u043D\u043E\u0432\u043E.",
       off: "\u0427\u0430\u0442 \u0432\u044B\u043A\u043B\u044E\u0447\u0435\u043D. \u0415\u0433\u043E \u043C\u043E\u0436\u043D\u043E \u0432\u043A\u043B\u044E\u0447\u0438\u0442\u044C \u0432 \u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0430\u0445.",
       openSettings: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438",
+      background: {
+        open: "\u0427\u0430\u0442 \u043E\u0442\u043A\u0440\u044B\u0442",
+        close: "\u0417\u0430\u043A\u0440\u044B\u0442\u044C",
+        arrived: "\u041D\u043E\u0432\u043E\u0435 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435"
+      },
       quit: {
         title: "\u0417\u0430\u043A\u0440\u044B\u0442\u044C PortalGems?",
         body: "\u0412\u0430\u0448\u0438 \u043F\u0435\u0440\u0435\u043F\u0438\u0441\u043A\u0438 \u043D\u0435 \u0441\u043E\u0445\u0440\u0430\u043D\u044F\u044E\u0442\u0441\u044F \u0438 \u0431\u0443\u0434\u0443\u0442 \u0437\u0430\u0431\u044B\u0442\u044B.",

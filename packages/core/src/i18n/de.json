@@ -175,6 +175,7 @@
     "notifications": {
       "title": "Benachrichtigungen",
       "hint": "Melden, wenn eine Übertragung fertig ist oder fehlschlägt und wenn ein Ordner gepackt und bereit zum Senden ist, während PortalGems im Hintergrund ist.",
+      "chatHint": "Auch, wenn eine Chat-Nachricht ankommt. Wer geschrieben hat und was, steht nicht in der Benachrichtigung.",
       "on": "An",
       "off": "Aus"
     },
@@ -232,7 +233,7 @@
     "devicesTitle": "An ein gekoppeltes Gerät senden",
     "devicesBody": "Jedes gekoppelte Gerät hat die Schaltflächen Senden und Empfangen: Einer tippt auf Senden, der andere auf Empfangen neben dem Namen des Absenders. PortalGems muss auf beiden geöffnet sein. Tippe auf den Gerätenamen für mehr - Ordner senden, Nachricht senden, umbenennen oder entfernen. Das zuletzt genutzte Gerät steht oben.",
     "chatTitle": "Mit einem gekoppelten Gerät chatten",
-    "chatBody": "Schalte zuerst auf beiden Geräten in den Einstellungen den Chat ein. Tippe dann in der Liste auf den Gerätenamen und wähle Chat; die andere Person macht dasselbe: Nachrichten kommen nur an, solange ihr beide den Chat geöffnet habt. Die erste kann eine halbe Minute brauchen, danach geht es schneller. Holt niemand eine Nachricht innerhalb von zwei Minuten ab, steht das dabei, und „Erneut versuchen“ sendet sie noch einmal. Nichts wird gespeichert: Die Unterhaltung ist weg, wenn die App geschlossen wird, und über das Menü oben im Chat kannst du sie auch vorher vergessen lassen. Der Chat funktioniert auf dem PortalGems-Server oder deinem eigenen, nicht auf dem öffentlichen.",
+    "chatBody": "Schalte zuerst auf beiden Geräten in den Einstellungen den Chat ein. Tippe dann in der Liste auf den Gerätenamen und wähle Chat; die andere Person macht dasselbe: Nachrichten kommen nur an, solange ihr beide den Chat geöffnet habt. Die erste kann eine halbe Minute brauchen, danach geht es schneller. Holt niemand eine Nachricht innerhalb von zwei Minuten ab, steht das dabei, und „Erneut versuchen“ sendet sie noch einmal. Auf dem Handy bleibt der Chat offen, wenn der Bildschirm ausgeht oder du zu einer anderen App wechselst, bis eine Stunde lang keine Nachricht kommt. Eine Benachrichtigung zeigt, dass er offen ist. Nichts wird gespeichert: Die Unterhaltung ist weg, wenn die App geschlossen wird, und über das Menü oben im Chat kannst du sie auch vorher vergessen lassen. Der Chat funktioniert auf dem PortalGems-Server oder deinem eigenen, nicht auf dem öffentlichen.",
     "shareTitle": "Aus anderen Apps teilen",
     "shareBody": "Markiere in der Galerie oder im Dateimanager eine oder mehrere Dateien, wähle Teilen und dann PortalGems. Du kannst sie an eines deiner gekoppelten Geräte senden oder mit einem Einmalcode an jeden. Mehrere zusammen geteilte Dateien gehen als eine Übertragung.",
     "dropTitle": "Ziehen und Ablegen",
@@ -268,7 +269,7 @@
     "title": "So funktioniert der Chat",
     "intro": "Im Chat können sich zwei gekoppelte Geräte schreiben. Er ist bewusst einfach gehalten. Hier steht, was mit einer Nachricht geschieht und was nicht.",
     "openTitle": "Zwei Funkgeräte, keine Telefonleitung",
-    "openBody": "Der Chat funktioniert, solange ihr ihn beide geöffnet habt. Es gibt kein Postfach auf einem Server, das Nachrichten für später aufhebt. Ist das andere Gerät nicht im Chat, wartet deine Nachricht zwei Minuten, dann erfährst du, dass sie nicht zugestellt wurde. Wer auf dem Handy die App verlässt oder den Bildschirm sperrt, verlässt auch den Chat.",
+    "openBody": "Der Chat funktioniert, solange ihr ihn beide geöffnet habt. Es gibt kein Postfach auf einem Server, das Nachrichten für später aufhebt. Ist das andere Gerät nicht im Chat, wartet deine Nachricht zwei Minuten, dann erfährst du, dass sie nicht zugestellt wurde. Auf dem Handy bleibt der Chat offen, wenn der Bildschirm ausgeht oder du zu einer anderen App wechselst, bis eine Stunde lang keine Nachricht kommt. Eine Benachrichtigung zeigt, dass er offen ist.",
     "wayTitle": "Wie eine Nachricht ankommt",
     "wayBody": "Beim Koppeln einigen sich zwei Geräte auf ein Geheimnis, das nur sie kennen. Daraus berechnen beide für jede Nachricht denselben Treffpunkt auf dem Verbindungsserver, ohne ihn jemandem mitzuteilen. Dein Gerät geht dorthin und wartet. Das andere schaut alle zehn Sekunden nach, solange ihr euch schreibt, und alle dreißig, wenn es ruhig ist - die erste Nachricht kann also eine halbe Minute brauchen. Wenn sie sich treffen, vereinbaren sie einen ganz neuen Schlüssel, die Nachricht wird damit verschlüsselt übertragen, und der Schlüssel wird weggeworfen. Die nächste Nachricht fängt bei null an.",
     "accountTitle": "Warum es kein Konto gibt",
@@ -376,6 +377,11 @@
     "oldPairing": "Diese Kopplung stammt aus einer älteren Version von PortalGems und eignet sich nicht zum Chatten. Aktualisiere PortalGems auf beiden Geräten, entferne die Kopplung auf beiden und kopple sie erneut.",
     "off": "Der Chat ist ausgeschaltet. Du kannst ihn in den Einstellungen einschalten.",
     "openSettings": "Einstellungen öffnen",
+    "background": {
+      "open": "Chat ist geöffnet",
+      "close": "Schließen",
+      "arrived": "Neue Nachricht"
+    },
     "quit": {
       "title": "PortalGems schließen?",
       "body": "Deine Unterhaltungen sind nicht gespeichert und werden vergessen.",

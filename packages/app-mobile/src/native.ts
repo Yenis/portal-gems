@@ -121,8 +121,13 @@ interface PortalGemsNativeSpec {
   removeStaged(path: string): Promise<void>;
   clearStaging(): Promise<void>;
   setScreenPrivate(on: boolean): Promise<void>;
-  setScreenAwake(on: boolean): Promise<void>;
   keepFromKeyboard(tag: number): Promise<void>;
+  startChatService(open: string, close: string): Promise<void>;
+  chatMessageArrived(text: string): Promise<void>;
+  stopChatService(unread: boolean): Promise<void>;
+  chatSeen(): Promise<void>;
+  startWait(id: number, ms: number): Promise<boolean>;
+  endWait(id: number): void;
 }
 
 const native = NativeModules.PortalGemsNative as PortalGemsNativeSpec;
@@ -153,8 +158,38 @@ export const removeStaged = (path: string) => native.removeStaged(path);
 export const setScreenPrivate = (on: boolean) => native.setScreenPrivate(on);
 /** Ask the keyboard to learn nothing from a text field that has the focus. */
 export const keepFromKeyboard = (tag: number) => native.keepFromKeyboard(tag);
-/** While on, the screen does not go off by itself. */
-export const setScreenAwake = (on: boolean) => native.setScreenAwake(on);
+/** Lets a chat go on while the app is not on screen, and says so. */
+export const startChatService = (open: string, close: string) =>
+  native.startChatService(open, close);
+export const chatMessageArrived = (text: string) => native.chatMessageArrived(text);
+/** `unread`: a notification that a message has come stays, until `chatSeen`. */
+export const stopChatService = (unread: boolean) => native.stopChatService(unread);
+export const chatSeen = () => native.chatSeen();
+/** A chat was closed from its notification, or, if true, with the whole app. */
+export const onChatClosed = (cb: (appClosed: boolean) => void) => {
+  const sub = DeviceEventEmitter.addListener('pgChatClosed', cb);
+  return () => sub.remove();
+};
+let waits = 0;
+/** `setTimeout`, but one that goes on while the app is not on screen. */
+export const afterEvenHidden = (ms: number, run: () => void) => {
+  const id = ++waits;
+  let calledOff = false;
+  native.startWait(id, ms).then((over) => {
+    if (over && !calledOff) run();
+  });
+  return () => {
+    calledOff = true;
+    native.endWait(id);
+  };
+};
+/** Android 13 on asks the user. Without it a service runs unannounced. */
+export async function askToNotify(): Promise<void> {
+  if (Platform.OS !== 'android' || Platform.Version < 33) return;
+  await PermissionsAndroid.request(
+    PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS
+  ).catch(() => undefined);
+}
 export const saveToDownloads = (srcPath: string, fileName: string) =>
   native.saveToDownloads(srcPath, fileName);
 export const pickDownloadDirectory = () => native.pickDownloadDirectory();
@@ -210,12 +245,7 @@ export async function withTransferService<T>(
   title: string,
   work: () => Promise<T>
 ): Promise<T> {
-  if (Platform.OS === 'android' && Platform.Version >= 33) {
-    // Without this the service still runs; the user just sees no notification.
-    await PermissionsAndroid.request(
-      PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS
-    ).catch(() => undefined);
-  }
+  await askToNotify();
   await native.startTransferService(title).catch(() => undefined);
   try {
     return await work();

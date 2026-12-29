@@ -165,7 +165,17 @@ export interface ChatsOptions {
    */
   rotatedAt: Map<string, number>;
   engine: ChatEngine;
+  /** For an app whose own timers stop while it is not on screen. */
+  after?: After;
 }
+
+/** Run `run` once, `ms` from now. Returns how to call that off. */
+export type After = (ms: number, run: () => void) => () => void;
+
+export const afterTimeout: After = (ms, run) => {
+  const timer = setTimeout(run, ms);
+  return () => clearTimeout(timer);
+};
 
 /** A conversation, for as long as it is remembered. */
 interface Room {
@@ -205,7 +215,11 @@ export class Chats {
   private lastSecond = new Map<string, number>();
   private codes = new Map<string, ChatCodes>();
 
-  constructor(private readonly options: ChatsOptions) {}
+  private readonly after: After;
+
+  constructor(private readonly options: ChatsOptions) {
+    this.after = options.after ?? afterTimeout;
+  }
 
   /** What to show for a device. The same object until something changes. */
   view(deviceId: string): ChatView {
@@ -391,16 +405,16 @@ export class Chats {
 
     const { second, waitMs } = nextChatSecond(this.lastSecond.get(id), Date.now());
     this.lastSecond.set(id, second);
-    if (waitMs > 0) await sleep(waitMs, stopped);
+    if (waitMs > 0) await sleep(this.after, waitMs, stopped);
 
     const claimed = await pairedDeviceNow(store, id);
     const due = chatRotationDue(rotatedAt.get(id), Date.now());
     const waiting = linked(stopped);
     const wait = { over: false, codeSpent: false };
-    const timer = setTimeout(() => {
+    const callOff = this.after(Math.max(0, deadline - Date.now()), () => {
       wait.over = true;
       waiting.abort();
-    }, Math.max(0, deadline - Date.now()));
+    });
     delivery.checkCode = (now) => {
       if (!chatCodeIsSpent(claimed, now)) return;
       wait.codeSpent = true;
@@ -416,7 +430,7 @@ export class Chats {
       if (wait.codeSpent) return false;
       throw e;
     } finally {
-      clearTimeout(timer);
+      callOff();
       delivery.checkCode = () => undefined;
       waiting.done();
     }
@@ -437,7 +451,7 @@ export class Chats {
         throw e;
       }
       const message = encodeChatMessage({ id: delivery.messageId, rotates: rotation !== null, text });
-      await within(CHAT_ANSWER_MS, stopped, (signal) => connection.sendText(message, signal));
+      await within(this.after, CHAT_ANSWER_MS, stopped, (signal) => connection.sendText(message, signal));
       await this.finish(id, rotation);
     } finally {
       release?.();
@@ -465,7 +479,7 @@ export class Chats {
   private async receiveAll(session: Session): Promise<void> {
     const { room } = session;
     const left = session.left.signal;
-    const pause = pauses(left);
+    const pause = pauses(this.after, left);
     session.askNow = pause.skip;
     let poll: ChatPoll | null = null;
     let easing = 1;
@@ -535,7 +549,7 @@ export class Chats {
     if (!codes) this.codes.set(id, (codes = new ChatCodes(otherRole(role))));
     const secrets = lookSecrets(deviceSlots(await pairedDeviceNow(this.options.store, id)));
     while (!codes.update(secrets, Date.now(), CODES_AT_ONCE)) {
-      await sleep(0, left);
+      await sleep(this.after, 0, left);
       if (left.aborted) return null;
     }
     return codes.newest(listed);
@@ -583,7 +597,7 @@ export class Chats {
       // From here on it is finished even if the chat is left: the message is
       // on this device, and the other one should hear so.
       try {
-        await within(CHAT_ANSWER_MS, null, (signal) => arrived.acknowledge(signal));
+        await within(this.after, CHAT_ANSWER_MS, null, (signal) => arrived.acknowledge(signal));
       } catch {
         // Whether the other device was told is not known. If it was not, it
         // sends the message again, as the same one.
@@ -619,36 +633,40 @@ function linked(parent: AbortSignal | null): {
 
 /** `work`, aborted after `ms` or with `parent`. */
 async function within<T>(
+  after: After,
   ms: number,
   parent: AbortSignal | null,
   work: (signal: AbortSignal) => Promise<T>
 ): Promise<T> {
   const limit = linked(parent);
-  const timer = setTimeout(limit.abort, ms);
+  const callOff = after(ms, limit.abort);
   try {
     return await work(limit.signal);
   } finally {
-    clearTimeout(timer);
+    callOff();
     limit.done();
   }
 }
 
 /** Resolves after `ms`, or as soon as `signal` is aborted. */
-function sleep(ms: number, signal: AbortSignal): Promise<void> {
+function sleep(after: After, ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve) => {
     if (signal.aborted) return resolve();
     const finish = () => {
-      clearTimeout(timer);
+      callOff();
       signal.removeEventListener('abort', finish);
       resolve();
     };
-    const timer = setTimeout(finish, ms);
+    const callOff = after(ms, finish);
     signal.addEventListener('abort', finish);
   });
 }
 
 /** Pauses that `skip` ends early. Skipped in advance, the next one is none. */
-function pauses(signal: AbortSignal): { wait: (ms: number) => Promise<void>; skip: () => void } {
+function pauses(
+  after: After,
+  signal: AbortSignal
+): { wait: (ms: number) => Promise<void>; skip: () => void } {
   let skipped = false;
   let end: (() => void) | null = null;
   return {
@@ -660,7 +678,7 @@ function pauses(signal: AbortSignal): { wait: (ms: number) => Promise<void>; ski
       if (!skipped) {
         const pausing = linked(signal);
         end = pausing.abort;
-        await sleep(ms, pausing.signal);
+        await sleep(after, ms, pausing.signal);
         end = null;
         pausing.done();
       }
