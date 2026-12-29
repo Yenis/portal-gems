@@ -123,6 +123,19 @@ contextBridge.exposeInMainWorld('portalgems', {
   // requestReceive's; a text arrives complete.
   pairedRequest: (id: number): Promise<Offer> => ipcRenderer.invoke('pg:pairedRequest', id),
   pairedClose: (id: number): Promise<void> => ipcRenderer.invoke('pg:pairedClose', id),
+  // A chat message, read without telling the sender: that waits until one of
+  // the two calls after it.
+  pairedReadText: (id: number): Promise<string> => ipcRenderer.invoke('pg:pairedReadText', id),
+  pairedAcknowledge: (id: number): Promise<void> =>
+    ipcRenderer.invoke('pg:pairedAcknowledge', id),
+  pairedRefuse: (id: number): Promise<void> => ipcRenderer.invoke('pg:pairedRefuse', id),
+  // The poll of an open chat: one connection, asked as often as wanted.
+  pollOpen: (id: number, server?: ServerConfig): Promise<void> =>
+    ipcRenderer.invoke('pg:pollOpen', id, server),
+  pollList: (id: number): Promise<string[]> => ipcRenderer.invoke('pg:pollList', id),
+  pollClose: (id: number): Promise<void> => ipcRenderer.invoke('pg:pollClose', id),
+  // Full speed behind other windows and minimised, for an open chat.
+  keepRunning: (on: boolean): Promise<void> => ipcRenderer.invoke('pg:keepRunning', on),
   listNameplates: (server?: ServerConfig): Promise<string[]> =>
     ipcRenderer.invoke('pg:listNameplates', server),
   accept: (id: number, destDir: string): Promise<string> =>

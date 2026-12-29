@@ -4,9 +4,8 @@ Status: **final for step one, agreed 2026-10-12** (branch `messaging`).
 Corrected on 2026-12-29, once rotation had been built: how a chat rotates
 (section 4), the mark in the message, what the app resends by itself, and
 how the poll is divided (section 3). The rules of section 4 are built and
-modelled, and so are the poll in the engine and the other rules, in
-`packages/core`; nothing else of chat is. Section 15 lists what still has to be
-verified while building.
+modelled. Section 14 says how far the rest has got, and section 15 lists what
+still has to be verified while building.
 
 This is the consolidated design. It stands on its own for what is to be
 built. The reasoning behind each choice, and everything that was
@@ -143,8 +142,10 @@ branch of its own taken from this one; nothing here may make that harder.
    shown again. That is what makes a retry safe. A message whose
    acknowledgement could not be sent is shown too: it has arrived, and
    whether the sender was told is not known.
-6. After a message, the device asks for the list again at once. Only the
-   first message of a burst waits for a poll.
+6. After a message, the device asks for the list again at once, then after
+   1 second and after 2 more. Only the first message of a burst waits for a
+   poll. Asking at once is not enough: the sender's next message is claimed
+   up to a second later. A server that is already slow is asked only once.
 7. A slot that was joined and turned out dead is remembered and skipped.
    An attempt on a slot is given up after 10 seconds in which nothing is
    heard, for the handshake and again for the message. There is no limit on
@@ -156,9 +157,14 @@ branch of its own taken from this one; nothing here may make that harder.
    would otherwise be missed. Section 9
    shows why: a busy server is otherwise pushed over by its own clients.
 
-Polling stops when the chat screen is left, and when the app leaves the
-foreground. A message in flight at that moment is cancelled, released,
-and marked failed.
+If the connection turns out to be gone when it is asked - the device slept,
+or changed networks - the device connects again at once, and only then counts
+the server as not answering.
+
+Polling stops when the chat screen is left, and on Android also when the app
+leaves the foreground. On the desktop a chat goes on behind other windows and
+minimised (decided 2026-12-29). A message in flight when it stops is
+cancelled, released, and marked failed.
 
 ### The message
 
@@ -292,6 +298,8 @@ Rules broken on purpose, the two above among them, are caught.
 | Polling | every 10 s for a minute after any message, otherwise every 30 s |
 | Easing off | a poll slower than 3 s doubles the interval, up to 1 minute |
 | One attempt on a slot | given up after 10 seconds of silence, for the handshake and again for the message |
+| Asking again after a message | at once, after 1 s, after 2 s more |
+| Answer from a device that was met | 30 seconds, then the message fails; the 2 minutes are only for it to turn up |
 | Rotation due | on the first message since the app started, then every 24 hours |
 | Clock tolerance | 5 minutes either way |
 | Conversation in memory | the last 500 messages per paired device; the oldest drop off and the screen says so |
@@ -510,7 +518,10 @@ tests:
    `native/wormhole-mini` come with Symbian's own branch.)
 6. The chat receive in the engine; the command-line example. (Done.)
 7. The setting, the disclaimer, and the refusal on the public server. (Done.)
-8. The desktop chat; its smoke modes.
+8. The desktop chat; its smoke modes. In two commits: the part that runs a
+   chat, `packages/core/src/chats.ts`, with the desktop's engine calls and
+   the smoke script (done); then the screen, the question on quit, and
+   forgetting.
 9. The Android chat.
 10. The explanation, the guide, `PRIVACY.md`, the README.
 11. The load test against the real VPS; the database moved to memory.

@@ -302,11 +302,10 @@ the host and under qemu-arm. The `--ignored` round trips stay manual.
   drops a parked connection silently. `listNameplates(server)`.
 - A chat's receive: `pairedReadText(id)` → the text, parked unanswered under
   the same id until `pairedAcknowledge(id)` or `pairedRefuse(id)`;
-  `cancelTransfer(id)` drops it silently. Not reachable from the renderer
-  yet.
+  `cancelTransfer(id)` drops it silently.
 - The poll of a chat: `pollOpen(id, server)`, `pollList(id)`,
   `pollClose(id)`, with ids of their own. `pollClose` also ends a `pollOpen`
-  that is still connecting. Not reachable from the renderer yet.
+  that is still connecting.
 - Loaded in the Electron **main** process (`src/engine.ts`); renderer talks
   via IPC (`pg:*` handlers in `src/main.ts`, exposed by `src/preload.ts`,
   events streamed on `pg:event {id, event, ...}`).
@@ -548,7 +547,7 @@ Consumed by both apps as **npm `file:` symlinks** (see §5 build gotchas).
   `renderer/pairing.ts`, Android in `app-mobile/src/pairing.ts`.
 - `chatrotation.ts` - when a chat message rotates the secret, and when it
   is delivered without (`docs/MESSAGING-DESIGN-REVISION-3.md`, section 4):
-  `chatRotationDue`, `chatSendStep`, `chatReceiveStep`. No app uses it yet.
+  `chatRotationDue`, `chatSendStep`, `chatReceiveStep`.
   `__tests__/chat-rotation-model.test.ts` plays exchanges that overlap;
   after a change to any rotation rule, run it with `MODEL_FULL=1` too.
 - Whether chat is available: `chatState(enabled, server)` in `chat.ts` gives
@@ -556,8 +555,16 @@ Consumed by both apps as **npm `file:` symlinks** (see §5 build gotchas).
   by default, stored under `pg-chat` (`chatsetting.ts` in each app), and
   switching it on shows `CHAT_WARNINGS` first. `isPublicServer` in
   `servers.ts` goes by the address that would be used: a custom server with a
-  blank rendezvous field is the public one. The switch does nothing else yet.
-- The rest of chat, not used by an app yet: `chatcodes.ts`
+  blank rendezvous field is the public one. No screen asks it yet.
+- `chats.ts` - `Chats` runs the chats of an app: `open(device)` starts
+  looking for messages and returns `say`, `cancel`, `retry` and `leave`;
+  `view(deviceId)` and `subscribe` are for the screen; `setDraft`, `forget`,
+  `remove` (the pairing is gone), `forgetAll` (chat was switched off) and
+  `holdsAnything` (ask before quitting). One chat is open at a time, and
+  leaving it keeps the conversation. An app brings a `ChatEngine`, a few
+  calls that take an `AbortSignal`, and passes in the store, the turns and
+  the `rotatedAt` map that its transfers use too.
+- What it is built from: `chatcodes.ts`
   (`deriveChatCode`; `ChatCodes`, the slots to look for, kept between polls
   and filled in small pieces because Hermes has no JIT compiler - a second
   of work on a laptop without one; `nextChatSecond`), `chat.ts` (the message
@@ -767,6 +774,17 @@ alternatives that were turned down are in `docs/MULTI-FILE-DESIGN.md`):
   `PG_SMOKE_RENDEZVOUS` / `_TRANSIT` also set the renderer's server (as a
   custom one) for the run, so the UI flows and the main-process ones meet on
   the same server - the dev mailbox, say.
+- **Chat** (`renderer/chat.ts`, on core's `chats.ts`): the addon's calls as a
+  `ChatEngine`, on the store, turns and `rotatedAt` of `pairing.ts`. A cancel
+  that reaches the addon before the call it is for finds nothing, so it is
+  repeated until the call has ended. `openChat` also calls `pg:keepRunning`,
+  which turns Chromium's background throttling off: a chat goes on behind
+  other windows and minimised, where its timers would run once a minute.
+  There is no screen for it yet. `PG_SMOKE_CHAT=1` is one end of a chat with
+  the first paired device, driven by lines on stdin and printing what the
+  engine's `chat` example prints. `scripts/chat-smoke.py` pairs two apps and
+  plays the cases of the design: absent peer, retry, both at once, leaving,
+  a crash, the server going away (three minutes; how to run it is at its top).
 - **Paired transfers** (`renderer/pairing.ts`, on core's `pairedexchange.ts`):
   `sendPaired` and `receivePaired` run every paired send and receive in the
   pairing's turn (one `pairingTurns()` for the window), on the addon's

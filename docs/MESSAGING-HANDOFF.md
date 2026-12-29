@@ -23,7 +23,8 @@ The design's order of work (its section 14):
 | 5. Chat codes and the other rules in `packages/core` | Built on `messaging` |
 | 6. The chat receive in the engine; the command-line example | Built on `messaging` |
 | 7. The setting, the disclaimer, the refusal on the public server | Built on `messaging` |
-| 8. The desktop chat and its smoke modes | **Next** |
+| 8a. What runs a chat (`Chats` in core), on the desktop; smoke script | Built on `messaging` |
+| 8b. The desktop screen, the question on quit, forgetting, the texts | **Next** |
 | 9 to 11 | Not started |
 | 12. New transfer codes, in all three apps at once | Not started; in the same release as chat |
 
@@ -45,10 +46,26 @@ The engine hands a message over before it is acknowledged (`read_text` in
 `packages/core/src/chatexchange.ts` is what runs between the two. The whole
 exchange, in order, is at the top of that file.
 
-Left for the app steps: a completed transfer has to note its time in memory
-for `chatRotationDue`, as a chat does. Switching chat off has to forget the
-conversations and cancel a waiting message. A chat screen asks `chatState`
-whether it may run, not the setting alone.
+`Chats` in `packages/core/src/chats.ts` runs all of it, for both apps. Left
+for the desktop screen (agreed 2026-12-29):
+
+- "Chat" comes first among the actions of an expanded device, whenever chat is
+  switched on. If it cannot run - `chatState` says so, or `canChat` - opening
+  it says why.
+- Own messages right, the others left, each with its time; "Waiting for ..."
+  with Cancel, "Sent", or why it failed with "Try again". At the top: both have
+  to have the chat open; trouble with the server; pair again. Text can be
+  selected and copied.
+- Enter sends, Shift+Enter starts a line, a counter from 350 characters.
+  Escape does not leave. What was typed stays with the conversation
+  (`setDraft`).
+- Closing the app asks in a system dialog if `holdsAnything`, and gives back
+  the slot of a waiting message before it ends.
+- "Forget this conversation" (`forget`) beside "Remove this device" (`remove`),
+  both asking first. Switching chat off calls `forgetAll`.
+
+For Android: a completed transfer that rotated notes its time in the map that
+`Chats` gets as `rotatedAt`, as the desktop's `pairing.ts` does.
 
 ## 3. Settled since the design was written
 
@@ -98,6 +115,8 @@ Also known now:
 | The receive of a chat | `read_text` in `paired.rs`; `readText` on Android, `pairedReadText` on the desktop |
 | One end of a chat on the command line | `native/wormhole-core/examples/chat.rs` |
 | How a chat rotates; the steps of an exchange | `packages/core/src/chatrotation.ts`, `chatexchange.ts` |
+| What runs a chat, for both apps; the desktop's engine calls | `packages/core/src/chats.ts`; `packages/app-desktop/src/renderer/chat.ts` |
+| Two desktop apps chatting, as a script | `scripts/chat-smoke.py` |
 | Chat codes; message, limits, poll timing; queue and conversation | `packages/core/src/chatcodes.ts`, `chat.ts`, `conversation.ts` |
 | Vendored crate, every patch explained | `native/magic-wormhole/PORTALGEMS-PATCH.md` |
 | Bindings: desktop, Android | `native/wormhole-node`, `packages/wormhole-rn` |
@@ -140,5 +159,5 @@ section 12). Worth arranging early.
 
 > Read docs/MESSAGING-HANDOFF.md, then docs/MESSAGING-DESIGN-REVISION-3.md
 > (on branch messaging). We are building chat, one step and one commit at a
-> time. Next is step 8 of the design's section 14, the desktop chat and its
-> smoke modes: agree it with me, then build it with its tests.
+> time. Next is step 8b, the desktop chat screen, as agreed in section 2 of the
+> handoff: build it with its tests.

@@ -2165,9 +2165,9 @@
                   if ("string" === typeof entry.name) {
                     var JSCompiler_temp_const = info;
                     a: {
-                      var name = entry.name, env = entry.env, location = entry.debugLocation;
-                      if (null != location) {
-                        var childStack = formatOwnerStack(location), idx = childStack.lastIndexOf("\n"), lastLine = -1 === idx ? childStack : childStack.slice(idx + 1);
+                      var name = entry.name, env = entry.env, location2 = entry.debugLocation;
+                      if (null != location2) {
+                        var childStack = formatOwnerStack(location2), idx = childStack.lastIndexOf("\n"), lastLine = -1 === idx ? childStack : childStack.slice(idx + 1);
                         if (-1 !== lastLine.indexOf(name)) {
                           var JSCompiler_inline_result = "\n" + lastLine;
                           break a;
@@ -4337,17 +4337,17 @@
             value
           ]);
         }
-        function addObjectDiffToProperties(prev, next, properties, indent) {
+        function addObjectDiffToProperties(prev, next2, properties, indent) {
           var isDeeplyEqual = true;
           for (key in prev)
-            key in next || (properties.push([
+            key in next2 || (properties.push([
               REMOVED + "\xA0\xA0".repeat(indent) + key,
               "\u2026"
             ]), isDeeplyEqual = false);
-          for (var _key in next)
+          for (var _key in next2)
             if (_key in prev) {
               var key = prev[_key];
-              var nextValue = next[_key];
+              var nextValue = next2[_key];
               if (key !== nextValue) {
                 if (0 === indent && "children" === _key)
                   isDeeplyEqual = "\xA0\xA0".repeat(indent) + _key, properties.push(
@@ -11067,23 +11067,23 @@
                   }
                   var length = 0, start = -1, end = -1, indexWithinAnchor = 0, indexWithinFocus = 0, node = root2, parentNode = null;
                   b: for (; ; ) {
-                    for (var next; ; ) {
+                    for (var next2; ; ) {
                       node !== JSCompiler_temp || 0 !== anchorOffset && 3 !== node.nodeType || (start = length + anchorOffset);
                       node !== focusNode || 0 !== selection && 3 !== node.nodeType || (end = length + selection);
                       3 === node.nodeType && (length += node.nodeValue.length);
-                      if (null === (next = node.firstChild)) break;
+                      if (null === (next2 = node.firstChild)) break;
                       parentNode = node;
-                      node = next;
+                      node = next2;
                     }
                     for (; ; ) {
                       if (node === root2) break b;
                       parentNode === JSCompiler_temp && ++indexWithinAnchor === anchorOffset && (start = length);
                       parentNode === focusNode && ++indexWithinFocus === selection && (end = length);
-                      if (null !== (next = node.nextSibling)) break;
+                      if (null !== (next2 = node.nextSibling)) break;
                       node = parentNode;
                       parentNode = node.parentNode;
                     }
-                    node = next;
+                    node = next2;
                   }
                   JSCompiler_temp = -1 === start || -1 === end ? null : { start, end };
                 } else JSCompiler_temp = null;
@@ -13834,9 +13834,9 @@
           null === current2 ? completeUnitOfWork(unitOfWork) : workInProgress = current2;
         }
         function replaySuspendedUnitOfWork(unitOfWork) {
-          var next = runWithFiberInDEV(unitOfWork, replayBeginWork, unitOfWork);
+          var next2 = runWithFiberInDEV(unitOfWork, replayBeginWork, unitOfWork);
           unitOfWork.memoizedProps = unitOfWork.pendingProps;
-          null === next ? completeUnitOfWork(unitOfWork) : workInProgress = next;
+          null === next2 ? completeUnitOfWork(unitOfWork) : workInProgress = next2;
         }
         function replayBeginWork(unitOfWork) {
           var current2 = unitOfWork.alternate, isProfilingMode = (unitOfWork.mode & ProfileMode) !== NoMode;
@@ -13948,26 +13948,26 @@
         }
         function unwindUnitOfWork(unitOfWork, skipSiblings) {
           do {
-            var next = unwindWork(unitOfWork.alternate, unitOfWork);
-            if (null !== next) {
-              next.flags &= 32767;
-              workInProgress = next;
+            var next2 = unwindWork(unitOfWork.alternate, unitOfWork);
+            if (null !== next2) {
+              next2.flags &= 32767;
+              workInProgress = next2;
               return;
             }
             if ((unitOfWork.mode & ProfileMode) !== NoMode) {
               stopProfilerTimerIfRunningAndRecordIncompleteDuration(unitOfWork);
-              next = unitOfWork.actualDuration;
+              next2 = unitOfWork.actualDuration;
               for (var child = unitOfWork.child; null !== child; )
-                next += child.actualDuration, child = child.sibling;
-              unitOfWork.actualDuration = next;
+                next2 += child.actualDuration, child = child.sibling;
+              unitOfWork.actualDuration = next2;
             }
-            next = unitOfWork.return;
-            null !== next && (next.flags |= 32768, next.subtreeFlags = 0, next.deletions = null);
+            next2 = unitOfWork.return;
+            null !== next2 && (next2.flags |= 32768, next2.subtreeFlags = 0, next2.deletions = null);
             if (!skipSiblings && (unitOfWork = unitOfWork.sibling, null !== unitOfWork)) {
               workInProgress = unitOfWork;
               return;
             }
-            workInProgress = unitOfWork = next;
+            workInProgress = unitOfWork = next2;
           } while (null !== unitOfWork);
           workInProgressRootExitStatus = RootSuspendedAtTheShell;
           workInProgress = null;
@@ -14686,12 +14686,12 @@
           var syncTransitionLanes = 0;
           0 !== currentEventTransitionLane && shouldAttemptEagerTransition() && (syncTransitionLanes = currentEventTransitionLane);
           for (var currentTime = now$1(), prev = null, root2 = firstScheduledRoot; null !== root2; ) {
-            var next = root2.next, nextLanes = scheduleTaskForRootDuringMicrotask(root2, currentTime);
+            var next2 = root2.next, nextLanes = scheduleTaskForRootDuringMicrotask(root2, currentTime);
             if (0 === nextLanes)
-              root2.next = null, null === prev ? firstScheduledRoot = next : prev.next = next, null === next && (lastScheduledRoot = prev);
+              root2.next = null, null === prev ? firstScheduledRoot = next2 : prev.next = next2, null === next2 && (lastScheduledRoot = prev);
             else if (prev = root2, 0 !== syncTransitionLanes || 0 !== (nextLanes & 3))
               mightHavePendingSyncWork = true;
-            root2 = next;
+            root2 = next2;
           }
           pendingEffectsStatus !== NO_PENDING_EFFECTS && pendingEffectsStatus !== PENDING_PASSIVE_PHASE || flushSyncWorkAcrossRoots_impl(syncTransitionLanes, false);
           0 !== currentEventTransitionLane && (currentEventTransitionLane = 0);
@@ -23368,16 +23368,16 @@
   // node_modules/qrcode/lib/renderer/utils.js
   var require_utils2 = __commonJS({
     "node_modules/qrcode/lib/renderer/utils.js"(exports) {
-      function hex2rgba(hex) {
-        if (typeof hex === "number") {
-          hex = hex.toString();
+      function hex2rgba(hex2) {
+        if (typeof hex2 === "number") {
+          hex2 = hex2.toString();
         }
-        if (typeof hex !== "string") {
+        if (typeof hex2 !== "string") {
           throw new Error("Color should be defined as hex string");
         }
-        let hexCode = hex.slice().replace("#", "").split("");
+        let hexCode = hex2.slice().replace("#", "").split("");
         if (hexCode.length < 3 || hexCode.length === 5 || hexCode.length > 8) {
-          throw new Error("Invalid hex color: " + hex);
+          throw new Error("Invalid hex color: " + hex2);
         }
         if (hexCode.length === 3 || hexCode.length === 4) {
           hexCode = Array.prototype.concat.apply([], hexCode.map(function(c) {
@@ -24403,10 +24403,10 @@
         attempt === 0 ? `portalgems-code-v1:${bucket}` : `portalgems-code-v1:${bucket}:${attempt}`
       )
     );
-    const u32 = (mac[0] << 24 | mac[1] << 16 | mac[2] << 8 | mac[3]) >>> 0;
-    const nameplate = String(1e7 + u32 % 9e7);
-    const hex = Array.from(mac.slice(4, 14)).map((b) => b.toString(16).padStart(2, "0")).join("");
-    return `${nameplate}-${hex.slice(0, 10)}-${hex.slice(10, 20)}`;
+    const u322 = (mac[0] << 24 | mac[1] << 16 | mac[2] << 8 | mac[3]) >>> 0;
+    const nameplate = String(1e7 + u322 % 9e7);
+    const hex2 = Array.from(mac.slice(4, 14)).map((b) => b.toString(16).padStart(2, "0")).join("");
+    return `${nameplate}-${hex2.slice(0, 10)}-${hex2.slice(10, 20)}`;
   }
   var DEVICE_NAME_MAX_BYTES = 60;
   function sanitizeDeviceName(raw) {
@@ -24494,8 +24494,8 @@
       load: () => inTurn(async () => sortByRecent(parseDeviceList(await storage.read()))).catch(
         () => []
       ),
-      update: (change) => inTurn(async () => {
-        const after = change(parseDeviceList(await storage.read()));
+      update: (change2) => inTurn(async () => {
+        const after = change2(parseDeviceList(await storage.read()));
         await storage.write(JSON.stringify(after));
         return after;
       })
@@ -24525,9 +24525,9 @@
     }
     return facts.peerBase === facts.met ? { base: facts.met, candidate: facts.next } : { base: facts.met, candidate: facts.next, old: facts.peerBase };
   }
-  function afterCompletion(slots, met, next) {
-    if (slots.base !== met || slots.candidate !== next) return slots;
-    return { base: next, old: met };
+  function afterCompletion(slots, met, next2) {
+    if (slots.base !== met || slots.candidate !== next2) return slots;
+    return { base: next2, old: met };
   }
   var FINGERPRINT_LABEL = utf8Encode("portalgems-base-v1");
   function baseFingerprint(secretB64) {
@@ -24566,9 +24566,9 @@
   function withHandshakeStored(devices2, id, facts) {
     return devices2.map((d) => d.id === id ? withSlots(d, afterHandshake(deviceSlots(d), facts)) : d);
   }
-  function withCompletionStored(devices2, id, met, next) {
+  function withCompletionStored(devices2, id, met, next2) {
     return devices2.map(
-      (d) => d.id === id ? withSlots(d, afterCompletion(deviceSlots(d), met, next)) : d
+      (d) => d.id === id ? withSlots(d, afterCompletion(deviceSlots(d), met, next2)) : d
     );
   }
   function peerBaseFor(device, fingerprint) {
@@ -24647,11 +24647,11 @@
     const peerBase = peerBaseFor(device, peer.base);
     if (peerBase === void 0) throw new Error(PAIRED_OUT_OF_STEP);
     const met = device.secret;
-    const next = nextSecret(met, handshake.rotationValue);
+    const next2 = nextSecret(met, handshake.rotationValue);
     await store.update(
-      (l) => withMet(withHandshakeStored(l, device.id, { role: "send", met, next, peerBase }), device.id)
+      (l) => withMet(withHandshakeStored(l, device.id, { role: "send", met, next: next2, peerBase }), device.id)
     );
-    return { met, next };
+    return { met, next: next2 };
   }
   async function beginPairedReceive(store, device, met, handshake) {
     const peer = handshake.peer;
@@ -24660,11 +24660,11 @@
       return null;
     }
     if (!senderFingerprintMatches(met, peer.base)) throw new Error(PAIRED_WRONG_FINGERPRINT);
-    const next = nextSecret(met, handshake.rotationValue);
+    const next2 = nextSecret(met, handshake.rotationValue);
     await store.update(
-      (l) => withMet(withHandshakeStored(l, device.id, { role: "receive", met, next }), device.id)
+      (l) => withMet(withHandshakeStored(l, device.id, { role: "receive", met, next: next2 }), device.id)
     );
-    return { met, next };
+    return { met, next: next2 };
   }
   async function finishPairedExchange(store, deviceId, rotation, nowMs = Date.now()) {
     await store.update(
@@ -24706,10 +24706,129 @@
 
   // ../core/src/chatrotation.ts
   var CHAT_ROTATION_INTERVAL_MS = 24 * 60 * 60 * 1e3;
+  function chatRotationDue(lastRotatedMs, nowMs) {
+    if (lastRotatedMs === void 0 || lastRotatedMs > nowMs) return true;
+    return nowMs - lastRotatedMs >= CHAT_ROTATION_INTERVAL_MS;
+  }
+  function sameSlots(a, b) {
+    return a.base === b.base && a.candidate === b.candidate && a.old === b.old;
+  }
+  function chatSendStep(facts) {
+    const unchanged = sameSlots(facts.claimed, facts.now);
+    if (facts.peerBase === void 0) return unchanged ? "out-of-step" : "plain";
+    return facts.wants && facts.receiverCan && facts.hasTurn && unchanged ? "rotate" : "plain";
+  }
+  function chatReceiveStep(saidItCan, marked) {
+    if (!marked) return "plain";
+    return saidItCan ? "rotate" : "refuse";
+  }
 
   // ../core/src/chatcodes.ts
   var CHAT_WAIT_MS = 2 * 6e4;
   var CHAT_CLOCK_TOLERANCE_S = 5 * 60;
+  var CHAT_SLOT_DIGITS = 16;
+  function otherRole(role) {
+    return role === "first" ? "second" : "first";
+  }
+  function u32(bytes, at) {
+    return (bytes[at] << 24 | bytes[at + 1] << 16 | bytes[at + 2] << 8 | bytes[at + 3]) >>> 0;
+  }
+  var hex = (bytes) => Array.from(bytes).map((b) => b.toString(16).padStart(2, "0")).join("");
+  function chatMac(key, sender, second) {
+    return hmac(sha256, key, utf8Encode(`portalgems-chat-v1:${sender}:${second}`));
+  }
+  function slotOf(mac) {
+    const high = 1e7 + u32(mac, 0) % 9e7;
+    const low = u32(mac, 4) % 1e8;
+    return `${high}${String(low).padStart(8, "0")}`;
+  }
+  function deriveChatCode(secretB64, sender, second) {
+    const mac = chatMac(fromBase64Url(secretB64), sender, second);
+    const password = hex(mac.slice(8, 18));
+    return `${slotOf(mac)}-${password.slice(0, 10)}-${password.slice(10)}`;
+  }
+  function chatSlots(listed) {
+    return listed.filter((slot) => slot.length === CHAT_SLOT_DIGITS);
+  }
+  var ChatCodes = class {
+    /** `sender` is the other device's role. */
+    constructor(sender) {
+      this.sender = sender;
+    }
+    known = /* @__PURE__ */ new Map();
+    /** Slots already joined, with their second. */
+    tried = /* @__PURE__ */ new Map();
+    /**
+     * Bring the codes up to date with the secrets held now and the time, doing
+     * at most `most` derivations. False while some are missing: call it again,
+     * after letting the screen have a turn.
+     */
+    update(secrets, nowMs, most = Infinity) {
+      const now = Math.floor(nowMs / 1e3);
+      const from = now - CHAT_WAIT_MS / 1e3 - CHAT_CLOCK_TOLERANCE_S;
+      const to = now + CHAT_CLOCK_TOLERANCE_S;
+      for (const [slot, second] of this.tried) {
+        if (second < from || second > to) this.tried.delete(slot);
+      }
+      for (const secret of this.known.keys()) {
+        if (!secrets.includes(secret)) this.known.delete(secret);
+      }
+      let left = most;
+      for (const secret of secrets) {
+        let known = this.known.get(secret);
+        if (!known || known.to < from || known.from > to) {
+          known = { slots: /* @__PURE__ */ new Map(), from: now, to: now - 1 };
+          this.known.set(secret, known);
+        }
+        for (; known.from < from; known.from += 1) known.slots.delete(known.from);
+        for (; known.to > to; known.to -= 1) known.slots.delete(known.to);
+        const key = fromBase64Url(secret);
+        const add = (second) => {
+          known.slots.set(second, slotOf(chatMac(key, this.sender, second)));
+          left -= 1;
+        };
+        for (; known.from > from; known.from -= 1) {
+          if (left <= 0) return false;
+          add(known.from - 1);
+        }
+        for (; known.to < to; known.to += 1) {
+          if (left <= 0) return false;
+          add(known.to + 1);
+        }
+      }
+      return true;
+    }
+    /**
+     * The newest message among the `listed` slots, or null. Only that one can
+     * be alive: the other device has one message on its way at a time, so
+     * anything older is what a crash left behind.
+     */
+    newest(listed) {
+      const claimed = new Set(chatSlots(listed).filter((slot) => !this.tried.has(slot)));
+      if (claimed.size === 0) return null;
+      let found = null;
+      for (const [met, { slots }] of this.known) {
+        for (const [second, slot] of slots) {
+          if (claimed.has(slot) && (!found || second > found.second)) found = { met, slot, second };
+        }
+      }
+      return found && { ...found, code: deriveChatCode(found.met, this.sender, found.second) };
+    }
+    /**
+     * Do not find this one again. For every slot that was joined, whatever came
+     * of it: two devices have been on it, and the server lets no third join.
+     */
+    markTried(found) {
+      this.tried.set(found.slot, found.second);
+    }
+  };
+  function nextChatSecond(last, nowMs) {
+    const second = Math.floor(nowMs / 1e3);
+    if (last === void 0 || second > last || last - second >= CHAT_CLOCK_TOLERANCE_S) {
+      return { second, waitMs: 0 };
+    }
+    return { second: last + 1, waitMs: second === last ? 1e3 - nowMs % 1e3 : 1e3 };
+  }
 
   // ../core/src/servers.ts
   var PORTALGEMS_RENDEZVOUS_URL = "wss://be-my-guest.io/v1";
@@ -24802,6 +24921,642 @@
     return enabled ? "on" : "off";
   }
   var CHAT_WARNINGS = ["open", "saved", "keep", "device", "server"];
+  var CHAT_MAX_CHARS = 400;
+  var MESSAGE = /^PGCHAT1:([0-9a-f]{16}):([rn]):/;
+  function newMessageId() {
+    return Array.from(randomBytes(8)).map((b) => b.toString(16).padStart(2, "0")).join("");
+  }
+  function cleanChatText(raw) {
+    let out = "";
+    for (const ch of raw.replace(/\r\n?|[\u0085\u2028\u2029]/g, "\n")) {
+      const cp = ch.codePointAt(0);
+      if (ch === "	") out += " ";
+      else if (cp >= 55296 && cp <= 57343) out += "\uFFFD";
+      else if (ch !== "\n" && (cp < 32 || cp >= 127 && cp <= 159)) continue;
+      else if (cp >= 8234 && cp <= 8238 || cp >= 8294 && cp <= 8297) continue;
+      else out += ch;
+    }
+    return out;
+  }
+  function chatLength(text) {
+    return Array.from(text).length;
+  }
+  function encodeChatMessage({ id, rotates, text }) {
+    return `PGCHAT1:${id}:${rotates ? "r" : "n"}:${text}`;
+  }
+  function parseChatMessage(raw) {
+    if (raw.length > MAX_TEXT_BYTES || utf8Encode(raw).length > MAX_TEXT_BYTES) return null;
+    const match = MESSAGE.exec(raw);
+    if (!match) return null;
+    const text = cleanChatText(raw.slice(match[0].length));
+    if (text.trim() === "") return null;
+    return { id: match[1], rotates: match[2] === "r", text };
+  }
+  function checkTyped(raw, device) {
+    const text = cleanChatText(raw).trim();
+    if (text === "") return { ok: false, reason: "empty" };
+    if (chatLength(text) > CHAT_MAX_CHARS) return { ok: false, reason: "characters" };
+    const whole = encodeChatMessage({ id: "0".repeat(16), rotates: false, text });
+    if (utf8Encode(whole).length > device.peerMaxText) return { ok: false, reason: "bytes" };
+    return { ok: true, text };
+  }
+  var CHAT_POLL_ACTIVE_MS = 1e4;
+  var CHAT_POLL_IDLE_MS = 3e4;
+  var CHAT_ACTIVE_FOR_MS = 6e4;
+  var CHAT_BURST_PAUSES_MS = [0, 1e3, 2e3];
+  var CHAT_POLL_SLOW_MS = 3e3;
+  var CHAT_POLL_MAX_MS = 6e4;
+  function nextEasing(easing, replyMs) {
+    if (replyMs !== null && replyMs <= CHAT_POLL_SLOW_MS) return 1;
+    return Math.min(easing * 2, CHAT_POLL_MAX_MS / CHAT_POLL_ACTIVE_MS);
+  }
+  function chatPollPauseMs(easing, lastMessageMs, nowMs) {
+    const active = lastMessageMs !== void 0 && Math.abs(nowMs - lastMessageMs) < CHAT_ACTIVE_FOR_MS;
+    const normal = active ? CHAT_POLL_ACTIVE_MS : CHAT_POLL_IDLE_MS;
+    return Math.min(normal * easing, CHAT_POLL_MAX_MS);
+  }
+
+  // ../core/src/conversation.ts
+  var CHAT_KEEPS = 500;
+  var REMEMBERED_IDS = 2e3;
+  var EMPTY_CONVERSATION = {
+    entries: [],
+    droppedOlder: false,
+    receivedIds: []
+  };
+  var onItsWay = (e2) => e2.from === "me" && (e2.status === "queued" || e2.status === "sending");
+  function trimmed(c) {
+    let over = c.entries.length - CHAT_KEEPS;
+    if (over <= 0) return c;
+    const entries = c.entries.filter((e2) => {
+      if (over <= 0 || onItsWay(e2)) return true;
+      over -= 1;
+      return false;
+    });
+    return entries.length === c.entries.length ? c : { ...c, entries, droppedOlder: true };
+  }
+  function change(c, which, to) {
+    let changed = false;
+    const entries = c.entries.map((e2) => {
+      if (e2.from !== "me" || !which(e2)) return e2;
+      changed = true;
+      return to(e2);
+    });
+    return changed ? { ...c, entries } : c;
+  }
+  var failed = (failure) => (e2) => ({ ...e2, status: "failed", failure });
+  function withTyped(c, id, text, nowMs) {
+    return trimmed({
+      ...c,
+      entries: [...c.entries, { from: "me", id, text, atMs: nowMs, status: "queued" }]
+    });
+  }
+  function nextToSend(c) {
+    let next2 = null;
+    for (const e2 of c.entries) {
+      if (e2.from !== "me") continue;
+      if (e2.status === "sending") return null;
+      if (e2.status === "queued" && !next2) next2 = e2;
+    }
+    return next2;
+  }
+  function withSending(c, id) {
+    return change(c, (e2) => e2.id === id && e2.status === "queued", (e2) => ({ ...e2, status: "sending" }));
+  }
+  function withSent(c, id, nowMs) {
+    return trimmed(
+      change(
+        c,
+        (e2) => e2.id === id && e2.status !== "sent",
+        ({ failure: _failure, ...e2 }) => ({ ...e2, status: "sent", atMs: nowMs })
+      )
+    );
+  }
+  function withFailed(c, id, failure) {
+    if (!c.entries.some((e2) => e2.from === "me" && e2.id === id && e2.status === "sending")) return c;
+    return trimmed(change(c, onItsWay, failed(failure)));
+  }
+  function withCancelled(c, id) {
+    const sending = withFailed(c, id, "cancelled");
+    if (sending !== c) return sending;
+    return trimmed(change(c, (e2) => e2.id === id && e2.status === "queued", failed("cancelled")));
+  }
+  function withSendingStopped(c) {
+    return trimmed(change(c, onItsWay, failed("cancelled")));
+  }
+  function withRetried(c, id, nowMs) {
+    const entry = c.entries.find((e2) => e2.from === "me" && e2.id === id && e2.status === "failed");
+    if (!entry) return c;
+    const { failure: _failure, ...rest } = entry;
+    return {
+      ...c,
+      entries: [...c.entries.filter((e2) => e2 !== entry), { ...rest, status: "queued", atMs: nowMs }]
+    };
+  }
+  function withReceived(c, id, text, nowMs) {
+    if (c.receivedIds.includes(id)) return c;
+    return trimmed({
+      ...c,
+      entries: [...c.entries, { from: "them", id, text, atMs: nowMs }],
+      receivedIds: [...c.receivedIds, id].slice(-REMEMBERED_IDS)
+    });
+  }
+
+  // ../core/src/chatexchange.ts
+  async function noteMet(store, device) {
+    if (device.missedInARow !== void 0) await store.update((l) => withMet(l, device.id));
+  }
+  async function beginChatSend(store, claimed, handshake, { due, hasTurn }) {
+    const { peer } = handshake;
+    if (!peer) throw new Error(PAIRED_WRONG_FINGERPRINT);
+    const now = await pairedDeviceNow(store, claimed.id);
+    const peerBase = peerBaseFor(now, peer.base);
+    const step = chatSendStep({
+      wants: due,
+      receiverCan: peer.wants,
+      hasTurn,
+      claimed: deviceSlots(claimed),
+      now: deviceSlots(now),
+      peerBase
+    });
+    if (step === "out-of-step") throw new Error(PAIRED_OUT_OF_STEP);
+    if (step === "plain") {
+      await noteMet(store, now);
+      return null;
+    }
+    const met = now.secret;
+    const next2 = nextSecret(met, handshake.rotationValue);
+    await store.update(
+      (l) => withMet(withHandshakeStored(l, now.id, { role: "send", met, next: next2, peerBase }), now.id)
+    );
+    return { met, next: next2 };
+  }
+  function chatSenderWants(met, handshake) {
+    const { peer } = handshake;
+    if (!peer || !senderFingerprintMatches(met, peer.base)) throw new Error(PAIRED_WRONG_FINGERPRINT);
+    return peer.wants;
+  }
+  async function takeChatMessage(store, deviceId, met, handshake, hasTurn, raw) {
+    const message = parseChatMessage(raw);
+    if (!message) return null;
+    const step = chatReceiveStep(hasTurn, message.rotates);
+    if (step === "refuse") return null;
+    const device = await pairedDeviceNow(store, deviceId);
+    if (step === "plain") {
+      await noteMet(store, device);
+      return { message, rotation: null };
+    }
+    const next2 = nextSecret(met, handshake.rotationValue);
+    await store.update(
+      (l) => withMet(withHandshakeStored(l, deviceId, { role: "receive", met, next: next2 }), deviceId)
+    );
+    return { message, rotation: { met, next: next2 } };
+  }
+  async function finishChatRotation(store, deviceId, rotation) {
+    if (!rotation) return;
+    await store.update((l) => withCompletionStored(l, deviceId, rotation.met, rotation.next));
+  }
+  function chatCodeIsSpent(claimed, now) {
+    return !lookSecrets(deviceSlots(now)).includes(claimed.secret);
+  }
+
+  // ../core/src/errors.ts
+  var rawMessage = (error) => String(error?.message ?? error ?? "");
+  var SERVER_UNREACHABLE_RE = /rendezvous|connection refused|could not connect to the rendezvous/i;
+  var CONNECT_TIMEOUT_RE = /no answer from the connection server in time/i;
+  var CROWDED_RE = /this code already has two devices on it/i;
+  var CLOSED_RE = /the paired connection was closed/i;
+  var isOutOfStep = (raw) => raw.includes(PAIRED_OUT_OF_STEP) || raw.includes(PAIRED_WRONG_FINGERPRINT) || CLOSED_RE.test(raw);
+  function isOutOfStepError(error) {
+    return isOutOfStep(rawMessage(error));
+  }
+  var DECLINED_RE = /transfer was rejected|rejected the transfer|TransferRejected|transfer rejected/i;
+  function isServerUnreachableError(error) {
+    const raw = rawMessage(error);
+    return SERVER_UNREACHABLE_RE.test(raw) || CONNECT_TIMEOUT_RE.test(raw);
+  }
+  var TRANSIT_RE = /transit/i;
+  function isTransitFailure(error) {
+    return TRANSIT_RE.test(rawMessage(error));
+  }
+  function friendlyError(t2, error) {
+    const raw = rawMessage(error);
+    if (/nameplate is unclaimed/i.test(raw)) return t2("errors.wrongCode");
+    if (CROWDED_RE.test(raw)) return t2("errors.codeUnusable");
+    if (/invalid server url/i.test(raw)) return t2("errors.invalidServerUrl");
+    if (isOutOfStep(raw)) return t2("errors.outOfStep");
+    if (DECLINED_RE.test(raw)) return t2("errors.declinedBySender");
+    if (CONNECT_TIMEOUT_RE.test(raw)) return t2("errors.connectTimeout");
+    if (isServerUnreachableError(raw)) return t2("errors.serverUnreachable");
+    if (isTransitFailure(raw)) return t2("errors.transit");
+    if (raw === PAIRING_TIMED_OUT) return t2("pair.timedOut");
+    if (/peer|reset by peer|connection was lost|closed the connection/i.test(raw))
+      return t2("errors.peerGone");
+    if (/websocket|dns|network|timed? ?out|unreachable|io error/i.test(raw))
+      return t2("errors.network");
+    return t2("errors.transferFailed", { message: raw });
+  }
+
+  // ../core/src/chats.ts
+  var CHAT_ANSWER_MS = 3e4;
+  var CODES_AT_ONCE = 25;
+  var EMPTY_VIEW = {
+    conversation: EMPTY_CONVERSATION,
+    draft: "",
+    serverTrouble: false,
+    outOfStep: false
+  };
+  var Unanswered = class extends Error {
+  };
+  var Chats = class {
+    constructor(options) {
+      this.options = options;
+    }
+    rooms = /* @__PURE__ */ new Map();
+    session = null;
+    listeners = /* @__PURE__ */ new Set();
+    // These two outlive a conversation that is forgotten: a second must not be
+    // used for two messages, and a slot that was joined not be joined again.
+    lastSecond = /* @__PURE__ */ new Map();
+    codes = /* @__PURE__ */ new Map();
+    /** What to show for a device. The same object until something changes. */
+    view(deviceId) {
+      return this.rooms.get(deviceId)?.view ?? EMPTY_VIEW;
+    }
+    /** `listener` runs after every change to any view. Returns how to stop. */
+    subscribe(listener) {
+      this.listeners.add(listener);
+      return () => this.listeners.delete(listener);
+    }
+    /**
+     * The chat with `device` is on screen: look for messages, until it is left.
+     * One chat is open at a time; another one still open is left first.
+     */
+    open(device) {
+      this.leave();
+      let room = this.rooms.get(device.id);
+      if (room) room.device = device;
+      else this.rooms.set(device.id, room = { device, view: EMPTY_VIEW });
+      const session = {
+        room,
+        left: new AbortController(),
+        askNow: () => void 0,
+        delivery: null
+      };
+      this.session = session;
+      void this.receiveAll(session);
+      const isOpen = () => this.session === session;
+      return {
+        say: (typed) => {
+          const checked = checkTyped(typed, device);
+          if (checked.ok && isOpen()) {
+            this.change(room, (c) => withTyped(c, newMessageId(), checked.text, Date.now()), { draft: "" });
+            void this.sendAll(session);
+          }
+          return checked;
+        },
+        cancel: (messageId) => {
+          if (!isOpen()) return;
+          this.change(room, (c) => withCancelled(c, messageId));
+          if (session.delivery?.messageId === messageId) session.delivery.stopped.abort();
+        },
+        retry: (messageId) => {
+          if (!isOpen()) return;
+          this.change(room, (c) => withRetried(c, messageId, Date.now()));
+          void this.sendAll(session);
+        },
+        leave: () => {
+          if (isOpen()) this.leave();
+        }
+      };
+    }
+    /** Leave the chat that is open, if any: nothing is sent or received now. */
+    leave() {
+      const { session } = this;
+      if (!session) return;
+      this.session = null;
+      session.left.abort();
+      session.delivery?.stopped.abort();
+      this.change(session.room, withSendingStopped, { serverTrouble: false });
+    }
+    /** Keep what was typed and not sent, for when the chat is opened again. */
+    setDraft(deviceId, draft) {
+      const room = this.rooms.get(deviceId);
+      if (room) this.change(room, (c) => c, { draft });
+    }
+    /**
+     * Forget the conversation with a device. If it is on screen, it stays
+     * there, empty, and goes on.
+     */
+    forget(deviceId) {
+      const room = this.rooms.get(deviceId);
+      if (!room) return;
+      const { session } = this;
+      if (session?.room === room) {
+        session.delivery?.stopped.abort();
+        this.change(room, () => EMPTY_CONVERSATION, { draft: "" });
+      } else {
+        this.rooms.delete(deviceId);
+        this.changed();
+      }
+    }
+    /** The pairing was removed. If its chat is on screen, that is over. */
+    remove(deviceId) {
+      if (this.session?.room.device.id === deviceId) this.leave();
+      this.codes.delete(deviceId);
+      this.lastSecond.delete(deviceId);
+      if (this.rooms.delete(deviceId)) this.changed();
+    }
+    /** Forget everything: chat was switched off. */
+    forgetAll() {
+      this.leave();
+      this.rooms.clear();
+      this.changed();
+    }
+    /** Whether closing the app would lose anything. */
+    holdsAnything() {
+      return [...this.rooms.values()].some(
+        ({ view }) => view.conversation.entries.length > 0 || view.draft.trim() !== ""
+      );
+    }
+    // -------------------------------------------------------------------------
+    changed() {
+      for (const listener of [...this.listeners]) listener();
+    }
+    change(room, conversation, rest = {}) {
+      const before = room.view;
+      const after = { ...before, ...rest, conversation: conversation(before.conversation) };
+      const same = Object.keys(after).every((k) => after[k] === before[k]);
+      if (same) return;
+      room.view = after;
+      if (this.rooms.get(room.device.id) === room) this.changed();
+    }
+    // --- Sending
+    /** Send what is queued, one after the other, until nothing is. */
+    async sendAll(session) {
+      const { room } = session;
+      for (; ; ) {
+        if (session.delivery || session.left.signal.aborted) return;
+        const next2 = nextToSend(room.view.conversation);
+        if (!next2) return;
+        const stopped = new AbortController();
+        session.delivery = { messageId: next2.id, stopped, checkCode: () => void 0 };
+        this.change(room, (c) => withSending(c, next2.id));
+        try {
+          await this.deliver(room, session.delivery, next2.text);
+          room.lastMessageMs = Date.now();
+          this.change(room, (c) => withSent(c, next2.id, Date.now()), { outOfStep: false });
+          session.askNow();
+        } catch (e2) {
+          if (!stopped.signal.aborted) {
+            const outOfStep = isOutOfStepError(e2);
+            const failure = outOfStep ? "out-of-step" : e2 instanceof Unanswered ? "unanswered" : "error";
+            this.change(room, (c) => withFailed(c, next2.id, failure), outOfStep ? { outOfStep } : {});
+          }
+        } finally {
+          session.delivery = null;
+        }
+      }
+    }
+    /** Returns once the other device has it. */
+    async deliver(room, delivery, text) {
+      const deadline = Date.now() + CHAT_WAIT_MS;
+      while (!await this.tryCode(room, delivery, text, deadline)) ;
+    }
+    /** On one code. False if it has to go out again on a new one. */
+    async tryCode(room, delivery, text, deadline) {
+      const { store, turns: turns2, rotatedAt: rotatedAt2, engine: engine2 } = this.options;
+      const { id, role } = room.device;
+      const stopped = delivery.stopped.signal;
+      const { second, waitMs } = nextChatSecond(this.lastSecond.get(id), Date.now());
+      this.lastSecond.set(id, second);
+      if (waitMs > 0) await sleep(waitMs, stopped);
+      const claimed = await pairedDeviceNow(store, id);
+      const due = chatRotationDue(rotatedAt2.get(id), Date.now());
+      const waiting = linked(stopped);
+      const wait = { over: false, codeSpent: false };
+      const timer = setTimeout(() => {
+        wait.over = true;
+        waiting.abort();
+      }, Math.max(0, deadline - Date.now()));
+      delivery.checkCode = (now) => {
+        if (!chatCodeIsSpent(claimed, now)) return;
+        wait.codeSpent = true;
+        waiting.abort();
+      };
+      let connection;
+      try {
+        const code = deriveChatCode(claimed.secret, role, second);
+        connection = await engine2.send(code, helloFor(claimed, due), waiting.signal);
+      } catch (e2) {
+        if (stopped.aborted) throw e2;
+        if (wait.over) throw new Unanswered();
+        if (wait.codeSpent) return false;
+        throw e2;
+      } finally {
+        clearTimeout(timer);
+        delivery.checkCode = () => void 0;
+        waiting.done();
+      }
+      const release = due ? turns2.takeTurnIfFree(id) : null;
+      try {
+        let rotation;
+        try {
+          rotation = await beginChatSend(store, claimed, connection.handshake, {
+            due,
+            hasTurn: release !== null
+          });
+        } catch (e2) {
+          if (isOutOfStepError(e2)) connection.close().catch(() => void 0);
+          else connection.drop();
+          throw e2;
+        }
+        const message = encodeChatMessage({ id: delivery.messageId, rotates: rotation !== null, text });
+        await within(CHAT_ANSWER_MS, stopped, (signal) => connection.sendText(message, signal));
+        await this.finish(id, rotation);
+      } finally {
+        release?.();
+      }
+      return true;
+    }
+    /**
+     * The message is acknowledged, and nothing takes that back. If storing the
+     * completion fails, the pairing stands as after an acknowledgement that was
+     * lost, which the rotation is built for.
+     */
+    async finish(deviceId, rotation) {
+      if (!rotation) return;
+      try {
+        await finishChatRotation(this.options.store, deviceId, rotation);
+        this.options.rotatedAt.set(deviceId, Date.now());
+      } catch {
+      }
+    }
+    // --- Receiving
+    async receiveAll(session) {
+      const { room } = session;
+      const left = session.left.signal;
+      const pause2 = pauses(left);
+      session.askNow = pause2.skip;
+      let poll = null;
+      let easing = 1;
+      let burst = [];
+      const ask = async () => {
+        for (; ; ) {
+          const old = poll !== null;
+          let asked = Date.now();
+          try {
+            poll ??= await this.options.engine.openPoll(left);
+            asked = Date.now();
+            const listed = await poll.list();
+            return { listed, replyMs: Date.now() - asked };
+          } catch {
+            poll?.close();
+            poll = null;
+            if (!old || left.aborted || Date.now() - asked > CHAT_POLL_SLOW_MS) return null;
+          }
+        }
+      };
+      const closePoll = () => poll?.close();
+      left.addEventListener("abort", closePoll);
+      while (!left.aborted) {
+        const reply = await ask();
+        if (left.aborted) break;
+        easing = nextEasing(easing, reply?.replyMs ?? null);
+        this.change(room, (c) => c, { serverTrouble: reply === null });
+        let received = false;
+        try {
+          const found = reply && await this.find(room, reply.listed, left);
+          if (found) received = await this.receive(room, found, left);
+          const { delivery } = session;
+          if (delivery) {
+            delivery.checkCode(await pairedDeviceNow(this.options.store, room.device.id));
+          }
+        } catch (e2) {
+          if (isOutOfStepError(e2) && !left.aborted) this.change(room, (c) => c, { outOfStep: true });
+        }
+        if (received) burst = easing === 1 ? CHAT_BURST_PAUSES_MS : [0];
+        const [soon, ...later] = burst;
+        burst = later;
+        await pause2.wait(soon ?? chatPollPauseMs(easing, room.lastMessageMs, Date.now()));
+      }
+      left.removeEventListener("abort", closePoll);
+      closePoll();
+    }
+    async find(room, listed, left) {
+      if (chatSlots(listed).length === 0) return null;
+      const { id, role } = room.device;
+      let codes = this.codes.get(id);
+      if (!codes) this.codes.set(id, codes = new ChatCodes(otherRole(role)));
+      const secrets = lookSecrets(deviceSlots(await pairedDeviceNow(this.options.store, id)));
+      while (!codes.update(secrets, Date.now(), CODES_AT_ONCE)) {
+        await sleep(0, left);
+        if (left.aborted) return null;
+      }
+      return codes.newest(listed);
+    }
+    /** True once a message has arrived; false for one that was refused. */
+    async receive(room, found, left) {
+      const { store, turns: turns2, engine: engine2 } = this.options;
+      const { id } = room.device;
+      let release = turns2.takeTurnIfFree(id);
+      try {
+        const device = await pairedDeviceNow(store, id);
+        if (left.aborted || !lookSecrets(deviceSlots(device)).includes(found.met)) return false;
+        this.codes.get(id)?.markTried(found);
+        const connection = await engine2.receive(found.code, helloFor(device, release !== null), left);
+        const { handshake } = connection;
+        try {
+          if (!chatSenderWants(found.met, handshake)) {
+            release?.();
+            release = null;
+          }
+        } catch (e2) {
+          connection.close().catch(() => void 0);
+          throw e2;
+        }
+        const arrived = await connection.readText(left);
+        let taken;
+        try {
+          taken = await takeChatMessage(store, id, found.met, handshake, release !== null, arrived.text);
+        } catch (e2) {
+          arrived.refuse().catch(() => void 0);
+          throw e2;
+        }
+        if (!taken || this.rooms.get(id) !== room) {
+          arrived.refuse().catch(() => void 0);
+          return false;
+        }
+        const { message, rotation } = taken;
+        room.lastMessageMs = Date.now();
+        this.change(room, (c) => withReceived(c, message.id, message.text, Date.now()), {
+          outOfStep: false
+        });
+        try {
+          await within(CHAT_ANSWER_MS, null, (signal) => arrived.acknowledge(signal));
+        } catch {
+          return true;
+        }
+        await this.finish(id, rotation);
+        return true;
+      } finally {
+        release?.();
+      }
+    }
+  };
+  function linked(parent) {
+    const control = new AbortController();
+    const abort = () => control.abort();
+    if (parent?.aborted) abort();
+    parent?.addEventListener("abort", abort);
+    return {
+      signal: control.signal,
+      abort,
+      done: () => parent?.removeEventListener("abort", abort)
+    };
+  }
+  async function within(ms, parent, work) {
+    const limit = linked(parent);
+    const timer = setTimeout(limit.abort, ms);
+    try {
+      return await work(limit.signal);
+    } finally {
+      clearTimeout(timer);
+      limit.done();
+    }
+  }
+  function sleep(ms, signal) {
+    return new Promise((resolve) => {
+      if (signal.aborted) return resolve();
+      const finish = () => {
+        clearTimeout(timer);
+        signal.removeEventListener("abort", finish);
+        resolve();
+      };
+      const timer = setTimeout(finish, ms);
+      signal.addEventListener("abort", finish);
+    });
+  }
+  function pauses(signal) {
+    let skipped = false;
+    let end = null;
+    return {
+      skip: () => {
+        skipped = true;
+        end?.();
+      },
+      async wait(ms) {
+        if (!skipped) {
+          const pausing = linked(signal);
+          end = pausing.abort;
+          await sleep(ms, pausing.signal);
+          end = null;
+          pausing.done();
+        }
+        skipped = false;
+      }
+    };
+  }
 
   // ../core/src/licenses.json
   var licenses_default = { desktop: [
@@ -25978,23 +26733,23 @@
       if (!current || typeof current !== "object") {
         return void 0;
       }
-      let next;
+      let next2;
       let nextPath = "";
       for (let j = i; j < tokens.length; ++j) {
         if (j !== i) {
           nextPath += keySeparator;
         }
         nextPath += tokens[j];
-        next = current[nextPath];
-        if (next !== void 0) {
-          if (["string", "number", "boolean"].includes(typeof next) && j < tokens.length - 1) {
+        next2 = current[nextPath];
+        if (next2 !== void 0) {
+          if (["string", "number", "boolean"].includes(typeof next2) && j < tokens.length - 1) {
             continue;
           }
           i += j - i + 1;
           break;
         }
       }
-      current = next;
+      current = next2;
     }
     return current;
   };
@@ -27359,8 +28114,8 @@
       const resolver = (err, data) => {
         this.readingCalls--;
         if (this.waitingReads.length > 0) {
-          const next = this.waitingReads.shift();
-          this.read(next.lng, next.ns, next.fcName, next.tried, next.wait, next.callback);
+          const next2 = this.waitingReads.shift();
+          this.read(next2.lng, next2.ns, next2.fcName, next2.tried, next2.wait, next2.callback);
         }
         if (err && data && tried < this.maxRetries) {
           setTimeout(() => {
@@ -28435,7 +29190,7 @@
     "&alefsym;": "\u2135"
   };
   var entityPattern = new RegExp(Object.keys(commonEntities).map((entity) => entity.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"), "g");
-  var decodeHtmlEntities = (text) => text.replace(entityPattern, (match) => commonEntities[match]).replace(/&#(\d+);/g, (_, num) => String.fromCharCode(parseInt(num, 10))).replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+  var decodeHtmlEntities = (text) => text.replace(entityPattern, (match) => commonEntities[match]).replace(/&#(\d+);/g, (_, num) => String.fromCharCode(parseInt(num, 10))).replace(/&#x([0-9a-fA-F]+);/g, (_, hex2) => String.fromCharCode(parseInt(hex2, 16)));
 
   // node_modules/react-i18next/dist/es/IcuTransUtils/tokenizer.js
   var tokenize = (translation) => {
@@ -30875,40 +31630,6 @@
     instance.changeLanguage(isSupportedLanguage(short) ? short : "en");
   }
 
-  // ../core/src/errors.ts
-  var rawMessage = (error) => String(error?.message ?? error ?? "");
-  var SERVER_UNREACHABLE_RE = /rendezvous|connection refused|could not connect to the rendezvous/i;
-  var CONNECT_TIMEOUT_RE = /no answer from the connection server in time/i;
-  var CROWDED_RE = /this code already has two devices on it/i;
-  var CLOSED_RE = /the paired connection was closed/i;
-  var isOutOfStep = (raw) => raw.includes(PAIRED_OUT_OF_STEP) || raw.includes(PAIRED_WRONG_FINGERPRINT) || CLOSED_RE.test(raw);
-  var DECLINED_RE = /transfer was rejected|rejected the transfer|TransferRejected|transfer rejected/i;
-  function isServerUnreachableError(error) {
-    const raw = rawMessage(error);
-    return SERVER_UNREACHABLE_RE.test(raw) || CONNECT_TIMEOUT_RE.test(raw);
-  }
-  var TRANSIT_RE = /transit/i;
-  function isTransitFailure(error) {
-    return TRANSIT_RE.test(rawMessage(error));
-  }
-  function friendlyError(t2, error) {
-    const raw = rawMessage(error);
-    if (/nameplate is unclaimed/i.test(raw)) return t2("errors.wrongCode");
-    if (CROWDED_RE.test(raw)) return t2("errors.codeUnusable");
-    if (/invalid server url/i.test(raw)) return t2("errors.invalidServerUrl");
-    if (isOutOfStep(raw)) return t2("errors.outOfStep");
-    if (DECLINED_RE.test(raw)) return t2("errors.declinedBySender");
-    if (CONNECT_TIMEOUT_RE.test(raw)) return t2("errors.connectTimeout");
-    if (isServerUnreachableError(raw)) return t2("errors.serverUnreachable");
-    if (isTransitFailure(raw)) return t2("errors.transit");
-    if (raw === PAIRING_TIMED_OUT) return t2("pair.timedOut");
-    if (/peer|reset by peer|connection was lost|closed the connection/i.test(raw))
-      return t2("errors.peerGone");
-    if (/websocket|dns|network|timed? ?out|unreachable|io error/i.test(raw))
-      return t2("errors.network");
-    return t2("errors.transferFailed", { message: raw });
-  }
-
   // src/renderer/App.tsx
   var import_react14 = __toESM(require_react());
   var import_qrcode = __toESM(require_browser());
@@ -30954,6 +31675,11 @@
     await devices.update((list) => list.filter((d) => d.id !== id));
   }
   var turns = pairingTurns();
+  var rotatedAt = /* @__PURE__ */ new Map();
+  async function finishExchange(deviceId, rotation) {
+    await finishPairedExchange(devices, deviceId, rotation);
+    if (rotation) rotatedAt.set(deviceId, Date.now());
+  }
   function notePairedMiss(deviceId) {
     return recordPairedMiss(devices, deviceId);
   }
@@ -30997,7 +31723,7 @@
         throw e2;
       }
       await steps.deliver();
-      await finishPairedExchange(devices, deviceId, rotation);
+      await finishExchange(deviceId, rotation);
     } catch (e2) {
       pg().cancel(transferId).catch(() => void 0);
       throw e2;
@@ -31050,7 +31776,7 @@
         async finish() {
           if (!held) return;
           try {
-            await finishPairedExchange(devices, deviceId, rotation);
+            await finishExchange(deviceId, rotation);
           } finally {
             end();
           }
@@ -31264,6 +31990,10 @@
     if (enabled) localStorage.setItem(KEY5, "1");
     else localStorage.removeItem(KEY5);
   }
+
+  // src/renderer/ids.ts
+  var next = 1;
+  var newId = () => next++;
 
   // src/renderer/notifications.ts
   var KEY6 = "pg-notifications";
@@ -31704,7 +32434,6 @@
 
   // src/renderer/App.tsx
   var CODE_RE = /^\d+(-[a-zA-Z0-9]+)+$/;
-  var nextId = 1;
   var handlers = /* @__PURE__ */ new Map();
   window.portalgems.onEvent((ev) => handlers.get(ev.id)?.(ev));
   function App() {
@@ -32172,7 +32901,7 @@
     const idRef = (0, import_react14.useRef)(0);
     const cancelledRef = (0, import_react14.useRef)(false);
     (0, import_react14.useEffect)(() => {
-      const id = nextId++;
+      const id = newId();
       idRef.current = id;
       const what = item.kind === "text" ? t2("text.title") : item.kind === "bundle" ? itemsText(t2, item.counts) : item.name;
       let connected = false;
@@ -32296,7 +33025,7 @@
         handlers.delete(id);
       };
     }, []);
-    const cancel = () => {
+    const cancel2 = () => {
       cancelledRef.current = true;
       window.portalgems.cancel(idRef.current);
     };
@@ -32325,7 +33054,7 @@
         label: copied ? t2("send.codeCopied") : t2("send.copyCode"),
         onClick: copy2
       }
-    )) : null, phase === "transferring" ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, item.kind === "text" ? t2("send.sendingText") : item.kind === "bundle" ? bundleText(t2, "sending", item.counts) : item.kind === "folder" ? t2("send.sendingFolder", { name: item.name }) : t2("send.sending", { name: item.name })), /* @__PURE__ */ import_react14.default.createElement(ProgressBar, { c, pct }), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("transfer.progress", { pct }))) : null, phase === "done" ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, item.kind === "text" ? t2("send.successText") : item.kind === "bundle" ? bundleText(t2, "sent", item.counts) : item.kind === "folder" ? t2("send.successFolder") : t2("send.success")), /* @__PURE__ */ import_react14.default.createElement("p", { style: { color: c.success, margin: 0 } }, summary)) : null, phase === "error" ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("errors.title")), /* @__PURE__ */ import_react14.default.createElement("p", { style: { color: c.danger, margin: 0 } }, error)) : null, phase === "cancelled" ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("errors.cancelled")) : null, phase === "peerNotOpen" && device ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement("p", { style: { color: c.danger, margin: 0 } }, t2("paired.notOpen", { name: deviceLabel(device) })), pairAgain ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("paired.pairAgainHint", { name: deviceLabel(device) })) : null) : null), busy ? /* @__PURE__ */ import_react14.default.createElement(GhostButton, { c, label: t2("common.cancel"), danger: true, onClick: cancel }) : phase === "error" && serverErr ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(
+    )) : null, phase === "transferring" ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, item.kind === "text" ? t2("send.sendingText") : item.kind === "bundle" ? bundleText(t2, "sending", item.counts) : item.kind === "folder" ? t2("send.sendingFolder", { name: item.name }) : t2("send.sending", { name: item.name })), /* @__PURE__ */ import_react14.default.createElement(ProgressBar, { c, pct }), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("transfer.progress", { pct }))) : null, phase === "done" ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, item.kind === "text" ? t2("send.successText") : item.kind === "bundle" ? bundleText(t2, "sent", item.counts) : item.kind === "folder" ? t2("send.successFolder") : t2("send.success")), /* @__PURE__ */ import_react14.default.createElement("p", { style: { color: c.success, margin: 0 } }, summary)) : null, phase === "error" ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("errors.title")), /* @__PURE__ */ import_react14.default.createElement("p", { style: { color: c.danger, margin: 0 } }, error)) : null, phase === "cancelled" ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("errors.cancelled")) : null, phase === "peerNotOpen" && device ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement("p", { style: { color: c.danger, margin: 0 } }, t2("paired.notOpen", { name: deviceLabel(device) })), pairAgain ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("paired.pairAgainHint", { name: deviceLabel(device) })) : null) : null), busy ? /* @__PURE__ */ import_react14.default.createElement(GhostButton, { c, label: t2("common.cancel"), danger: true, onClick: cancel2 }) : phase === "error" && serverErr ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(
       PrimaryButton,
       {
         c,
@@ -32369,7 +33098,7 @@
       held?.end();
     };
     (0, import_react14.useEffect)(() => {
-      const id = nextId++;
+      const id = newId();
       idRef.current = id;
       handlers.set(id, (ev) => {
         if (ev.event === "transit") {
@@ -32385,7 +33114,7 @@
         if (o.text != null) notify(t2("notify.received"), t2("text.title"));
         setPhase(o.text != null ? "message" : "confirm");
       };
-      const failed = (e2) => {
+      const failed2 = (e2) => {
         if (cancelledRef.current) setPhase("cancelled");
         else {
           notify(t2("notify.receiveFailed"), friendlyError(t2, e2));
@@ -32415,12 +33144,12 @@
                 (now) => setPairAgain(shouldSuggestPairingAgain(now)),
                 () => void 0
               );
-              failed(new Error(t2("paired.nothingFound", { name: deviceLabel(device) })));
-            } else failed(e2);
+              failed2(new Error(t2("paired.nothingFound", { name: deviceLabel(device) })));
+            } else failed2(e2);
           }
         );
       } else if (code) {
-        window.portalgems.requestReceive(id, code, currentServer()).then(gotOffer, failed);
+        window.portalgems.requestReceive(id, code, currentServer()).then(gotOffer, failed2);
       }
       return () => {
         left = true;
@@ -32486,7 +33215,7 @@
       endPaired();
       setPhase("declined");
     };
-    const cancel = () => {
+    const cancel2 = () => {
       cancelledRef.current = true;
       window.portalgems.cancel(idRef.current);
     };
@@ -32539,7 +33268,7 @@
         expected: landed.expected,
         folder: downloadDirRef.current && !usedFallback ? savedDir : null
       })
-    ), usedFallback ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("files.folderFallback")) : null) : null, phase === "done" && !landed ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, offer?.folder ? t2("receive.successFolder") : t2("receive.success")), /* @__PURE__ */ import_react14.default.createElement("p", { style: { color: c.success, margin: 0 } }, downloadDirRef.current && !usedFallback ? t2("receive.savedAsIn", { name: savedName, folder: savedDir }) : t2("receive.savedAs", { name: savedName })), usedFallback ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("receive.folderFallback")) : null) : null, phase === "declined" ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("receive.declined")) : null, phase === "error" ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("errors.title")), /* @__PURE__ */ import_react14.default.createElement("p", { style: { color: c.danger, margin: 0 } }, error), pairAgain && device ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("paired.pairAgainHint", { name: deviceLabel(device) })) : null) : null, phase === "cancelled" ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("errors.cancelled")) : null), busy ? /* @__PURE__ */ import_react14.default.createElement(GhostButton, { c, label: t2("common.cancel"), danger: true, onClick: cancel }) : phase === "confirm" || phase === "conflict" ? null : /* @__PURE__ */ import_react14.default.createElement(PrimaryButton, { c, label: t2("common.done"), onClick: onHome }));
+    ), usedFallback ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("files.folderFallback")) : null) : null, phase === "done" && !landed ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, offer?.folder ? t2("receive.successFolder") : t2("receive.success")), /* @__PURE__ */ import_react14.default.createElement("p", { style: { color: c.success, margin: 0 } }, downloadDirRef.current && !usedFallback ? t2("receive.savedAsIn", { name: savedName, folder: savedDir }) : t2("receive.savedAs", { name: savedName })), usedFallback ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("receive.folderFallback")) : null) : null, phase === "declined" ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("receive.declined")) : null, phase === "error" ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("errors.title")), /* @__PURE__ */ import_react14.default.createElement("p", { style: { color: c.danger, margin: 0 } }, error), pairAgain && device ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("paired.pairAgainHint", { name: deviceLabel(device) })) : null) : null, phase === "cancelled" ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("errors.cancelled")) : null), busy ? /* @__PURE__ */ import_react14.default.createElement(GhostButton, { c, label: t2("common.cancel"), danger: true, onClick: cancel2 }) : phase === "confirm" || phase === "conflict" ? null : /* @__PURE__ */ import_react14.default.createElement(PrimaryButton, { c, label: t2("common.done"), onClick: onHome }));
   }
   function Pair({
     c,
@@ -32606,7 +33335,7 @@
       setPhase("error");
     };
     const awaitHandshake = (payload, timeoutMs) => {
-      const id = nextId++;
+      const id = newId();
       idRef.current = id;
       waitForPairingAsDisplayer(payload, id, () => cancelledRef.current, timeoutMs).then(
         (device) => succeed(device),
@@ -32618,7 +33347,7 @@
     const hostWithCode = async () => {
       const myName = await myDeviceName();
       const payload = createPairingPayload(myName);
-      const id = nextId++;
+      const id = newId();
       idRef.current = id;
       setPairCode("");
       setPhase("hosting");
@@ -32652,7 +33381,7 @@
     };
     const completeWith = async (payload) => {
       const myName = await myDeviceName();
-      const id = nextId++;
+      const id = newId();
       idRef.current = id;
       let timedOut = false;
       const timer = setTimeout(() => {
@@ -32678,7 +33407,7 @@
         completeWith(input.payload);
         return;
       }
-      const id = nextId++;
+      const id = newId();
       idRef.current = id;
       let offer;
       try {
@@ -32813,9 +33542,9 @@
         serverRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
       }
     }, [scrollToServer]);
-    const updateServer = (next) => {
-      setServer(next);
-      saveServerSettings(next);
+    const updateServer = (next2) => {
+      setServer(next2);
+      saveServerSettings(next2);
     };
     const chooseServer = (choice) => updateServer({ ...server, choice });
     const [helpSeen, setHelpSeen] = (0, import_react14.useState)(
@@ -33076,7 +33805,94 @@
     return /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Title, { c, onBack: onHome }, t2("explain.title")), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("explain.intro")), EXPLAIN_SECTIONS.map((key) => /* @__PURE__ */ import_react14.default.createElement(Card, { key, c }, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2(`explain.${key}Title`)), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2(`explain.${key}Body`)))), /* @__PURE__ */ import_react14.default.createElement(PrimaryButton, { c, label: t2("common.done"), onClick: onHome }));
   }
 
+  // src/renderer/chat.ts
+  var pg2 = () => window.portalgems;
+  var cancel = (id) => void pg2().cancel(id).catch(() => void 0);
+  async function cancellable(id, signal, call) {
+    let again;
+    const stop = () => {
+      cancel(id);
+      again = setInterval(() => cancel(id), 250);
+    };
+    if (signal.aborted) {
+      cancel(id);
+      throw new Error("cancelled");
+    }
+    signal.addEventListener("abort", stop);
+    try {
+      return await call();
+    } finally {
+      clearInterval(again);
+      signal.removeEventListener("abort", stop);
+    }
+  }
+  async function connect(signal, call) {
+    const id = newId();
+    const handshake = await cancellable(id, signal, () => call(id));
+    const drop = () => cancel(id);
+    if (signal.aborted) {
+      drop();
+      throw new Error("cancelled");
+    }
+    return { id, met: { handshake, close: () => pg2().pairedClose(id), drop } };
+  }
+  var engine = {
+    async openPoll(signal) {
+      const id = newId();
+      const close = () => void pg2().pollClose(id).catch(() => void 0);
+      signal.addEventListener("abort", close);
+      try {
+        await pg2().pollOpen(id, currentServer());
+      } finally {
+        signal.removeEventListener("abort", close);
+      }
+      return { list: () => pg2().pollList(id), close };
+    },
+    async send(code, hello, signal) {
+      const { id, met } = await connect(
+        signal,
+        (id2) => pg2().pairedConnectSend(id2, code, currentServer(), hello)
+      );
+      return {
+        ...met,
+        sendText: (text, s) => cancellable(id, s, () => pg2().pairedSendText(id, text))
+      };
+    },
+    async receive(code, hello, signal) {
+      const { id, met } = await connect(
+        signal,
+        (id2) => pg2().pairedConnectReceive(id2, code, currentServer(), hello)
+      );
+      return {
+        ...met,
+        async readText(s) {
+          const text = await cancellable(id, s, () => pg2().pairedReadText(id));
+          return {
+            text,
+            acknowledge: (s2) => cancellable(id, s2, () => pg2().pairedAcknowledge(id)),
+            refuse: () => pg2().pairedRefuse(id)
+          };
+        }
+      };
+    }
+  };
+  var chats = new Chats({ store: devices, turns, rotatedAt, engine });
+  function openChat(device) {
+    void pg2().keepRunning(true);
+    const chat = chats.open(device);
+    return {
+      ...chat,
+      leave() {
+        chat.leave();
+        void pg2().keepRunning(false);
+      }
+    };
+  }
+
   // src/renderer/index.tsx
+  if (new URLSearchParams(location.search).has("smoke-chat")) {
+    Object.assign(window, { pgChat: { chats, openChat, loadDevices } });
+  }
   async function boot() {
     const saved = localStorage.getItem("pg-language");
     const locale = saved ?? await window.portalgems.locale().catch(() => "en");

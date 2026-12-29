@@ -53,6 +53,17 @@ import_electron.contextBridge.exposeInMainWorld("portalgems", {
   // requestReceive's; a text arrives complete.
   pairedRequest: (id) => import_electron.ipcRenderer.invoke("pg:pairedRequest", id),
   pairedClose: (id) => import_electron.ipcRenderer.invoke("pg:pairedClose", id),
+  // A chat message, read without telling the sender: that waits until one of
+  // the two calls after it.
+  pairedReadText: (id) => import_electron.ipcRenderer.invoke("pg:pairedReadText", id),
+  pairedAcknowledge: (id) => import_electron.ipcRenderer.invoke("pg:pairedAcknowledge", id),
+  pairedRefuse: (id) => import_electron.ipcRenderer.invoke("pg:pairedRefuse", id),
+  // The poll of an open chat: one connection, asked as often as wanted.
+  pollOpen: (id, server) => import_electron.ipcRenderer.invoke("pg:pollOpen", id, server),
+  pollList: (id) => import_electron.ipcRenderer.invoke("pg:pollList", id),
+  pollClose: (id) => import_electron.ipcRenderer.invoke("pg:pollClose", id),
+  // Full speed behind other windows and minimised, for an open chat.
+  keepRunning: (on) => import_electron.ipcRenderer.invoke("pg:keepRunning", on),
   listNameplates: (server) => import_electron.ipcRenderer.invoke("pg:listNameplates", server),
   accept: (id, destDir) => import_electron.ipcRenderer.invoke("pg:accept", id, destDir),
   // Resolves to where the file actually landed: `dir` is the real destination

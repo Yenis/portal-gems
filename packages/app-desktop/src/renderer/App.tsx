@@ -76,6 +76,7 @@ import { currentServer, loadServerSettings, saveServerSettings } from './server'
 import { loadDownloadDir, saveDownloadDir } from './downloads';
 import { loadLastSendDir, rememberSendLocation } from './sendlocation';
 import { loadChatEnabled, saveChatEnabled } from './chatsetting';
+import { newId } from './ids';
 import { loadNotificationsEnabled, notify, saveNotificationsEnabled } from './notifications';
 import {
   Card,
@@ -149,6 +150,13 @@ declare global {
       pairedSendText(id: number, text: string): Promise<void>;
       pairedRequest(id: number): Promise<ReceiveOffer>;
       pairedClose(id: number): Promise<void>;
+      pairedReadText(id: number): Promise<string>;
+      pairedAcknowledge(id: number): Promise<void>;
+      pairedRefuse(id: number): Promise<void>;
+      pollOpen(id: number, server?: ServerConfig): Promise<void>;
+      pollList(id: number): Promise<string[]>;
+      pollClose(id: number): Promise<void>;
+      keepRunning(on: boolean): Promise<void>;
       listNameplates(server?: ServerConfig): Promise<string[]>;
       accept(id: number, destDir: string): Promise<string>;
       acceptDownload(
@@ -214,7 +222,6 @@ interface ReceiveOffer {
 }
 
 const CODE_RE = /^\d+(-[a-zA-Z0-9]+)+$/;
-let nextId = 1;
 
 // Per-transfer event fan-out: screens register a handler for their id.
 const handlers = new Map<number, (ev: PgEvent) => void>();
@@ -847,7 +854,7 @@ function Send({
   const cancelledRef = useRef(false);
 
   useEffect(() => {
-    const id = nextId++;
+    const id = newId();
     idRef.current = id;
     // What a notification calls this transfer.
     const what =
@@ -1217,7 +1224,7 @@ function Receive({
   };
 
   useEffect(() => {
-    const id = nextId++;
+    const id = newId();
     idRef.current = id;
     handlers.set(id, (ev) => {
       if (ev.event === 'transit') {
@@ -1623,7 +1630,7 @@ function Pair({
   // same wait serves the QR path and the code path; only how long it lasts
   // differs (see PAIRING_SHOW_TIMEOUT_MS).
   const awaitHandshake = (payload: PairingPayload, timeoutMs?: number) => {
-    const id = nextId++;
+    const id = newId();
     idRef.current = id;
     waitForPairingAsDisplayer(payload, id, () => cancelledRef.current, timeoutMs).then(
       (device) => succeed(device),
@@ -1639,7 +1646,7 @@ function Pair({
   const hostWithCode = async () => {
     const myName = await myDeviceName();
     const payload = createPairingPayload(myName);
-    const id = nextId++;
+    const id = newId();
     idRef.current = id;
     setPairCode('');
     setPhase('hosting');
@@ -1679,7 +1686,7 @@ function Pair({
   // back over the derived code and store the pairing.
   const completeWith = async (payload: PairingPayload) => {
     const myName = await myDeviceName();
-    const id = nextId++;
+    const id = newId();
     idRef.current = id;
     // Don't wait forever if the other side stopped listening.
     let timedOut = false;
@@ -1710,7 +1717,7 @@ function Pair({
       completeWith(input.payload);
       return;
     }
-    const id = nextId++;
+    const id = newId();
     idRef.current = id;
     let offer;
     try {

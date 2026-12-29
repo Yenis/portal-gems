@@ -137,6 +137,13 @@ export const CHAT_POLL_ACTIVE_MS = 10_000;
 /** Between polls otherwise. */
 export const CHAT_POLL_IDLE_MS = 30_000;
 export const CHAT_ACTIVE_FOR_MS = 60_000;
+/**
+ * The first pauses after a message has arrived. The next one of a burst is
+ * not on the server yet when the device asks at once: the sender hears that
+ * the last one arrived, then connects again, and sends one a second. Without
+ * these it would wait for the next ordinary poll.
+ */
+export const CHAT_BURST_PAUSES_MS: readonly number[] = [0, 1_000, 2_000];
 /** A poll that takes longer than this means the server has too much to do. */
 export const CHAT_POLL_SLOW_MS = 3_000;
 /**
@@ -158,7 +165,8 @@ export function nextEasing(easing: number, replyMs: number | null): number {
 
 /**
  * How long to wait before the next poll. `lastMessageMs` is when a message
- * was last sent or received. Right after one, the app asks at once instead.
+ * was last sent or received. Right after one that arrived,
+ * `CHAT_BURST_PAUSES_MS` come first.
  */
 export function chatPollPauseMs(
   easing: number,

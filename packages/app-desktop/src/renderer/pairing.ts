@@ -37,6 +37,7 @@ import {
   type PairedDevice,
   type PairedHandshakeInfo,
   type PairingPayload,
+  type Rotation,
   type RotationHello,
 } from '@portalgems/core';
 import { currentServer } from './server';
@@ -48,7 +49,7 @@ const pg = () => window.portalgems;
 // core).
 // The main process does the reading and writing (main.ts, readPairs and
 // writePairs); there is one renderer, so this is the only writer.
-const devices = deviceStore({
+export const devices = deviceStore({
   read: () => pg().pairsGet(),
   write: (json) => pg().pairsSet(json),
 });
@@ -98,7 +99,20 @@ export async function removeDevice(id: string): Promise<void> {
 // are pairedexchange.ts in core). One exchange per pairing at a time, for
 // the whole window: every paired send and receive takes its turn here.
 
-const turns = pairingTurns();
+export const turns = pairingTurns();
+
+/**
+ * When each pairing last rotated, by device id, since the app started: a
+ * chat rotates only if that is a day ago (chatrotation.ts in core). Kept in
+ * memory only, since it says when two people last talked.
+ */
+export const rotatedAt = new Map<string, number>();
+
+/** The exchange is complete: store that, and note when it rotated. */
+async function finishExchange(deviceId: string, rotation: Rotation | null): Promise<void> {
+  await finishPairedExchange(devices, deviceId, rotation);
+  if (rotation) rotatedAt.set(deviceId, Date.now());
+}
 
 /**
  * A paired transfer that never met the other device: a send nobody picked
@@ -195,7 +209,7 @@ export async function sendPaired(
       throw e;
     }
     await steps.deliver();
-    await finishPairedExchange(devices, deviceId, rotation);
+    await finishExchange(deviceId, rotation);
   } catch (e) {
     // An archive prepared for this send, or a connection still parked.
     pg().cancel(transferId).catch(() => undefined);
@@ -289,7 +303,7 @@ async function tryPairedCode(
       async finish() {
         if (!held) return;
         try {
-          await finishPairedExchange(devices, deviceId, rotation);
+          await finishExchange(deviceId, rotation);
         } finally {
           end();
         }

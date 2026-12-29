@@ -359,6 +359,25 @@ ipcMain.handle('pg:pairedRequest', async (_e, id: number) => {
 
 ipcMain.handle('pg:pairedClose', (_e, id: number) => engine.pairedClose(id));
 
+// A chat message: read, then acknowledged or refused once the renderer has
+// looked at it.
+ipcMain.handle('pg:pairedReadText', (_e, id: number) => engine.pairedReadText(id));
+ipcMain.handle('pg:pairedAcknowledge', (_e, id: number) => engine.pairedAcknowledge(id));
+ipcMain.handle('pg:pairedRefuse', (_e, id: number) => engine.pairedRefuse(id));
+
+// The poll of an open chat.
+ipcMain.handle('pg:pollOpen', (_e, id: number, server?: ServerConfig) =>
+  engine.pollOpen(id, server ?? {})
+);
+ipcMain.handle('pg:pollList', (_e, id: number) => engine.pollList(id));
+ipcMain.handle('pg:pollClose', (_e, id: number) => engine.pollClose(id));
+
+// Chromium slows the timers of a window nobody sees down to one a minute. A
+// chat has to go on looking for messages there.
+ipcMain.handle('pg:keepRunning', (_e, on: boolean) =>
+  win?.webContents.setBackgroundThrottling(!on)
+);
+
 ipcMain.handle('pg:listNameplates', (_e, server?: ServerConfig) =>
   engine.listNameplates(server ?? {})
 );
@@ -545,7 +564,10 @@ app.whenReady().then(async () => {
   // link, text that somehow became markup - is refused here.
   win.webContents.on('will-navigate', (event) => event.preventDefault());
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  await win.loadFile(path.join(__dirname, '..', 'src', 'renderer', 'index.html'));
+  await win.loadFile(
+    path.join(__dirname, '..', 'src', 'renderer', 'index.html'),
+    process.env.PG_SMOKE_CHAT ? { search: 'smoke-chat' } : {}
+  );
 
   // One setting for both sides of a smoke run: PG_SMOKE_RENDEZVOUS (and
   // _TRANSIT) is also what the renderer uses, as a custom server, so the UI
@@ -647,6 +669,13 @@ app.whenReady().then(async () => {
   }
   if (process.env.PG_SMOKE_PAIRED_TEXT) {
     runSmokePairedText(process.env.PG_SMOKE_PAIRED_TEXT).catch((e) => {
+      console.log(`SMOKE:ERROR:${e}`);
+      app.exit(1);
+    });
+  }
+  // One end of a chat with the first paired device, driven by lines on stdin.
+  if (process.env.PG_SMOKE_CHAT) {
+    runSmokeChat().catch((e) => {
       console.log(`SMOKE:ERROR:${e}`);
       app.exit(1);
     });
@@ -921,6 +950,77 @@ async function runSmokePairedText(message: string) {
   await smokeClick('Send message');
   await smokeSendOutcome();
   console.log('SMOKE:PAIRED-TEXT-OK');
+  app.exit(0);
+}
+
+/* One end of a chat with the first paired device. Every line on stdin is a
+ * message; `/cancel` stops the one on its way, `/retry` tries the last one
+ * that failed again, and `/leave`, `/open`, `/forget` and `/quit` do what they
+ * say. It prints what native/wormhole-core/examples/chat.rs prints, so one
+ * script can drive either: READY, SENDING:<id>:<text>, SENT:<id>,
+ * FAILED:<id>:<why>, RECEIVED:<id>:<text> - and NOTICE:<what>:<true|false>
+ * for what the chat says at its top. */
+async function runSmokeChat() {
+  await smokeWaitFor('PortalGems', 10000);
+  await smokeExec(`(async () => {
+    const { chats, openChat, loadDevices } = window.pgChat;
+    const [device] = await loadDevices();
+    const failed = () => chats.view(device.id).conversation.entries.filter((e) => e.status === 'failed');
+    let chat = openChat(device);
+    window.pgChat.view = () => chats.view(device.id);
+    window.pgChat.run = (line) => {
+      if (line === '/open') chat = openChat(device);
+      else if (line === '/leave') chat.leave();
+      else if (line === '/forget') chats.forget(device.id);
+      else if (line === '/cancel') {
+        const e = window.pgChat.view().conversation.entries.find((x) => x.status === 'sending');
+        if (e) chat.cancel(e.id);
+      } else if (line === '/retry') {
+        const e = failed().at(-1);
+        if (e) chat.retry(e.id);
+      } else chat.say(line);
+    };
+  })()`);
+  console.log('READY');
+  let quit = false;
+  let rest = '';
+  process.stdin.setEncoding('utf8').on('data', (chunk) => {
+    const lines = (rest + chunk).split('\n');
+    rest = lines.pop() ?? '';
+    for (const line of lines) {
+      if (line === '/quit') quit = true;
+      else void smokeExec(`window.pgChat.run(${JSON.stringify(line)})`);
+    }
+  });
+  interface Shown {
+    conversation: {
+      entries: { from: string; id: string; text: string; status?: string; failure?: string }[];
+    };
+    serverTrouble: boolean;
+    outOfStep: boolean;
+  }
+  const said = new Map<string, string>();
+  const say = (key: string, line: string) => {
+    if (said.get(key) === line) return;
+    said.set(key, line);
+    console.log(line.replace(/\n/g, '\\n'));
+  };
+  said.set('server', 'NOTICE:server-trouble:false').set('step', 'NOTICE:out-of-step:false');
+  while (!quit) {
+    const view = await smokeExec<Shown>('window.pgChat.view()');
+    for (const { from, id, text, status, failure } of view.conversation.entries) {
+      if (from === 'them') say(id, `RECEIVED:${id}:${text}`);
+      else if (status === 'sending') say(id, `SENDING:${id}:${text}`);
+      else if (status === 'sent') say(id, `SENT:${id}`);
+      else if (status === 'failed') say(id, `FAILED:${id}:${failure}`);
+    }
+    say('server', `NOTICE:server-trouble:${view.serverTrouble}`);
+    say('step', `NOTICE:out-of-step:${view.outOfStep}`);
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  await smokeExec(`window.pgChat.run('/leave')`);
+  // The slot of a message on its way is given back in the background.
+  await new Promise((r) => setTimeout(r, 1000));
   app.exit(0);
 }
 

@@ -5434,6 +5434,19 @@ import_electron2.ipcMain.handle("pg:pairedRequest", async (_e, id) => {
   return offer;
 });
 import_electron2.ipcMain.handle("pg:pairedClose", (_e, id) => engine.pairedClose(id));
+import_electron2.ipcMain.handle("pg:pairedReadText", (_e, id) => engine.pairedReadText(id));
+import_electron2.ipcMain.handle("pg:pairedAcknowledge", (_e, id) => engine.pairedAcknowledge(id));
+import_electron2.ipcMain.handle("pg:pairedRefuse", (_e, id) => engine.pairedRefuse(id));
+import_electron2.ipcMain.handle(
+  "pg:pollOpen",
+  (_e, id, server) => engine.pollOpen(id, server ?? {})
+);
+import_electron2.ipcMain.handle("pg:pollList", (_e, id) => engine.pollList(id));
+import_electron2.ipcMain.handle("pg:pollClose", (_e, id) => engine.pollClose(id));
+import_electron2.ipcMain.handle(
+  "pg:keepRunning",
+  (_e, on) => win?.webContents.setBackgroundThrottling(!on)
+);
 import_electron2.ipcMain.handle(
   "pg:listNameplates",
   (_e, server) => engine.listNameplates(server ?? {})
@@ -5567,7 +5580,10 @@ import_electron2.app.whenReady().then(async () => {
   });
   win.webContents.on("will-navigate", (event) => event.preventDefault());
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-  await win.loadFile(path4.join(__dirname, "..", "src", "renderer", "index.html"));
+  await win.loadFile(
+    path4.join(__dirname, "..", "src", "renderer", "index.html"),
+    process.env.PG_SMOKE_CHAT ? { search: "smoke-chat" } : {}
+  );
   if (process.env.PG_SMOKE_RENDEZVOUS) {
     await smokeExec(
       `localStorage.setItem('pg-server', ${JSON.stringify(
@@ -5645,6 +5661,12 @@ import_electron2.app.whenReady().then(async () => {
   }
   if (process.env.PG_SMOKE_PAIRED_TEXT) {
     runSmokePairedText(process.env.PG_SMOKE_PAIRED_TEXT).catch((e) => {
+      console.log(`SMOKE:ERROR:${e}`);
+      import_electron2.app.exit(1);
+    });
+  }
+  if (process.env.PG_SMOKE_CHAT) {
+    runSmokeChat().catch((e) => {
       console.log(`SMOKE:ERROR:${e}`);
       import_electron2.app.exit(1);
     });
@@ -5863,6 +5885,61 @@ async function runSmokePairedText(message) {
   await smokeClick("Send message");
   await smokeSendOutcome();
   console.log("SMOKE:PAIRED-TEXT-OK");
+  import_electron2.app.exit(0);
+}
+async function runSmokeChat() {
+  await smokeWaitFor("PortalGems", 1e4);
+  await smokeExec(`(async () => {
+    const { chats, openChat, loadDevices } = window.pgChat;
+    const [device] = await loadDevices();
+    const failed = () => chats.view(device.id).conversation.entries.filter((e) => e.status === 'failed');
+    let chat = openChat(device);
+    window.pgChat.view = () => chats.view(device.id);
+    window.pgChat.run = (line) => {
+      if (line === '/open') chat = openChat(device);
+      else if (line === '/leave') chat.leave();
+      else if (line === '/forget') chats.forget(device.id);
+      else if (line === '/cancel') {
+        const e = window.pgChat.view().conversation.entries.find((x) => x.status === 'sending');
+        if (e) chat.cancel(e.id);
+      } else if (line === '/retry') {
+        const e = failed().at(-1);
+        if (e) chat.retry(e.id);
+      } else chat.say(line);
+    };
+  })()`);
+  console.log("READY");
+  let quit = false;
+  let rest = "";
+  process.stdin.setEncoding("utf8").on("data", (chunk) => {
+    const lines = (rest + chunk).split("\n");
+    rest = lines.pop() ?? "";
+    for (const line of lines) {
+      if (line === "/quit") quit = true;
+      else void smokeExec(`window.pgChat.run(${JSON.stringify(line)})`);
+    }
+  });
+  const said = /* @__PURE__ */ new Map();
+  const say = (key, line) => {
+    if (said.get(key) === line) return;
+    said.set(key, line);
+    console.log(line.replace(/\n/g, "\\n"));
+  };
+  said.set("server", "NOTICE:server-trouble:false").set("step", "NOTICE:out-of-step:false");
+  while (!quit) {
+    const view = await smokeExec("window.pgChat.view()");
+    for (const { from, id, text, status, failure } of view.conversation.entries) {
+      if (from === "them") say(id, `RECEIVED:${id}:${text}`);
+      else if (status === "sending") say(id, `SENDING:${id}:${text}`);
+      else if (status === "sent") say(id, `SENT:${id}`);
+      else if (status === "failed") say(id, `FAILED:${id}:${failure}`);
+    }
+    say("server", `NOTICE:server-trouble:${view.serverTrouble}`);
+    say("step", `NOTICE:out-of-step:${view.outOfStep}`);
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  await smokeExec(`window.pgChat.run('/leave')`);
+  await new Promise((r) => setTimeout(r, 1e3));
   import_electron2.app.exit(0);
 }
 async function runSmokePickDefault(seedDir, fakeFile) {
