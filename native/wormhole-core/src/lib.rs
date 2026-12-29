@@ -18,7 +18,8 @@ mod poll;
 mod test_mailbox;
 pub use paired::{
     list_nameplates, paired_connect_receive, paired_connect_send, PairedHandshake,
-    PairedReceiver, PairedSender, RotationHello, ROTATION_VALUE_LABEL,
+    PairedReceiver, PairedSender, PendingText, RotationHello, REFUSED_REASON,
+    ROTATION_VALUE_LABEL,
 };
 pub use poll::NameplatePoll;
 pub use ffi::{

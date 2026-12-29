@@ -115,8 +115,8 @@ cancel must cover more than the transfer phase):
   of that name to `name (1).ext`. `::reject()` unchanged.
 - `receive_file(...)` = request + auto-accept (used by pairing handshake).
 - **Paired connections** (`src/paired.rs`), for rotating the pairing secret
-  (`docs/PAIRING-ROTATION-DESIGN.md`, section 16). Not used by the apps
-  yet. `paired_connect_send(code, server, hello, cancel) -> PairedSender`
+  (`docs/PAIRING-ROTATION-DESIGN.md`, section 16).
+  `paired_connect_send(code, server, hello, cancel) -> PairedSender`
   claims the code, `paired_connect_receive(...) -> PairedReceiver` joins
   it; both stop once the key exchange is done and the version records have
   crossed, before anything is offered or acknowledged, so the app can store
@@ -135,6 +135,16 @@ cancel must cover more than the transfer phase):
   `abilities`; other clients and older PortalGems ignore it, and one-shot
   calls never send it. The record is under 256 bytes, well within the
   512 the Symbian client reads it into.
+- `PairedReceiver::read_text(cancel) -> PendingText` - the receive of a
+  chat, in place of `request()` (the eleventh patch): the text is handed over
+  and the sender goes on waiting until `acknowledge(cancel)` or `refuse()`
+  (it then fails with `REFUSED_REASON`). In between the app checks the text
+  and stores a rotation (`takeChatMessage` in `packages/core`). A file or a
+  folder is refused by the engine. It gives up after 10 s of silence
+  (`SILENCE_LIMIT`), where `request()` allows a file's sender 20. When
+  `acknowledge` fails, nobody knows whether the sender was told: the message
+  has arrived all the same, and a repeat has the same identity. No app uses
+  it yet.
 - `list_nameplates(server) -> Vec<String>` - the nameplates claimed on the
   server, on one connection (the sixth patch in
   `native/magic-wormhole/PORTALGEMS-PATCH.md`). Joining a code already
@@ -243,7 +253,7 @@ the host and under qemu-arm. The `--ignored` round trips stay manual.
   folderOffer()/accept()/reject()`; `folderOffer()` returns the
   `FolderOfferInfo` record - `undefined` for plain files), callback trait
   `TransferListener { on_code, on_transit, on_progress }`.
-- Paired connections (not used by the app yet): `pairedConnectSend(code,
+- Paired connections: `pairedConnectSend(code,
   server, hello)` / `pairedConnectReceive(...)` return a
   `PairedSendConnection` / `PairedReceiveConnection` once the handshake is
   done; `handshake()` gives `{ peer?: RotationHello, rotationValue }` (the
@@ -251,6 +261,8 @@ the host and under qemu-arm. The `--ignored` round trips stay manual.
   `sendZipAsFolder` / `sendText`, the receiver with `request()`, which
   returns an `IncomingFile`; either can `close()`. Each object is used
   once (a second call fails with `AlreadyConsumed`). `listNameplates(server)`.
+- A chat's receive: `readText()` on the `PairedReceiveConnection` returns an
+  `IncomingText` with `text()`, `acknowledge()` and `refuse()`.
 - The poll of a chat: `openNameplatePoll(server)` returns a `NameplatePoll`
   with `list()` and `close()`. Aborting `list` ends the poll.
 - TS signatures generated in `src/generated/wormhole_core.ts`: u64 → `bigint`,
@@ -279,7 +291,7 @@ the host and under qemu-arm. The `--ignored` round trips stay manual.
   numFiles, numBytes}}`, `acceptReceive(id, destDir)` (returns a folder path
   for directory offers), `rejectReceive(id)`, `cancelTransfer(id)` (tokio
   oneshot → engine cancel future).
-- Paired connections, one id throughout (not used by the app yet):
+- Paired connections, one id throughout:
   `pairedConnectSend(id, code, server, hello)` /
   `pairedConnectReceive(...)` → `{ peer?, rotationValue }` and park the
   connection; then `pairedSendFile(id, path)`, `pairedSendPrepared(id)`
@@ -288,6 +300,10 @@ the host and under qemu-arm. The `--ignored` round trips stay manual.
   for `acceptReceive`/`rejectReceive` like `requestReceive`'s;
   `pairedClose(id)` ends it and tells the other side. `cancelTransfer(id)`
   drops a parked connection silently. `listNameplates(server)`.
+- A chat's receive: `pairedReadText(id)` → the text, parked unanswered under
+  the same id until `pairedAcknowledge(id)` or `pairedRefuse(id)`;
+  `cancelTransfer(id)` drops it silently. Not reachable from the renderer
+  yet.
 - The poll of a chat: `pollOpen(id, server)`, `pollList(id)`,
   `pollClose(id)`, with ids of their own. `pollClose` also ends a `pollOpen`
   that is still connecting. Not reachable from the renderer yet.
@@ -844,7 +860,11 @@ alternatives that were turned down are in `docs/MULTI-FILE-DESIGN.md`):
   `cargo run --example send <path> [code]` sends a file OR folder, and
   `send --files <bundle name> <path> <path>...` a loose bundle (code from
   `PG_CODE`); `--example recv` prints `OFFER-FOLDER:name:files:bytes` and,
-  for a bundle, `OFFER-LOOSE:files:folders`. Both take
+  for a bundle, `OFFER-LOOSE:files:folders`. `--example chat <first|second>
+  <secret>` is one end of a chat between paired devices: every line typed is
+  a message, `/retry` and `/quit` are understood, and it prints `SENT:<id>`,
+  `RECEIVED:<id>:<text>` and so on (listed in the file). It never rotates the
+  secret, and needs `PG_RENDEZVOUS_URL` set. All of them take
   `PG_RENDEZVOUS_URL`/`PG_TRANSIT_URL` - remember the app defaults to the
   PortalGems server, so point the examples there or they meet nothing. Receive
   add-ons: `PG_SMOKE_DL_DIR=<dir>` (seed the download-folder setting; cleared

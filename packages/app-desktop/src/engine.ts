@@ -157,6 +157,12 @@ interface NativeAddon {
   /// Reads the offer and parks it for `acceptReceive` / `rejectReceive`; a
   /// text arrives complete, acknowledged here.
   pairedRequest(id: number): Promise<FileOffer>;
+  /// Reads a chat message without acknowledging it: the sender waits until
+  /// `pairedAcknowledge` or `pairedRefuse`. A file or folder is refused.
+  /// When `pairedAcknowledge` fails, the sender may have been told or not.
+  pairedReadText(id: number): Promise<string>;
+  pairedAcknowledge(id: number): Promise<void>;
+  pairedRefuse(id: number): Promise<void>;
   /// Ends a parked connection without a transfer, telling the other side.
   pairedClose(id: number): Promise<void>;
   /// The nameplates claimed on the server, asked once.

@@ -295,6 +295,27 @@ and does not guard against it; the engine does
 
 Tested in the engine, in `native/wormhole-core/src/poll.rs`.
 
+## The eleventh patch: a text handed over before it is acknowledged
+
+`src/transfer/v1.rs` gains `request_message`, exported from
+`src/transfer.rs`, and what it returns, `MessageRequest`, with `message`,
+`acknowledge` and `refuse(reason)`. `request` is unchanged.
+
+`request` acknowledges a text as soon as it has read it, so the sender shows
+it as delivered whatever the app then makes of it. A chat has to look at a
+message first, and sometimes store something, and only then say so.
+
+- Anything else than a text - a file or a folder starts with a transit
+  message - ends in `UnsupportedOffer` on both sides, without transit being
+  built.
+- `acknowledge` returns once the server has confirmed the message, like every
+  send in this crate. If it fails or is cancelled before that, the sender may
+  have been told or not. Cancelled after it, only the goodbye is cut short.
+- `refuse` sends the protocol's error message, as a rejected file does.
+
+Tested in the engine, in `native/wormhole-core/src/paired.rs`, from
+`a_message_is_acknowledged_when_the_app_says_so_and_not_before` on.
+
 ## Upgrading
 
 To move to a newer upstream release: re-vendor the new version and re-apply

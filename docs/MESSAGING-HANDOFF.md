@@ -21,8 +21,9 @@ The design's order of work (its section 14):
 | Between them: how a chat rotates, rules and model | Built on `messaging` |
 | 4. The poll in the engine, through both bindings | Built on `messaging` |
 | 5. Chat codes and the other rules in `packages/core` | Built on `messaging` |
-| 6. The chat receive in the engine; the command-line example | **Next** |
-| 7 to 11 | Not started |
+| 6. The chat receive in the engine; the command-line example | Built on `messaging` |
+| 7. The setting, the disclaimer, the refusal on the public server | **Next** |
+| 8 to 11 | Not started |
 | 12. New transfer codes, in all three apps at once | Not started; in the same release as chat |
 
 No app uses any of it yet.
@@ -37,11 +38,10 @@ section 4 (how a chat rotates) and section 7 (what reaches the disk). The
 rotation rules are built and modelled:
 `packages/core/src/chatrotation.ts`.
 
-What it still needs from existing code: the vendored crate acknowledges a
-text as soon as it reads the offer (`request` in
-`native/magic-wormhole/src/transfer/v1.rs`). The chat receive needs a patch
-there, the eleventh, in the design's step 6. `takeChatMessage` in
-`packages/core/src/chatexchange.ts` is what runs between the two.
+The engine hands a message over before it is acknowledged (`read_text` in
+`native/wormhole-core/src/paired.rs`). `takeChatMessage` in
+`packages/core/src/chatexchange.ts` is what runs between the two. The whole
+exchange, in order, is at the top of that file.
 
 Left for the app steps: a completed transfer has to note its time in memory
 for `chatRotationDue`, as a chat does.
@@ -70,6 +70,12 @@ Also known now:
 - **Give up on silence, not on total time.** 1.4.8 cut off live transfers on
   a slow server that way. A chat gives up after `SILENCE_LIMIT` (10 s) at
   both stages; the longer `OFFER_SILENCE_LIMIT` is for senders of files.
+- **A leftover slot costs the next message up to 10 seconds.** After a crash
+  the receiver joins the dead slot first, if nothing newer is listed, and
+  gives up on it after 10 s of silence. A live message meanwhile waits, well
+  within its 2 minutes.
+- **An acknowledgement can fail after it was sent.** The app shows the
+  message all the same, since it has arrived; a repeat has its identity.
 - **The keyboard makes room by itself.** Since 1.4.11 the Android window
   shrinks for the keyboard on every version, so a chat input at the bottom of
   the screen needs no `KeyboardAvoidingView` (ARCHITECTURE, section 5, item
@@ -85,6 +91,8 @@ Also known now:
 |---|---|
 | Paired connections, hello, silence limits | `native/wormhole-core/src/paired.rs` |
 | The poll of a chat | `native/wormhole-core/src/poll.rs` |
+| The receive of a chat | `read_text` in `paired.rs`; `readText` on Android, `pairedReadText` on the desktop |
+| One end of a chat on the command line | `native/wormhole-core/examples/chat.rs` |
 | How a chat rotates; the steps of an exchange | `packages/core/src/chatrotation.ts`, `chatexchange.ts` |
 | Chat codes; message, limits, poll timing; queue and conversation | `packages/core/src/chatcodes.ts`, `chat.ts`, `conversation.ts` |
 | Vendored crate, every patch explained | `native/magic-wormhole/PORTALGEMS-PATCH.md` |
@@ -128,6 +136,6 @@ section 12). Worth arranging early.
 
 > Read docs/MESSAGING-HANDOFF.md, then docs/MESSAGING-DESIGN-REVISION-3.md
 > (on branch messaging). We are building chat, one step and one commit at a
-> time. Next is step 6 of the design's section 14, the chat receive in the
-> engine and the command-line example: agree it with me, then build it with
-> its tests.
+> time. Next is step 7 of the design's section 14, the setting, the
+> disclaimer and the refusal on the public server: agree it with me, then
+> build it with its tests.

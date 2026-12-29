@@ -52,4 +52,14 @@ anyhow = "1"
 # nothing new is downloaded. (It also uses async-channel and serde_json,
 # normal dependencies now.)
 futures = "0.3"
+# The codes of a chat, in examples/chat.rs. Already in the tree through
+# magic-wormhole.
+hmac = "0.12"
+sha2 = "0.10"
+base64 = "0.22"
 uniffi = { version = "0.31", features = ["cli"] }
+
+# It works out its codes as packages/core does, and tests that it does.
+[[example]]
+name = "chat"
+test = true

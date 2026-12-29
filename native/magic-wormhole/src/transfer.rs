@@ -37,7 +37,7 @@ mod v2;
 pub use v1::ReceiveRequest as ReceiveRequestV1;
 
 pub use v1::{DirectoryOfferInfo, LooseBundle};
-pub use v1::IncomingOffer;
+pub use v1::{IncomingOffer, MessageRequest};
 
 #[cfg(not(feature = "experimental-transfer-v2"))]
 pub use v1::ReceiveRequest;
@@ -461,6 +461,15 @@ pub async fn request_offer(
     cancel: impl Future<Output = ()>,
 ) -> Result<Option<v1::IncomingOffer>, TransferError> {
     v1::request(wormhole, relay_hints, transit_abilities, cancel).await
+}
+
+/// Wait for a text message and hand it over before acknowledging it; any other
+/// offer is refused. See [`v1::request_message`]. (PortalGems patch.)
+pub async fn request_message(
+    wormhole: Wormhole,
+    cancel: impl Future<Output = ()>,
+) -> Result<Option<MessageRequest>, TransferError> {
+    v1::request_message(wormhole, cancel).await
 }
 
 /// Send a text message. The text travels through the mailbox, so no transit

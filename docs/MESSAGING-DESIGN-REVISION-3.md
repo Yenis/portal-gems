@@ -128,12 +128,16 @@ branch of its own taken from this one; nothing here may make that harder.
    at all while the list holds no 16-digit slot.
 3. It joins only **the newest one it finds**. Anything older is a
    leftover.
-4. The engine checks the offer **before acknowledging it**: it must be a
+4. The offer is checked **before it is acknowledged**: it must be a
    text offer, carry the chat marker, and be within this device's byte
    ceiling. Anything else - a file, a folder, an oversized or unmarked
-   text - is refused, so the sender sees a failure and not "sent".
+   text - is refused, so the sender sees a failure and not "sent". The
+   engine refuses what is not a text; the marker and the ceiling are
+   checked in `packages/core` (`takeChatMessage`), which knows them already.
 5. A message whose identity was already seen is acknowledged and not
-   shown again. That is what makes a retry safe.
+   shown again. That is what makes a retry safe. A message whose
+   acknowledgement could not be sent is shown too: it has arrived, and
+   whether the sender was told is not known.
 6. After a message, the device asks for the list again at once. Only the
    first message of a burst waits for a poll.
 7. A slot that was joined and turned out dead is remembered and skipped.
@@ -430,8 +434,8 @@ Every step of the build ships with its tests. What is wanted in total:
   stripping of characters.
 - **Engine:** unit tests for release on cancel, the poll, and the chat
   receive refusing a file, a folder, an unmarked text and an oversized
-  one before any acknowledgement; ignored network round trips for a
-  message, a retry and two devices sending at once.
+  one before any acknowledgement; round trips for a message, a retry and
+  two devices sending at once, on the in-process server.
 - **A command-line chat example** beside `send` and `recv`, so two
   terminals can talk and a script can drive either end.
 - **Desktop smoke modes** for two instances with separate profiles: open
@@ -498,7 +502,7 @@ tests:
 4. The poll in the engine, through both bindings. (Done.)
 5. Chat codes and the other rules in `packages/core`. (Done. The vectors in
    `native/wormhole-mini` come with Symbian's own branch.)
-6. The chat receive in the engine; the command-line example.
+6. The chat receive in the engine; the command-line example. (Done.)
 7. The setting, the disclaimer, and the refusal on the public server.
 8. The desktop chat; its smoke modes.
 9. The Android chat.

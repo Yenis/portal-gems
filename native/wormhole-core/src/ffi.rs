@@ -503,8 +503,52 @@ impl PairedReceiveConnection {
         Ok(incoming(pending_receive))
     }
 
+    /// Read a chat message without acknowledging it; the sender waits until
+    /// the text that is returned is answered. A file or folder is refused.
+    pub async fn read_text(&self) -> Result<Arc<IncomingText>, Error> {
+        let text = self.take()?.read_text(pending::<()>()).await?;
+        Ok(Arc::new(IncomingText {
+            text: text.text().to_owned(),
+            inner: Mutex::new(Some(text)),
+        }))
+    }
+
     /// End the connection without reading the offer; the sender fails.
     pub async fn close(&self) -> Result<(), Error> {
         self.take()?.close().await
+    }
+}
+
+/// A chat message that has arrived and not been answered. `acknowledge` or
+/// `refuse` ends it; left alone, the sender goes on waiting.
+#[derive(uniffi::Object)]
+pub struct IncomingText {
+    text: String,
+    inner: Mutex<Option<crate::PendingText>>,
+}
+
+impl IncomingText {
+    fn take(&self) -> Result<crate::PendingText, Error> {
+        self.inner.lock().unwrap().take().ok_or(Error::AlreadyConsumed)
+    }
+}
+
+#[uniffi::export]
+impl IncomingText {
+    /// The text as it was sent, unchecked.
+    pub fn text(&self) -> String {
+        self.text.clone()
+    }
+
+    /// Tell the sender that it was delivered. If this fails or is aborted,
+    /// the sender may have been told or not: keep the message, since a repeat
+    /// comes under the same identity.
+    pub async fn acknowledge(&self) -> Result<(), Error> {
+        self.take()?.acknowledge(pending::<()>()).await
+    }
+
+    /// Tell the sender that it was not taken.
+    pub async fn refuse(&self) -> Result<(), Error> {
+        self.take()?.refuse().await
     }
 }

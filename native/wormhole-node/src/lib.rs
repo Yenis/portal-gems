@@ -20,7 +20,9 @@ use napi_derive::napi;
 use once_cell::sync::Lazy;
 use tokio::sync::oneshot;
 
-use wormhole_core::{NameplatePoll, PairedReceiver, PairedSender, PendingReceive, StagedArchive};
+use wormhole_core::{
+    NameplatePoll, PairedReceiver, PairedSender, PendingReceive, PendingText, StagedArchive,
+};
 
 static CANCELS: Lazy<Mutex<HashMap<u32, oneshot::Sender<()>>>> =
     Lazy::new(|| Mutex::new(HashMap::new()));
@@ -36,6 +38,11 @@ static STAGED: Lazy<Mutex<HashMap<u32, StagedArchive>>> =
 static PAIRED_SENDERS: Lazy<Mutex<HashMap<u32, PairedSender>>> =
     Lazy::new(|| Mutex::new(HashMap::new()));
 static PAIRED_RECEIVERS: Lazy<Mutex<HashMap<u32, PairedReceiver>>> =
+    Lazy::new(|| Mutex::new(HashMap::new()));
+
+/// Chat messages that arrived and were not answered yet, parked by
+/// `paired_read_text` under the same id.
+static PENDING_TEXTS: Lazy<Mutex<HashMap<u32, PendingText>>> =
     Lazy::new(|| Mutex::new(HashMap::new()));
 
 /// The polls of open chats, by an id of their own, from `poll_open` to
@@ -178,8 +185,9 @@ fn clear_cancel(id: u32) {
 
 /// Cancel the transfer registered under `id` (prepare, send, request or
 /// accept phase). An archive prepared and not yet sent is discarded, and so
-/// is a paired connection waiting between handshake and payload - which
-/// leaves its other side to time out; `paired_close` tells it at once.
+/// is a paired connection waiting between handshake and payload, or a chat
+/// message not answered yet - which leaves the other side to time out;
+/// `paired_close` and `paired_refuse` tell it at once.
 #[napi]
 pub fn cancel_transfer(id: u32) {
     if let Some(tx) = CANCELS.lock().unwrap().remove(&id) {
@@ -188,6 +196,7 @@ pub fn cancel_transfer(id: u32) {
     STAGED.lock().unwrap().remove(&id);
     PAIRED_SENDERS.lock().unwrap().remove(&id);
     PAIRED_RECEIVERS.lock().unwrap().remove(&id);
+    PENDING_TEXTS.lock().unwrap().remove(&id);
 }
 
 #[napi]
@@ -600,6 +609,46 @@ pub async fn paired_request(id: u32) -> Result<FileOffer> {
     let result = receiver.request(cancel).await;
     clear_cancel(id);
     park_offer(id, result.map_err(to_napi_err)?)
+}
+
+/// Read a chat message on the paired connection parked under `id` without
+/// acknowledging it, and park it under the same id until `paired_acknowledge`
+/// or `paired_refuse`. A file or a folder is refused here, and nothing parked.
+#[napi]
+pub async fn paired_read_text(id: u32) -> Result<String> {
+    let receiver = PAIRED_RECEIVERS
+        .lock()
+        .unwrap()
+        .remove(&id)
+        .ok_or_else(|| no_paired("receive"))?;
+    let cancel = cancel_future(id);
+    let result = receiver.read_text(cancel).await;
+    clear_cancel(id);
+    let pending = result.map_err(to_napi_err)?;
+    let text = pending.text().to_owned();
+    PENDING_TEXTS.lock().unwrap().insert(id, pending);
+    Ok(text)
+}
+
+fn take_text(id: u32) -> Result<PendingText> {
+    let text = PENDING_TEXTS.lock().unwrap().remove(&id);
+    text.ok_or_else(|| Error::from_reason("no unanswered message under this id"))
+}
+
+/// Tell the sender of the message parked under `id` that it was delivered.
+#[napi]
+pub async fn paired_acknowledge(id: u32) -> Result<()> {
+    let text = take_text(id)?;
+    let cancel = cancel_future(id);
+    let result = text.acknowledge(cancel).await;
+    clear_cancel(id);
+    result.map_err(to_napi_err)
+}
+
+/// Tell the sender of the message parked under `id` that it was not taken.
+#[napi]
+pub async fn paired_refuse(id: u32) -> Result<()> {
+    take_text(id)?.refuse().await.map_err(to_napi_err)
 }
 
 /// End the paired connection parked under `id` without a transfer, telling

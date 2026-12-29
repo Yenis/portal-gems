@@ -1934,6 +1934,228 @@ const FfiConverterTypeIncomingFile = new FfiConverterObject(
 );
 
 /**
+ * A chat message that has arrived and not been answered. `acknowledge` or
+ * `refuse` ends it; left alone, the sender goes on waiting.
+ */
+export interface IncomingTextLike {
+  /**
+   * Tell the sender that it was delivered. If this fails or is aborted,
+   * the sender may have been told or not: keep the message, since a repeat
+   * comes under the same identity.
+   */
+  acknowledge(asyncOpts_?: { signal: AbortSignal }) /*throws*/ : Promise<void>;
+  /**
+   * Tell the sender that it was not taken.
+   */
+  refuse(asyncOpts_?: { signal: AbortSignal }) /*throws*/ : Promise<void>;
+  /**
+   * The text as it was sent, unchecked.
+   */
+  text(): string;
+}
+/**
+ * @deprecated Use `IncomingTextLike` instead.
+ */
+export type IncomingTextInterface = IncomingTextLike;
+
+/**
+ * A chat message that has arrived and not been answered. `acknowledge` or
+ * `refuse` ends it; left alone, the sender goes on waiting.
+ */
+export class IncomingText
+  extends UniffiAbstractObject
+  implements IncomingTextLike
+{
+  readonly [uniffiTypeNameSymbol] = 'IncomingText';
+  readonly [destructorGuardSymbol]: UniffiGcObject;
+  readonly [pointerLiteralSymbol]: UniffiHandle;
+  // No primary constructor declared for this class.
+  private constructor(pointer: UniffiHandle) {
+    super();
+    this[pointerLiteralSymbol] = pointer;
+    this[destructorGuardSymbol] =
+      uniffiTypeIncomingTextObjectFactory.bless(pointer);
+  }
+
+  /**
+   * Tell the sender that it was delivered. If this fails or is aborted,
+   * the sender may have been told or not: keep the message, since a repeat
+   * comes under the same identity.
+   */
+  async acknowledge(asyncOpts_?: {
+    signal: AbortSignal;
+  }): Promise<void> /*throws*/ {
+    const __stack = uniffiIsDebug ? new Error().stack : undefined;
+    try {
+      return await uniffiRustCallAsync(
+        /*rustCaller:*/ uniffiCaller,
+        /*rustFutureFunc:*/ () => {
+          return nativeModule().ubrn_uniffi_wormhole_core_fn_method_incomingtext_acknowledge(
+            uniffiTypeIncomingTextObjectFactory.clonePointer(this)
+          );
+        },
+        /*pollFunc:*/ nativeModule()
+          .ubrn_ffi_wormhole_core_rust_future_poll_void,
+        /*cancelFunc:*/ nativeModule()
+          .ubrn_ffi_wormhole_core_rust_future_cancel_void,
+        /*completeFunc:*/ nativeModule()
+          .ubrn_ffi_wormhole_core_rust_future_complete_void,
+        /*freeFunc:*/ nativeModule()
+          .ubrn_ffi_wormhole_core_rust_future_free_void,
+        /*liftFunc:*/ (_v) => {},
+        /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
+        /*asyncOpts:*/ asyncOpts_,
+        /*errorHandler:*/ FfiConverterTypeError.lift.bind(FfiConverterTypeError)
+      );
+    } catch (__error: any) {
+      if (uniffiIsDebug && __error instanceof Error) {
+        __error.stack = __stack;
+      }
+      throw __error;
+    }
+  }
+
+  /**
+   * Tell the sender that it was not taken.
+   */
+  async refuse(asyncOpts_?: { signal: AbortSignal }): Promise<void> /*throws*/ {
+    const __stack = uniffiIsDebug ? new Error().stack : undefined;
+    try {
+      return await uniffiRustCallAsync(
+        /*rustCaller:*/ uniffiCaller,
+        /*rustFutureFunc:*/ () => {
+          return nativeModule().ubrn_uniffi_wormhole_core_fn_method_incomingtext_refuse(
+            uniffiTypeIncomingTextObjectFactory.clonePointer(this)
+          );
+        },
+        /*pollFunc:*/ nativeModule()
+          .ubrn_ffi_wormhole_core_rust_future_poll_void,
+        /*cancelFunc:*/ nativeModule()
+          .ubrn_ffi_wormhole_core_rust_future_cancel_void,
+        /*completeFunc:*/ nativeModule()
+          .ubrn_ffi_wormhole_core_rust_future_complete_void,
+        /*freeFunc:*/ nativeModule()
+          .ubrn_ffi_wormhole_core_rust_future_free_void,
+        /*liftFunc:*/ (_v) => {},
+        /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
+        /*asyncOpts:*/ asyncOpts_,
+        /*errorHandler:*/ FfiConverterTypeError.lift.bind(FfiConverterTypeError)
+      );
+    } catch (__error: any) {
+      if (uniffiIsDebug && __error instanceof Error) {
+        __error.stack = __stack;
+      }
+      throw __error;
+    }
+  }
+
+  /**
+   * The text as it was sent, unchecked.
+   */
+  text(): string {
+    return ((__rb: Uint8Array) => {
+      try {
+        return FfiConverterString.lift(__rb);
+      } finally {
+        nativeModule().rustbuffer_free(__rb);
+      }
+    })(
+      uniffiCaller.rustCall(
+        /*caller:*/ (callStatus) => {
+          return nativeModule().ubrn_uniffi_wormhole_core_fn_method_incomingtext_text(
+            uniffiTypeIncomingTextObjectFactory.clonePointer(this),
+            callStatus
+          );
+        },
+        /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString)
+      )
+    );
+  }
+
+  uniffiDestroy(): void {
+    const ptr = (this as any)[destructorGuardSymbol];
+    if (ptr !== undefined) {
+      const pointer = uniffiTypeIncomingTextObjectFactory.pointer(this);
+      uniffiTypeIncomingTextObjectFactory.freePointer(pointer);
+      uniffiTypeIncomingTextObjectFactory.unbless(ptr);
+      delete (this as any)[destructorGuardSymbol];
+    }
+  }
+
+  static instanceOf(obj_: any): obj_ is IncomingText {
+    return uniffiTypeIncomingTextObjectFactory.isConcreteType(obj_);
+  }
+}
+
+const uniffiTypeIncomingTextObjectFactory: UniffiObjectFactory<IncomingTextLike> =
+  (() => {
+    return {
+      create(pointer: UniffiHandle): IncomingTextLike {
+        const instance = Object.create(IncomingText.prototype);
+        instance[pointerLiteralSymbol] = pointer;
+        instance[destructorGuardSymbol] = this.bless(pointer);
+        instance[uniffiTypeNameSymbol] = 'IncomingText';
+        return instance;
+      },
+
+      bless(p: UniffiHandle): UniffiGcObject {
+        return uniffiCaller.rustCall(
+          /*caller:*/ (status) =>
+            nativeModule().ubrn_uniffi_internal_fn_method_incomingtext_ffi__bless_pointer(
+              p,
+              status
+            ),
+          /*liftString:*/ FfiConverterString.lift
+        );
+      },
+
+      unbless(ptr_: UniffiGcObject) {
+        ptr_.markDestroyed();
+      },
+
+      pointer(obj_: IncomingTextLike): UniffiHandle {
+        if ((obj_ as any)[destructorGuardSymbol] === undefined) {
+          throw new UniffiInternalError.UnexpectedNullPointer();
+        }
+        return (obj_ as any)[pointerLiteralSymbol];
+      },
+
+      clonePointer(obj_: IncomingTextLike): UniffiHandle {
+        const pointer = this.pointer(obj_);
+        return uniffiCaller.rustCall(
+          /*caller:*/ (callStatus) =>
+            nativeModule().ubrn_uniffi_wormhole_core_fn_clone_incomingtext(
+              pointer,
+              callStatus
+            ),
+          /*liftString:*/ FfiConverterString.lift
+        );
+      },
+
+      freePointer(pointer: UniffiHandle): void {
+        uniffiCaller.rustCall(
+          /*caller:*/ (callStatus) =>
+            nativeModule().ubrn_uniffi_wormhole_core_fn_free_incomingtext(
+              pointer,
+              callStatus
+            ),
+          /*liftString:*/ FfiConverterString.lift
+        );
+      },
+
+      isConcreteType(obj_: any): obj_ is IncomingTextLike {
+        return (
+          obj_[destructorGuardSymbol] &&
+          obj_[uniffiTypeNameSymbol] === 'IncomingText'
+        );
+      },
+    };
+  })();
+const FfiConverterTypeIncomingText = new FfiConverterObject(
+  uniffiTypeIncomingTextObjectFactory
+);
+
+/**
  * See the module's description.
  *
  * `close` may be called at any time, from anywhere: it ends an `open` or a
@@ -2130,6 +2352,13 @@ export interface PairedReceiveConnectionLike {
   close(asyncOpts_?: { signal: AbortSignal }) /*throws*/ : Promise<void>;
   handshake(): PairedHandshakeInfo;
   /**
+   * Read a chat message without acknowledging it; the sender waits until
+   * the text that is returned is answered. A file or folder is refused.
+   */
+  readText(asyncOpts_?: {
+    signal: AbortSignal;
+  }) /*throws*/ : Promise<IncomingTextLike>;
+  /**
    * Read the sender's offer, as `request_receive` does: a text arrives
    * complete (and is acknowledged here), a file waits for `accept`.
    */
@@ -2212,6 +2441,50 @@ export class PairedReceiveConnection
         /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString)
       )
     );
+  }
+
+  /**
+   * Read a chat message without acknowledging it; the sender waits until
+   * the text that is returned is answered. A file or folder is refused.
+   */
+  async readText(asyncOpts_?: {
+    signal: AbortSignal;
+  }): Promise<IncomingTextLike> /*throws*/ {
+    const __stack = uniffiIsDebug ? new Error().stack : undefined;
+    try {
+      return await uniffiRustCallAsync(
+        /*rustCaller:*/ uniffiCaller,
+        /*rustFutureFunc:*/ () => {
+          return nativeModule().ubrn_uniffi_wormhole_core_fn_method_pairedreceiveconnection_read_text(
+            uniffiTypePairedReceiveConnectionObjectFactory.clonePointer(this)
+          );
+        },
+        /*pollFunc:*/ nativeModule()
+          .ubrn_ffi_wormhole_core_rust_future_poll_u64,
+        /*cancelFunc:*/ nativeModule()
+          .ubrn_ffi_wormhole_core_rust_future_cancel_u64,
+        /*completeFunc:*/ nativeModule()
+          .ubrn_ffi_wormhole_core_rust_future_complete_u64,
+        /*freeFunc:*/ nativeModule()
+          .ubrn_ffi_wormhole_core_rust_future_free_u64,
+        // Async returns always go through the JS-side converter: the
+        // FFI symbol returns the future handle (u64), and the user-level
+        // RustBuffer comes back via the shared `rust_future_complete_*`
+        // export. The bytes the runtime hands back must be deserialized
+        // here using the per-callable return-type converter.
+        /*liftFunc:*/ FfiConverterTypeIncomingText.lift.bind(
+          FfiConverterTypeIncomingText
+        ),
+        /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
+        /*asyncOpts:*/ asyncOpts_,
+        /*errorHandler:*/ FfiConverterTypeError.lift.bind(FfiConverterTypeError)
+      );
+    } catch (__error: any) {
+      if (uniffiIsDebug && __error instanceof Error) {
+        __error.stack = __stack;
+      }
+      throw __error;
+    }
   }
 
   /**
@@ -2852,6 +3125,30 @@ function uniffiEnsureInitialized() {
     );
   }
   if (
+    nativeModule().ubrn_uniffi_wormhole_core_checksum_method_incomingtext_acknowledge() !==
+    53879
+  ) {
+    throw new UniffiInternalError.ApiChecksumMismatch(
+      'uniffi_wormhole_core_checksum_method_incomingtext_acknowledge'
+    );
+  }
+  if (
+    nativeModule().ubrn_uniffi_wormhole_core_checksum_method_incomingtext_refuse() !==
+    38649
+  ) {
+    throw new UniffiInternalError.ApiChecksumMismatch(
+      'uniffi_wormhole_core_checksum_method_incomingtext_refuse'
+    );
+  }
+  if (
+    nativeModule().ubrn_uniffi_wormhole_core_checksum_method_incomingtext_text() !==
+    43665
+  ) {
+    throw new UniffiInternalError.ApiChecksumMismatch(
+      'uniffi_wormhole_core_checksum_method_incomingtext_text'
+    );
+  }
+  if (
     nativeModule().ubrn_uniffi_wormhole_core_checksum_method_nameplatepoll_close() !==
     32539
   ) {
@@ -2881,6 +3178,14 @@ function uniffiEnsureInitialized() {
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       'uniffi_wormhole_core_checksum_method_pairedreceiveconnection_handshake'
+    );
+  }
+  if (
+    nativeModule().ubrn_uniffi_wormhole_core_checksum_method_pairedreceiveconnection_read_text() !==
+    20835
+  ) {
+    throw new UniffiInternalError.ApiChecksumMismatch(
+      'uniffi_wormhole_core_checksum_method_pairedreceiveconnection_read_text'
     );
   }
   if (
@@ -2965,6 +3270,7 @@ export default Object.freeze({
     FfiConverterTypeError,
     FfiConverterTypeFolderOfferInfo,
     FfiConverterTypeIncomingFile,
+    FfiConverterTypeIncomingText,
     FfiConverterTypeLooseBundleInfo,
     FfiConverterTypeNameplatePoll,
     FfiConverterTypePairedHandshakeInfo,
