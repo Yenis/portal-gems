@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { initI18n, itemsText, setLanguage, type PairedDevice } from '@portalgems/core';
+import ChatScreen from './src/screens/ChatScreen';
 import ComposeScreen from './src/screens/ComposeScreen';
 import ExplainerScreen from './src/screens/ExplainerScreen';
 import AboutScreen from './src/screens/AboutScreen';
@@ -45,6 +46,7 @@ type Route =
   | { name: 'shareTarget'; item: SendItem; devices: PairedDevice[] }
   | { name: 'compose'; device?: PairedDevice }
   | { name: 'receive'; code?: string; device?: PairedDevice }
+  | { name: 'chat'; device: PairedDevice }
   | { name: 'pair' }
   | { name: 'settings'; scrollToServer?: boolean }
   | { name: 'explain' }
@@ -138,6 +140,7 @@ function AppShell() {
           onCompose={(device) => navigate({ name: 'compose', device })}
           onReceive={(code) => navigate({ name: 'receive', code })}
           onReceiveFrom={(device) => navigate({ name: 'receive', device })}
+          onChat={(device) => navigate({ name: 'chat', device })}
           onPair={() => navigate({ name: 'pair' })}
           onSettings={() => navigate({ name: 'settings' })}
           onExplain={() => navigate({ name: 'explain' })}
@@ -180,6 +183,12 @@ function AppShell() {
         />
       ) : route.name === 'receive' ? (
         <ReceiveScreen code={route.code} device={route.device} onHome={goBack} />
+      ) : route.name === 'chat' ? (
+        <ChatScreen
+          device={route.device}
+          onHome={goBack}
+          onSettings={(toServer) => navigate({ name: 'settings', scrollToServer: toServer })}
+        />
       ) : route.name === 'settings' ? (
         <SettingsScreen onHome={goBack} scrollToServer={route.scrollToServer} />
       ) : route.name === 'explain' ? (

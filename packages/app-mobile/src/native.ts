@@ -120,6 +120,8 @@ interface PortalGemsNativeSpec {
   listStaged(path: string): Promise<StagedItem[]>;
   removeStaged(path: string): Promise<void>;
   clearStaging(): Promise<void>;
+  setScreenPrivate(on: boolean): Promise<void>;
+  setScreenAwake(on: boolean): Promise<void>;
 }
 
 const native = NativeModules.PortalGemsNative as PortalGemsNativeSpec;
@@ -146,6 +148,10 @@ export const deleteFile = (path: string) => native.deleteFile(path);
 export const clearStaging = () => native.clearStaging();
 export const listStaged = (path: string) => native.listStaged(path);
 export const removeStaged = (path: string) => native.removeStaged(path);
+/** While on: no screenshots, and nothing to see among the recent apps. */
+export const setScreenPrivate = (on: boolean) => native.setScreenPrivate(on);
+/** While on, the screen does not go off by itself. */
+export const setScreenAwake = (on: boolean) => native.setScreenAwake(on);
 export const saveToDownloads = (srcPath: string, fileName: string) =>
   native.saveToDownloads(srcPath, fileName);
 export const pickDownloadDirectory = () => native.pickDownloadDirectory();

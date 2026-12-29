@@ -671,6 +671,21 @@ alternatives that were turned down are in `docs/MULTI-FILE-DESIGN.md`):
   Receive screen holds the turn from the offer to the save, the decline, or
   leaving with the question open (which declines). Pairing runs on the same
   calls, so it is the first rotation.
+- **Chat** (`src/chat.ts`, on core's `chats.ts`): the bindings' calls as a
+  `ChatEngine`, on the store, turns and `rotatedAt` of `pairing.ts`. A call
+  aborted through its `AbortSignal` is dropped by the engine, which gives the
+  slot back; a connection that is no longer wanted is dropped with
+  `uniffiDestroy()`. The screen is `src/screens/ChatScreen.tsx`, opened from an
+  expanded device. It opens the chat while the app is in the foreground
+  (`AppState`) and leaves it otherwise; the conversation stays in memory, in
+  `chats`. `setScreenPrivate` sets `FLAG_SECURE` for as long as the
+  conversation is on screen, and `setScreenAwake` keeps the screen from going
+  off for five minutes after the last message or key; `MainActivity` keeps
+  both for a window the system makes anew. Unlike the other screens it does
+  not scroll as a whole, so it keeps clear of the navigation bar with
+  `SafeAreaView`. Whatever drops a pairing calls `chats.remove`, and switching
+  chat off `chats.forgetAll`. To see it in a screenshot of an emulator:
+  `settings put secure disable_secure_windows 1`.
 - Kotlin support module `PortalGemsNative` (registered manually in
   MainApplication): SAF `copyToStaging(uri)` (Rust can't read `content://`),
   MediaStore `saveToDownloads` (API 29+ insert + legacy fallback, dedup name

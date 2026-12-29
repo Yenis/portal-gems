@@ -26,6 +26,7 @@ import {
   type ServerChoice,
   type ServerSettings,
 } from '@portalgems/core';
+import { chats } from '../chat';
 import { loadChatEnabled, saveChatEnabled } from '../chatsetting';
 import { Card, GhostButton, PrimaryButton, Subtitle, Title } from '../components';
 import {
@@ -134,6 +135,7 @@ export default function SettingsScreen({
     saveChatEnabled(enabled).catch(() => undefined);
     setChatEnabled(enabled);
     setChatWarning(false);
+    if (!enabled) chats.forgetAll();
   };
 
   const [downloadDir, setDownloadDir] = useState<PickedDirectory | null>(null);

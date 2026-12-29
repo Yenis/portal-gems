@@ -39,6 +39,7 @@ import {
   withEarlierReplaced,
   type PairedDevice,
   type PairingPayload,
+  type Rotation,
   type ServerConfig,
 } from '@portalgems/core';
 import {
@@ -66,7 +67,7 @@ import { currentServer } from './server';
 // core).
 // The native module keeps the list in the Keystore-encrypted preferences
 // (PortalGemsNativeModule.kt); this is the only writer.
-const devices = deviceStore({
+export const devices = deviceStore({
   read: () => getPairedDevicesJson(),
   write: (json) => setPairedDevicesJson(json),
 });
@@ -144,9 +145,23 @@ const quietListener = {
 // ---------------------------------------------------------------------------
 // Paired transfers (docs/PAIRING-ROTATION-DESIGN.md, section 16; the steps
 // are pairedexchange.ts in core). One exchange per pairing at a time, for
-// the whole app: every paired send and receive takes its turn here.
+// the whole app: every paired send and receive takes its turn here, and so
+// does a chat (chat.ts).
 
-const turns = pairingTurns();
+export const turns = pairingTurns();
+
+/**
+ * When each pairing last rotated, by device id, since the app started. A chat
+ * rotates again only after a while, and a transfer counts for it too. In
+ * memory only, since it says when two people last talked.
+ */
+export const rotatedAt = new Map<string, number>();
+
+/** The exchange is complete: store that, and note when it rotated. */
+async function finishExchange(deviceId: string, rotation: Rotation | null): Promise<void> {
+  await finishPairedExchange(devices, deviceId, rotation);
+  if (rotation) rotatedAt.set(deviceId, Date.now());
+}
 
 /**
  * A paired transfer that never met the other device: a send nobody picked
@@ -224,7 +239,7 @@ export async function sendPaired(
       throw e;
     }
     await steps.deliver(connection);
-    await finishPairedExchange(devices, deviceId, rotation);
+    await finishExchange(deviceId, rotation);
   } finally {
     release();
   }
@@ -317,7 +332,7 @@ async function tryPairedCode(
       async finish() {
         if (!held) return;
         try {
-          await finishPairedExchange(devices, deviceId, rotation);
+          await finishExchange(deviceId, rotation);
         } finally {
           end();
         }

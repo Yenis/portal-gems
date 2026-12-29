@@ -334,6 +334,9 @@ copied to the clipboard.
   (decided 2026-12-29).
 - **Screenshots and the recent-apps preview are blocked in the chat on
   Android.** The desktop is left as it is.
+- **On Android the screen stays on** for five minutes after the last message
+  or key. When it goes off the chat is left, and phones do that after half a
+  minute.
 - **Removing a pairing** drops its conversation at once. It is also the
   only block there is, and it is reachable from inside the chat.
 - **Chat does not touch the "last used" time** of a paired device. That
@@ -525,7 +528,7 @@ tests:
    chat, `packages/core/src/chats.ts`, with the desktop's engine calls and
    the smoke script; then the screen, the question on quit, and
    forgetting. (Done.)
-9. The Android chat.
+9. The Android chat. (Done.)
 10. The explanation, the guide, `PRIVACY.md`, the README.
 11. The load test against the real VPS; the database moved to memory.
 12. The new transfer codes (section 3, "Versions"), in `packages/core` and

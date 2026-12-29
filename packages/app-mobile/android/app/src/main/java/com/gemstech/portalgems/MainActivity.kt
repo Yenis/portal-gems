@@ -1,5 +1,6 @@
 package com.gemstech.portalgems
 
+import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -20,6 +21,7 @@ class MainActivity : ReactActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    window.addFlags(screenFlags)
     keepClearOfKeyboard()
     captureShare(intent)
   }
@@ -89,5 +91,20 @@ class MainActivity : ReactActivity() {
 
   companion object {
     @Volatile var pendingShareUris: List<String> = emptyList()
+
+    /**
+     * Window flags the screen now shown asks for (`setScreenPrivate` and
+     * `setScreenAwake` in PortalGemsNativeModule). Kept here because the
+     * system can replace the activity under a screen that stays: the new
+     * window starts with them.
+     */
+    @Volatile var screenFlags: Int = 0
+      private set
+
+    /** On the UI thread. */
+    fun setScreenFlag(activity: Activity?, flag: Int, on: Boolean) {
+      screenFlags = if (on) screenFlags or flag else screenFlags and flag.inv()
+      activity?.window?.setFlags(if (on) flag else 0, flag)
+    }
   }
 }

@@ -12,6 +12,7 @@ import android.os.Environment
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.provider.Settings
+import android.view.WindowManager
 import android.webkit.MimeTypeMap
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -25,6 +26,7 @@ import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.bridge.ReadableArray
+import com.facebook.react.bridge.UiThreadUtil
 import com.facebook.react.bridge.WritableNativeArray
 import com.facebook.react.bridge.WritableNativeMap
 import com.facebook.react.modules.core.DeviceEventManagerModule
@@ -183,6 +185,25 @@ class PortalGemsNativeModule(reactContext: ReactApplicationContext) :
   fun setSetting(key: String, value: String, promise: Promise) {
     settingsPrefs.edit().putString(key, value).apply()
     promise.resolve(null)
+  }
+
+  // ---- The screen of a chat ----
+
+  /** No screenshots, no screen recording, no preview among the recent apps. */
+  @ReactMethod
+  fun setScreenPrivate(on: Boolean, promise: Promise) =
+    setScreenFlag(WindowManager.LayoutParams.FLAG_SECURE, on, promise)
+
+  /** The screen does not go off by itself. */
+  @ReactMethod
+  fun setScreenAwake(on: Boolean, promise: Promise) =
+    setScreenFlag(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON, on, promise)
+
+  private fun setScreenFlag(flag: Int, on: Boolean, promise: Promise) {
+    UiThreadUtil.runOnUiThread {
+      MainActivity.setScreenFlag(reactApplicationContext.currentActivity, flag, on)
+      promise.resolve(null)
+    }
   }
 
   // ---- Pairing secret storage (Android Keystore-backed) ----

@@ -26,6 +26,7 @@ import {
   Subtitle,
   Title,
 } from '../components';
+import { chats } from '../chat';
 import { friendlyError } from '../errors';
 import { scanQr, type SendItem } from '../native';
 import { myDeviceName } from '../devicename';
@@ -110,6 +111,7 @@ export default function PairScreen({
     const { id } = peer;
     const carried = earlier.label?.trim() ?? '';
     setEarlier(null);
+    chats.remove(earlier.id);
     saving.current = saving.current
       .then(() => replaceEarlierPairing(id, earlier.id))
       .catch(() => undefined);
