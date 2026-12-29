@@ -184,6 +184,38 @@
       "defaultLabel": "Par défaut : {{name}}",
       "placeholder": "Nom de cet appareil",
       "reset": "Valeur par défaut"
+    },
+    "chat": {
+      "title": "Chat",
+      "hint": "Écrivez à un appareil associé tant que vous avez tous les deux le chat ouvert. Rien n'est conservé.",
+      "on": "Activé",
+      "off": "Désactivé",
+      "unavailable": "Non disponible",
+      "publicServer": "Le chat n'est pas disponible sur le serveur public. Des bénévoles le font fonctionner pour les transferts de fichiers, et nous ne voulons pas le surcharger. Choisissez le serveur PortalGems ou le vôtre sous « Serveur de connexion ».",
+      "before": "Avant d'activer le chat",
+      "enable": "Activer le chat",
+      "warnings": {
+        "open": {
+          "title": "Vous devez tous les deux avoir le chat ouvert.",
+          "body": "Un message attend l'autre appareil pendant deux minutes, puis vous apprenez qu'il n'a pas été remis. Ne comptez pas dessus en cas d'urgence."
+        },
+        "saved": {
+          "title": "Rien n'est enregistré.",
+          "body": "La conversation disparaît quand l'application se ferme. Android peut fermer une application en arrière-plan sans demander, et la conversation disparaît avec elle."
+        },
+        "keep": {
+          "title": "L'autre personne peut garder ce que vous écrivez.",
+          "body": "Elle peut le copier ou photographier l'écran."
+        },
+        "device": {
+          "title": "Toute personne pouvant utiliser votre appareil déverrouillé peut écrire à votre place.",
+          "body": "Si vous perdez un appareil, retirez son association sur l'autre."
+        },
+        "server": {
+          "title": "Le serveur de connexion ne peut pas lire vos messages.",
+          "body": "Il peut voir que deux adresses internet sont en contact, et quand."
+        }
+      }
     }
   },
   "guide": {

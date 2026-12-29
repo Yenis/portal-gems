@@ -24592,20 +24592,27 @@
   var PAIR_AGAIN_AFTER_MISSES = 3;
   function pairingTurns() {
     const tails = /* @__PURE__ */ new Map();
-    const takeTurn = (deviceId) => {
-      const before = tails.get(deviceId) ?? Promise.resolve();
-      let release;
+    const join = (deviceId) => {
+      const before = tails.get(deviceId);
+      let done;
       const mine = new Promise((resolve) => {
-        release = resolve;
+        done = resolve;
       });
       tails.set(deviceId, mine);
-      mine.then(() => {
+      const release = () => {
         if (tails.get(deviceId) === mine) tails.delete(deviceId);
-      });
-      return before.then(() => release);
+        done();
+      };
+      return { before, release };
+    };
+    const takeTurn = async (deviceId) => {
+      const { before, release } = join(deviceId);
+      await before;
+      return release;
     };
     return {
       takeTurn,
+      takeTurnIfFree: (deviceId) => tails.has(deviceId) ? null : join(deviceId).release,
       async inTurn(deviceId, job) {
         const release = await takeTurn(deviceId);
         try {
@@ -24696,6 +24703,105 @@
       addedAt: fields.nowMs ?? Date.now()
     };
   }
+
+  // ../core/src/chatrotation.ts
+  var CHAT_ROTATION_INTERVAL_MS = 24 * 60 * 60 * 1e3;
+
+  // ../core/src/chatcodes.ts
+  var CHAT_WAIT_MS = 2 * 6e4;
+  var CHAT_CLOCK_TOLERANCE_S = 5 * 60;
+
+  // ../core/src/servers.ts
+  var PORTALGEMS_RENDEZVOUS_URL = "wss://be-my-guest.io/v1";
+  var PORTALGEMS_TRANSIT_URL = "tcp://be-my-guest.io:4001";
+  var isPortalgemsConfigured = () => !/\bexample\b/.test(PORTALGEMS_RENDEZVOUS_URL);
+  var DEFAULT_SERVER_SETTINGS = { choice: "portalgems" };
+  var SERVER_CHOICES = [
+    "public",
+    "portalgems",
+    "custom"
+  ];
+  function availableServerChoices() {
+    return SERVER_CHOICES.filter(
+      (c) => c !== "portalgems" || isPortalgemsConfigured()
+    );
+  }
+  function resolveServer(s) {
+    switch (s.choice) {
+      case "public":
+        return {};
+      case "portalgems":
+        return {
+          rendezvousUrl: PORTALGEMS_RENDEZVOUS_URL,
+          transitUrl: PORTALGEMS_TRANSIT_URL
+        };
+      case "custom":
+        return {
+          rendezvousUrl: s.customRendezvousUrl?.trim() || void 0,
+          transitUrl: s.customTransitUrl?.trim() || void 0
+        };
+    }
+  }
+  var PUBLIC_SERVER_DOMAIN = "magic-wormhole.io";
+  function isPublicServer(s) {
+    const { rendezvousUrl } = resolveServer(s);
+    if (!rendezvousUrl) return true;
+    const authority = /^[a-z][a-z0-9+.-]*:\/\/([^/?#]*)/i.exec(rendezvousUrl)?.[1] ?? "";
+    const host = authority.slice(authority.lastIndexOf("@") + 1).replace(/:\d*$/, "").replace(/\.$/, "").toLowerCase();
+    return host === PUBLIC_SERVER_DOMAIN || host.endsWith(`.${PUBLIC_SERVER_DOMAIN}`);
+  }
+  function parseServerSettings(json) {
+    if (!json) return { ...DEFAULT_SERVER_SETTINGS };
+    try {
+      const v = JSON.parse(json);
+      const choice = v.choice === "public" || v.choice === "custom" || v.choice === "portalgems" ? v.choice : DEFAULT_SERVER_SETTINGS.choice;
+      return {
+        choice,
+        customRendezvousUrl: typeof v.customRendezvousUrl === "string" ? v.customRendezvousUrl : void 0,
+        customTransitUrl: typeof v.customTransitUrl === "string" ? v.customTransitUrl : void 0
+      };
+    } catch {
+      return { ...DEFAULT_SERVER_SETTINGS };
+    }
+  }
+  function serializeServerSettings(s) {
+    return JSON.stringify(s);
+  }
+  function isValidRendezvousUrl(url) {
+    const u = url.trim();
+    if (!/^wss?:\/\//i.test(u)) return false;
+    try {
+      new URL(u);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  function isValidTransitUrl(url) {
+    const u = url.trim();
+    if (!/^tcp:\/\//i.test(u)) return false;
+    try {
+      const parsed = new URL(u);
+      return parsed.hostname.length > 0 && parsed.port.length > 0;
+    } catch {
+      return false;
+    }
+  }
+  function isCustomServerUsable(s) {
+    const r = s.customRendezvousUrl?.trim();
+    const t2 = s.customTransitUrl?.trim();
+    if (!r && !t2) return false;
+    if (r && !isValidRendezvousUrl(r)) return false;
+    if (t2 && !isValidTransitUrl(t2)) return false;
+    return true;
+  }
+
+  // ../core/src/chat.ts
+  function chatState(enabled, server) {
+    if (isPublicServer(server)) return "public-server";
+    return enabled ? "on" : "off";
+  }
+  var CHAT_WARNINGS = ["open", "saved", "keep", "device", "server"];
 
   // ../core/src/licenses.json
   var licenses_default = { desktop: [
@@ -25699,83 +25805,6 @@
     const landed = saved.files + saved.folders;
     if (landed < expected) return t2("files.savedSome", { saved: landed, n: expected });
     return folder ? bundleText(t2, "savedIn", saved, { folder }) : bundleText(t2, "saved", saved);
-  }
-
-  // ../core/src/servers.ts
-  var PORTALGEMS_RENDEZVOUS_URL = "wss://be-my-guest.io/v1";
-  var PORTALGEMS_TRANSIT_URL = "tcp://be-my-guest.io:4001";
-  var isPortalgemsConfigured = () => !/\bexample\b/.test(PORTALGEMS_RENDEZVOUS_URL);
-  var DEFAULT_SERVER_SETTINGS = { choice: "portalgems" };
-  var SERVER_CHOICES = [
-    "public",
-    "portalgems",
-    "custom"
-  ];
-  function availableServerChoices() {
-    return SERVER_CHOICES.filter(
-      (c) => c !== "portalgems" || isPortalgemsConfigured()
-    );
-  }
-  function resolveServer(s) {
-    switch (s.choice) {
-      case "public":
-        return {};
-      case "portalgems":
-        return {
-          rendezvousUrl: PORTALGEMS_RENDEZVOUS_URL,
-          transitUrl: PORTALGEMS_TRANSIT_URL
-        };
-      case "custom":
-        return {
-          rendezvousUrl: s.customRendezvousUrl?.trim() || void 0,
-          transitUrl: s.customTransitUrl?.trim() || void 0
-        };
-    }
-  }
-  function parseServerSettings(json) {
-    if (!json) return { ...DEFAULT_SERVER_SETTINGS };
-    try {
-      const v = JSON.parse(json);
-      const choice = v.choice === "public" || v.choice === "custom" || v.choice === "portalgems" ? v.choice : DEFAULT_SERVER_SETTINGS.choice;
-      return {
-        choice,
-        customRendezvousUrl: typeof v.customRendezvousUrl === "string" ? v.customRendezvousUrl : void 0,
-        customTransitUrl: typeof v.customTransitUrl === "string" ? v.customTransitUrl : void 0
-      };
-    } catch {
-      return { ...DEFAULT_SERVER_SETTINGS };
-    }
-  }
-  function serializeServerSettings(s) {
-    return JSON.stringify(s);
-  }
-  function isValidRendezvousUrl(url) {
-    const u = url.trim();
-    if (!/^wss?:\/\//i.test(u)) return false;
-    try {
-      new URL(u);
-      return true;
-    } catch {
-      return false;
-    }
-  }
-  function isValidTransitUrl(url) {
-    const u = url.trim();
-    if (!/^tcp:\/\//i.test(u)) return false;
-    try {
-      const parsed = new URL(u);
-      return parsed.hostname.length > 0 && parsed.port.length > 0;
-    } catch {
-      return false;
-    }
-  }
-  function isCustomServerUsable(s) {
-    const r = s.customRendezvousUrl?.trim();
-    const t2 = s.customTransitUrl?.trim();
-    if (!r && !t2) return false;
-    if (r && !isValidRendezvousUrl(r)) return false;
-    if (t2 && !isValidTransitUrl(t2)) return false;
-    return true;
   }
 
   // node_modules/i18next/dist/esm/i18next.js
@@ -29005,6 +29034,38 @@
         defaultLabel: "Zadano: {{name}}",
         placeholder: "Naziv za ovaj ure\u0111aj",
         reset: "Koristi zadano"
+      },
+      chat: {
+        title: "Chat",
+        hint: "Pi\u0161i uparenom ure\u0111aju dok oboje imate otvoren chat. Ni\u0161ta se ne \u010Duva.",
+        on: "Uklju\u010Deno",
+        off: "Isklju\u010Deno",
+        unavailable: "Nije dostupno",
+        publicServer: 'Chat nije dostupan na javnom serveru. Njega vode volonteri za prijenos datoteka i ne \u017Eelimo ga preopteretiti. Izaberi PortalGems server ili svoj vlastiti pod "Server za povezivanje".',
+        before: "Prije nego \u0161to uklju\u010Di\u0161 chat",
+        enable: "Uklju\u010Di chat",
+        warnings: {
+          open: {
+            title: "Oboje morate imati otvoren chat.",
+            body: "Poruka \u010Deka drugi ure\u0111aj dvije minute, a zatim ti javi da nije isporu\u010Dena. Ne oslanjaj se na chat za hitne stvari."
+          },
+          saved: {
+            title: "Ni\u0161ta se ne sprema.",
+            body: "Razgovor nestaje kada se aplikacija zatvori. Android mo\u017Ee bez pitanja zatvoriti aplikaciju u pozadini, a s njom nestaje i razgovor."
+          },
+          keep: {
+            title: "Druga osoba mo\u017Ee zadr\u017Eati ono \u0161to napi\u0161e\u0161.",
+            body: "Mo\u017Ee to kopirati ili fotografisati ekran."
+          },
+          device: {
+            title: "Svako ko mo\u017Ee koristiti tvoj otklju\u010Dan ure\u0111aj mo\u017Ee pisati u tvoje ime.",
+            body: "Ako izgubi\u0161 ure\u0111aj, ukloni njegovo uparivanje na drugom."
+          },
+          server: {
+            title: "Server za povezivanje ne mo\u017Ee \u010Ditati tvoje poruke.",
+            body: "Mo\u017Ee vidjeti da su dvije internet adrese u kontaktu, i kada."
+          }
+        }
       }
     },
     guide: {
@@ -29306,6 +29367,38 @@
         defaultLabel: "Standard: {{name}}",
         placeholder: "Name f\xFCr dieses Ger\xE4t",
         reset: "Standard verwenden"
+      },
+      chat: {
+        title: "Chat",
+        hint: "Schreibe mit einem gekoppelten Ger\xE4t, solange ihr beide den Chat ge\xF6ffnet habt. Nichts wird aufbewahrt.",
+        on: "An",
+        off: "Aus",
+        unavailable: "Nicht verf\xFCgbar",
+        publicServer: "Der Chat ist auf dem \xF6ffentlichen Server nicht verf\xFCgbar. Freiwillige betreiben ihn f\xFCr Datei\xFCbertragungen, und wir wollen ihn nicht \xFCberlasten. W\xE4hle unter \u201EVerbindungsserver\u201C den PortalGems-Server oder deinen eigenen.",
+        before: "Bevor du den Chat einschaltest",
+        enable: "Chat einschalten",
+        warnings: {
+          open: {
+            title: "Ihr m\xFCsst beide den Chat ge\xF6ffnet haben.",
+            body: "Eine Nachricht wartet zwei Minuten auf das andere Ger\xE4t, dann erf\xE4hrst du, dass sie nicht zugestellt wurde. Verlass dich nicht darauf, wenn etwas dringend ist."
+          },
+          saved: {
+            title: "Nichts wird gespeichert.",
+            body: "Die Unterhaltung ist weg, sobald die App geschlossen wird. Android kann eine App im Hintergrund ohne R\xFCckfrage schlie\xDFen, und die Unterhaltung verschwindet mit ihr."
+          },
+          keep: {
+            title: "Die andere Person kann behalten, was du schreibst.",
+            body: "Sie kann es kopieren oder den Bildschirm fotografieren."
+          },
+          device: {
+            title: "Wer dein entsperrtes Ger\xE4t benutzen kann, kann in deinem Namen chatten.",
+            body: "Wenn du ein Ger\xE4t verlierst, entferne seine Kopplung auf dem anderen."
+          },
+          server: {
+            title: "Der Verbindungsserver kann deine Nachrichten nicht lesen.",
+            body: "Er sieht, dass zwei Internetadressen in Kontakt stehen, und wann."
+          }
+        }
       }
     },
     guide: {
@@ -29626,6 +29719,38 @@
         defaultLabel: "Default: {{name}}",
         placeholder: "Name for this device",
         reset: "Use default"
+      },
+      chat: {
+        title: "Chat",
+        hint: "Write to a paired device while both of you have the chat open. Nothing is kept.",
+        on: "On",
+        off: "Off",
+        unavailable: "Not available",
+        publicServer: 'Chat is not available on the public server. Volunteers run it for file transfers, and we do not want to overload it. Choose the PortalGems server or your own under "Connection server".',
+        before: "Before you switch on chat",
+        enable: "Switch on chat",
+        warnings: {
+          open: {
+            title: "Both of you need the chat open.",
+            body: "A message waits two minutes for the other device, then tells you it was not delivered. Do not rely on it for anything urgent."
+          },
+          saved: {
+            title: "Nothing is saved.",
+            body: "The conversation is gone when the app closes. Android can close an app in the background without asking, and the conversation goes with it."
+          },
+          keep: {
+            title: "The other person can keep what you write.",
+            body: "They can copy it or take a photo of the screen."
+          },
+          device: {
+            title: "Anyone who can use your unlocked device can chat as you.",
+            body: "If you lose a device, remove its pairing on the other one."
+          },
+          server: {
+            title: "The connection server cannot read your messages.",
+            body: "It can see that two internet addresses are in contact, and when."
+          }
+        }
       }
     },
     guide: {
@@ -29908,6 +30033,38 @@
         defaultLabel: "Predeterminado: {{name}}",
         placeholder: "Nombre de este dispositivo",
         reset: "Usar predeterminado"
+      },
+      chat: {
+        title: "Chat",
+        hint: "Escribe a un dispositivo emparejado mientras ambos teng\xE1is el chat abierto. No se conserva nada.",
+        on: "Activado",
+        off: "Desactivado",
+        unavailable: "No disponible",
+        publicServer: "El chat no est\xE1 disponible en el servidor p\xFAblico. Lo mantienen voluntarios para transferir archivos y no queremos sobrecargarlo. Elige el servidor de PortalGems o el tuyo en \xABServidor de conexi\xF3n\xBB.",
+        before: "Antes de activar el chat",
+        enable: "Activar el chat",
+        warnings: {
+          open: {
+            title: "Ambos necesit\xE1is tener el chat abierto.",
+            body: "Un mensaje espera al otro dispositivo durante dos minutos y luego te avisa de que no se entreg\xF3. No cuentes con \xE9l para nada urgente."
+          },
+          saved: {
+            title: "No se guarda nada.",
+            body: "La conversaci\xF3n desaparece al cerrarse la aplicaci\xF3n. Android puede cerrar una aplicaci\xF3n en segundo plano sin preguntar, y la conversaci\xF3n desaparece con ella."
+          },
+          keep: {
+            title: "La otra persona puede quedarse con lo que escribes.",
+            body: "Puede copiarlo o hacer una foto de la pantalla."
+          },
+          device: {
+            title: "Quien pueda usar tu dispositivo desbloqueado puede chatear en tu nombre.",
+            body: "Si pierdes un dispositivo, quita su emparejamiento en el otro."
+          },
+          server: {
+            title: "El servidor de conexi\xF3n no puede leer tus mensajes.",
+            body: "Puede ver que dos direcciones de internet est\xE1n en contacto, y cu\xE1ndo."
+          }
+        }
       }
     },
     guide: {
@@ -30209,6 +30366,38 @@
         defaultLabel: "Par d\xE9faut : {{name}}",
         placeholder: "Nom de cet appareil",
         reset: "Valeur par d\xE9faut"
+      },
+      chat: {
+        title: "Chat",
+        hint: "\xC9crivez \xE0 un appareil associ\xE9 tant que vous avez tous les deux le chat ouvert. Rien n'est conserv\xE9.",
+        on: "Activ\xE9",
+        off: "D\xE9sactiv\xE9",
+        unavailable: "Non disponible",
+        publicServer: "Le chat n'est pas disponible sur le serveur public. Des b\xE9n\xE9voles le font fonctionner pour les transferts de fichiers, et nous ne voulons pas le surcharger. Choisissez le serveur PortalGems ou le v\xF4tre sous \xAB Serveur de connexion \xBB.",
+        before: "Avant d'activer le chat",
+        enable: "Activer le chat",
+        warnings: {
+          open: {
+            title: "Vous devez tous les deux avoir le chat ouvert.",
+            body: "Un message attend l'autre appareil pendant deux minutes, puis vous apprenez qu'il n'a pas \xE9t\xE9 remis. Ne comptez pas dessus en cas d'urgence."
+          },
+          saved: {
+            title: "Rien n'est enregistr\xE9.",
+            body: "La conversation dispara\xEEt quand l'application se ferme. Android peut fermer une application en arri\xE8re-plan sans demander, et la conversation dispara\xEEt avec elle."
+          },
+          keep: {
+            title: "L'autre personne peut garder ce que vous \xE9crivez.",
+            body: "Elle peut le copier ou photographier l'\xE9cran."
+          },
+          device: {
+            title: "Toute personne pouvant utiliser votre appareil d\xE9verrouill\xE9 peut \xE9crire \xE0 votre place.",
+            body: "Si vous perdez un appareil, retirez son association sur l'autre."
+          },
+          server: {
+            title: "Le serveur de connexion ne peut pas lire vos messages.",
+            body: "Il peut voir que deux adresses internet sont en contact, et quand."
+          }
+        }
       }
     },
     guide: {
@@ -30510,6 +30699,38 @@
         defaultLabel: "\u041F\u043E \u0443\u043C\u043E\u043B\u0447\u0430\u043D\u0438\u044E: {{name}}",
         placeholder: "\u0418\u043C\u044F \u044D\u0442\u043E\u0433\u043E \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430",
         reset: "\u041F\u043E \u0443\u043C\u043E\u043B\u0447\u0430\u043D\u0438\u044E"
+      },
+      chat: {
+        title: "\u0427\u0430\u0442",
+        hint: "\u041F\u0435\u0440\u0435\u043F\u0438\u0441\u044B\u0432\u0430\u0439\u0442\u0435\u0441\u044C \u0441\u043E \u0441\u0432\u044F\u0437\u0430\u043D\u043D\u044B\u043C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E\u043C, \u043F\u043E\u043A\u0430 \u0447\u0430\u0442 \u043E\u0442\u043A\u0440\u044B\u0442 \u0443 \u0432\u0430\u0441 \u043E\u0431\u043E\u0438\u0445. \u041D\u0438\u0447\u0435\u0433\u043E \u043D\u0435 \u0441\u043E\u0445\u0440\u0430\u043D\u044F\u0435\u0442\u0441\u044F.",
+        on: "\u0412\u043A\u043B.",
+        off: "\u0412\u044B\u043A\u043B.",
+        unavailable: "\u041D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u043E",
+        publicServer: "\u041D\u0430 \u043F\u0443\u0431\u043B\u0438\u0447\u043D\u043E\u043C \u0441\u0435\u0440\u0432\u0435\u0440\u0435 \u0447\u0430\u0442 \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D. \u042D\u0442\u043E\u0442 \u0441\u0435\u0440\u0432\u0435\u0440 \u043F\u043E\u0434\u0434\u0435\u0440\u0436\u0438\u0432\u0430\u044E\u0442 \u0432\u043E\u043B\u043E\u043D\u0442\u0451\u0440\u044B \u0434\u043B\u044F \u043F\u0435\u0440\u0435\u0434\u0430\u0447\u0438 \u0444\u0430\u0439\u043B\u043E\u0432, \u0438 \u043C\u044B \u043D\u0435 \u0445\u043E\u0442\u0438\u043C \u0435\u0433\u043E \u043F\u0435\u0440\u0435\u0433\u0440\u0443\u0436\u0430\u0442\u044C. \u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u0441\u0435\u0440\u0432\u0435\u0440 PortalGems \u0438\u043B\u0438 \u0441\u0432\u043E\u0439 \u0432 \u0440\u0430\u0437\u0434\u0435\u043B\u0435 \xAB\u0421\u0435\u0440\u0432\u0435\u0440 \u0441\u043E\u0435\u0434\u0438\u043D\u0435\u043D\u0438\u044F\xBB.",
+        before: "\u041F\u0440\u0435\u0436\u0434\u0435 \u0447\u0435\u043C \u0432\u043A\u043B\u044E\u0447\u0438\u0442\u044C \u0447\u0430\u0442",
+        enable: "\u0412\u043A\u043B\u044E\u0447\u0438\u0442\u044C \u0447\u0430\u0442",
+        warnings: {
+          open: {
+            title: "\u0427\u0430\u0442 \u0434\u043E\u043B\u0436\u0435\u043D \u0431\u044B\u0442\u044C \u043E\u0442\u043A\u0440\u044B\u0442 \u0443 \u0432\u0430\u0441 \u043E\u0431\u043E\u0438\u0445.",
+            body: "\u0421\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u0436\u0434\u0451\u0442 \u0434\u0440\u0443\u0433\u043E\u0435 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E \u0434\u0432\u0435 \u043C\u0438\u043D\u0443\u0442\u044B, \u0430 \u0437\u0430\u0442\u0435\u043C \u0432\u044B \u0443\u0437\u043D\u0430\u0435\u0442\u0435, \u0447\u0442\u043E \u043E\u043D\u043E \u043D\u0435 \u0434\u043E\u0441\u0442\u0430\u0432\u043B\u0435\u043D\u043E. \u041D\u0435 \u043F\u043E\u043B\u0430\u0433\u0430\u0439\u0442\u0435\u0441\u044C \u043D\u0430 \u0447\u0430\u0442 \u0432 \u0441\u0440\u043E\u0447\u043D\u044B\u0445 \u0434\u0435\u043B\u0430\u0445."
+          },
+          saved: {
+            title: "\u041D\u0438\u0447\u0435\u0433\u043E \u043D\u0435 \u0441\u043E\u0445\u0440\u0430\u043D\u044F\u0435\u0442\u0441\u044F.",
+            body: "\u041F\u0435\u0440\u0435\u043F\u0438\u0441\u043A\u0430 \u0438\u0441\u0447\u0435\u0437\u0430\u0435\u0442, \u043A\u043E\u0433\u0434\u0430 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435 \u0437\u0430\u043A\u0440\u044B\u0432\u0430\u0435\u0442\u0441\u044F. Android \u043C\u043E\u0436\u0435\u0442 \u0431\u0435\u0437 \u043F\u0440\u0435\u0434\u0443\u043F\u0440\u0435\u0436\u0434\u0435\u043D\u0438\u044F \u0437\u0430\u043A\u0440\u044B\u0442\u044C \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435 \u0432 \u0444\u043E\u043D\u0435, \u0438 \u043F\u0435\u0440\u0435\u043F\u0438\u0441\u043A\u0430 \u0438\u0441\u0447\u0435\u0437\u043D\u0435\u0442 \u0432\u043C\u0435\u0441\u0442\u0435 \u0441 \u043D\u0438\u043C."
+          },
+          keep: {
+            title: "\u0421\u043E\u0431\u0435\u0441\u0435\u0434\u043D\u0438\u043A \u043C\u043E\u0436\u0435\u0442 \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u0442\u043E, \u0447\u0442\u043E \u0432\u044B \u043F\u0438\u0448\u0435\u0442\u0435.",
+            body: "\u041E\u043D \u043C\u043E\u0436\u0435\u0442 \u0441\u043A\u043E\u043F\u0438\u0440\u043E\u0432\u0430\u0442\u044C \u0442\u0435\u043A\u0441\u0442 \u0438\u043B\u0438 \u0441\u0444\u043E\u0442\u043E\u0433\u0440\u0430\u0444\u0438\u0440\u043E\u0432\u0430\u0442\u044C \u044D\u043A\u0440\u0430\u043D."
+          },
+          device: {
+            title: "\u041B\u044E\u0431\u043E\u0439, \u0443 \u043A\u043E\u0433\u043E \u0435\u0441\u0442\u044C \u0434\u043E\u0441\u0442\u0443\u043F \u043A \u0432\u0430\u0448\u0435\u043C\u0443 \u0440\u0430\u0437\u0431\u043B\u043E\u043A\u0438\u0440\u043E\u0432\u0430\u043D\u043D\u043E\u043C\u0443 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0443, \u043C\u043E\u0436\u0435\u0442 \u043F\u0438\u0441\u0430\u0442\u044C \u043E\u0442 \u0432\u0430\u0448\u0435\u0433\u043E \u0438\u043C\u0435\u043D\u0438.",
+            body: "\u0415\u0441\u043B\u0438 \u0432\u044B \u043F\u043E\u0442\u0435\u0440\u044F\u043B\u0438 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E, \u0443\u0434\u0430\u043B\u0438\u0442\u0435 \u0441\u0432\u044F\u0437\u044C \u0441 \u043D\u0438\u043C \u043D\u0430 \u0434\u0440\u0443\u0433\u043E\u043C."
+          },
+          server: {
+            title: "\u0421\u0435\u0440\u0432\u0435\u0440 \u0441\u043E\u0435\u0434\u0438\u043D\u0435\u043D\u0438\u044F \u043D\u0435 \u043C\u043E\u0436\u0435\u0442 \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u0432\u0430\u0448\u0438 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F.",
+            body: "\u041E\u043D \u0432\u0438\u0434\u0438\u0442, \u0447\u0442\u043E \u0434\u0432\u0430 \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442-\u0430\u0434\u0440\u0435\u0441\u0430 \u0441\u0432\u044F\u0437\u044B\u0432\u0430\u044E\u0442\u0441\u044F \u0434\u0440\u0443\u0433 \u0441 \u0434\u0440\u0443\u0433\u043E\u043C, \u0438 \u043A\u043E\u0433\u0434\u0430."
+          }
+        }
       }
     },
     guide: {
@@ -31034,14 +31255,24 @@
     return i > 0 ? p.slice(0, i) : "";
   }
 
+  // src/renderer/chatsetting.ts
+  var KEY5 = "pg-chat";
+  function loadChatEnabled() {
+    return localStorage.getItem(KEY5) === "1";
+  }
+  function saveChatEnabled(enabled) {
+    if (enabled) localStorage.setItem(KEY5, "1");
+    else localStorage.removeItem(KEY5);
+  }
+
   // src/renderer/notifications.ts
-  var KEY5 = "pg-notifications";
+  var KEY6 = "pg-notifications";
   function loadNotificationsEnabled() {
-    return localStorage.getItem(KEY5) !== "0";
+    return localStorage.getItem(KEY6) !== "0";
   }
   function saveNotificationsEnabled(enabled) {
-    if (enabled) localStorage.removeItem(KEY5);
-    else localStorage.setItem(KEY5, "0");
+    if (enabled) localStorage.removeItem(KEY6);
+    else localStorage.setItem(KEY6, "0");
   }
   function notify(title, body) {
     if (!loadNotificationsEnabled()) return;
@@ -32606,6 +32837,14 @@
       saveNotificationsEnabled(!notifications);
       setNotifications(!notifications);
     };
+    const [chatEnabled, setChatEnabled] = (0, import_react14.useState)(loadChatEnabled);
+    const [chatWarning, setChatWarning] = (0, import_react14.useState)(false);
+    const chat = chatState(chatEnabled, server);
+    const switchChat = (enabled) => {
+      saveChatEnabled(enabled);
+      setChatEnabled(enabled);
+      setChatWarning(false);
+    };
     const row = (selected) => ({
       display: "flex",
       justifyContent: "space-between",
@@ -32694,6 +32933,45 @@
       },
       /* @__PURE__ */ import_react14.default.createElement("span", { style: { color: c.text } }, t2("settings.notifications.title")),
       /* @__PURE__ */ import_react14.default.createElement("span", { style: { color: notifications ? c.primary : c.textMuted } }, t2(notifications ? "settings.notifications.on" : "settings.notifications.off"))
+    )), /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("settings.chat.title")), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("settings.chat.hint")), chat === "public-server" ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(
+      "div",
+      {
+        role: "switch",
+        "aria-checked": false,
+        "aria-disabled": true,
+        style: { ...row(false), cursor: "default" }
+      },
+      /* @__PURE__ */ import_react14.default.createElement("span", { style: { color: c.textMuted } }, t2("settings.chat.title")),
+      /* @__PURE__ */ import_react14.default.createElement("span", { style: { color: c.textMuted } }, t2("settings.chat.unavailable"))
+    ), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("settings.chat.publicServer"))) : chat === "off" && chatWarning ? /* @__PURE__ */ import_react14.default.createElement(
+      "div",
+      {
+        style: {
+          border: `1px solid ${c.primary}`,
+          background: c.codeBg,
+          borderRadius: 10,
+          padding: spacing(3),
+          display: "flex",
+          flexDirection: "column",
+          gap: spacing(3)
+        }
+      },
+      /* @__PURE__ */ import_react14.default.createElement("div", { style: { color: c.text, fontWeight: 700 } }, t2("settings.chat.before")),
+      CHAT_WARNINGS.map((key) => /* @__PURE__ */ import_react14.default.createElement("div", { key, style: { color: c.text, fontSize: fontSize.small, lineHeight: 1.5 } }, /* @__PURE__ */ import_react14.default.createElement("div", { style: { fontWeight: 700 } }, t2(`settings.chat.warnings.${key}.title`)), t2(`settings.chat.warnings.${key}.body`))),
+      /* @__PURE__ */ import_react14.default.createElement(PrimaryButton, { c, label: t2("settings.chat.enable"), onClick: () => switchChat(true) }),
+      /* @__PURE__ */ import_react14.default.createElement(GhostButton, { c, label: t2("common.cancel"), onClick: () => setChatWarning(false) })
+    ) : /* @__PURE__ */ import_react14.default.createElement(
+      "div",
+      {
+        "aria-checked": chat === "on",
+        style: row(chat === "on"),
+        ...pressable(
+          () => chat === "on" ? switchChat(false) : setChatWarning(true),
+          "switch"
+        )
+      },
+      /* @__PURE__ */ import_react14.default.createElement("span", { style: { color: c.text } }, t2("settings.chat.title")),
+      /* @__PURE__ */ import_react14.default.createElement("span", { style: { color: chat === "on" ? c.primary : c.textMuted } }, t2(chat === "on" ? "settings.chat.on" : "settings.chat.off"))
     )), /* @__PURE__ */ import_react14.default.createElement("div", { ref: serverRef, style: { scrollMarginTop: spacing(16) } }, /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(
       "div",
       {

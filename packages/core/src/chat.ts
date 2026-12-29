@@ -5,6 +5,30 @@
 import { randomBytes } from '@noble/hashes/utils.js';
 import { type ChatRole } from './chatcodes';
 import { MAX_TEXT_BYTES, utf8Encode, type PairedDevice } from './pairing';
+import { isPublicServer, type ServerSettings } from './servers';
+
+// ---------------------------------------------------------------------------
+// Whether this device can chat at all
+
+/**
+ * - `off`: not switched on in Settings.
+ * - `public-server`: not available, switched on or not. Volunteers run that
+ *   server for file transfers, and a chat asks it far more often than one.
+ *   The setting stays as it is, and counts again on another server.
+ * - `on`
+ */
+export type ChatState = 'off' | 'public-server' | 'on';
+
+export function chatState(enabled: boolean, server: ServerSettings): ChatState {
+  if (isPublicServer(server)) return 'public-server';
+  return enabled ? 'on' : 'off';
+}
+
+/**
+ * What is said before chat is switched on, in order: `settings.chat.warnings`,
+ * each with a `title` and a `body`.
+ */
+export const CHAT_WARNINGS = ['open', 'saved', 'keep', 'device', 'server'] as const;
 
 // ---------------------------------------------------------------------------
 // Which devices can chat

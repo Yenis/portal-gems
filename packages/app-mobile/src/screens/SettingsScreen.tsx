@@ -11,8 +11,10 @@ import {
 import Svg, { Path } from 'react-native-svg';
 import { useTranslation } from 'react-i18next';
 import {
+  CHAT_WARNINGS,
   DEFAULT_SERVER_SETTINGS,
   availableServerChoices,
+  chatState,
   fontSize,
   isCustomServerUsable,
   radius,
@@ -24,6 +26,7 @@ import {
   type ServerChoice,
   type ServerSettings,
 } from '@portalgems/core';
+import { loadChatEnabled, saveChatEnabled } from '../chatsetting';
 import { Card, GhostButton, PrimaryButton, Subtitle, Title } from '../components';
 import {
   defaultDeviceName,
@@ -118,6 +121,19 @@ export default function SettingsScreen({
   const toggleNotifications = () => {
     saveNotificationsEnabled(!notifications).catch(() => undefined);
     setNotifications(!notifications);
+  };
+
+  // Follows the server as it is changed further down.
+  const [chatEnabled, setChatEnabled] = useState(false);
+  const [chatWarning, setChatWarning] = useState(false);
+  useEffect(() => {
+    loadChatEnabled().then(setChatEnabled);
+  }, []);
+  const chat = chatState(chatEnabled, server);
+  const switchChat = (enabled: boolean) => {
+    saveChatEnabled(enabled).catch(() => undefined);
+    setChatEnabled(enabled);
+    setChatWarning(false);
   };
 
   const [downloadDir, setDownloadDir] = useState<PickedDirectory | null>(null);
@@ -327,6 +343,71 @@ export default function SettingsScreen({
             {t(notifications ? 'settings.notifications.on' : 'settings.notifications.off')}
           </Text>
         </Pressable>
+      </Card>
+
+      <Card>
+        <Subtitle>{t('settings.chat.title')}</Subtitle>
+        <Text style={{ color: c.textMuted, fontSize: fontSize.small }}>
+          {t('settings.chat.hint')}
+        </Text>
+        {chat === 'off' && chatWarning ? (
+          <View
+            style={[
+              styles.helpCard,
+              { backgroundColor: c.codeBg, borderColor: c.primary, gap: spacing(3) },
+            ]}>
+            <Text style={{ color: c.text, fontSize: fontSize.body, fontWeight: '700' }}>
+              {t('settings.chat.before')}
+            </Text>
+            {CHAT_WARNINGS.map((key) => (
+              <View key={key}>
+                <Text style={{ color: c.text, fontSize: fontSize.small, fontWeight: '700' }}>
+                  {t(`settings.chat.warnings.${key}.title`)}
+                </Text>
+                <Text
+                  style={{
+                    color: c.text,
+                    fontSize: fontSize.small,
+                    lineHeight: fontSize.body * 1.4,
+                  }}>
+                  {t(`settings.chat.warnings.${key}.body`)}
+                </Text>
+              </View>
+            ))}
+            <PrimaryButton label={t('settings.chat.enable')} onPress={() => switchChat(true)} />
+            <GhostButton label={t('common.cancel')} onPress={() => setChatWarning(false)} />
+          </View>
+        ) : (
+          <Pressable
+            onPress={() => (chat === 'on' ? switchChat(false) : setChatWarning(true))}
+            disabled={chat === 'public-server'}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: chat === 'on', disabled: chat === 'public-server' }}
+            style={[styles.row, { borderColor: chat === 'on' ? c.primary : c.border }]}>
+            <Text
+              style={{
+                color: chat === 'public-server' ? c.textMuted : c.text,
+                fontSize: fontSize.body,
+              }}>
+              {t('settings.chat.title')}
+            </Text>
+            <Text
+              style={{ color: chat === 'on' ? c.primary : c.textMuted, fontSize: fontSize.body }}>
+              {t(
+                chat === 'on'
+                  ? 'settings.chat.on'
+                  : chat === 'off'
+                    ? 'settings.chat.off'
+                    : 'settings.chat.unavailable'
+              )}
+            </Text>
+          </Pressable>
+        )}
+        {chat === 'public-server' ? (
+          <Text style={{ color: c.textMuted, fontSize: fontSize.small }}>
+            {t('settings.chat.publicServer')}
+          </Text>
+        ) : null}
       </Card>
 
       <View onLayout={(e) => setServerY(e.nativeEvent.layout.y)}>

@@ -203,6 +203,38 @@
       "defaultLabel": "Default: {{name}}",
       "placeholder": "Name for this device",
       "reset": "Use default"
+    },
+    "chat": {
+      "title": "Chat",
+      "hint": "Write to a paired device while both of you have the chat open. Nothing is kept.",
+      "on": "On",
+      "off": "Off",
+      "unavailable": "Not available",
+      "publicServer": "Chat is not available on the public server. Volunteers run it for file transfers, and we do not want to overload it. Choose the PortalGems server or your own under \"Connection server\".",
+      "before": "Before you switch on chat",
+      "enable": "Switch on chat",
+      "warnings": {
+        "open": {
+          "title": "Both of you need the chat open.",
+          "body": "A message waits two minutes for the other device, then tells you it was not delivered. Do not rely on it for anything urgent."
+        },
+        "saved": {
+          "title": "Nothing is saved.",
+          "body": "The conversation is gone when the app closes. Android can close an app in the background without asking, and the conversation goes with it."
+        },
+        "keep": {
+          "title": "The other person can keep what you write.",
+          "body": "They can copy it or take a photo of the screen."
+        },
+        "device": {
+          "title": "Anyone who can use your unlocked device can chat as you.",
+          "body": "If you lose a device, remove its pairing on the other one."
+        },
+        "server": {
+          "title": "The connection server cannot read your messages.",
+          "body": "It can see that two internet addresses are in contact, and when."
+        }
+      }
     }
   },
   "guide": {

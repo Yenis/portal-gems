@@ -2298,6 +2298,13 @@ function baseFingerprint(secretB64) {
 }
 var ROTATE_LABEL = utf8Encode("portalgems-rotate-v1");
 
+// ../core/src/chatrotation.ts
+var CHAT_ROTATION_INTERVAL_MS = 24 * 60 * 60 * 1e3;
+
+// ../core/src/chatcodes.ts
+var CHAT_WAIT_MS = 2 * 6e4;
+var CHAT_CLOCK_TOLERANCE_S = 5 * 60;
+
 // ../core/src/files.ts
 function planSend(items) {
   if (items.length === 0) return "nothing";

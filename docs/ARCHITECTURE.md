@@ -551,7 +551,13 @@ Consumed by both apps as **npm `file:` symlinks** (see §5 build gotchas).
   `chatRotationDue`, `chatSendStep`, `chatReceiveStep`. No app uses it yet.
   `__tests__/chat-rotation-model.test.ts` plays exchanges that overlap;
   after a change to any rotation rule, run it with `MODEL_FULL=1` too.
-- The rest of chat, also not used by an app yet: `chatcodes.ts`
+- Whether chat is available: `chatState(enabled, server)` in `chat.ts` gives
+  `off`, `on` or `public-server`. The switch is in both apps' Settings, off
+  by default, stored under `pg-chat` (`chatsetting.ts` in each app), and
+  switching it on shows `CHAT_WARNINGS` first. `isPublicServer` in
+  `servers.ts` goes by the address that would be used: a custom server with a
+  blank rendezvous field is the public one. The switch does nothing else yet.
+- The rest of chat, not used by an app yet: `chatcodes.ts`
   (`deriveChatCode`; `ChatCodes`, the slots to look for, kept between polls
   and filled in small pieces because Hermes has no JIT compiler - a second
   of work on a laptop without one; `nextChatSecond`), `chat.ts` (the message

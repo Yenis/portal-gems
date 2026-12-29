@@ -184,6 +184,38 @@
       "defaultLabel": "Predeterminado: {{name}}",
       "placeholder": "Nombre de este dispositivo",
       "reset": "Usar predeterminado"
+    },
+    "chat": {
+      "title": "Chat",
+      "hint": "Escribe a un dispositivo emparejado mientras ambos tengáis el chat abierto. No se conserva nada.",
+      "on": "Activado",
+      "off": "Desactivado",
+      "unavailable": "No disponible",
+      "publicServer": "El chat no está disponible en el servidor público. Lo mantienen voluntarios para transferir archivos y no queremos sobrecargarlo. Elige el servidor de PortalGems o el tuyo en «Servidor de conexión».",
+      "before": "Antes de activar el chat",
+      "enable": "Activar el chat",
+      "warnings": {
+        "open": {
+          "title": "Ambos necesitáis tener el chat abierto.",
+          "body": "Un mensaje espera al otro dispositivo durante dos minutos y luego te avisa de que no se entregó. No cuentes con él para nada urgente."
+        },
+        "saved": {
+          "title": "No se guarda nada.",
+          "body": "La conversación desaparece al cerrarse la aplicación. Android puede cerrar una aplicación en segundo plano sin preguntar, y la conversación desaparece con ella."
+        },
+        "keep": {
+          "title": "La otra persona puede quedarse con lo que escribes.",
+          "body": "Puede copiarlo o hacer una foto de la pantalla."
+        },
+        "device": {
+          "title": "Quien pueda usar tu dispositivo desbloqueado puede chatear en tu nombre.",
+          "body": "Si pierdes un dispositivo, quita su emparejamiento en el otro."
+        },
+        "server": {
+          "title": "El servidor de conexión no puede leer tus mensajes.",
+          "body": "Puede ver que dos direcciones de internet están en contacto, y cuándo."
+        }
+      }
     }
   },
   "guide": {

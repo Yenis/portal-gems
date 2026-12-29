@@ -36,7 +36,12 @@ that is not in the chat, nothing is kept, and there are no accounts.
 - **Not on the public server.** Chat needs the PortalGems server or a
   custom one. On the public magic-wormhole server it is disabled, and the
   app says this is deliberate, to keep from overloading a server run by
-  volunteers. Every description of the feature says so.
+  volunteers. Every description of the feature says so. What counts is the
+  address really used, so a custom server with a blank rendezvous field, or
+  with the public address typed in, is the public one too. The setting is
+  kept while on that server, and counts again on another.
+- **Switching chat off forgets every conversation** at once and cancels a
+  waiting message. Switching it on always shows the disclaimer first.
 - **Stock servers only.** The mailbox server is not patched or forked.
 
 ## 2. Step one
@@ -455,10 +460,11 @@ Every step of the build ships with its tests. What is wanted in total:
 
 - The explanation screen: revision 1, section 7, with "every half minute"
   changed to match the polling above. Liked as drafted.
-- Still to draft: the disclaimer shown when chat is switched on; the
-  guide entries (`guide.*` in six languages, both guide screens, and the
-  Symbian help text when Symbian gets chat); the chat sections of
-  `PRIVACY.md` and the README.
+- The disclaimer shown when chat is switched on: `settings.chat` in the
+  translations. It gets a link to the explanation once that is there.
+- Still to draft: the guide entries (`guide.*` in six languages, both guide
+  screens, and the Symbian help text when Symbian gets chat); the chat
+  sections of `PRIVACY.md` and the README.
 - Every string goes into `en.json` first and then all five translations.
 
 ## 12. Compliance
@@ -503,7 +509,7 @@ tests:
 5. Chat codes and the other rules in `packages/core`. (Done. The vectors in
    `native/wormhole-mini` come with Symbian's own branch.)
 6. The chat receive in the engine; the command-line example. (Done.)
-7. The setting, the disclaimer, and the refusal on the public server.
+7. The setting, the disclaimer, and the refusal on the public server. (Done.)
 8. The desktop chat; its smoke modes.
 9. The Android chat.
 10. The explanation, the guide, `PRIVACY.md`, the README.

@@ -184,6 +184,38 @@
       "defaultLabel": "Standard: {{name}}",
       "placeholder": "Name für dieses Gerät",
       "reset": "Standard verwenden"
+    },
+    "chat": {
+      "title": "Chat",
+      "hint": "Schreibe mit einem gekoppelten Gerät, solange ihr beide den Chat geöffnet habt. Nichts wird aufbewahrt.",
+      "on": "An",
+      "off": "Aus",
+      "unavailable": "Nicht verfügbar",
+      "publicServer": "Der Chat ist auf dem öffentlichen Server nicht verfügbar. Freiwillige betreiben ihn für Dateiübertragungen, und wir wollen ihn nicht überlasten. Wähle unter „Verbindungsserver“ den PortalGems-Server oder deinen eigenen.",
+      "before": "Bevor du den Chat einschaltest",
+      "enable": "Chat einschalten",
+      "warnings": {
+        "open": {
+          "title": "Ihr müsst beide den Chat geöffnet haben.",
+          "body": "Eine Nachricht wartet zwei Minuten auf das andere Gerät, dann erfährst du, dass sie nicht zugestellt wurde. Verlass dich nicht darauf, wenn etwas dringend ist."
+        },
+        "saved": {
+          "title": "Nichts wird gespeichert.",
+          "body": "Die Unterhaltung ist weg, sobald die App geschlossen wird. Android kann eine App im Hintergrund ohne Rückfrage schließen, und die Unterhaltung verschwindet mit ihr."
+        },
+        "keep": {
+          "title": "Die andere Person kann behalten, was du schreibst.",
+          "body": "Sie kann es kopieren oder den Bildschirm fotografieren."
+        },
+        "device": {
+          "title": "Wer dein entsperrtes Gerät benutzen kann, kann in deinem Namen chatten.",
+          "body": "Wenn du ein Gerät verlierst, entferne seine Kopplung auf dem anderen."
+        },
+        "server": {
+          "title": "Der Verbindungsserver kann deine Nachrichten nicht lesen.",
+          "body": "Er sieht, dass zwei Internetadressen in Kontakt stehen, und wann."
+        }
+      }
     }
   },
   "guide": {

@@ -184,6 +184,38 @@
       "defaultLabel": "Zadano: {{name}}",
       "placeholder": "Naziv za ovaj uređaj",
       "reset": "Koristi zadano"
+    },
+    "chat": {
+      "title": "Chat",
+      "hint": "Piši uparenom uređaju dok oboje imate otvoren chat. Ništa se ne čuva.",
+      "on": "Uključeno",
+      "off": "Isključeno",
+      "unavailable": "Nije dostupno",
+      "publicServer": "Chat nije dostupan na javnom serveru. Njega vode volonteri za prijenos datoteka i ne želimo ga preopteretiti. Izaberi PortalGems server ili svoj vlastiti pod \"Server za povezivanje\".",
+      "before": "Prije nego što uključiš chat",
+      "enable": "Uključi chat",
+      "warnings": {
+        "open": {
+          "title": "Oboje morate imati otvoren chat.",
+          "body": "Poruka čeka drugi uređaj dvije minute, a zatim ti javi da nije isporučena. Ne oslanjaj se na chat za hitne stvari."
+        },
+        "saved": {
+          "title": "Ništa se ne sprema.",
+          "body": "Razgovor nestaje kada se aplikacija zatvori. Android može bez pitanja zatvoriti aplikaciju u pozadini, a s njom nestaje i razgovor."
+        },
+        "keep": {
+          "title": "Druga osoba može zadržati ono što napišeš.",
+          "body": "Može to kopirati ili fotografisati ekran."
+        },
+        "device": {
+          "title": "Svako ko može koristiti tvoj otključan uređaj može pisati u tvoje ime.",
+          "body": "Ako izgubiš uređaj, ukloni njegovo uparivanje na drugom."
+        },
+        "server": {
+          "title": "Server za povezivanje ne može čitati tvoje poruke.",
+          "body": "Može vidjeti da su dvije internet adrese u kontaktu, i kada."
+        }
+      }
     }
   },
   "guide": {

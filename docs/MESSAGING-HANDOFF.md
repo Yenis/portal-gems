@@ -22,11 +22,13 @@ The design's order of work (its section 14):
 | 4. The poll in the engine, through both bindings | Built on `messaging` |
 | 5. Chat codes and the other rules in `packages/core` | Built on `messaging` |
 | 6. The chat receive in the engine; the command-line example | Built on `messaging` |
-| 7. The setting, the disclaimer, the refusal on the public server | **Next** |
-| 8 to 11 | Not started |
+| 7. The setting, the disclaimer, the refusal on the public server | Built on `messaging` |
+| 8. The desktop chat and its smoke modes | **Next** |
+| 9 to 11 | Not started |
 | 12. New transfer codes, in all three apps at once | Not started; in the same release as chat |
 
-No app uses any of it yet.
+The apps have the switch in Settings, and nothing behind it yet: do not
+release from this branch before step 9.
 Branch `messaging` has master up to 1.4.11.
 
 ## 2. Settled before any code
@@ -44,7 +46,9 @@ The engine hands a message over before it is acknowledged (`read_text` in
 exchange, in order, is at the top of that file.
 
 Left for the app steps: a completed transfer has to note its time in memory
-for `chatRotationDue`, as a chat does.
+for `chatRotationDue`, as a chat does. Switching chat off has to forget the
+conversations and cancel a waiting message. A chat screen asks `chatState`
+whether it may run, not the setting alone.
 
 ## 3. Settled since the design was written
 
@@ -136,6 +140,5 @@ section 12). Worth arranging early.
 
 > Read docs/MESSAGING-HANDOFF.md, then docs/MESSAGING-DESIGN-REVISION-3.md
 > (on branch messaging). We are building chat, one step and one commit at a
-> time. Next is step 7 of the design's section 14, the setting, the
-> disclaimer and the refusal on the public server: agree it with me, then
-> build it with its tests.
+> time. Next is step 8 of the design's section 14, the desktop chat and its
+> smoke modes: agree it with me, then build it with its tests.

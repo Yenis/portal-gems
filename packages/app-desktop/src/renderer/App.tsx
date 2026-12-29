@@ -2,6 +2,8 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import QRCodeLib from 'qrcode';
 import {
+  CHAT_WARNINGS,
+  chatState,
   deviceLabel,
   componentLine,
   COMPONENTS,
@@ -73,6 +75,7 @@ import { loadThemeName, saveThemeName } from './theme';
 import { currentServer, loadServerSettings, saveServerSettings } from './server';
 import { loadDownloadDir, saveDownloadDir } from './downloads';
 import { loadLastSendDir, rememberSendLocation } from './sendlocation';
+import { loadChatEnabled, saveChatEnabled } from './chatsetting';
 import { loadNotificationsEnabled, notify, saveNotificationsEnabled } from './notifications';
 import {
   Card,
@@ -1949,6 +1952,16 @@ function Settings({
     setNotifications(!notifications);
   };
 
+  // Follows the server as it is changed further down.
+  const [chatEnabled, setChatEnabled] = useState(loadChatEnabled);
+  const [chatWarning, setChatWarning] = useState(false);
+  const chat = chatState(chatEnabled, server);
+  const switchChat = (enabled: boolean) => {
+    saveChatEnabled(enabled);
+    setChatEnabled(enabled);
+    setChatWarning(false);
+  };
+
   const row = (selected: boolean): React.CSSProperties => ({
     display: 'flex',
     justifyContent: 'space-between',
@@ -2066,6 +2079,57 @@ function Settings({
             {t(notifications ? 'settings.notifications.on' : 'settings.notifications.off')}
           </span>
         </div>
+      </Card>
+      <Card c={c}>
+        <Subtitle c={c}>{t('settings.chat.title')}</Subtitle>
+        <Muted c={c}>{t('settings.chat.hint')}</Muted>
+        {chat === 'public-server' ? (
+          <>
+            <div
+              role="switch"
+              aria-checked={false}
+              aria-disabled
+              style={{ ...row(false), cursor: 'default' }}>
+              <span style={{ color: c.textMuted }}>{t('settings.chat.title')}</span>
+              <span style={{ color: c.textMuted }}>{t('settings.chat.unavailable')}</span>
+            </div>
+            <Muted c={c}>{t('settings.chat.publicServer')}</Muted>
+          </>
+        ) : chat === 'off' && chatWarning ? (
+          <div
+            style={{
+              border: `1px solid ${c.primary}`,
+              background: c.codeBg,
+              borderRadius: 10,
+              padding: spacing(3),
+              display: 'flex',
+              flexDirection: 'column',
+              gap: spacing(3),
+            }}>
+            <div style={{ color: c.text, fontWeight: 700 }}>{t('settings.chat.before')}</div>
+            {CHAT_WARNINGS.map((key) => (
+              <div key={key} style={{ color: c.text, fontSize: fontSize.small, lineHeight: 1.5 }}>
+                <div style={{ fontWeight: 700 }}>{t(`settings.chat.warnings.${key}.title`)}</div>
+                {t(`settings.chat.warnings.${key}.body`)}
+              </div>
+            ))}
+            <PrimaryButton c={c} label={t('settings.chat.enable')} onClick={() => switchChat(true)} />
+            <GhostButton c={c} label={t('common.cancel')} onClick={() => setChatWarning(false)} />
+          </div>
+        ) : (
+          <div
+            aria-checked={chat === 'on'}
+            style={row(chat === 'on')}
+            {...pressable(
+              () => (chat === 'on' ? switchChat(false) : setChatWarning(true)),
+              'switch'
+            )}>
+            <span style={{ color: c.text }}>{t('settings.chat.title')}</span>
+            <span style={{ color: chat === 'on' ? c.primary : c.textMuted }}>
+              {t(chat === 'on' ? 'settings.chat.on' : 'settings.chat.off')}
+            </span>
+          </div>
+        )}
       </Card>
       <div ref={serverRef} style={{ scrollMarginTop: spacing(16) }}>
       <Card c={c}>

@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   CHAT_MAX_CHARS,
   CHAT_POLL_MAX_MS,
+  CHAT_WARNINGS,
   canChat,
   chatPollPauseMs,
+  chatState,
   checkTyped,
   cleanChatText,
   encodeChatMessage,
@@ -12,10 +14,30 @@ import {
   parseChatMessage,
 } from '../chat';
 import { CHAT_WAIT_MS } from '../chatcodes';
+import en from '../i18n/en.json';
 import { MAX_TEXT_BYTES, utf8Encode, type PairedDevice } from '../pairing';
 
 const ID = '0123456789abcdef';
 const device: PairedDevice = { id: 'a', name: 'A', secret: 'x', addedAt: 1 };
+
+describe('whether this device can chat', () => {
+  it('only when it was switched on', () => {
+    expect(chatState(true, { choice: 'portalgems' })).toBe('on');
+    expect(chatState(false, { choice: 'portalgems' })).toBe('off');
+  });
+
+  it('never on the public server, switched on or not', () => {
+    for (const enabled of [true, false]) {
+      expect(chatState(enabled, { choice: 'public' })).toBe('public-server');
+      // The one that is easy to miss: a custom server left blank.
+      expect(chatState(enabled, { choice: 'custom' })).toBe('public-server');
+    }
+  });
+
+  it('has words for every warning, and shows every one it has', () => {
+    expect(Object.keys(en.settings.chat.warnings)).toEqual([...CHAT_WARNINGS]);
+  });
+});
 
 describe('which pairings can chat', () => {
   it('the ones with a role and a ceiling', () => {
