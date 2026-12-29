@@ -13,7 +13,10 @@ import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.provider.Settings
 import android.view.WindowManager
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.webkit.MimeTypeMap
+import android.widget.EditText
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.documentfile.provider.DocumentFile
@@ -30,6 +33,7 @@ import com.facebook.react.bridge.UiThreadUtil
 import com.facebook.react.bridge.WritableNativeArray
 import com.facebook.react.bridge.WritableNativeMap
 import com.facebook.react.modules.core.DeviceEventManagerModule
+import com.facebook.react.uimanager.UIManagerHelper
 import com.google.zxing.integration.android.IntentIntegrator
 import java.io.File
 
@@ -198,6 +202,30 @@ class PortalGemsNativeModule(reactContext: ReactApplicationContext) :
   @ReactMethod
   fun setScreenAwake(on: Boolean, promise: Promise) =
     setScreenFlag(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON, on, promise)
+
+  /**
+   * Ask the keyboard to learn nothing from the text field `tag`, which has the
+   * focus. React Native has no property for it. The keyboard is told again if
+   * it had already started on the field without knowing.
+   */
+  @ReactMethod
+  fun keepFromKeyboard(tag: Double, promise: Promise) {
+    UiThreadUtil.runOnUiThread {
+      try {
+        val view = UIManagerHelper.getUIManagerForReactTag(reactApplicationContext, tag.toInt())
+          ?.resolveView(tag.toInt())
+        val flag = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+        if (view is EditText && view.imeOptions and flag == 0) {
+          view.imeOptions = view.imeOptions or flag
+          reactApplicationContext.getSystemService(InputMethodManager::class.java)
+            ?.restartInput(view)
+        }
+        promise.resolve(null)
+      } catch (e: Exception) {
+        promise.reject("keyboard_failed", e.message, e)
+      }
+    }
+  }
 
   private fun setScreenFlag(flag: Int, on: Boolean, promise: Promise) {
     UiThreadUtil.runOnUiThread {

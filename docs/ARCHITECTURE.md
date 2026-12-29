@@ -683,7 +683,8 @@ alternatives that were turned down are in `docs/MULTI-FILE-DESIGN.md`):
   `chats`. `setScreenPrivate` sets `FLAG_SECURE` for as long as the
   conversation is on screen, and `setScreenAwake` keeps the screen from going
   off for five minutes after the last message or key; `MainActivity` keeps
-  both for a window the system makes anew. Unlike the other screens it does
+  both for a window the system makes anew. `keepFromKeyboard` asks the
+  keyboard to learn nothing from the chat's field. Unlike the other screens it does
   not scroll as a whole, so it keeps clear of the navigation bar with
   `SafeAreaView`. Whatever drops a pairing calls `chats.remove`, and switching
   chat off `chats.forgetAll`. To see it in a screenshot of an emulator:

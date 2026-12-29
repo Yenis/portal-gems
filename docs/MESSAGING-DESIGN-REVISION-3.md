@@ -334,6 +334,8 @@ copied to the clipboard.
   (decided 2026-12-29).
 - **Screenshots and the recent-apps preview are blocked in the chat on
   Android.** The desktop is left as it is.
+- **The keyboard is asked to learn nothing** from what is typed in the chat on
+  Android. Whether it obeys is up to the keyboard.
 - **On Android the screen stays on** for five minutes after the last message
   or key. When it goes off the chat is left, and phones do that after half a
   minute.

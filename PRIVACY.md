@@ -57,8 +57,8 @@ conversation is held in the app's memory and nowhere else:
 
 Some things are beyond the app. The other person can copy what you write, or
 photograph it. A message you copy is on your clipboard, like anything else
-you copy. And the keyboard of a phone may remember words you type, in this
-app as in any other.
+you copy. And the keyboard of a phone may remember words you type: on Android
+the chat asks it not to, but whether it obeys is up to the keyboard.
 
 ## What leaves your device
 

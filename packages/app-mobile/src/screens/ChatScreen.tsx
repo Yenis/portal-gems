@@ -46,7 +46,7 @@ import {
 import { chats } from '../chat';
 import { loadChatEnabled } from '../chatsetting';
 import { Card, GhostButton, Muted, PrimaryButton, Title } from '../components';
-import { setScreenAwake, setScreenPrivate } from '../native';
+import { keepFromKeyboard, setScreenAwake, setScreenPrivate } from '../native';
 import { removeDevice } from '../pairing';
 import { loadServerSettings } from '../server';
 import { useTheme } from '../theme';
@@ -286,6 +286,10 @@ function Conversation({ device, onHome }: { device: ChatDevice; onHome: () => vo
               placeholderTextColor={c.textMuted}
               accessibilityLabel={t('chat.placeholder')}
               multiline
+              // A keyboard remembers what is typed, to suggest it later.
+              onFocus={(e) => {
+                keepFromKeyboard(e.nativeEvent.target).catch(() => undefined);
+              }}
               // Nothing typed here is for a password manager.
               autoComplete="off"
               importantForAutofill="no"
