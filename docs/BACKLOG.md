@@ -33,20 +33,16 @@ The first is under "Paired send" below, with the findings it comes from.
   the "same device?" question on all three apps, and on the E72 the
   16-pairing note, a long Cyrillic device name, and a file handshake
   retried against a build older than 1.4.0.
-- The 1.4.8 rotation of the pairing secret, on any device. Covered by
+- The 1.4.8 rotation of the pairing secret, case by case on real devices.
+  It works in general use on Android and the E72 (2026-12-29). Covered by
   core's model and tests, the engine's tests, `test_rotate.c`, and the
   apps' pairing code run against each other and against the C client on a
   local mailbox; the checklist of what needs real devices is
   `docs/PAIRING-ROTATION-TESTING.md`.
-- The 1.4.9 fix for paired transfers over a slow server, on a phone.
-  Android's pairing code ran in Node over the desktop addon, against a
-  server slowed to 3 s a round trip and against the public server on a slow
-  day. The released 1.4.9 app has since paired and received a file in an
-  emulator over the public server; a real phone is still to be seen.
-- The 1.4.10 fix for Android transfers when storage is low, on a phone. The
-  changed code was put into the released 1.4.9 app and run in an emulator
-  with its storage nearly full: paired sends and receives, one file and
-  several, and the failure that used to crash the app.
+- The 1.4.9 fix for a slow server, on a phone while the server is slow.
+  1.4.10, which includes it, works on a phone (2026-12-29); the slow case
+  itself has only been seen in Node, against a server slowed to 3 s a round
+  trip and the public server on a slow day.
 
 Android has one Jest file and the desktop two test files, so the UI on both
 is covered by hand and by the smoke harness. That Jest file is the React

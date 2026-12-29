@@ -24,6 +24,11 @@ over the real addon against each other and against the C client (steps 4b,
   stopping after the handshake, a restored C folder, a forged out-of-step
   pairing. Both sides held the same secrets after every step.
 
+- **On real devices (2026-12-29).** Android with 1.4.10, on the phone where
+  receiving had crashed and sending had failed, and PortalGems Mini 0.13.5
+  on the E72: the maintainer reports both working. This was a general pass,
+  not the lists below, so the items there stay open until each is seen.
+
 ## To do
 
 ### Setup: two desktops on one machine, no network
@@ -79,10 +84,8 @@ gives each a name to tell them apart.
 
 ### Android
 
-Step 4c is built. Its pairing glue passed against the desktop's in Node
-(design document, step 4c), but nothing has run on a device yet: the
-screens, the real bindings, the foreground service and the app being
-killed are untested.
+Step 4c is released and works on a phone (see Done). Still to be seen
+there, one by one:
 
 - [ ] **First, a build:** `yarn android` or the release build; the app
   opens, the paired-device list shows, an existing pairing (made before
