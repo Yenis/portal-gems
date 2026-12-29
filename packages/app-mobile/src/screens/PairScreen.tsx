@@ -7,6 +7,8 @@ import { sendText } from 'wormhole-rn';
 import {
   classifyPairingInput,
   createPairingPayload,
+  deviceLabel,
+  PAIRING_SHOW_TIMEOUT_MS,
   encodePairingPayload,
   fontSize,
   parsePairingPayload,
@@ -29,10 +31,12 @@ import { scanQr, type SendItem } from '../native';
 import { myDeviceName } from '../devicename';
 import {
   completePairingAsScanner,
+  earlierPairingFor,
   loadDevices,
   NotAnInvitationError,
   receivePairingInvitation,
   renameDevice,
+  replaceEarlierPairing,
   waitForPairingAsDisplayer,
 } from '../pairing';
 import { currentServer } from '../server';
@@ -70,9 +74,13 @@ export default function PairScreen({
   const [copied, setCopied] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
 
+  // An earlier pairing that may be this same device, paired again: asked
+  // about on the success card, since only the user can tell.
+  const [earlier, setEarlier] = useState<PairedDevice | null>(null);
   const succeed = (device: PairedDevice) => {
     setPeer(device);
     setPhase('done');
+    earlierPairingFor(device).then(setEarlier, () => undefined);
   };
 
   // The rename offered on the success card is saved as it is typed, so every
@@ -95,6 +103,19 @@ export default function PairScreen({
   };
   const shownName = peer ? label.trim() || peer.name : '';
 
+  // Chained behind the renames, so a name typed a moment ago is stored
+  // before the earlier entry is dropped - and wins over the one it carried.
+  const replaceEarlier = () => {
+    if (!peer || !earlier) return;
+    const { id } = peer;
+    const carried = earlier.label?.trim() ?? '';
+    setEarlier(null);
+    saving.current = saving.current
+      .then(() => replaceEarlierPairing(id, earlier.id))
+      .catch(() => undefined);
+    if (label.trim().length === 0 && carried.length > 0) setLabel(carried);
+  };
+
   const sendFirst = async (device: PairedDevice) => {
     setPicking(true);
     try {
@@ -113,8 +134,14 @@ export default function PairScreen({
 
   // Once the other device holds the payload - scanned, pasted or received
   // over a code - this side waits for its handshake on the derived codes.
-  const awaitHandshake = (p: PairingPayload, controller: AbortController) => {
-    waitForPairingAsDisplayer(p, controller.signal).then(
+  // How long it lasts differs between the two ways the invitation travels
+  // (see PAIRING_SHOW_TIMEOUT_MS).
+  const awaitHandshake = (
+    p: PairingPayload,
+    controller: AbortController,
+    timeoutMs?: number
+  ) => {
+    waitForPairingAsDisplayer(p, controller.signal, timeoutMs).then(
       (device) => succeed(device),
       (e) => {
         if (!controller.signal.aborted) fail(e);
@@ -128,7 +155,9 @@ export default function PairScreen({
     setPhase('showing');
     const controller = new AbortController();
     abortRef.current = controller;
-    awaitHandshake(p, controller);
+    // The wait starts as the QR code appears, so it has to allow for the
+    // other device taking its time to scan it, or to get the text across.
+    awaitHandshake(p, controller, PAIRING_SHOW_TIMEOUT_MS);
   };
 
   // The alternative for a peer without a camera: allocate an ordinary
@@ -173,8 +202,10 @@ export default function PairScreen({
       .then(
         (device) => succeed(device),
         (e) => {
-          if (timedOut) fail(new Error(t('paired.notOpen', { name: p.name })));
-          else if (!controller.signal.aborted) fail(e);
+          if (timedOut) {
+            setError(t('pair.peerStoppedWaiting', { name: p.name }));
+            setPhase('error');
+          } else if (!controller.signal.aborted) fail(e);
         }
       )
       .finally(() => clearTimeout(timer));
@@ -340,6 +371,13 @@ export default function PairScreen({
               autoCorrect={false}
             />
           </Card>
+          {earlier ? (
+            <Card>
+              <Muted>{t('pair.sameName', { name: deviceLabel(earlier) })}</Muted>
+              <GhostButton label={t('pair.sameNameReplace')} onPress={replaceEarlier} />
+              <GhostButton label={t('pair.sameNameKeep')} onPress={() => setEarlier(null)} />
+            </Card>
+          ) : null}
           <Card>
             <Muted>{t('pair.firstHint')}</Muted>
             <PrimaryButton

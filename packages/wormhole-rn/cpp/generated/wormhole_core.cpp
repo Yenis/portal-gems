@@ -186,6 +186,57 @@ extern "C" {
         /*handle*/ uint64_t ptr, 
         RustCallStatus *uniffi_out_err
     );
+    /*handle*/ uint64_t uniffi_wormhole_core_fn_clone_pairedreceiveconnection(
+        /*handle*/ uint64_t handle, 
+        RustCallStatus *uniffi_out_err
+    );
+    void uniffi_wormhole_core_fn_free_pairedreceiveconnection(
+        /*handle*/ uint64_t handle, 
+        RustCallStatus *uniffi_out_err
+    );
+    /*handle*/ uint64_t uniffi_wormhole_core_fn_method_pairedreceiveconnection_close(
+        /*handle*/ uint64_t ptr
+    );
+    RustBuffer uniffi_wormhole_core_fn_method_pairedreceiveconnection_handshake(
+        /*handle*/ uint64_t ptr, 
+        RustCallStatus *uniffi_out_err
+    );
+    /*handle*/ uint64_t uniffi_wormhole_core_fn_method_pairedreceiveconnection_request(
+        /*handle*/ uint64_t ptr
+    );
+    /*handle*/ uint64_t uniffi_wormhole_core_fn_clone_pairedsendconnection(
+        /*handle*/ uint64_t handle, 
+        RustCallStatus *uniffi_out_err
+    );
+    void uniffi_wormhole_core_fn_free_pairedsendconnection(
+        /*handle*/ uint64_t handle, 
+        RustCallStatus *uniffi_out_err
+    );
+    /*handle*/ uint64_t uniffi_wormhole_core_fn_method_pairedsendconnection_close(
+        /*handle*/ uint64_t ptr
+    );
+    RustBuffer uniffi_wormhole_core_fn_method_pairedsendconnection_handshake(
+        /*handle*/ uint64_t ptr, 
+        RustCallStatus *uniffi_out_err
+    );
+    /*handle*/ uint64_t uniffi_wormhole_core_fn_method_pairedsendconnection_send_file(
+        /*handle*/ uint64_t ptr, 
+        RustBuffer path, 
+        /*handle*/ uint64_t listener
+    );
+    /*handle*/ uint64_t uniffi_wormhole_core_fn_method_pairedsendconnection_send_text(
+        /*handle*/ uint64_t ptr, 
+        RustBuffer text
+    );
+    /*handle*/ uint64_t uniffi_wormhole_core_fn_method_pairedsendconnection_send_zip_as_folder(
+        /*handle*/ uint64_t ptr, 
+        RustBuffer zip_path, 
+        RustBuffer dir_name, 
+        uint64_t num_files, 
+        uint64_t num_bytes, 
+        RustBuffer loose, 
+        /*handle*/ uint64_t listener
+    );
     /*handle*/ uint64_t uniffi_wormhole_core_fn_clone_transferlistener(
         /*handle*/ uint64_t handle, 
         RustCallStatus *uniffi_out_err
@@ -217,6 +268,19 @@ extern "C" {
         RustBuffer dir, 
         uint32_t size_kb, 
         RustCallStatus *uniffi_out_err
+    );
+    /*handle*/ uint64_t uniffi_wormhole_core_fn_func_list_nameplates(
+        RustBuffer server
+    );
+    /*handle*/ uint64_t uniffi_wormhole_core_fn_func_paired_connect_receive(
+        RustBuffer code, 
+        RustBuffer server, 
+        RustBuffer hello
+    );
+    /*handle*/ uint64_t uniffi_wormhole_core_fn_func_paired_connect_send(
+        RustBuffer code, 
+        RustBuffer server, 
+        RustBuffer hello
     );
     /*handle*/ uint64_t uniffi_wormhole_core_fn_func_receive_file(
         RustBuffer code, 
@@ -455,6 +519,12 @@ extern "C" {
     );
     uint16_t uniffi_wormhole_core_checksum_func_create_test_file(
     );
+    uint16_t uniffi_wormhole_core_checksum_func_list_nameplates(
+    );
+    uint16_t uniffi_wormhole_core_checksum_func_paired_connect_receive(
+    );
+    uint16_t uniffi_wormhole_core_checksum_func_paired_connect_send(
+    );
     uint16_t uniffi_wormhole_core_checksum_func_receive_file(
     );
     uint16_t uniffi_wormhole_core_checksum_func_request_receive(
@@ -478,6 +548,22 @@ extern "C" {
     uint16_t uniffi_wormhole_core_checksum_method_incomingfile_reject(
     );
     uint16_t uniffi_wormhole_core_checksum_method_incomingfile_text(
+    );
+    uint16_t uniffi_wormhole_core_checksum_method_pairedreceiveconnection_close(
+    );
+    uint16_t uniffi_wormhole_core_checksum_method_pairedreceiveconnection_handshake(
+    );
+    uint16_t uniffi_wormhole_core_checksum_method_pairedreceiveconnection_request(
+    );
+    uint16_t uniffi_wormhole_core_checksum_method_pairedsendconnection_close(
+    );
+    uint16_t uniffi_wormhole_core_checksum_method_pairedsendconnection_handshake(
+    );
+    uint16_t uniffi_wormhole_core_checksum_method_pairedsendconnection_send_file(
+    );
+    uint16_t uniffi_wormhole_core_checksum_method_pairedsendconnection_send_text(
+    );
+    uint16_t uniffi_wormhole_core_checksum_method_pairedsendconnection_send_zip_as_folder(
     );
     uint16_t uniffi_wormhole_core_checksum_method_transferlistener_on_code(
     );
@@ -2690,6 +2776,102 @@ NativeWormholeCore::NativeWormholeCore(
             return this->cpp_uniffi_wormhole_core_fn_method_incomingfile_text(rt, thisVal, args, count);
         }
     );
+    props["ubrn_uniffi_wormhole_core_fn_clone_pairedreceiveconnection"] = jsi::Function::createFromHostFunction(
+        rt,
+        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_wormhole_core_fn_clone_pairedreceiveconnection"),
+        1,
+        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
+            return this->cpp_uniffi_wormhole_core_fn_clone_pairedreceiveconnection(rt, thisVal, args, count);
+        }
+    );
+    props["ubrn_uniffi_wormhole_core_fn_free_pairedreceiveconnection"] = jsi::Function::createFromHostFunction(
+        rt,
+        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_wormhole_core_fn_free_pairedreceiveconnection"),
+        1,
+        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
+            return this->cpp_uniffi_wormhole_core_fn_free_pairedreceiveconnection(rt, thisVal, args, count);
+        }
+    );
+    props["ubrn_uniffi_wormhole_core_fn_method_pairedreceiveconnection_close"] = jsi::Function::createFromHostFunction(
+        rt,
+        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_wormhole_core_fn_method_pairedreceiveconnection_close"),
+        1,
+        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
+            return this->cpp_uniffi_wormhole_core_fn_method_pairedreceiveconnection_close(rt, thisVal, args, count);
+        }
+    );
+    props["ubrn_uniffi_wormhole_core_fn_method_pairedreceiveconnection_handshake"] = jsi::Function::createFromHostFunction(
+        rt,
+        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_wormhole_core_fn_method_pairedreceiveconnection_handshake"),
+        1,
+        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
+            return this->cpp_uniffi_wormhole_core_fn_method_pairedreceiveconnection_handshake(rt, thisVal, args, count);
+        }
+    );
+    props["ubrn_uniffi_wormhole_core_fn_method_pairedreceiveconnection_request"] = jsi::Function::createFromHostFunction(
+        rt,
+        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_wormhole_core_fn_method_pairedreceiveconnection_request"),
+        1,
+        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
+            return this->cpp_uniffi_wormhole_core_fn_method_pairedreceiveconnection_request(rt, thisVal, args, count);
+        }
+    );
+    props["ubrn_uniffi_wormhole_core_fn_clone_pairedsendconnection"] = jsi::Function::createFromHostFunction(
+        rt,
+        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_wormhole_core_fn_clone_pairedsendconnection"),
+        1,
+        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
+            return this->cpp_uniffi_wormhole_core_fn_clone_pairedsendconnection(rt, thisVal, args, count);
+        }
+    );
+    props["ubrn_uniffi_wormhole_core_fn_free_pairedsendconnection"] = jsi::Function::createFromHostFunction(
+        rt,
+        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_wormhole_core_fn_free_pairedsendconnection"),
+        1,
+        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
+            return this->cpp_uniffi_wormhole_core_fn_free_pairedsendconnection(rt, thisVal, args, count);
+        }
+    );
+    props["ubrn_uniffi_wormhole_core_fn_method_pairedsendconnection_close"] = jsi::Function::createFromHostFunction(
+        rt,
+        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_wormhole_core_fn_method_pairedsendconnection_close"),
+        1,
+        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
+            return this->cpp_uniffi_wormhole_core_fn_method_pairedsendconnection_close(rt, thisVal, args, count);
+        }
+    );
+    props["ubrn_uniffi_wormhole_core_fn_method_pairedsendconnection_handshake"] = jsi::Function::createFromHostFunction(
+        rt,
+        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_wormhole_core_fn_method_pairedsendconnection_handshake"),
+        1,
+        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
+            return this->cpp_uniffi_wormhole_core_fn_method_pairedsendconnection_handshake(rt, thisVal, args, count);
+        }
+    );
+    props["ubrn_uniffi_wormhole_core_fn_method_pairedsendconnection_send_file"] = jsi::Function::createFromHostFunction(
+        rt,
+        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_wormhole_core_fn_method_pairedsendconnection_send_file"),
+        3,
+        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
+            return this->cpp_uniffi_wormhole_core_fn_method_pairedsendconnection_send_file(rt, thisVal, args, count);
+        }
+    );
+    props["ubrn_uniffi_wormhole_core_fn_method_pairedsendconnection_send_text"] = jsi::Function::createFromHostFunction(
+        rt,
+        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_wormhole_core_fn_method_pairedsendconnection_send_text"),
+        2,
+        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
+            return this->cpp_uniffi_wormhole_core_fn_method_pairedsendconnection_send_text(rt, thisVal, args, count);
+        }
+    );
+    props["ubrn_uniffi_wormhole_core_fn_method_pairedsendconnection_send_zip_as_folder"] = jsi::Function::createFromHostFunction(
+        rt,
+        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_wormhole_core_fn_method_pairedsendconnection_send_zip_as_folder"),
+        7,
+        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
+            return this->cpp_uniffi_wormhole_core_fn_method_pairedsendconnection_send_zip_as_folder(rt, thisVal, args, count);
+        }
+    );
     props["ubrn_uniffi_wormhole_core_fn_clone_transferlistener"] = jsi::Function::createFromHostFunction(
         rt,
         jsi::PropNameID::forAscii(rt, "ubrn_uniffi_wormhole_core_fn_clone_transferlistener"),
@@ -2744,6 +2926,30 @@ NativeWormholeCore::NativeWormholeCore(
         2,
         [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
             return this->cpp_uniffi_wormhole_core_fn_func_create_test_file(rt, thisVal, args, count);
+        }
+    );
+    props["ubrn_uniffi_wormhole_core_fn_func_list_nameplates"] = jsi::Function::createFromHostFunction(
+        rt,
+        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_wormhole_core_fn_func_list_nameplates"),
+        1,
+        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
+            return this->cpp_uniffi_wormhole_core_fn_func_list_nameplates(rt, thisVal, args, count);
+        }
+    );
+    props["ubrn_uniffi_wormhole_core_fn_func_paired_connect_receive"] = jsi::Function::createFromHostFunction(
+        rt,
+        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_wormhole_core_fn_func_paired_connect_receive"),
+        3,
+        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
+            return this->cpp_uniffi_wormhole_core_fn_func_paired_connect_receive(rt, thisVal, args, count);
+        }
+    );
+    props["ubrn_uniffi_wormhole_core_fn_func_paired_connect_send"] = jsi::Function::createFromHostFunction(
+        rt,
+        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_wormhole_core_fn_func_paired_connect_send"),
+        3,
+        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
+            return this->cpp_uniffi_wormhole_core_fn_func_paired_connect_send(rt, thisVal, args, count);
         }
     );
     props["ubrn_uniffi_wormhole_core_fn_func_receive_file"] = jsi::Function::createFromHostFunction(
@@ -3186,6 +3392,30 @@ NativeWormholeCore::NativeWormholeCore(
             return this->cpp_uniffi_wormhole_core_checksum_func_create_test_file(rt, thisVal, args, count);
         }
     );
+    props["ubrn_uniffi_wormhole_core_checksum_func_list_nameplates"] = jsi::Function::createFromHostFunction(
+        rt,
+        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_wormhole_core_checksum_func_list_nameplates"),
+        0,
+        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
+            return this->cpp_uniffi_wormhole_core_checksum_func_list_nameplates(rt, thisVal, args, count);
+        }
+    );
+    props["ubrn_uniffi_wormhole_core_checksum_func_paired_connect_receive"] = jsi::Function::createFromHostFunction(
+        rt,
+        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_wormhole_core_checksum_func_paired_connect_receive"),
+        0,
+        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
+            return this->cpp_uniffi_wormhole_core_checksum_func_paired_connect_receive(rt, thisVal, args, count);
+        }
+    );
+    props["ubrn_uniffi_wormhole_core_checksum_func_paired_connect_send"] = jsi::Function::createFromHostFunction(
+        rt,
+        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_wormhole_core_checksum_func_paired_connect_send"),
+        0,
+        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
+            return this->cpp_uniffi_wormhole_core_checksum_func_paired_connect_send(rt, thisVal, args, count);
+        }
+    );
     props["ubrn_uniffi_wormhole_core_checksum_func_receive_file"] = jsi::Function::createFromHostFunction(
         rt,
         jsi::PropNameID::forAscii(rt, "ubrn_uniffi_wormhole_core_checksum_func_receive_file"),
@@ -3282,6 +3512,70 @@ NativeWormholeCore::NativeWormholeCore(
             return this->cpp_uniffi_wormhole_core_checksum_method_incomingfile_text(rt, thisVal, args, count);
         }
     );
+    props["ubrn_uniffi_wormhole_core_checksum_method_pairedreceiveconnection_close"] = jsi::Function::createFromHostFunction(
+        rt,
+        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_wormhole_core_checksum_method_pairedreceiveconnection_close"),
+        0,
+        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
+            return this->cpp_uniffi_wormhole_core_checksum_method_pairedreceiveconnection_close(rt, thisVal, args, count);
+        }
+    );
+    props["ubrn_uniffi_wormhole_core_checksum_method_pairedreceiveconnection_handshake"] = jsi::Function::createFromHostFunction(
+        rt,
+        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_wormhole_core_checksum_method_pairedreceiveconnection_handshake"),
+        0,
+        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
+            return this->cpp_uniffi_wormhole_core_checksum_method_pairedreceiveconnection_handshake(rt, thisVal, args, count);
+        }
+    );
+    props["ubrn_uniffi_wormhole_core_checksum_method_pairedreceiveconnection_request"] = jsi::Function::createFromHostFunction(
+        rt,
+        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_wormhole_core_checksum_method_pairedreceiveconnection_request"),
+        0,
+        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
+            return this->cpp_uniffi_wormhole_core_checksum_method_pairedreceiveconnection_request(rt, thisVal, args, count);
+        }
+    );
+    props["ubrn_uniffi_wormhole_core_checksum_method_pairedsendconnection_close"] = jsi::Function::createFromHostFunction(
+        rt,
+        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_wormhole_core_checksum_method_pairedsendconnection_close"),
+        0,
+        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
+            return this->cpp_uniffi_wormhole_core_checksum_method_pairedsendconnection_close(rt, thisVal, args, count);
+        }
+    );
+    props["ubrn_uniffi_wormhole_core_checksum_method_pairedsendconnection_handshake"] = jsi::Function::createFromHostFunction(
+        rt,
+        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_wormhole_core_checksum_method_pairedsendconnection_handshake"),
+        0,
+        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
+            return this->cpp_uniffi_wormhole_core_checksum_method_pairedsendconnection_handshake(rt, thisVal, args, count);
+        }
+    );
+    props["ubrn_uniffi_wormhole_core_checksum_method_pairedsendconnection_send_file"] = jsi::Function::createFromHostFunction(
+        rt,
+        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_wormhole_core_checksum_method_pairedsendconnection_send_file"),
+        0,
+        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
+            return this->cpp_uniffi_wormhole_core_checksum_method_pairedsendconnection_send_file(rt, thisVal, args, count);
+        }
+    );
+    props["ubrn_uniffi_wormhole_core_checksum_method_pairedsendconnection_send_text"] = jsi::Function::createFromHostFunction(
+        rt,
+        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_wormhole_core_checksum_method_pairedsendconnection_send_text"),
+        0,
+        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
+            return this->cpp_uniffi_wormhole_core_checksum_method_pairedsendconnection_send_text(rt, thisVal, args, count);
+        }
+    );
+    props["ubrn_uniffi_wormhole_core_checksum_method_pairedsendconnection_send_zip_as_folder"] = jsi::Function::createFromHostFunction(
+        rt,
+        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_wormhole_core_checksum_method_pairedsendconnection_send_zip_as_folder"),
+        0,
+        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
+            return this->cpp_uniffi_wormhole_core_checksum_method_pairedsendconnection_send_zip_as_folder(rt, thisVal, args, count);
+        }
+    );
     props["ubrn_uniffi_wormhole_core_checksum_method_transferlistener_on_code"] = jsi::Function::createFromHostFunction(
         rt,
         jsi::PropNameID::forAscii(rt, "ubrn_uniffi_wormhole_core_checksum_method_transferlistener_on_code"),
@@ -3320,6 +3614,22 @@ NativeWormholeCore::NativeWormholeCore(
         1,
         [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
             return this->cpp_uniffi_internal_fn_method_incomingfile_ffi__bless_pointer(rt, thisVal, args, count);
+        }
+    );
+    props["ubrn_uniffi_internal_fn_method_pairedreceiveconnection_ffi__bless_pointer"] = jsi::Function::createFromHostFunction(
+        rt,
+        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_internal_fn_method_pairedreceiveconnection_ffi__bless_pointer"),
+        1,
+        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
+            return this->cpp_uniffi_internal_fn_method_pairedreceiveconnection_ffi__bless_pointer(rt, thisVal, args, count);
+        }
+    );
+    props["ubrn_uniffi_internal_fn_method_pairedsendconnection_ffi__bless_pointer"] = jsi::Function::createFromHostFunction(
+        rt,
+        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_internal_fn_method_pairedsendconnection_ffi__bless_pointer"),
+        1,
+        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
+            return this->cpp_uniffi_internal_fn_method_pairedsendconnection_ffi__bless_pointer(rt, thisVal, args, count);
         }
     );
     props["ubrn_uniffi_internal_fn_method_transferlistener_ffi__bless_pointer"] = jsi::Function::createFromHostFunction(
@@ -3480,6 +3790,24 @@ jsi::Value NativeWormholeCore::cpp_uniffi_internal_fn_func_ffi__read_string_from
     auto ptrObj = std::make_shared<uniffi_jsi::DestructibleObject>(pointer, destructor);
     auto obj = jsi::Object::createFromHostObject(rt, ptrObj);
     return jsi::Value(rt, obj);
+}jsi::Value NativeWormholeCore::cpp_uniffi_internal_fn_method_pairedreceiveconnection_ffi__bless_pointer(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
+    auto pointer = uniffi_jsi::Bridging<uint64_t>::fromJs(rt, callInvoker, args[0]);
+    auto static destructor = [](uint64_t p) {
+        RustCallStatus status = {0};
+        uniffi_wormhole_core_fn_free_pairedreceiveconnection(p, &status);
+    };
+    auto ptrObj = std::make_shared<uniffi_jsi::DestructibleObject>(pointer, destructor);
+    auto obj = jsi::Object::createFromHostObject(rt, ptrObj);
+    return jsi::Value(rt, obj);
+}jsi::Value NativeWormholeCore::cpp_uniffi_internal_fn_method_pairedsendconnection_ffi__bless_pointer(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
+    auto pointer = uniffi_jsi::Bridging<uint64_t>::fromJs(rt, callInvoker, args[0]);
+    auto static destructor = [](uint64_t p) {
+        RustCallStatus status = {0};
+        uniffi_wormhole_core_fn_free_pairedsendconnection(p, &status);
+    };
+    auto ptrObj = std::make_shared<uniffi_jsi::DestructibleObject>(pointer, destructor);
+    auto obj = jsi::Object::createFromHostObject(rt, ptrObj);
+    return jsi::Value(rt, obj);
 }jsi::Value NativeWormholeCore::cpp_uniffi_internal_fn_method_transferlistener_ffi__bless_pointer(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
     auto pointer = uniffi_jsi::Bridging<uint64_t>::fromJs(rt, callInvoker, args[0]);
     auto static destructor = [](uint64_t p) {
@@ -3566,6 +3894,108 @@ jsi::Value NativeWormholeCore::cpp_uniffi_wormhole_core_fn_method_incomingfile_t
         
         return uniffi::wormhole_core::Bridging<RustBuffer>::toJs(rt, callInvoker, value);
 }
+jsi::Value NativeWormholeCore::cpp_uniffi_wormhole_core_fn_clone_pairedreceiveconnection(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
+        RustCallStatus status = uniffi::wormhole_core::Bridging<RustCallStatus>::rustSuccess(rt);
+        auto value = uniffi_wormhole_core_fn_clone_pairedreceiveconnection(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), 
+            &status
+        );
+        uniffi::wormhole_core::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);
+
+        
+        return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker, value);
+}
+jsi::Value NativeWormholeCore::cpp_uniffi_wormhole_core_fn_free_pairedreceiveconnection(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
+        RustCallStatus status = uniffi::wormhole_core::Bridging<RustCallStatus>::rustSuccess(rt);
+        uniffi_wormhole_core_fn_free_pairedreceiveconnection(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), 
+            &status
+        );
+        uniffi::wormhole_core::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);
+
+        
+        return jsi::Value::undefined();
+}
+jsi::Value NativeWormholeCore::cpp_uniffi_wormhole_core_fn_method_pairedreceiveconnection_close(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
+        auto value = uniffi_wormhole_core_fn_method_pairedreceiveconnection_close(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0])
+        );
+
+        
+        return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker, value);
+}
+jsi::Value NativeWormholeCore::cpp_uniffi_wormhole_core_fn_method_pairedreceiveconnection_handshake(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
+        RustCallStatus status = uniffi::wormhole_core::Bridging<RustCallStatus>::rustSuccess(rt);
+        auto value = uniffi_wormhole_core_fn_method_pairedreceiveconnection_handshake(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), 
+            &status
+        );
+        uniffi::wormhole_core::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);
+
+        
+        return uniffi::wormhole_core::Bridging<RustBuffer>::toJs(rt, callInvoker, value);
+}
+jsi::Value NativeWormholeCore::cpp_uniffi_wormhole_core_fn_method_pairedreceiveconnection_request(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
+        auto value = uniffi_wormhole_core_fn_method_pairedreceiveconnection_request(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0])
+        );
+
+        
+        return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker, value);
+}
+jsi::Value NativeWormholeCore::cpp_uniffi_wormhole_core_fn_clone_pairedsendconnection(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
+        RustCallStatus status = uniffi::wormhole_core::Bridging<RustCallStatus>::rustSuccess(rt);
+        auto value = uniffi_wormhole_core_fn_clone_pairedsendconnection(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), 
+            &status
+        );
+        uniffi::wormhole_core::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);
+
+        
+        return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker, value);
+}
+jsi::Value NativeWormholeCore::cpp_uniffi_wormhole_core_fn_free_pairedsendconnection(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
+        RustCallStatus status = uniffi::wormhole_core::Bridging<RustCallStatus>::rustSuccess(rt);
+        uniffi_wormhole_core_fn_free_pairedsendconnection(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), 
+            &status
+        );
+        uniffi::wormhole_core::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);
+
+        
+        return jsi::Value::undefined();
+}
+jsi::Value NativeWormholeCore::cpp_uniffi_wormhole_core_fn_method_pairedsendconnection_close(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
+        auto value = uniffi_wormhole_core_fn_method_pairedsendconnection_close(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0])
+        );
+
+        
+        return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker, value);
+}
+jsi::Value NativeWormholeCore::cpp_uniffi_wormhole_core_fn_method_pairedsendconnection_handshake(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
+        RustCallStatus status = uniffi::wormhole_core::Bridging<RustCallStatus>::rustSuccess(rt);
+        auto value = uniffi_wormhole_core_fn_method_pairedsendconnection_handshake(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), 
+            &status
+        );
+        uniffi::wormhole_core::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);
+
+        
+        return uniffi::wormhole_core::Bridging<RustBuffer>::toJs(rt, callInvoker, value);
+}
+jsi::Value NativeWormholeCore::cpp_uniffi_wormhole_core_fn_method_pairedsendconnection_send_file(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
+        auto value = uniffi_wormhole_core_fn_method_pairedsendconnection_send_file(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), uniffi::wormhole_core::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[1]), uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[2])
+        );
+
+        
+        return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker, value);
+}
+jsi::Value NativeWormholeCore::cpp_uniffi_wormhole_core_fn_method_pairedsendconnection_send_text(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
+        auto value = uniffi_wormhole_core_fn_method_pairedsendconnection_send_text(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), uniffi::wormhole_core::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[1])
+        );
+
+        
+        return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker, value);
+}
+jsi::Value NativeWormholeCore::cpp_uniffi_wormhole_core_fn_method_pairedsendconnection_send_zip_as_folder(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
+        auto value = uniffi_wormhole_core_fn_method_pairedsendconnection_send_zip_as_folder(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), uniffi::wormhole_core::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[1]), uniffi::wormhole_core::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[2]), uniffi_jsi::Bridging<uint64_t>::fromJs(rt, callInvoker, args[3]), uniffi_jsi::Bridging<uint64_t>::fromJs(rt, callInvoker, args[4]), uniffi::wormhole_core::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[5]), uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[6])
+        );
+
+        
+        return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker, value);
+}
 jsi::Value NativeWormholeCore::cpp_uniffi_wormhole_core_fn_clone_transferlistener(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
         RustCallStatus status = uniffi::wormhole_core::Bridging<RustCallStatus>::rustSuccess(rt);
         auto value = uniffi_wormhole_core_fn_clone_transferlistener(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), 
@@ -3642,6 +4072,27 @@ jsi::Value NativeWormholeCore::cpp_uniffi_wormhole_core_fn_func_create_test_file
 
         
         return uniffi::wormhole_core::Bridging<RustBuffer>::toJs(rt, callInvoker, value);
+}
+jsi::Value NativeWormholeCore::cpp_uniffi_wormhole_core_fn_func_list_nameplates(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
+        auto value = uniffi_wormhole_core_fn_func_list_nameplates(uniffi::wormhole_core::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[0])
+        );
+
+        
+        return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker, value);
+}
+jsi::Value NativeWormholeCore::cpp_uniffi_wormhole_core_fn_func_paired_connect_receive(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
+        auto value = uniffi_wormhole_core_fn_func_paired_connect_receive(uniffi::wormhole_core::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[0]), uniffi::wormhole_core::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[1]), uniffi::wormhole_core::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[2])
+        );
+
+        
+        return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker, value);
+}
+jsi::Value NativeWormholeCore::cpp_uniffi_wormhole_core_fn_func_paired_connect_send(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
+        auto value = uniffi_wormhole_core_fn_func_paired_connect_send(uniffi::wormhole_core::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[0]), uniffi::wormhole_core::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[1]), uniffi::wormhole_core::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[2])
+        );
+
+        
+        return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker, value);
 }
 jsi::Value NativeWormholeCore::cpp_uniffi_wormhole_core_fn_func_receive_file(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
         auto value = uniffi_wormhole_core_fn_func_receive_file(uniffi::wormhole_core::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[0]), uniffi::wormhole_core::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[1]), uniffi::wormhole_core::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[2]), uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[3])
@@ -4064,6 +4515,27 @@ jsi::Value NativeWormholeCore::cpp_uniffi_wormhole_core_checksum_func_create_tes
         
         return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
 }
+jsi::Value NativeWormholeCore::cpp_uniffi_wormhole_core_checksum_func_list_nameplates(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
+        auto value = uniffi_wormhole_core_checksum_func_list_nameplates(
+        );
+
+        
+        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
+}
+jsi::Value NativeWormholeCore::cpp_uniffi_wormhole_core_checksum_func_paired_connect_receive(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
+        auto value = uniffi_wormhole_core_checksum_func_paired_connect_receive(
+        );
+
+        
+        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
+}
+jsi::Value NativeWormholeCore::cpp_uniffi_wormhole_core_checksum_func_paired_connect_send(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
+        auto value = uniffi_wormhole_core_checksum_func_paired_connect_send(
+        );
+
+        
+        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
+}
 jsi::Value NativeWormholeCore::cpp_uniffi_wormhole_core_checksum_func_receive_file(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
         auto value = uniffi_wormhole_core_checksum_func_receive_file(
         );
@@ -4143,6 +4615,62 @@ jsi::Value NativeWormholeCore::cpp_uniffi_wormhole_core_checksum_method_incoming
 }
 jsi::Value NativeWormholeCore::cpp_uniffi_wormhole_core_checksum_method_incomingfile_text(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
         auto value = uniffi_wormhole_core_checksum_method_incomingfile_text(
+        );
+
+        
+        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
+}
+jsi::Value NativeWormholeCore::cpp_uniffi_wormhole_core_checksum_method_pairedreceiveconnection_close(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
+        auto value = uniffi_wormhole_core_checksum_method_pairedreceiveconnection_close(
+        );
+
+        
+        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
+}
+jsi::Value NativeWormholeCore::cpp_uniffi_wormhole_core_checksum_method_pairedreceiveconnection_handshake(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
+        auto value = uniffi_wormhole_core_checksum_method_pairedreceiveconnection_handshake(
+        );
+
+        
+        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
+}
+jsi::Value NativeWormholeCore::cpp_uniffi_wormhole_core_checksum_method_pairedreceiveconnection_request(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
+        auto value = uniffi_wormhole_core_checksum_method_pairedreceiveconnection_request(
+        );
+
+        
+        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
+}
+jsi::Value NativeWormholeCore::cpp_uniffi_wormhole_core_checksum_method_pairedsendconnection_close(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
+        auto value = uniffi_wormhole_core_checksum_method_pairedsendconnection_close(
+        );
+
+        
+        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
+}
+jsi::Value NativeWormholeCore::cpp_uniffi_wormhole_core_checksum_method_pairedsendconnection_handshake(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
+        auto value = uniffi_wormhole_core_checksum_method_pairedsendconnection_handshake(
+        );
+
+        
+        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
+}
+jsi::Value NativeWormholeCore::cpp_uniffi_wormhole_core_checksum_method_pairedsendconnection_send_file(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
+        auto value = uniffi_wormhole_core_checksum_method_pairedsendconnection_send_file(
+        );
+
+        
+        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
+}
+jsi::Value NativeWormholeCore::cpp_uniffi_wormhole_core_checksum_method_pairedsendconnection_send_text(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
+        auto value = uniffi_wormhole_core_checksum_method_pairedsendconnection_send_text(
+        );
+
+        
+        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
+}
+jsi::Value NativeWormholeCore::cpp_uniffi_wormhole_core_checksum_method_pairedsendconnection_send_zip_as_folder(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
+        auto value = uniffi_wormhole_core_checksum_method_pairedsendconnection_send_zip_as_folder(
         );
 
         

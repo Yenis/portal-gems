@@ -5,6 +5,253 @@ All notable changes to PortalGems are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.11] - 2026-12-29
+
+Cancelling a transfer cleans up properly, and the keyboard keeps out of the
+way on newer Android versions.
+
+### Fixed
+
+- **Desktop: cancelling a receive partway no longer keeps a broken file.**
+  The part that had arrived was saved and shown as received. If you had
+  chosen to replace a file of the same name, the broken one took its place.
+  A cancelled receive now leaves nothing behind and touches no other file.
+- **A cancelled transfer frees its code at once.** The server used to keep
+  the code in use for several minutes, and a device that tried it waited
+  for a sender that was no longer there. The same goes for a transfer that
+  timed out or failed. This is in the desktop and Android apps.
+- **Android 15 and later: the keyboard no longer covers what you type.** It
+  opened over the code field on the home screen, so you typed the code
+  without seeing it. The page now moves up, and Receive works with the
+  keyboard still open.
+
+### Good to know
+
+- **PortalGems Mini (Symbian)** does not change and stays at 0.13.5.
+
+[1.4.11]: https://github.com/Yenis/portal-gems/releases/tag/v1.4.11
+
+## [1.4.10] - 2026-12-28
+
+Android: transfers work on a phone that is short of storage.
+
+### Fixed
+
+- **Sending no longer fails with "I/O error" when storage is low.** The app
+  kept the file you picked in a place Android clears when space runs out,
+  so it could be gone before the other device answered. It is now kept
+  where Android leaves it alone, and the app removes it afterwards.
+- **Receiving no longer fails or crashes the app when storage is low.** The
+  folder that incoming files arrive in was cleared the same way, and every
+  file after that failed until the app was restarted.
+- **A transfer that fails straight away shows its error** instead of
+  crashing the app.
+
+### Good to know
+
+- Only the Android app changes. The desktop apps are the same as 1.4.9
+  apart from the version number, and **PortalGems Mini (Symbian)** stays at
+  0.13.5.
+
+[1.4.10]: https://github.com/Yenis/portal-gems/releases/tag/v1.4.10
+
+## [1.4.9] - 2026-12-28
+
+Paired devices find each other on a slow server too.
+
+### Fixed
+
+- **A slow server no longer cuts a paired transfer off.** The receiving
+  device allowed 10 seconds to connect and meet the sender. When the
+  server was slow to answer, as the public one is at times, that ran out
+  while the two were still meeting. The receiver gave up on a sender that
+  was there, could not get back in, and the transfer timed out on both
+  devices. It now gives up only after hearing nothing for a while. The
+  sender still waits 45 seconds for the other device, as before. Pairing
+  two devices had the same fault and has the same fix. The fix is in the
+  device that receives, so update both.
+
+### Good to know
+
+- **PortalGems Mini (Symbian)** never had this fault and stays at 0.13.5.
+
+[1.4.9]: https://github.com/Yenis/portal-gems/releases/tag/v1.4.9
+
+## [1.4.8] - 2026-12-25
+
+Pairing: the secret two paired devices share no longer stays the same.
+
+### Added
+
+- **The pairing secret moves on.** Two paired devices used to keep the
+  secret they exchanged when pairing for as long as the pairing existed,
+  so anyone who got hold of a copy - from a backup, a copied profile, a
+  device sold without being wiped - could pose as either device for good.
+  Now the two replace it with a new one once pairing is done and after
+  every transfer, worked out together from that transfer's encrypted
+  session. A photo of the pairing QR code is useless once pairing is done,
+  and a copy of the secret taken later stops working after the next
+  transfers. Existing pairings start doing this at their first transfer
+  once both devices are updated; there is no need to pair again.
+  PortalGems Mini (Symbian) does the same.
+
+- **A hint to pair again.** Two devices that have lost track of each
+  other - for example because one was restored from an old backup - look
+  exactly as if the other one were switched off. From the third paired
+  transfer in a row that never reaches the other device, the message
+  suggests removing the pairing on both and pairing again, if PortalGems
+  is open on the other one.
+
+- **Out of step says so.** When two paired devices meet but no longer
+  share a secret, the transfer stops before anything is sent and says to
+  pair the two again, instead of failing with a generic error.
+
+### Fixed
+
+- **A declined transfer says it was declined.** When the other device
+  turned a transfer down, the sending one showed the engine's raw error
+  text instead of the usual message.
+
+- **PortalGems Mini keeps its paired devices safe on a write.** The list
+  of paired devices was overwritten in place, so a battery that ran out at
+  the wrong moment could leave it half written. It is now written whole
+  beside the old one and then put in its place.
+
+### Good to know
+
+- **A device restored from a backup** older than its last transfer with a
+  paired device is out of step with it and has to be paired again. The
+  hint above appears after a few tries.
+- **Older versions.** A pairing between this version and an older one keeps
+  working, and keeps its secret. A device moved back to an older version
+  after transfers with this one may need to be paired again.
+
+[1.4.8]: https://github.com/Yenis/portal-gems/releases/tag/v1.4.8
+
+## [1.4.7] - 2026-12-23
+
+Pairing: more time to finish it, clearer words when it does not, and no
+dead entries left behind.
+
+### Added
+
+- **Pairing a device again offers to remove the earlier pairing.** Every
+  pairing makes a new secret, so pairing the same two devices twice used
+  to leave the old entry in the list - looking just like the new one, and
+  no longer working. When the new pairing has the same name as exactly one
+  earlier one, the success screen now asks whether it is the same device.
+  Yes removes the earlier pairing and keeps the name you gave it; No keeps
+  both, since two devices can share a name. PortalGems Mini (Symbian) asks
+  the same.
+
+### Fixed
+
+- **A QR code waits for you.** The device showing a pairing QR code, or
+  the text to copy, gave up after one minute - counted from the moment
+  the code appeared, not from when the other device scanned it. A slow
+  scan, or pasting the text after sending it to yourself, failed on both
+  devices. It now waits ten minutes. Pairing with a typed code was not
+  affected.
+
+- **A pairing that did not finish says why.** It used to say "Network
+  problem", which sent people to check a connection that was fine. Now the
+  device that showed the code says the other device never got through,
+  and the one that joined says the other stopped waiting - and both say
+  to check that the two clocks agree to within a few minutes, which is
+  the usual cause.
+
+- **Receiving from a paired device is easier on the server.** While it
+  looked for the sender, the receiving device opened a new connection to
+  the server several times a second, for a whole minute. It now pauses
+  between rounds, which costs at most half a second before the transfer
+  starts.
+
+- **A device name that arrives is cleaned up.** A name sent by the other
+  device was stored exactly as it came, so a line break or a very long
+  name - from an older build, or a hand-edited settings file - stayed in
+  your list. It is now cleaned up the way a name you type is: no control
+  characters, and at most 60 bytes.
+
+- **PortalGems Mini says when its pairing list is full before pairing.**
+  It holds 16 pairings and found out it was full only after the other
+  device had already saved its end, which left that device paired with a
+  phone that was not paired with it. It now says so before anything is
+  sent.
+
+- **PortalGems Mini tries a failed pairing handshake again.** With a
+  PortalGems older than 1.4.0, the last step of pairing needs a direct
+  connection, and when that failed the phone gave up at once while the
+  other device was still trying. Both sides of a pairing on the phone now
+  try again, as the other apps do.
+
+- **PortalGems Mini keeps a long device name.** A device name of more than
+  about 32 Cyrillic letters was refused without a word. It is now
+  shortened to fit, and like the other apps the phone keeps its own name
+  to 60 bytes.
+
+[1.4.7]: https://github.com/Yenis/portal-gems/releases/tag/v1.4.7
+
+## [1.4.6] - 2026-10-19
+
+Large folders: they arrive working, and sending one no longer has to be
+timed by guesswork.
+
+### Added
+
+- **Packing a folder shows how far it has got.** A folder - or several
+  files sent together - is packed into one archive before anything is
+  sent, and for a large one that takes minutes. The desktop used to say
+  "Connecting..." the whole time, which looked like a hang; the phone said
+  "Preparing folder..." with nothing to show it was moving. Both now show
+  a progress bar and a percentage, and PortalGems Mini (Symbian) shows the
+  percentage under "Building archive...".
+
+- **A packed folder tells you when to tap Receive.** Between paired
+  devices the receiving side looks for a transfer for a minute. Tap Send
+  and Receive together on a large folder and the receiver gave up while
+  the sender was still packing. Once packing is done, the sender now says
+  "Ready - on (device), open PortalGems and tap Receive next to this
+  device", and if you have switched to another window or app, a
+  notification says the same. With a code instead of a paired device, the
+  notification says the code is ready to share.
+
+- **The desktop says how many symbolic links a folder left out.** A
+  folder transfer cannot carry them, so they have always been skipped -
+  silently, which made a folder that relies on them look complete and fail
+  at the other end with no clue why. The count now stays on the send
+  screen to the end.
+
+### Fixed
+
+- **A folder keeps its executable files.** Programs and scripts in a sent
+  folder arrived as plain files that could not be run: no file permission
+  travelled at all. The sender now records each file's permissions, as
+  the reference wormhole client does, and the receiver makes a file
+  executable when it was executable where it came from. Nothing else is
+  taken from the sender - a file it marked writable by everyone is not
+  writable by everyone here. On Linux and macOS; Windows and phones have
+  no such permission to keep.
+
+- **A large folder between paired devices no longer goes out on a code
+  nobody is looking for.** The code a paired send uses changes every five
+  minutes, and the sender chose it when Send was pressed - before packing.
+  A folder that took more than five to ten minutes to pack was then sent
+  on a code the other device had stopped looking for, and failed as if
+  that device were not open. The code is now chosen when packing is done.
+  PortalGems Mini already did this.
+
+- **PortalGems Mini shows the right percentage for a large file.** The
+  percentage overflowed past about 43 MB and showed nonsense for the rest
+  of the transfer, sending and receiving alike.
+
+### Changed
+
+- The Android notification channel "Finished transfers" is now called
+  "Transfer updates", since it also carries the "ready" notification. A
+  channel you switched off stays off.
+
+[1.4.6]: https://github.com/Yenis/portal-gems/releases/tag/v1.4.6
+
 ## [1.4.5] - 2026-10-12
 
 Keyboard navigation on the desktop, and one more limit on what you receive.

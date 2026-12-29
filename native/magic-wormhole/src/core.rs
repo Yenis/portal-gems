@@ -251,6 +251,13 @@ impl<V: serde::Serialize + Send + Sync + 'static> MailboxConnection<V> {
             .map_err(WormholeError::ServerError)
     }
 
+    /// [`Wormhole::limit_silence`], from before the key exchange: the
+    /// wormhole made from this connection keeps the limit. (PortalGems
+    /// patch.)
+    pub fn limit_silence(&mut self, limit: Option<std::time::Duration>) {
+        self.server.limit_silence(limit);
+    }
+
     /// The welcome message received from the mailbox server
     pub fn welcome(&self) -> Option<&str> {
         self.welcome.as_deref()
@@ -260,6 +267,21 @@ impl<V: serde::Serialize + Send + Sync + 'static> MailboxConnection<V> {
     pub fn code(&self) -> &Code {
         &self.code
     }
+}
+
+/// The nameplates currently claimed on the rendezvous server `config` names:
+/// one connection, one `list`, closed again. (PortalGems patch: the server
+/// connection type is crate-internal, and `MailboxConnection::connect` only
+/// lists as part of joining a single code. A device looking for any of many
+/// codes asks once and joins only those that exist.)
+pub async fn list_nameplates<V>(config: &AppConfig<V>) -> Result<Vec<Nameplate>, WormholeError> {
+    let (mut server, _welcome) =
+        RendezvousServer::connect(&config.id, &config.rendezvous_url).await?;
+    let listed = server.list_nameplates().await;
+    // The list is the answer either way; a server that drops the line
+    // while being told goodbye changes nothing about it.
+    let _ = server.shutdown(Mood::Happy).await;
+    Ok(listed?)
 }
 
 /// A wormhole is an open connection to a peer via the rendezvous server.
@@ -340,6 +362,19 @@ impl Wormhole {
         })
     }
 
+    /// Fail with [`RendezvousError::Silent`](rendezvous::RendezvousError::Silent)
+    /// when nothing at all is heard from the server for `limit` while waiting
+    /// for a message; `None`, the default, waits for ever. (PortalGems
+    /// patch.)
+    ///
+    /// This tells a peer that is gone from a server that is slow, which a
+    /// limit on the whole exchange cannot: a live exchange over a slow
+    /// server keeps producing acknowledgements and echoes, and one with
+    /// nobody on the other end goes quiet.
+    pub fn limit_silence(&mut self, limit: Option<std::time::Duration>) {
+        self.server.limit_silence(limit);
+    }
+
     /** Send an encrypted message to peer */
     pub async fn send(&mut self, plaintext: Vec<u8>) -> Result<(), WormholeError> {
         let phase_string = Phase::numeric(self.phase);
@@ -376,9 +411,19 @@ impl Wormhole {
                 Some(peer_message) => peer_message,
                 None => continue,
             };
-            if peer_message.phase.to_num().is_none() {
-                // TODO: log and ignore, for future expansion
-                todo!("log and ignore, for future expansion");
+            // PortalGems patch: this was `todo!()`, a panic that whoever can
+            // put a message in the mailbox - the server, or the peer - could
+            // trigger with a phase that is not a number and has not been seen
+            // before (a repeated one is dropped as a duplicate upstream of
+            // here): a phase a later protocol adds, or one a hostile server
+            // makes up. Skipped, as the TODO always meant; see
+            // PORTALGEMS-PATCH.md, "The fifth patch".
+            if !peer_message.phase.is_application() {
+                tracing::warn!(
+                    "Ignoring a peer message in phase {:?}, which is not a number",
+                    peer_message.phase.as_ref()
+                );
+                continue;
             }
 
             // TODO maybe reorder incoming messages by phase numeral?
@@ -643,6 +688,13 @@ impl Phase {
 
     pub fn to_num(&self) -> Option<u64> {
         self.0.parse().ok()
+    }
+
+    /// Whether a message in this phase belongs to the application, which
+    /// numbers its phases from 0. The handshake's phases have names, and
+    /// anything else is from a later protocol or from nobody friendly.
+    pub fn is_application(&self) -> bool {
+        self.to_num().is_some()
     }
 }
 

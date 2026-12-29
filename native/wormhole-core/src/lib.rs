@@ -12,6 +12,13 @@ use futures_lite::future::pending;
 uniffi::setup_scaffolding!();
 
 mod ffi;
+mod paired;
+#[cfg(test)]
+mod test_mailbox;
+pub use paired::{
+    list_nameplates, paired_connect_receive, paired_connect_send, PairedHandshake,
+    PairedReceiver, PairedSender, RotationHello, ROTATION_VALUE_LABEL,
+};
 pub use ffi::{
     create_test_file, FolderOfferInfo, IncomingFile, LooseBundleInfo, TransferListener,
 };
@@ -67,10 +74,12 @@ pub enum Error {
     Crowded,
     #[error("invalid folder archive: {0}")]
     Archive(String),
+    #[error("invalid secret fingerprint: {0}")]
+    InvalidFingerprint(String),
     #[error(transparent)]
     Wormhole(magic_wormhole::WormholeError),
     #[error(transparent)]
-    Transfer(#[from] transfer::TransferError),
+    Transfer(transfer::TransferError),
     #[error(transparent)]
     Io(#[from] std::io::Error),
 }
@@ -90,7 +99,24 @@ impl From<magic_wormhole::WormholeError> for Error {
             {
                 Error::Crowded
             },
+            // Only a paired receiver limits the silence (paired.rs).
+            WormholeError::ServerError(RendezvousError::Silent(_)) => Error::ConnectTimeout,
             other => Error::Wormhole(other),
+        }
+    }
+}
+
+/// The same silence, met while reading the offer: the transfer layer wraps
+/// it once more.
+impl From<transfer::TransferError> for Error {
+    fn from(e: transfer::TransferError) -> Self {
+        use magic_wormhole::{rendezvous::RendezvousError, WormholeError};
+        match e {
+            transfer::TransferError::Cancelled => Error::Cancelled,
+            transfer::TransferError::Wormhole(WormholeError::ServerError(
+                RendezvousError::Silent(_),
+            )) => Error::ConnectTimeout,
+            other => Error::Transfer(other),
         }
     }
 }
@@ -163,7 +189,25 @@ where
 {
     ensure_crypto_provider();
     let path = path.as_ref();
-    let file_name = path
+    let file_name = file_name_of(path)?;
+
+    // Race the whole pipeline against `cancel`: a sender waiting for its
+    // receiver blocks inside Wormhole::connect (the PAKE needs a peer), so
+    // cancellation must cover more than just the transfer phase.
+    let work = async {
+        let (wormhole, relay_hints) = sender_connect(code, server, on_code).await?;
+        send_file_on(wormhole, relay_hints, path, file_name, on_transit, progress).await
+    };
+    futures_lite::future::or(work, async {
+        cancel.await;
+        Err(Error::Cancelled)
+    })
+    .await
+}
+
+/// The name a file is offered under: its own, without the directories.
+fn file_name_of(path: &Path) -> Result<String, Error> {
+    Ok(path
         .file_name()
         .ok_or_else(|| {
             Error::Io(std::io::Error::new(
@@ -172,31 +216,34 @@ where
             ))
         })?
         .to_string_lossy()
-        .into_owned();
+        .into_owned())
+}
 
-    // Race the whole pipeline against `cancel`: a sender waiting for its
-    // receiver blocks inside Wormhole::connect (the PAKE needs a peer), so
-    // cancellation must cover more than just the transfer phase.
-    let work = async {
-        let (wormhole, relay_hints) = sender_connect(code, server, on_code).await?;
-        transfer::send_file_or_folder(
-            wormhole,
-            relay_hints,
-            path,
-            file_name,
-            Abilities::ALL,
-            |info| on_transit(describe_transit(&info)),
-            progress,
-            pending::<()>(),
-        )
-        .await?;
-        Ok(())
-    };
-    futures_lite::future::or(work, async {
-        cancel.await;
-        Err(Error::Cancelled)
-    })
-    .await
+/// The sending half of [`send_file`], on a wormhole that is already open.
+async fn send_file_on<G, H>(
+    wormhole: Wormhole,
+    relay_hints: Vec<RelayHint>,
+    path: &Path,
+    file_name: String,
+    on_transit: G,
+    progress: H,
+) -> Result<(), Error>
+where
+    G: FnOnce(String),
+    H: FnMut(u64, u64) + 'static,
+{
+    transfer::send_file_or_folder(
+        wormhole,
+        relay_hints,
+        path,
+        file_name,
+        Abilities::ALL,
+        |info| on_transit(describe_transit(&info)),
+        progress,
+        pending::<()>(),
+    )
+    .await?;
+    Ok(())
 }
 
 /// Send a text message.
@@ -241,7 +288,17 @@ async fn open_mailbox(
     allocate: bool,
     timeout: std::time::Duration,
 ) -> Result<MailboxConnection<AppVersion>, Error> {
-    let config = app_config(server);
+    open_mailbox_as(app_config(server), code, allocate, timeout).await
+}
+
+/// [`open_mailbox`] with a version record of the caller's choosing: what a
+/// paired connection uses to carry its rotation hello.
+async fn open_mailbox_as<V: serde::Serialize + Send + Sync + 'static>(
+    config: AppConfig<V>,
+    code: Option<magic_wormhole::Code>,
+    allocate: bool,
+    timeout: std::time::Duration,
+) -> Result<MailboxConnection<V>, Error> {
     let reach = async {
         Ok(match code {
             None => MailboxConnection::create(config, DEFAULT_CODE_LENGTH).await?,
@@ -292,29 +349,14 @@ where
     G: FnOnce(String),
     H: FnMut(u64, u64) + 'static,
 {
-    ensure_crypto_provider();
-    let path = path.as_ref().to_path_buf();
-    let dir_name = path
-        .file_name()
-        .ok_or_else(|| {
-            Error::Io(std::io::Error::new(
-                std::io::ErrorKind::InvalidInput,
-                "path has no folder name",
-            ))
-        })?
-        .to_string_lossy()
-        .into_owned();
-
-    send_staged_zip(
-        move |zip_path, abort| Ok((zip_folder_sync(&path, zip_path, abort)?, None)),
-        &dir_name,
-        code,
-        server,
-        on_code,
-        on_transit,
-        progress,
-        cancel,
-    )
+    let work = async {
+        let staged = stage_folder(path, |_, _| {}, pending::<()>()).await?;
+        send_staged(staged, code, server, on_code, on_transit, progress, pending::<()>()).await
+    };
+    futures_lite::future::or(work, async {
+        cancel.await;
+        Err(Error::Cancelled)
+    })
     .await
 }
 
@@ -346,49 +388,114 @@ where
     G: FnOnce(String),
     H: FnMut(u64, u64) + 'static,
 {
-    ensure_crypto_provider();
-    let paths = paths.to_vec();
-    send_staged_zip(
-        move |zip_path, abort| {
-            let (stats, bundle) = zip_items_sync(&paths, zip_path, abort)?;
-            Ok((stats, Some(bundle)))
-        },
-        bundle_name,
-        code,
-        server,
-        on_code,
-        on_transit,
+    let work = async {
+        let staged = stage_files(paths, bundle_name, |_, _| {}, pending::<()>()).await?;
+        send_staged(staged, code, server, on_code, on_transit, progress, pending::<()>()).await
+    };
+    futures_lite::future::or(work, async {
+        cancel.await;
+        Err(Error::Cancelled)
+    })
+    .await
+}
+
+/// A folder or a selection packed for sending and not sent yet: the archive
+/// in its private temp workspace, and what the directory offer will say
+/// about it. Dropping it removes the workspace, so an archive that is never
+/// sent leaves nothing behind.
+///
+/// Packing is a step of its own so that an app can show it - a large folder
+/// takes minutes - and decide only afterwards which code to send on. A
+/// paired code is only good for a few minutes, and packing must not use
+/// them up.
+pub struct StagedArchive {
+    zip_path: PathBuf,
+    dir_name: String,
+    stats: FolderStats,
+    loose: Option<LooseBundle>,
+    _workspace: RemoveDirOnDrop,
+}
+
+impl StagedArchive {
+    /// What was counted while packing.
+    pub fn stats(&self) -> FolderStats {
+        self.stats
+    }
+}
+
+/// Pack the folder at `path` for [`send_staged`]. `progress` gets the bytes
+/// packed so far and the total, every half percent or so; it runs on the
+/// packing thread.
+pub async fn stage_folder<P>(
+    path: impl AsRef<Path>,
+    progress: P,
+    cancel: impl std::future::Future<Output = ()>,
+) -> Result<StagedArchive, Error>
+where
+    P: FnMut(u64, u64) + Send + 'static,
+{
+    let path = path.as_ref().to_path_buf();
+    let dir_name = path
+        .file_name()
+        .ok_or_else(|| {
+            Error::Io(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "path has no folder name",
+            ))
+        })?
+        .to_string_lossy()
+        .into_owned();
+    stage(
+        move |zip_path, abort, progress| Ok((zip_folder_sync(&path, zip_path, abort, progress)?, None)),
+        dir_name,
         progress,
         cancel,
     )
     .await
 }
 
-/// The part [`send_folder`] and [`send_files`] share: run `build` to write the
-/// archive into a private temp workspace, send it under a directory offer -
-/// loose, if `build` says what the bundle holds - and clean the workspace up
-/// on every exit path. Nothing is offered - no
-/// code is even allocated - until the archive is complete.
-async fn send_staged_zip<B, F, G, H>(
-    build: B,
-    dir_name: &str,
-    code: Option<&str>,
-    server: &ServerConfig,
-    on_code: F,
-    on_transit: G,
-    progress: H,
+/// Pack a selection of files and folders for [`send_staged`], as
+/// [`send_files`] sends it: a loose bundle that other clients save as a
+/// folder called `bundle_name`.
+pub async fn stage_files<P>(
+    paths: &[PathBuf],
+    bundle_name: &str,
+    progress: P,
     cancel: impl std::future::Future<Output = ()>,
-) -> Result<(), Error>
+) -> Result<StagedArchive, Error>
+where
+    P: FnMut(u64, u64) + Send + 'static,
+{
+    let paths = paths.to_vec();
+    stage(
+        move |zip_path, abort, progress| {
+            let (stats, bundle) = zip_items_sync(&paths, zip_path, abort, progress)?;
+            Ok((stats, Some(bundle)))
+        },
+        bundle_name.to_string(),
+        progress,
+        cancel,
+    )
+    .await
+}
+
+/// The part [`stage_folder`] and [`stage_files`] share: run `build` on the
+/// blocking pool to write the archive into a fresh private workspace.
+async fn stage<B, P>(
+    build: B,
+    dir_name: String,
+    mut progress: P,
+    cancel: impl std::future::Future<Output = ()>,
+) -> Result<StagedArchive, Error>
 where
     B: FnOnce(
             &Path,
             &std::sync::atomic::AtomicBool,
+            &mut dyn FnMut(u64, u64),
         ) -> Result<(FolderStats, Option<LooseBundle>), Error>
         + Send
         + 'static,
-    F: FnOnce(String),
-    G: FnOnce(String),
-    H: FnMut(u64, u64) + 'static,
+    P: FnMut(u64, u64) + Send + 'static,
 {
     let work = async {
         // If `cancel` fires mid-zip, dropping this future sets the abort flag
@@ -404,30 +511,61 @@ where
             WORKSPACES.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
         ));
         std::fs::create_dir_all(&work_dir)?;
-        let _workspace = RemoveDirOnDrop(work_dir.clone());
+        let workspace = RemoveDirOnDrop(work_dir.clone());
         let zip_path = work_dir.join("payload.zip");
 
         let abort = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
         let _abort_guard = AbortOnDrop(abort.clone());
         let (stats, loose) = {
             let dest = zip_path.clone();
-            blocking::unblock(move || build(&dest, &abort)).await?
+            blocking::unblock(move || build(&dest, &abort, &mut progress)).await?
         };
-
-        send_zip_inner(
-            &zip_path,
+        Ok(StagedArchive {
+            zip_path,
             dir_name,
-            stats.num_files,
-            stats.num_bytes,
+            stats,
             loose,
-            code,
-            server,
-            on_code,
-            on_transit,
-            progress,
-        )
-        .await
+            _workspace: workspace,
+        })
     };
+    futures_lite::future::or(work, async {
+        cancel.await;
+        Err(Error::Cancelled)
+    })
+    .await
+}
+
+/// Send a packed folder or selection under a directory offer - loose, if it
+/// was a selection. Nothing is offered, and no code is even allocated or
+/// claimed, before this is called. The workspace goes when this returns,
+/// whatever the outcome.
+pub async fn send_staged<F, G, H>(
+    staged: StagedArchive,
+    code: Option<&str>,
+    server: &ServerConfig,
+    on_code: F,
+    on_transit: G,
+    progress: H,
+    cancel: impl std::future::Future<Output = ()>,
+) -> Result<(), Error>
+where
+    F: FnOnce(String),
+    G: FnOnce(String),
+    H: FnMut(u64, u64) + 'static,
+{
+    ensure_crypto_provider();
+    let work = send_zip_inner(
+        &staged.zip_path,
+        &staged.dir_name,
+        staged.stats.num_files,
+        staged.stats.num_bytes,
+        staged.loose,
+        code,
+        server,
+        on_code,
+        on_transit,
+        progress,
+    );
     futures_lite::future::or(work, async {
         cancel.await;
         Err(Error::Cancelled)
@@ -502,6 +640,37 @@ where
     H: FnMut(u64, u64) + 'static,
 {
     let (wormhole, relay_hints) = sender_connect(code, server, on_code).await?;
+    send_zip_on(
+        wormhole,
+        relay_hints,
+        zip_path,
+        dir_name,
+        num_files,
+        num_bytes,
+        loose,
+        on_transit,
+        progress,
+    )
+    .await
+}
+
+/// The sending half of [`send_zip_inner`], on a wormhole that is already open.
+#[allow(clippy::too_many_arguments)]
+async fn send_zip_on<G, H>(
+    wormhole: Wormhole,
+    relay_hints: Vec<RelayHint>,
+    zip_path: &Path,
+    dir_name: &str,
+    num_files: u64,
+    num_bytes: u64,
+    loose: Option<LooseBundle>,
+    on_transit: G,
+    progress: H,
+) -> Result<(), Error>
+where
+    G: FnOnce(String),
+    H: FnMut(u64, u64) + 'static,
+{
     let mut zip = async_fs::File::open(zip_path).await?;
     let zip_size = zip.metadata().await?.len();
     transfer::send_zipped_directory(
@@ -596,47 +765,50 @@ pub async fn request_receive(
         let parsed = code.parse().map_err(|_| Error::InvalidCode(code.into()))?;
         let mailbox = open_mailbox(server, Some(parsed), false, CONNECT_TIMEOUT).await?;
         let wormhole = Wormhole::connect(mailbox).await?;
-        let offer = transfer::request_offer(
-            wormhole,
-            relay_hints,
-            Abilities::ALL,
-            pending::<()>(),
-        )
-        .await?
-        .ok_or(Error::Cancelled)?;
-
-        let request = match offer {
-            transfer::IncomingOffer::Text(text) => {
-                return Ok(PendingReceive {
-                    file_name: String::new(),
-                    file_size: 0,
-                    folder: None,
-                    text: Some(text),
-                    offer: Offer::Text,
-                });
-            },
-            transfer::IncomingOffer::File(request) => request,
-        };
-
-        let folder = request.directory_offer().map(|d| FolderOffer {
-            dir_name: sanitize_dir_name(&d.dir_name),
-            num_files: d.num_files,
-            num_bytes: d.num_bytes,
-            loose: d.loose,
-        });
-        Ok(PendingReceive {
-            file_name: sanitize_file_name(&request.file_name()),
-            file_size: request.file_size(),
-            folder,
-            text: None,
-            offer: Offer::File(request),
-        })
+        request_on(wormhole, relay_hints).await
     };
     futures_lite::future::or(work, async {
         cancel.await;
         Err(Error::Cancelled)
     })
     .await
+}
+
+/// The receiving half of [`request_receive`], on a wormhole that is already
+/// open: wait for the offer. A text offer is acknowledged here.
+async fn request_on(
+    wormhole: Wormhole,
+    relay_hints: Vec<RelayHint>,
+) -> Result<PendingReceive, Error> {
+    let offer = transfer::request_offer(wormhole, relay_hints, Abilities::ALL, pending::<()>())
+        .await?
+        .ok_or(Error::Cancelled)?;
+    let request = match offer {
+        transfer::IncomingOffer::Text(text) => {
+            return Ok(PendingReceive {
+                file_name: String::new(),
+                file_size: 0,
+                folder: None,
+                text: Some(text),
+                offer: Offer::Text,
+            });
+        },
+        transfer::IncomingOffer::File(request) => request,
+    };
+
+    let folder = request.directory_offer().map(|d| FolderOffer {
+        dir_name: sanitize_dir_name(&d.dir_name),
+        num_files: d.num_files,
+        num_bytes: d.num_bytes,
+        loose: d.loose,
+    });
+    Ok(PendingReceive {
+        file_name: sanitize_file_name(&request.file_name()),
+        file_size: request.file_size(),
+        folder,
+        text: None,
+        offer: Offer::File(request),
+    })
 }
 
 /// A file staged inside the destination directory for one transfer.
@@ -911,33 +1083,68 @@ pub(crate) fn entry_cap(num_files: u64) -> u64 {
     num_files.saturating_mul(2).saturating_add(10_000)
 }
 
-/// What `zip_folder_sync` counted while building the archive; sent in the
-/// directory offer so the receiver can show it before accepting.
+/// What `zip_folder_sync` counted while building the archive; the first two
+/// go in the directory offer so the receiver can show them before accepting.
 #[derive(Debug, Clone, Copy)]
 pub struct FolderStats {
     pub num_files: u64,
     pub num_bytes: u64,
+    /// Symbolic links left out, for the sender to be told: a toolchain that
+    /// arrives without its links looks complete and does not work, and
+    /// nothing at the other end can say why.
+    pub skipped_links: u64,
 }
 
 /// A zip archive being written, with the running totals a directory offer
 /// reports. Shared by the two things that get zipped: one folder's contents,
 /// and a selection of loose items.
-struct ZipSink {
+struct ZipSink<'a> {
     writer: zip::ZipWriter<std::io::BufWriter<std::fs::File>>,
     stats: FolderStats,
     buf: Vec<u8>,
+    progress: Progress<'a>,
 }
 
-impl ZipSink {
-    fn create(dest_zip: &Path) -> Result<Self, Error> {
+/// Reports bytes packed against the total measured before packing began,
+/// every half percent rather than every buffer: for a large folder that is
+/// the difference between two hundred updates and tens of thousands. A file
+/// that grows while it is packed can take `done` past `total`; it is
+/// reported as `total`.
+struct Progress<'a> {
+    report: &'a mut dyn FnMut(u64, u64),
+    total: u64,
+    next: u64,
+}
+
+impl Progress<'_> {
+    fn update(&mut self, done: u64) {
+        if done >= self.next {
+            (self.report)(done.min(self.total), self.total);
+            self.next = done + (self.total / 200).max(1);
+        }
+    }
+}
+
+impl<'a> ZipSink<'a> {
+    fn create(
+        dest_zip: &Path,
+        total: u64,
+        report: &'a mut dyn FnMut(u64, u64),
+    ) -> Result<Self, Error> {
         let file = std::fs::File::create(dest_zip)?;
         Ok(Self {
             writer: zip::ZipWriter::new(std::io::BufWriter::new(file)),
             stats: FolderStats {
                 num_files: 0,
                 num_bytes: 0,
+                skipped_links: 0,
             },
             buf: vec![0u8; 64 * 1024],
+            progress: Progress {
+                report,
+                total,
+                next: 0,
+            },
         })
     }
 
@@ -953,15 +1160,28 @@ impl ZipSink {
         Ok(())
     }
 
-    fn add_file(&mut self, path: &Path, entry_name: &str, len: u64) -> Result<(), Error> {
+    /// The file's mode goes into the archive as it is - the reference CLI
+    /// applies it on receive, and [`unzip_into_sync`] takes the executable
+    /// bit from it. Where there is no Unix mode the zip default stands.
+    fn add_file(
+        &mut self,
+        path: &Path,
+        entry_name: &str,
+        meta: &std::fs::Metadata,
+    ) -> Result<(), Error> {
         use std::io::{Read, Write};
         const ZIP64_THRESHOLD: u64 = 0xFFFF_FFFF;
 
-        let opts = if len >= ZIP64_THRESHOLD {
+        let mut opts = if meta.len() >= ZIP64_THRESHOLD {
             Self::options().large_file(true)
         } else {
             Self::options()
         };
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            opts = opts.unix_permissions(meta.permissions().mode());
+        }
         self.writer.start_file(entry_name, opts)?;
         let mut src = std::fs::File::open(path)?;
         loop {
@@ -971,6 +1191,7 @@ impl ZipSink {
             }
             self.writer.write_all(&self.buf[..n])?;
             self.stats.num_bytes += n as u64;
+            self.progress.update(self.stats.num_bytes);
         }
         self.stats.num_files += 1;
         Ok(())
@@ -1006,13 +1227,14 @@ impl ZipSink {
                 };
                 let meta = std::fs::symlink_metadata(entry.path())?;
                 if meta.file_type().is_symlink() {
+                    self.stats.skipped_links += 1;
                     continue;
                 }
                 if meta.is_dir() {
                     self.add_dir(&entry_rel)?;
                     stack.push((entry.path(), entry_rel));
                 } else if meta.is_file() {
-                    self.add_file(&entry.path(), &entry_rel, meta.len())?;
+                    self.add_file(&entry.path(), &entry_rel, &meta)?;
                 }
             }
         }
@@ -1033,10 +1255,39 @@ pub(crate) fn zip_folder_sync(
     src_dir: &Path,
     dest_zip: &Path,
     abort: &std::sync::atomic::AtomicBool,
+    progress: &mut dyn FnMut(u64, u64),
 ) -> Result<FolderStats, Error> {
-    let mut sink = ZipSink::create(dest_zip)?;
+    let total = tree_bytes(src_dir, abort)?;
+    let mut sink = ZipSink::create(dest_zip, total, progress)?;
     sink.add_tree(src_dir, "", abort)?;
     sink.finish()
+}
+
+/// The bytes [`ZipSink::add_tree`] will pack from `root`: the same walk,
+/// symlinks skipped the same way, reading sizes and nothing else. It is what
+/// packing progress is measured against, and it costs a directory listing -
+/// on a folder of thousands of files, a fraction of reading them.
+fn tree_bytes(root: &Path, abort: &std::sync::atomic::AtomicBool) -> Result<u64, Error> {
+    let mut total = 0u64;
+    let mut stack = vec![root.to_path_buf()];
+    while let Some(dir) = stack.pop() {
+        if abort.load(std::sync::atomic::Ordering::Relaxed) {
+            return Err(Error::Cancelled);
+        }
+        for entry in std::fs::read_dir(&dir)? {
+            let entry = entry?;
+            let meta = std::fs::symlink_metadata(entry.path())?;
+            if meta.file_type().is_symlink() {
+                continue;
+            }
+            if meta.is_dir() {
+                stack.push(entry.path());
+            } else if meta.is_file() {
+                total += meta.len();
+            }
+        }
+    }
+    Ok(total)
 }
 
 /// Zip a selection of files and folders into `dest_zip`, each as a top-level
@@ -1055,6 +1306,7 @@ pub(crate) fn zip_items_sync(
     items: &[PathBuf],
     dest_zip: &Path,
     abort: &std::sync::atomic::AtomicBool,
+    progress: &mut dyn FnMut(u64, u64),
 ) -> Result<(FolderStats, LooseBundle), Error> {
     let nothing_to_send = || {
         Error::Io(std::io::Error::new(
@@ -1063,7 +1315,16 @@ pub(crate) fn zip_items_sync(
         ))
     };
 
-    let mut sink = ZipSink::create(dest_zip)?;
+    let mut total = 0u64;
+    for item in items {
+        let meta = std::fs::symlink_metadata(item)?;
+        if meta.is_dir() {
+            total += tree_bytes(item, abort)?;
+        } else if meta.is_file() {
+            total += meta.len();
+        }
+    }
+    let mut sink = ZipSink::create(dest_zip, total, progress)?;
     let mut taken = std::collections::HashSet::new();
     // What ends up at the top level, which is what the receiver is told to
     // expect - not what was picked: a skipped symlink is in neither count.
@@ -1077,6 +1338,7 @@ pub(crate) fn zip_items_sync(
         }
         let meta = std::fs::symlink_metadata(item)?;
         if meta.file_type().is_symlink() {
+            sink.stats.skipped_links += 1;
             continue;
         }
         // `file_name` is None for `/` and for paths ending in `..`; neither is
@@ -1094,7 +1356,7 @@ pub(crate) fn zip_items_sync(
             bundle.folders += 1;
         } else if meta.is_file() {
             let entry_name = unique_entry_name(&mut taken, &name, false);
-            sink.add_file(item, &entry_name, meta.len())?;
+            sink.add_file(item, &entry_name, &meta)?;
             bundle.files += 1;
         }
         // Anything else - a socket, a device - is nothing that can be sent.
@@ -1187,9 +1449,30 @@ pub(crate) fn unzip_into_sync(
             ));
         }
         written += copied;
+        if entry.unix_mode().is_some_and(|mode| mode & 0o111 != 0) {
+            mark_executable(&target);
+        }
     }
     Ok(())
 }
+
+/// Make a received file executable, as it was where it came from. Only the
+/// executable bit travels, as in git: the file keeps the mode this system
+/// gave it, and gains execute for whoever can already read it. A sender's
+/// world-writable or unreadable mode is never applied, and setuid cannot
+/// arrive at all. Best effort - a memory card or a Windows disk may hold no
+/// such bit, and that is no reason to fail a transfer that has arrived.
+#[cfg(unix)]
+fn mark_executable(file: &std::fs::File) {
+    use std::os::unix::fs::PermissionsExt;
+    if let Ok(meta) = file.metadata() {
+        let mode = meta.permissions().mode();
+        let _ = file.set_permissions(std::fs::Permissions::from_mode(mode | (mode & 0o444) >> 2));
+    }
+}
+
+#[cfg(not(unix))]
+fn mark_executable(_file: &std::fs::File) {}
 
 /// Create `dir/name` as a new directory without clobbering: falls back to
 /// `name (1)`, `name (2)`, … if the name is taken (by anything).
@@ -1257,6 +1540,63 @@ mod tests {
         assert_eq!(sanitize_file_name(""), "received.bin");
         assert_eq!(sanitize_file_name(".."), "received.bin");
         assert_eq!(sanitize_file_name("."), "received.bin");
+    }
+
+    /// Run `fut`, failing the test rather than hanging it if it never ends.
+    fn within<T>(secs: u64, fut: impl std::future::Future<Output = T>) -> T {
+        futures_lite::future::block_on(futures_lite::future::or(fut, async move {
+            async_io::Timer::after(std::time::Duration::from_secs(secs)).await;
+            panic!("did not finish within {secs} s");
+        }))
+    }
+
+    /// Send `text` on `code` and receive it on the other side, through
+    /// `server`. The receiver starts a moment later, because it only joins a
+    /// nameplate that is already listed.
+    fn text_round_trip(server: &ServerConfig, code: &str, text: &str) -> Result<String, Error> {
+        within(20, async {
+            let sending = send_text(text, Some(code), server, |_| {}, pending::<()>());
+            let receiving = async {
+                async_io::Timer::after(std::time::Duration::from_millis(300)).await;
+                request_receive(code, server, pending::<()>()).await
+            };
+            let (sent, received) = futures_lite::future::zip(sending, receiving).await;
+            sent?;
+            Ok(received?.text.unwrap_or_default())
+        })
+    }
+
+    #[test]
+    fn a_message_crosses_the_test_mailbox() {
+        // The fake server is only worth its other tests if an ordinary
+        // exchange gets through it untouched.
+        let mailbox = test_mailbox::TestMailbox::start();
+        let got = text_round_trip(&mailbox.server, "4-purple-sausages", "hello").unwrap();
+        assert_eq!(got, "hello");
+    }
+
+    #[test]
+    fn a_message_in_an_unknown_phase_is_skipped_not_a_crash() {
+        // The vendored crate used to `todo!()` - panic - on a peer message
+        // whose phase is not a number. Put one in the mailbox ahead of the
+        // sender's offer, as a newer protocol or a hostile server might, and
+        // the receiver must skip it and still read the offer behind it.
+        let mut injected = false;
+        let mailbox = test_mailbox::TestMailbox::start_with(Some(Box::new(move |message| {
+            if injected || message["phase"] != "0" {
+                return Vec::new();
+            }
+            injected = true;
+            vec![serde_json::json!({
+                "type": "message",
+                "side": message["side"],
+                "phase": "from-the-future",
+                "body": "00",
+                "id": null,
+            })]
+        })));
+        let got = text_round_trip(&mailbox.server, "5-crossover-clockwork", "still here").unwrap();
+        assert_eq!(got, "still here");
     }
 
     /// A server that takes the connection and then says nothing: what a
@@ -1397,7 +1737,7 @@ mod tests {
         std::fs::create_dir_all(src.join("empty-dir")).unwrap();
 
         let zip = root.join("out.zip");
-        let stats = zip_folder_sync(&src, &zip, &no_abort()).unwrap();
+        let stats = zip_folder_sync(&src, &zip, &no_abort(), &mut |_, _| {}).unwrap();
         assert_eq!(stats.num_files, 3);
         assert_eq!(stats.num_bytes, 5 + 70_000);
 
@@ -1411,6 +1751,84 @@ mod tests {
         std::fs::remove_dir_all(&root).ok();
     }
 
+    /// Packing reports climb to the total measured beforehand, and there are
+    /// a few hundred of them at most however many buffers the data takes.
+    #[test]
+    fn packing_reports_progress_against_the_measured_total() {
+        let root = scratch("zip-progress");
+        let src = root.join("src");
+        write(&src.join("big.bin"), &vec![7u8; 3_000_000]);
+        write(&src.join("sub/small.txt"), b"tiny");
+        std::os::unix::fs::symlink("/etc/passwd", src.join("link")).unwrap();
+
+        let mut reports = Vec::new();
+        let stats = zip_folder_sync(&src, &root.join("out.zip"), &no_abort(), &mut |done, total| {
+            reports.push((done, total))
+        })
+        .unwrap();
+
+        assert!(!reports.is_empty());
+        assert!(reports.iter().all(|&(_, total)| total == 3_000_004), "the symlink is not counted");
+        assert!(reports.windows(2).all(|w| w[0].0 < w[1].0), "reports only climb");
+        assert!(reports.len() <= 202, "{} reports", reports.len());
+        assert_eq!(stats.num_bytes, 3_000_004);
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn zip_roundtrip_keeps_the_executable_bit() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = scratch("zip-exec");
+        let src = root.join("src");
+        write(&src.join("bin/tool"), b"#!/bin/sh\n");
+        write(&src.join("readme.txt"), b"text");
+        let mode = |p: &Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
+        let set = |p: &Path, m: u32| {
+            std::fs::set_permissions(p, std::fs::Permissions::from_mode(m)).unwrap()
+        };
+        set(&src.join("bin/tool"), 0o755);
+        set(&src.join("readme.txt"), 0o644);
+
+        let zip = root.join("out.zip");
+        let stats = zip_folder_sync(&src, &zip, &no_abort(), &mut |_, _| {}).unwrap();
+        let out = root.join("out");
+        std::fs::create_dir_all(&out).unwrap();
+        unzip_into_sync(&zip, &out, unpack_cap(stats.num_bytes), entry_cap(stats.num_files)).unwrap();
+
+        assert_ne!(mode(&out.join("bin/tool")) & 0o100, 0, "the tool must stay executable");
+        assert_eq!(mode(&out.join("readme.txt")) & 0o111, 0, "text must not become executable");
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    /// Only the executable bit comes from the archive. A sender's 0o777
+    /// must not leave the file writable by everyone here; the write bits
+    /// are the ones any new file on this system gets.
+    #[test]
+    fn unzip_takes_only_the_executable_bit() {
+        use std::io::Write;
+        use std::os::unix::fs::PermissionsExt;
+        let root = scratch("zip-mode");
+        let zip_path = root.join("modes.zip");
+        let mut w = zip::ZipWriter::new(std::fs::File::create(&zip_path).unwrap());
+        let opts = |m| zip::write::SimpleFileOptions::default().unix_permissions(m);
+        w.start_file("open", opts(0o777)).unwrap();
+        w.write_all(b"x").unwrap();
+        w.start_file("locked", opts(0o000)).unwrap();
+        w.write_all(b"y").unwrap();
+        w.finish().unwrap();
+
+        let out = root.join("out");
+        std::fs::create_dir_all(&out).unwrap();
+        unzip_into_sync(&zip_path, &out, u64::MAX, u64::MAX).unwrap();
+
+        let mode = |p: &Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
+        write(&root.join("fresh"), b"");
+        let fresh = mode(&root.join("fresh"));
+        assert_eq!(mode(&out.join("open")), fresh | (fresh & 0o444) >> 2);
+        assert_eq!(mode(&out.join("locked")), fresh, "an unreadable mode is not applied");
+        std::fs::remove_dir_all(&root).ok();
+    }
+
     #[test]
     fn zip_skips_symlinks() {
         let root = std::env::temp_dir().join(format!("pg-zip-sym-{}", std::process::id()));
@@ -1420,8 +1838,9 @@ mod tests {
         std::os::unix::fs::symlink("/etc/passwd", src.join("link")).unwrap();
 
         let zip = root.join("out.zip");
-        let stats = zip_folder_sync(&src, &zip, &no_abort()).unwrap();
+        let stats = zip_folder_sync(&src, &zip, &no_abort(), &mut |_, _| {}).unwrap();
         assert_eq!(stats.num_files, 1);
+        assert_eq!(stats.skipped_links, 1, "the sender is told what was left out");
         std::fs::remove_dir_all(&root).ok();
     }
 
@@ -1446,7 +1865,7 @@ mod tests {
     /// Build a bundle from `items` and unpack it the way a receiver does.
     fn bundle_roundtrip(root: &Path, items: &[PathBuf]) -> (FolderStats, PathBuf) {
         let zip = root.join("bundle.zip");
-        let (stats, _) = zip_items_sync(items, &zip, &no_abort()).unwrap();
+        let (stats, _) = zip_items_sync(items, &zip, &no_abort(), &mut |_, _| {}).unwrap();
         let out = root.join("out");
         std::fs::create_dir_all(&out).unwrap();
         unzip_into_sync(&zip, &out, unpack_cap(stats.num_bytes), entry_cap(stats.num_files)).unwrap();
@@ -1526,7 +1945,7 @@ mod tests {
         let root = scratch("bundle-counts");
         let counts = |items: &[PathBuf]| {
             let (stats, bundle) =
-                zip_items_sync(items, &root.join("bundle.zip"), &no_abort()).unwrap();
+                zip_items_sync(items, &root.join("bundle.zip"), &no_abort(), &mut |_, _| {}).unwrap();
             (bundle.files, bundle.folders, stats.num_files)
         };
         let file = |name: &str| {
@@ -1613,7 +2032,7 @@ mod tests {
         write(&upper, b"upper");
 
         let zip = root.join("bundle.zip");
-        zip_items_sync(&[lower, upper], &zip, &no_abort()).unwrap();
+        zip_items_sync(&[lower, upper], &zip, &no_abort(), &mut |_, _| {}).unwrap();
         assert_eq!(entry_names(&zip), ["Photo (1).JPG", "photo.jpg"]);
         std::fs::remove_dir_all(&root).ok();
     }
@@ -1675,7 +2094,7 @@ mod tests {
     fn bundle_refuses_an_empty_selection() {
         let root = scratch("bundle-empty");
         let zip = root.join("bundle.zip");
-        let err = zip_items_sync(&[], &zip, &no_abort()).unwrap_err();
+        let err = zip_items_sync(&[], &zip, &no_abort(), &mut |_, _| {}).unwrap_err();
         assert!(matches!(err, Error::Io(_)), "got: {err}");
         std::fs::remove_dir_all(&root).ok();
     }
@@ -1690,7 +2109,7 @@ mod tests {
         let gone = root.join("gone.txt");
 
         let zip = root.join("bundle.zip");
-        let err = zip_items_sync(&[here, gone], &zip, &no_abort()).unwrap_err();
+        let err = zip_items_sync(&[here, gone], &zip, &no_abort(), &mut |_, _| {}).unwrap_err();
         assert!(matches!(err, Error::Io(_)), "got: {err}");
         std::fs::remove_dir_all(&root).ok();
     }
@@ -1709,8 +2128,9 @@ mod tests {
 
         let zip = root.join("bundle.zip");
         let (stats, bundle) =
-            zip_items_sync(&[real, link.clone(), folder], &zip, &no_abort()).unwrap();
+            zip_items_sync(&[real, link.clone(), folder], &zip, &no_abort(), &mut |_, _| {}).unwrap();
         assert_eq!(stats.num_files, 2);
+        assert_eq!(stats.skipped_links, 2, "the picked link and the one inside the folder");
         // Three were picked; the receiver is told about the two that went in.
         assert_eq!(
             bundle,
@@ -1721,7 +2141,7 @@ mod tests {
         );
         assert_eq!(entry_names(&zip), ["folder/", "folder/kept.txt", "real.txt"]);
 
-        let err = zip_items_sync(&[link], &zip, &no_abort()).unwrap_err();
+        let err = zip_items_sync(&[link], &zip, &no_abort(), &mut |_, _| {}).unwrap_err();
         assert!(matches!(err, Error::Io(_)), "got: {err}");
         std::fs::remove_dir_all(&root).ok();
     }
@@ -1732,7 +2152,7 @@ mod tests {
         let a = root.join("a.txt");
         write(&a, b"a");
         let aborted = std::sync::atomic::AtomicBool::new(true);
-        let err = zip_items_sync(&[a], &root.join("bundle.zip"), &aborted).unwrap_err();
+        let err = zip_items_sync(&[a], &root.join("bundle.zip"), &aborted, &mut |_, _| {}).unwrap_err();
         assert!(matches!(err, Error::Cancelled), "got: {err}");
         std::fs::remove_dir_all(&root).ok();
     }
@@ -1749,7 +2169,7 @@ mod tests {
         write(&small, b"x");
 
         let zip = root.join("bundle.zip");
-        zip_items_sync(&[small, big], &zip, &no_abort()).unwrap();
+        zip_items_sync(&[small, big], &zip, &no_abort(), &mut |_, _| {}).unwrap();
         let out = root.join("out");
         std::fs::create_dir_all(&out).unwrap();
         // The offer claimed far less than the archive holds.
@@ -1767,7 +2187,7 @@ mod tests {
         write(&src.join("a.txt"), b"a");
         write(&src.join("sub/b.txt"), b"b");
         let zip = root.join("out.zip");
-        zip_folder_sync(&src, &zip, &no_abort()).unwrap();
+        zip_folder_sync(&src, &zip, &no_abort(), &mut |_, _| {}).unwrap();
         assert_eq!(entry_names(&zip), ["a.txt", "sub/", "sub/b.txt"]);
         std::fs::remove_dir_all(&root).ok();
     }
@@ -2188,7 +2608,7 @@ mod tests {
             write(&a, b"a");
             write(&b, b"bb");
             let zip = dir.join("staged.zip");
-            let (stats, bundle) = zip_items_sync(&[a, b], &zip, &no_abort()).unwrap();
+            let (stats, bundle) = zip_items_sync(&[a, b], &zip, &no_abort(), &mut |_, _| {}).unwrap();
 
             for loose in [Some(bundle), None] {
                 let code = test_code(if loose.is_some() { "marked" } else { "unmarked" });

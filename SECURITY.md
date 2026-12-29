@@ -28,7 +28,10 @@ you would rather not be named. There is no bug bounty.
 - The Android app, the desktop app (Linux, Windows, macOS) and PortalGems
   Mini for Symbian.
 - The engine (`native/wormhole-core`), the C client (`native/wormhole-mini`)
-  and the pairing scheme (`packages/core/src/pairing.ts`).
+  and the pairing scheme (`packages/core/src/pairing.ts`), including the
+  rotation of the pairing secret (`rotation.ts` and `pairedexchange.ts`
+  there, `src/rotate.c` in the C client; the design is
+  `docs/PAIRING-ROTATION-DESIGN.md`).
 - The server setup this project documents in `docs/VPS-SETUP.md`.
 
 The mailbox server, the transit relay and the wormhole protocol itself

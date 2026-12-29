@@ -1,6 +1,6 @@
 import { pick } from '@react-native-documents/picker';
 import { bundleEntryNames, planSend } from '@portalgems/core';
-import { copyToCache, type SendItem } from './native';
+import { copyToStaging, type SendItem } from './native';
 
 /**
  * Open the system file picker and turn what was chosen into something to
@@ -32,6 +32,6 @@ export async function itemFromUris(
   if (plan === 'bundle') {
     return { kind: 'bundle', uris, names: bundleEntryNames(names) };
   }
-  // One file: copied into the cache now, where the engine can read it.
-  return { kind: 'file', ...(await copyToCache(uris[0])) };
+  // One file: copied into app storage now, where the engine can read it.
+  return { kind: 'file', ...(await copyToStaging(uris[0])) };
 }

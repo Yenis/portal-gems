@@ -160,6 +160,123 @@ its reasoning are in `docs/MULTI-FILE-DESIGN.md`.
   a marked offer (`test_offer_directory_loose_is_ignored_by_old_receivers`) -
   the proof that an old receiver degrades to a folder instead of failing.
 
+## The fifth patch: a message in an unknown phase
+
+`src/core.rs`, in `Wormhole::receive`:
+
+```rust
+if peer_message.phase.to_num().is_none() {
+    // TODO: log and ignore, for future expansion
+    todo!("log and ignore, for future expansion");
+}
+```
+
+became a warning and `continue`, through a new `Phase::is_application()`
+(the phase is a number, as every application message's is).
+
+Stock 0.8.1 panics on any peer message whose phase is not a number and has
+not been seen before - a phase that is merely repeated is dropped earlier,
+as a duplicate, by `MailboxMachine::receive_message`. Whoever can put a
+message in the mailbox can do it: a hostile or broken server, or a peer on a
+later protocol that adds a named phase. The panic ends the engine's task and
+crosses the FFI as `Panic in async function`. Skipping the message is what
+the TODO itself says.
+
+Tested in the engine rather than here, because CI runs `wormhole-core`'s
+tests and not this crate's: `a_message_in_an_unknown_phase_is_skipped_not_a_crash`
+in `native/wormhole-core/src/lib.rs` puts such a message ahead of a sender's
+offer through the in-process mailbox (`src/test_mailbox.rs`), and fails
+with this crate's original `todo!()` in place.
+
+## The sixth patch: listing nameplates on their own
+
+`src/core.rs` gains a public `list_nameplates(&AppConfig<V>)`, exported from
+`src/lib.rs`: connect to the rendezvous server, send `list`, return the
+claimed nameplates, close. Nothing existing changes.
+
+The server connection type (`RendezvousServer`) is crate-internal, and the
+only `list` the crate sends is inside `MailboxConnection::connect`, which
+lists before joining a single code and then claims it. A paired receiver
+looks for up to three secrets with nine codes each; joining each in turn
+is a fresh connection apiece, where one list says which of them anyone is
+on. The Symbian client has always asked this way.
+
+Tested in the engine: `list_nameplates_sees_a_claimed_code_and_no_other`
+in `native/wormhole-core/src/paired.rs`, through the in-process mailbox.
+
+## The seventh patch: a limit on silence
+
+`limit_silence(Option<Duration>)` on `MailboxConnection`, `Wormhole` and
+`ReceiveRequest`, and `RendezvousError::Silent`. With a limit set, waiting
+for a message fails once nothing has been heard from the server for that
+long; without one, the default, nothing changes.
+
+A receiver that joins a code whose sender has died waits for ever, and the
+caller can only limit the whole exchange from outside, which also ends a
+live exchange over a slow server. Only the read itself can tell the two
+apart. `src/core/rendezvous.rs` renames `WsConnection::receive_message` to
+`read_message` and puts the limit in a new `receive_message` around it;
+pings and messages of an unknown type are skipped inside the wait, so they
+do not extend it.
+
+Tested in the engine, in `native/wormhole-core/src/paired.rs`:
+`a_slow_server_does_not_end_a_live_exchange`,
+`a_code_left_by_a_dead_sender_is_given_up_on`,
+`a_sender_gone_after_the_handshake_is_given_up_on` and
+`the_limit_ends_with_the_offer`.
+
+## The eighth patch: giving the code back when an exchange is dropped
+
+`src/core/rendezvous.rs`: `RendezvousServer` has a `Drop` that releases the
+nameplate and closes the mailbox it still holds.
+
+Stock 0.8.1 does both only in `shutdown`, at the end of an exchange that ran
+its course. One that is cancelled never gets there. Cancelling means dropping
+the future with the connection inside it: the Android app aborts it, and the
+engine's own `cancel` wins a race against it. An error or a timeout drops it
+too. The server then kept the nameplate claimed until it expired (11 minutes
+on the stock server), listed for everyone, and a receiver that joined it
+waited for a sender that was gone.
+
+- `Drop` cannot wait, so it hands the connection to a short-lived thread
+  (`wormhole-goodbye`) that says goodbye and ends within `GOODBYE_LIMIT`,
+  10 s. There is no runtime to use instead: the caller's may be stopping.
+- `goodbye` assumes nothing about where the exchange was cut. It sends
+  `release` and `close` without waiting for each acknowledgement, then reads
+  past whatever is still on its way until both are confirmed.
+- `Asked` records an `allocate` or `claim` that has not been answered. The
+  server may have acted on it already, so the goodbye releases that nameplate
+  too, and closes the mailbox once the late answer names it.
+- `shutdown` forgets what it has given back piece by piece, so a `shutdown`
+  that is itself cut short is finished by `Drop`.
+- `read_message` returns an error where it had an `expect`, when the stream
+  has ended: the goodbye may be reading a connection that is already gone.
+- Not on wasm, which has no threads. There a dropped connection leaves its
+  nameplate to expire, as before.
+
+A crash, a lost network or a process that ends at once still leaves the claim
+behind: nobody is there to give it back.
+
+Tested in the engine, in `native/wormhole-core/src/paired.rs`:
+`a_cancelled_send_gives_its_code_back`,
+`a_cancelled_one_time_code_is_given_back`,
+`a_send_cancelled_while_it_is_still_claiming_leaves_nothing` and
+`a_receiver_that_leaves_takes_only_its_own_claim`; and through the desktop
+addon against the stock Python server 0.8.0, reading its database.
+
+## The ninth patch: a cancelled receive is an error
+
+`src/transfer/v1.rs`, `ReceiveRequest::accept`: cancelled through its `cancel`
+future, it returned `Ok(())`, as for a file that had arrived. It now returns
+the new `TransferError::Cancelled` (`src/transfer.rs`). A cancel after the
+last byte only cuts the goodbye short, and is still `Ok`.
+
+The desktop cancels this way, and took the part that had arrived for the
+whole file: it was saved, and replaced an existing file if the user had asked
+for that. Android cancels by dropping the future and was not affected.
+
+Tested in the engine: `a_receive_cancelled_by_signal_is_an_error_and_leaves_nothing`.
+
 ## Upgrading
 
 To move to a newer upstream release: re-vendor the new version and re-apply

@@ -179,8 +179,9 @@ spread out:
 
 - Derivation (HMAC over a 300 s bucket, candidates `[b, b-1, b+1]`) and the
   payload format are in `packages/core/src/pairing.ts`.
-- The polling loop, the 10 s per-attempt bound and the handshake are
-  implemented separately on mobile and on desktop.
+- The polling loop and the handshake are implemented separately on mobile
+  and on desktop. Giving up on a silent code is already in the engine
+  (`SILENCE_LIMIT`).
 
 Moving derivation and polling into Rust would give every binding, including
 non-JS apps, one implementation. Two compatibility constraints come with it:

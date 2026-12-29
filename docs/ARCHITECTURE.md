@@ -3,7 +3,7 @@
 The single document to read before building new features. Deferred work with
 its reasoning lives in `docs/BACKLOG.md`; the Symbian client has its own map
 in `docs/SYMBIAN.md`. This describes the
-released 1.4.5 (2026-10-12); what was verified, and how, is in section 8.
+released 1.4.11 (2026-12-29); what was verified, and how, is in section 8.
 Per-phase discovery notes live in the other `docs/*.md` files; this is the
 consolidated map.
 
@@ -53,7 +53,8 @@ cancel must cover more than the transfer phase):
   primitive.
 - `send_folder(path, ...)` - zips the tree into a temp workspace (deflate,
   entries relative to the folder root, empty dirs kept, symlinks skipped,
-  cancellable via an abort flag) and sends it as a directory offer.
+  each file's Unix mode recorded, cancellable via an abort flag) and sends
+  it as a directory offer.
 - `send_files(paths, bundle_name, ...)` - several files and folders in one
   transfer. Zips the selection (each path a top-level entry, a folder as a
   tree, same-name items told apart as `name (1).ext`, compared without
@@ -63,6 +64,20 @@ cancel must cover more than the transfer phase):
   `numfiles` still counts every file. For two or more items only: one file
   or one folder goes through `send_file`/`send_folder` so it reaches other
   clients as exactly that. Design: `docs/MULTI-FILE-DESIGN.md`.
+- `stage_folder(path, progress, cancel)` / `stage_files(paths, bundle_name,
+  progress, cancel) -> StagedArchive`, then `send_staged(staged, code, ...)` -
+  the same two sends in two steps: pack, then offer. `progress(done, total)`
+  reports bytes packed against a total measured by a size-only walk first
+  (`tree_bytes`), every half percent, so a large folder shows a percentage
+  instead of a long silence. Nothing is offered and no code claimed before
+  `send_staged`, which is what lets an app choose the code once packing is
+  over. Dropping a `StagedArchive` removes its workspace. Its `stats()`
+  include `skipped_links`, the symbolic links packing left out, which the
+  desktop shows the sender for the rest of the send: a tree that arrives
+  without its links looks complete and may not work, and nothing at the
+  receiving end can say why. (Android's SAF tree has no symlinks to skip,
+  nor has Symbian.) `send_folder` and
+  `send_files` are the two steps run back to back.
 - `send_zip_as_folder(zip_path, dir_name, num_files, num_bytes, loose, ...)`
   - sends an app-staged zip as a directory offer; the Android path (Kotlin
   zips the SAF tree, Rust can't read `content://`). `loose:
@@ -85,6 +100,12 @@ cancel must cover more than the transfer phase):
   16 MiB) against zip bombs, and at `entry_cap(num_files)` entries (twice
   the claim + 10,000) against an archive of empty files, which the byte
   cap cannot see and which is refused before anything is created.
+  Of an entry's Unix mode only the executable bit is applied, as git does:
+  the file keeps the mode this system gives a new file and gains execute
+  where it is readable (`mark_executable`, best effort). A sender's
+  world-writable or unreadable mode never arrives, and neither can setuid.
+  Before 1.4.6 no mode travelled in either direction, so a toolchain sent as
+  a folder arrived with nothing executable.
   `wh_unpack_cap` and `wh_entry_cap` in `native/wormhole-mini` are the same
   two rules, with the same test tables. A transfer that does not complete leaves nothing
   staged: the partial file, and a half-unpacked folder, are removed by a
@@ -93,6 +114,40 @@ cancel must cover more than the transfer phase):
   matters beyond tidiness - a leftover partial would push the next transfer
   of that name to `name (1).ext`. `::reject()` unchanged.
 - `receive_file(...)` = request + auto-accept (used by pairing handshake).
+- **Paired connections** (`src/paired.rs`), for rotating the pairing secret
+  (`docs/PAIRING-ROTATION-DESIGN.md`, section 16). Not used by the apps
+  yet. `paired_connect_send(code, server, hello, cancel) -> PairedSender`
+  claims the code, `paired_connect_receive(...) -> PairedReceiver` joins
+  it; both stop once the key exchange is done and the version records have
+  crossed, before anything is offered or acknowledged, so the app can store
+  between the handshake and the payload. `handshake()` then gives
+  `PairedHandshake { peer: Option<RotationHello>, rotation_value }`: the
+  other device's hello (`None` for a device without rotation) and 32 bytes
+  both sides derive from the session key (HKDF-SHA256, info
+  `portalgems-rotate-value-v1`). The transfer is a second call on the
+  connection: `send_file` / `send_staged` / `send_zip_as_folder` /
+  `send_text` for the sender, `request() -> PendingReceive` for the
+  receiver (a text is acknowledged there, not before), or `close()` on
+  either side, which sends the transfer protocol's error message first so
+  the other side fails at once instead of waiting out its timeout. The
+  hello `{ wants, base }` travels in the version record as
+  `"portalgems-rotation": {"v":1,"wants":true,"base":"<16 hex>"}` beside
+  `abilities`; other clients and older PortalGems ignore it, and one-shot
+  calls never send it. The record is under 256 bytes, well within the
+  512 the Symbian client reads it into.
+- `list_nameplates(server) -> Vec<String>` - the nameplates claimed on the
+  server, on one connection (the sixth patch in
+  `native/magic-wormhole/PORTALGEMS-PATCH.md`). Joining a code already
+  lists the nameplates first and fails at once if the code's is missing,
+  but on a fresh connection per code; a receiver with many codes to look
+  for asks once and joins only those listed.
+- **A dropped connection gives its code back** (the eighth patch in
+  `native/magic-wormhole/PORTALGEMS-PATCH.md`). Whatever ends an exchange
+  early - the `cancel` future, an app aborting the call, an error, a timeout
+  - drops the server connection, and a short background thread then releases
+  the nameplate and closes the mailbox. The call returns without waiting for
+  it. A crash or a lost network still leaves the claim until the server
+  expires it, so the attempt codes below stay.
 - `create_test_file(dir, size_kb)` - dev/test helper.
 - File names from the network are sanitized (`sanitize_file_name` strips path
   components; empty/dot names → `received.bin`; folder names via
@@ -149,7 +204,20 @@ cancel must cover more than the transfer phase):
   with "rendezvous server connection". Verified E2E against a real `wss://` server
   (desktop + mobile, incl. transit-relay fallback).
 
-Tests: `cargo test` (unit) · `cargo test -- --ignored` (network round-trip).
+Tests: `cargo test` (unit, plus exchanges through `src/test_mailbox.rs`, an
+in-process mailbox server that needs no network) · `cargo test -- --ignored`
+(network round-trip against a real server). The in-process server can also
+put messages in a mailbox that a real one would only send when something is
+wrong, which is how the fifth patch in `native/magic-wormhole/PORTALGEMS-PATCH.md`
+is tested.
+
+**The dev mailbox** - `cargo run --example dev_mailbox [address]` (default
+`127.0.0.1:4000`) runs that same in-process server on its own and prints
+`RENDEZVOUS:ws://.../v1`, so two apps on one machine can be tried against each
+other with no network: give the URL as a custom server, or as
+`PG_SMOKE_RENDEZVOUS` to the desktop's smoke runs. No transit relay; two apps on
+one machine connect directly. Everything is in memory, and claims never expire,
+so restart it if a send that never finished holds a code.
 
 CI runs every suite that needs neither a network nor a device on each push
 to master and each pull request (`.github/workflows/test.yml`): core, the
@@ -166,6 +234,14 @@ the host and under qemu-arm. The `--ignored` round trips stay manual.
   folderOffer()/accept()/reject()`; `folderOffer()` returns the
   `FolderOfferInfo` record - `undefined` for plain files), callback trait
   `TransferListener { on_code, on_transit, on_progress }`.
+- Paired connections (not used by the app yet): `pairedConnectSend(code,
+  server, hello)` / `pairedConnectReceive(...)` return a
+  `PairedSendConnection` / `PairedReceiveConnection` once the handshake is
+  done; `handshake()` gives `{ peer?: RotationHello, rotationValue }` (the
+  value as base64url). The sender finishes with `sendFile` /
+  `sendZipAsFolder` / `sendText`, the receiver with `request()`, which
+  returns an `IncomingFile`; either can `close()`. Each object is used
+  once (a second call fails with `AlreadyConsumed`). `listNameplates(server)`.
 - TS signatures generated in `src/generated/wormhole_core.ts`: u64 → `bigint`,
   async fns take `{ signal: AbortSignal }` (abort = drop the Rust future =
   cancellation; this is how mobile cancel works).
@@ -184,10 +260,23 @@ the host and under qemu-arm. The `--ignored` round trips stay manual.
   is unusable here; this addon crosses the FFI with strings/f64 only.
 - **Id-registry model** (avoids napi async-method-on-class lifetime issues):
   renderer allocates an id; `sendFile(id, …)`, `sendFolder(id, …)`,
+  `prepareFolder(id, path)` / `prepareFiles(id, paths, bundleName)` →
+  `{numFiles, numBytes, skippedLinks}` with `"packing"` events (`done`, `total`), then
+  `sendPrepared(id, code, server)` - the archive waits in a `STAGED`
+  registry in between, and `cancelTransfer(id)` discards it,
   `requestReceive(id, code) → {fileName, fileSize, folder?: {dirName,
   numFiles, numBytes}}`, `acceptReceive(id, destDir)` (returns a folder path
   for directory offers), `rejectReceive(id)`, `cancelTransfer(id)` (tokio
   oneshot → engine cancel future).
+- Paired connections, one id throughout (not used by the app yet):
+  `pairedConnectSend(id, code, server, hello)` /
+  `pairedConnectReceive(...)` → `{ peer?, rotationValue }` and park the
+  connection; then `pairedSendFile(id, path)`, `pairedSendPrepared(id)`
+  (the archive `prepareFolder`/`prepareFiles` parked under the same id),
+  `pairedSendText(id, text)` or `pairedRequest(id)` → the offer, parked
+  for `acceptReceive`/`rejectReceive` like `requestReceive`'s;
+  `pairedClose(id)` ends it and tells the other side. `cancelTransfer(id)`
+  drops a parked connection silently. `listNameplates(server)`.
 - Loaded in the Electron **main** process (`src/engine.ts`); renderer talks
   via IPC (`pg:*` handlers in `src/main.ts`, exposed by `src/preload.ts`,
   events streamed on `pg:event {id, event, ...}`).
@@ -210,12 +299,20 @@ Consumed by both apps as **npm `file:` symlinks** (see §5 build gotchas).
   Each bucket holds `PAIRED_CODE_ATTEMPTS` (3) codes: attempt 0 hashes the
   label above unchanged, later attempts append `":"+attempt`. A sender only
   moves past attempt 0 after one of its own sends failed to finish, because
-  the server keeps that send's claim on the nameplate until the bucket rolls
-  over and a second claim on it makes the receiver a third, which the server
-  rejects (`crowded`). Which attempt to use comes from an in-flight marker
+  that send may still hold its claim on the nameplate, and a second claim on
+  it makes the receiver a third, which the server rejects (`crowded`). A
+  send that is cancelled gives its claim back ("A dropped connection gives
+  its code back", section 2); one that crashed or lost its network cannot,
+  and the sender does not know which it was. Which attempt to use comes from an in-flight marker
   (`SEND_ATTEMPTS_KEY`, `nextSendAttempt`/`withSendStarted`/
   `withSendFinished`) written before a paired send and cleared only when one
   completes - so a crash, a cancel and a timeout all step the next send on.
+  A sender chooses its code, and writes the marker, only when it is about
+  to claim it: after packing, for a folder or a bundle. Before 1.4.6 the
+  code came from the moment Send was pressed, and since a receiver looks
+  one bucket back at most, a folder that took more than five to ten minutes
+  to pack went out on a code nobody looked for. Symbian always chose after
+  building the archive.
   `candidateCodes()` is the receiver's side of that: every bucket × attempt,
   likeliest first. Attempt 0 staying byte-identical is what lets an updated
   device still meet one that knows nothing of attempts.
@@ -244,8 +341,46 @@ Consumed by both apps as **npm `file:` symlinks** (see §5 build gotchas).
     `wh_pair_decode` in `native/wormhole-mini` - looks up the keys it knows
     and ignores the rest. All four version combinations are exercised in
     core's tests and were checked against a live mailbox.
-  Timeouts: sender 45 s, receiver poll 60 s, **each poll attempt 10 s**
-  (`PAIRED_ATTEMPT_TIMEOUT_MS`). A frozen test vector pins the
+  - **Each side announces the longest text it can receive** as `mt` -
+    in the payload (the displayer's) and in the handshake (the joiner's),
+    `MAX_TEXT_BYTES` (2,000) here and 1,000 on Symbian (`WH_TEXT_MAX`) -
+    for a later chat feature. Written the same way as `hs`, and read back
+    with `readMaxText` (a positive whole number or nothing); in C
+    `wh_pair_payload.max_text` and the `max_text` arguments of
+    `wh_pair_handshake_encode` / `_decode` do the same, and `test_pair.c`
+    encodes core's pinned payload with it byte for byte.
+  - **The stored record** (`PairedDevice`): `id`, `name`, `label?`,
+    `addedAt`, `lastUsedAt?`, and for rotation `secret` - the secret this
+    device sends on, the rules' `base` - with `candidate?` and `old?`
+    beside it. A pairing made before rotation is one with only `secret`,
+    so nothing was migrated. `role?` (`'first'` for the device that showed
+    the code or QR) and `peerMaxText?` (the other side's `mt`) are fixed at
+    pairing and absent from pairings made before them. `missedInARow?`
+    counts paired transfers that never met; from the third the failure
+    adds `paired.pairAgainHint`, and meeting clears it.
+  - **A restored app folder** (an app-data backup, a copied desktop
+    profile) from before the last transfer is out of step: it can still
+    reach the other device on that device's `old`, but cannot be reached,
+    and its sends stop at the fingerprint (`errors.outOfStep`). It must pair
+    again; nothing in the app explains why beyond the hint above, which is
+    deliberate (design document, sections 9.2 and 14). The README's security
+    model says so for users.
+  Timeouts: sender 45 s, receiver poll 60 s, and **a code is given up after
+  10 s in which nothing at all is heard** (the engine's `SILENCE_LIMIT`; see
+  "Why a silent code is given up"). A device showing a pairing invitation (QR
+  code or text to copy) waits `PAIRING_SHOW_TIMEOUT_MS` (10 min) instead,
+  because its wait starts when the invitation appears, not when the other
+  device acts; before that it gave up after 60 s and took the other side down
+  with it. Pairing over a code keeps 60 s, since there the wait starts once
+  the invitation has been delivered. Past the first minute a wait pauses
+  `PAIRED_POLL_SLOW_PAUSE_MS` (2 s) between passes instead of 500 ms
+  (`pollPauseMs`), so a long wait does not cost the server thousands of
+  connections. Paired receive pauses between passes the same way; it used
+  not to, and opened several connections a second for its whole
+  minute. A wait nobody turned up for throws `PAIRING_TIMED_OUT`, which
+  `friendlyError` maps to `pair.timedOut` (the other device never got through,
+  or the clocks disagree) rather than to a network problem; the joining
+  side's own timeout says `pair.peerStoppedWaiting`. A frozen test vector pins the
   derivation - **changing it breaks pairing between app versions**. The
   literals are pinned in core's tests and in `native/wormhole-mini`'s
   `test_pair.c`, and were checked against an independent Python
@@ -262,8 +397,27 @@ Consumed by both apps as **npm `file:` symlinks** (see §5 build gotchas).
     over Android's, Symbian `device_name` in server.txt. All three run typed
     names through `sanitizeDeviceName` (no control characters, capped at
     `DEVICE_NAME_MAX_BYTES` = 60 **bytes** on a character boundary), because
-    a name crosses the wire into fixed C buffers. Renaming later reaches
-    nobody: the peer keeps the name it learned, and renames its own end.
+    a name crosses the wire into fixed C buffers - Symbian through
+    `wh_pair_clean_name`, the same rule in C, on what is typed and on what
+    server.txt holds. **What arrives is cleaned too**: `parsePairingPayload`
+    and `parseHandshake` pass the peer's name through `receivedDeviceName`
+    (a blank one becomes `UNNAMED_DEVICE`), and `wh_pair_decode` and
+    `wh_pair_handshake_decode` do the same, because a peer on an older build
+    or with a hand-edited file can send anything, and the list keeps it.
+    Renaming later reaches nobody: the peer keeps the name it learned, and
+    renames its own end.
+  - **Pairing the same device again.** Every pairing makes a new secret, and
+    nothing on the wire says two pairings are one device, so pairing again
+    used to leave the old entry in the list, looking the same and no longer
+    working. The name it gave is the only clue, and names are not unique,
+    so the apps ask rather than decide: `earlierPairingNamedLike` finds an
+    earlier entry with the same `name` (never a rename), only when exactly
+    one matches, and the success card asks whether it is the same device.
+    Yes runs `withEarlierReplaced`: the old entry goes and its rename moves
+    to the new one, unless the new one was given its own. Symbian asks the
+    same with a yes/no query (`AskAboutEarlierPairingL`). A device identity
+    sent at pairing would make the question unnecessary for new builds; it
+    is not built, and would change the pairing record.
   - **Most recently used first.** `PairedDevice.lastUsedAt` is set by each
     app's `markDeviceUsed` when a transfer with that device completes, in
     either direction (a received message counts at the offer, which is when
@@ -286,20 +440,86 @@ Consumed by both apps as **npm `file:` symlinks** (see §5 build gotchas).
     camera); Android keeps its QR buttons first and offers the code below them
     for a peer without a camera. Mobile's `receivePairingInvitation` declines a
     file offered on the code, so its sender fails cleanly.
-  - **Why each attempt is bounded.** A nameplate still claimed by a sender
+  - **Why a silent code is given up.** A nameplate still claimed by a sender
     that died while waiting (killed, crashed, battery) makes a receiver join
     and then wait forever for a PAKE that never comes; the loop's own deadline
     is only checked *between* attempts, so one stale code stalled paired
     receive indefinitely. Found while testing pairing: the harness's
     timed-out senders left exactly such claims. Reproduced on purpose (one
-    SIGKILLed sender on `b+1`) and shown abandoned at 10001 ms before the real
-    offer was found. An abandoned attempt leaves our own claim, so the stale
-    nameplate reports "crowded" and fails fast from then on. Mobile does the
-    same through `withAttemptBound`, an AbortController per attempt that
-    follows the outer signal.
-- `errors.ts` - engine-string → i18n-key mapping.
+    SIGKILLed sender on `b+1`) and shown abandoned after 10 s before the real
+    offer was found. The server counts everyone who ever claimed a nameplate,
+    so after one abandoned attempt the stale one reports "crowded" and fails
+    fast from then on. (A sender that was cancelled leaves no claim any more;
+    this is about one that could not say goodbye.)
+    The wait for the offer once the two have met is limited too
+    (`OFFER_SILENCE_LIMIT`, 20 s): a sender that died right after the
+    handshake held the Receive screen open until the user left it. It is
+    longer because a live sender may be quiet for longer there - it asks a
+    STUN server for its address before it offers a file, up to 4 s.
+  - **Why silence is what is limited.** Up to 1.4.8 the apps gave each
+    attempt 10 s in all, the connection included. A join is about seven
+    round trips, and the public server is at times slow enough for those
+    alone to take 12-15 s: the receiver left a live sender in the middle of
+    the handshake, its claim stayed behind, every retry was `crowded`, and
+    the transfer timed out on both sides. The limit now sits in the engine's
+    one mailbox read (`limit_silence`, the seventh patch in
+    `native/magic-wormhole/PORTALGEMS-PATCH.md`), is set by
+    `paired_connect_receive` and lifted once the offer is in; opening the
+    connection has `CONNECT_TIMEOUT` (20 s). The apps set no limit of their
+    own on these calls. Symbian always worked this way
+    (`WH_PAIRED_ATTEMPT_TIMEOUT_MS` is a read timeout). Tested with a server
+    that delays every message (`TestMailbox::set_delay`).
+- `devicestore.ts` - the one way the apps change the paired-device list.
+  `deviceStore({ read, write })` takes the platform's storage and runs
+  every `update(change)` in turn: read the list, apply the change, write
+  it, before the next one starts. Two gaps closed by it: saves that each
+  read the whole list and wrote it back, unordered, so a rename,
+  `markDeviceUsed` and the "same device?" replacement could undo each
+  other; and a list that failed to read (a locked keychain) being taken as
+  empty and written over. Now an unreadable or malformed list fails the
+  change and nothing is written; only `load()` falls back to an empty list,
+  for display. The platform storage below it writes atomically (desktop:
+  temporary file, fsync, rename; Android: `commit()`).
+- `rotation.ts` - the rules for rotating a pairing's secret
+  (`docs/PAIRING-ROTATION-DESIGN.md`, section 16): `old`/`base`/`candidate`
+  slots, `afterHandshake`, `afterCompletion`, `lookSecrets`, and
+  `baseFingerprint` for the handshake's version record. On the stored
+  record: `nextSecret(met, rotationValue)` (HMAC-SHA256(met,
+  "portalgems-rotate-v1" + value), pinned against Python), `helloFor`,
+  `rotationAgreed` (the peer sent a hello and either side wants one),
+  `withHandshakeStored` / `withCompletionStored` (changes for
+  `deviceStore.update`), `peerBaseFor` (sender: the receiver's secret from
+  its fingerprint, or stop), `senderFingerprintMatches` (receiver: the
+  sender must be on the secret they met on, or stop), and
+  `codesToLookFor` (every code of every secret, each tagged with the
+  secret it came from, base first) with `nameplateOf` for
+  `listNameplates`. Both apps use them, through `pairedexchange.ts`.
+  `__tests__/rotation-model.test.ts` plays every sequence of
+  events through these same functions until no new state appears, and
+  checks the agreed properties after each step; it also runs broken rules
+  to show each check can fail.
+- `pairedexchange.ts` - a paired exchange as the apps run it around the
+  engine's two-step connections, so what is stored when lives in one
+  place: `pairingTurns()` (one exchange per pairing at a time;
+  `takeTurn(id)` resolves once earlier turns are released, `inTurn` wraps
+  a job), `pairedDeviceNow` (the record read fresh inside the turn),
+  `transferHello`, `beginPairedSend` / `beginPairedReceive` (after the
+  connect: store the handshake if the two rotate, clear the missed
+  counter; throw `PAIRED_OUT_OF_STEP` / `PAIRED_WRONG_FINGERPRINT` when the
+  exchange must stop), `finishPairedExchange` (the completion and
+  `lastUsedAt` in one write), `recordPairedMiss` /
+  `shouldSuggestPairingAgain` (from `PAIR_AGAIN_AFTER_MISSES`, 3, misses in
+  a row), and for pairing `pairingHello`, `pairingSecret` (the next secret
+  when both rotate, else the pairing secret) and `newPairing` (the record,
+  with role and the peer's ceiling). Both apps run it: the desktop in
+  `renderer/pairing.ts`, Android in `app-mobile/src/pairing.ts`.
+- `errors.ts` - engine-string → i18n-key mapping. A paired exchange stopped
+  out of step (`PAIRED_OUT_OF_STEP`, `PAIRED_WRONG_FINGERPRINT`, or the
+  engine's `CLOSED_REASON` from a receiver that closed) is
+  `errors.outOfStep`, which says to pair again; a decline (the engine's
+  "transfer rejected") is `errors.declinedBySender`.
 
-Tests: `cd packages/core && npm test` (vitest, 169 tests).
+Tests: `cd packages/core && npm test` (vitest, 244 tests).
 
 ## 4. The apps
 
@@ -310,10 +530,15 @@ scan / paste), settings (language + theme, persisted), explainer, user guide.
 Folder flows (both apps): home has a "send folder" button next to the file
 one; the send route carries a `SendItem` union (`kind: 'file' | 'folder'`).
 Desktop picks via `pg:pickFolder` (openDirectory dialog + a JS tree walk for
-the count/size preview) and sends through `pg:sendFolder`; mobile picks via
-`pickSendFolder`, shows a "Preparing folder…" phase while `zipTreeToCache`
-runs, then calls `sendZipAsFolder` (the staged zip is deleted afterwards in
-all outcomes). Receive confirm shows "folder name · N files · size" from the
+the count/size preview), packs through `pg:prepareFolder` and sends through
+`pg:sendPrepared`; mobile picks via `pickSendFolder`, shows a "Preparing
+folder…" phase while `zipTreeToCache` runs, then calls `sendZipAsFolder` (the
+staged zip is deleted afterwards in all outcomes). Both show the packing as
+a percentage - desktop from the addon's `"packing"` events, mobile from the
+module's `pgPackProgress` events (`onPackProgress` in `native.ts`); a bundle
+whose providers do not all report a size shows the phase without a bar.
+Symbian measures the tree first too (`TreeBytes`) and shows "Building
+archive..." with a percentage. Receive confirm shows "folder name · N files · size" from the
 offer metadata; the conflict prompt has folder-specific strings and warns
 that overwrite replaces the whole folder. Desktop `pg:acceptDownload` moves
 the unpacked directory (rename, EXDEV falls back to `fs.cp` recursive) and
@@ -338,7 +563,7 @@ alternatives that were turned down are in `docs/MULTI-FILE-DESIGN.md`):
   clients must keep receiving a lone photo as a photo.
 - **Building the bundle**: desktop hands paths to the engine's `send_files`
   (`zip_items_sync`); Android zips `content://` URIs itself
-  (`zipUrisToCache`) and calls `sendZipAsFolder` with the counts. Either
+  (`zipUrisToStaging`) and calls `sendZipAsFolder` with the counts. Either
   way each item is a top-level entry and same-name items are told apart
   as `name (1).ext`, compared without regard to case - `unique_entry_name`
   in Rust, `bundleEntryNames` in core for the Android path.
@@ -365,30 +590,54 @@ alternatives that were turned down are in `docs/MULTI-FILE-DESIGN.md`):
 
 ### Mobile - `packages/app-mobile` (`com.gemstech.portalgems`)
 
+- **Paired transfers** (`src/pairing.ts`, on core's `pairedexchange.ts`): the
+  same flows as the desktop's (see there) on the UniFFI connection objects -
+  `pairedConnectSend` / `pairedConnectReceive` give a `PairedSendConnection`
+  / `PairedReceiveConnection`, whose `sendText` / `sendFile` /
+  `sendZipAsFolder` / `request` / `close` finish it. `sendPaired` and
+  `receivePaired` hold the pairing's turn (one `pairingTurns()` for the app);
+  cancelling is the `AbortSignal`, waiting for the turn included. The
+  Receive screen holds the turn from the offer to the save, the decline, or
+  leaving with the question open (which declines). Pairing runs on the same
+  calls, so it is the first rotation.
 - Kotlin support module `PortalGemsNative` (registered manually in
-  MainApplication): SAF `copyToCache(uri)` (Rust can't read `content://`),
+  MainApplication): SAF `copyToStaging(uri)` (Rust can't read `content://`),
   MediaStore `saveToDownloads` (API 29+ insert + legacy fallback, dedup name
   queried back), foreground `TransferService` (dataSync, held only during
-  transfers), `consumePendingShare` (ACTION_SEND and ACTION_SEND_MULTIPLE intake,
+  transfers; `hold` / `release` count them, and a release that comes before
+  Android has delivered the start lets the service go to the foreground and
+  end itself, because stopping it earlier makes Android kill the app), `consumePendingShare` (ACTION_SEND and ACTION_SEND_MULTIPLE intake,
   polled on mount + AppState active: returns every shared file's URI and
   reported name; `itemFromUris` makes one file a file and several a bundle,
   and with paired devices `App.tsx` routes it through `ShareTargetScreen` to
-  choose one of them or a one-time code), EncryptedSharedPreferences pair store, zxing-embedded
+  choose one of them or a one-time code), EncryptedSharedPreferences pair store (saved with `commit()`, so a save
+  has reached the disk when it resolves), zxing-embedded
   `scanQr()`, plain SharedPreferences `get/setSetting`,
-  `zipUrisToCache(uris, names)` (several picked or shared files into one
+  `zipUrisToStaging(uris, names)` (several picked or shared files into one
   archive for a multi-file send, each read once straight from its URI; the
   entry names are decided in JavaScript by `bundleEntryNames`),
   `listStaged(path)` / `removeStaged(path)` (the top-level items of an
   unpacked multi-file bundle, and the recursive cleanup of what is left of
-  it - cache paths only),
-  `clearIncomingDir()` (empties `cache/incoming`, called once at bundle load:
-  the engine's own cleanup cannot run when Android kills the process), and
-  constants (`incomingDir`, `cacheDir`, `deviceName`, `locale`).
+  it - staging paths only),
+  `clearStaging()` (empties both staging directories, called once at bundle
+  load: no cleanup runs when Android kills the process), and constants
+  (`incomingDir`, `outgoingDir`, `deviceName`, `locale`).
+- **Staging is not in the cache directory.** Files wait in
+  `no_backup/transfers/incoming` and `/outgoing` under the app's private
+  storage. Up to 1.4.9 they were in `cacheDir`, which Android empties
+  whenever storage runs low, app open or not: a picked file was deleted
+  while the send waited for its receiver ("I/O error"), and `incoming`
+  itself went, so every receive failed until a restart. Nothing cleans the
+  new place but the app: the engine and the save calls remove received
+  files, `SendScreen` removes archives, and `App.tsx` removes a single
+  file's copy once no page on the stack can send it. To see the old
+  failure, `adb shell pm trim-caches 4096G` does what low storage does.
 - Folder support (all heavy methods run on their own `Thread`):
   `pickSendFolder` (ACTION_OPEN_DOCUMENT_TREE, read-only grant, request code
-  49376), `zipTreeToCache(uri)` (walks the DocumentFile tree once, streams it
-  into `cache/outgoing/<name>.zip`, returns `{path, name, fileCount,
-  totalBytes}` - the stats the engine puts in the directory offer),
+  49376), `zipTreeToStaging(uri)` (lists the DocumentFile tree once, sizes
+  included, then streams it into `outgoing/<name>.zip` with
+  `pgPackProgress` events, returns `{path, name, fileCount, totalBytes}` -
+  the stats the engine puts in the directory offer),
   `saveFolderToDownloads` (Q+: one MediaStore insert per file with
   `RELATIVE_PATH Download/<folder>/<subdirs>` - MediaStore has no directory
   objects, so empty subfolders drop and same-named folders merge with
@@ -398,11 +647,11 @@ alternatives that were turned down are in `docs/MULTI-FILE-DESIGN.md`):
   transfer completed, deleted-tree fallback to Downloads with
   `fallback: true`). `statDownloadTarget` is folder-aware: any occupant of
   the name counts, `isFolder` flag, folder size = recursive walk.
-- Receive path: engine → app cache → publish. Default target is MediaStore
+- Receive path: engine → staging → publish. Default target is MediaStore
   Downloads (`saveToDownloads`); if the user picked a download folder in
   Settings (SAF `ACTION_OPEN_DOCUMENT_TREE`, persisted grant; settings
   `pg-download-dir` + `pg-download-dir-label`), `saveToDownloadDir` writes into
-  that tree instead. Because the source is staged in cache, an overwrite only
+  that tree instead. Because the source is staged first, an overwrite only
   touches the existing file after the transfer completed. Same-name conflicts
   are detected pre-accept via `statDownloadTarget` (custom folder only -
   MediaStore can't see other apps' files, the system de-dupes there). A
@@ -418,7 +667,11 @@ alternatives that were turned down are in `docs/MULTI-FILE-DESIGN.md`):
 - React DOM renderer (deliberate pivot from the react-native-web plan - shared
   *brains* in core, thin per-platform UIs), esbuild-bundled
   (`NODE_PATH=./node_modules` for the symlinked core's deps).
-- Pairing storage: `safeStorage`-encrypted file in userData. Settings:
+- Pairing storage: `safeStorage`-encrypted `paired-devices.bin` in userData,
+  owner-only. `readPairs` reads a missing file as an empty list and throws
+  on anything else (a file the keychain will not decrypt included);
+  `writePairs` writes `paired-devices.bin.new`, fsyncs it and renames it
+  over. The renderer changes it only through `deviceStore`. Settings:
   localStorage. Device name: `pg-device-name`, else the hostname.
 - **Profile isolation (read before touching userData).** `app.getName()` is
   `portalgems-desktop` for dev, smoke *and* the packaged app - electron-builder
@@ -441,10 +694,29 @@ alternatives that were turned down are in `docs/MULTI-FILE-DESIGN.md`):
   pairing's derived code and its full poll candidate list (bucket × attempt,
   in polling order) - two paired profiles must print the same, which checks
   the secret without logging it.
-  `PG_SMOKE_TRACE=1` logs every `requestReceive` (server, nameplate, outcome,
-  duration); it is how the stale-claim stall above was found. Note the paired
-  send smoke uses `PG_SMOKE_RENDEZVOUS`/`_TRANSIT` while the renderer uses its
-  own setting (default: PortalGems server) - point both at the same server.
+  `PAIR-SLOTS:<name>:<base>,<candidate>,<old>:role=..:mt=..` gives the
+  fingerprint of each secret a pairing holds (`-` for none): after a
+  completed transfer two profiles print the same line.
+  `PG_SMOKE_TRACE=1` logs every attempt to join a code - `requestReceive`,
+  `pairedConnectSend`, `pairedConnectReceive` (server, nameplate, outcome,
+  duration); it is how the stale-claim stall above was found.
+  `PG_SMOKE_RENDEZVOUS` / `_TRANSIT` also set the renderer's server (as a
+  custom one) for the run, so the UI flows and the main-process ones meet on
+  the same server - the dev mailbox, say.
+- **Paired transfers** (`renderer/pairing.ts`, on core's `pairedexchange.ts`):
+  `sendPaired` and `receivePaired` run every paired send and receive in the
+  pairing's turn (one `pairingTurns()` for the window), on the addon's
+  two-step paired calls (`pg:pairedConnectSend` / `pg:pairedConnectReceive`,
+  then `pg:pairedSendFile` / `pg:pairedSendPrepared` / `pg:pairedSendText` /
+  `pg:pairedRequest`, or `pg:pairedClose`). A receive lists the claimed
+  nameplates once per pass (`pg:listNameplates`) and joins only listed codes
+  of every secret the device holds, all of them if the list fails. The
+  Receive screen holds the turn from the offer to the save, the decline, or
+  leaving the screen with the question still open (which declines). Pairing
+  runs on the same paired calls, so it is the first rotation
+  (`pairingSecret`). Misses are counted (`notePairedMiss`); from the
+  third, the "not open" and "nothing arrived" messages add the hint to pair
+  again (`shouldSuggestPairingAgain`). Android does the same.
 - Receives into `~/Downloads` or the folder picked in Settings (localStorage
   `pg-download-dir`). `pg:acceptDownload` stages the transfer in
   `userData/incoming/<id>` and only then moves it into the destination
@@ -509,7 +781,10 @@ alternatives that were turned down are in `docs/MULTI-FILE-DESIGN.md`):
   how a redirected save came to *claim* it had gone to a scratchpad folder.
 - Smoke harness (dev-only, env-guarded in main.ts): `PG_SMOKE_RECEIVE=<code>`,
   `PG_SMOKE_RECEIVE_CANCEL=<code>`, `PG_SMOKE_PAIR_SHOW=1`,
-  `PG_SMOKE_PAIRED_RECEIVE=1`, `PG_SMOKE_PAIRED_SEND=<file>`,
+  `PG_SMOKE_PAIRED_RECEIVE=1` (receive from the first paired device: accepts a
+  file or folder, prints `SMOKE:PAIRED-TEXT=` for a message),
+  `PG_SMOKE_PAIRED_SEND=<file>` (the first device's Send button, with the file
+  dialog stubbed), `PG_SMOKE_PAIRED_TEXT=<message>` (its Send message),
   `PG_SMOKE_SEND_FOLDER=<dir>` + `PG_SMOKE_CODE=<code>` (folder send on a
   fixed code, bypassing the unscriptable picker dialog), `PG_SMOKE_DUMP_DLDIR=1`
   (logs `SMOKE:DLDIR=<value>` after the startup download-dir self-heal, for
@@ -626,6 +901,15 @@ only thing in common is the wire format, which is the whole point of keeping
 it. Adding a protocol feature means implementing it twice, and the two
 implementations checking each other is what has caught the subtle bugs.
 
+Rotation is implemented there a second time too, and the phone app rotates
+(`pairs.txt` keeps the three secrets, the role, the ceiling and the
+misses): `src/rotate.c` holds the
+rules of `rotation.ts` and the exchange steps of `pairedexchange.ts`, the
+version record carries the same hello (`wh_mailbox_version_paired`), and a
+paired receiver looks on every secret a pairing holds
+(`wh_paired_open_receiver`). `tests/test_rotate.c` plays core's named cases
+and pins the same vectors.
+
 If you are touching the protocol, read `docs/SYMBIAN.md` before assuming a
 change is confined to the Rust engine. Its tests run with no Symbian SDK
 (`cd native/wormhole-mini && make test && make test-arm`), so there is no
@@ -674,6 +958,12 @@ excuse for letting it drift.
    safe (clean checkout); locally, delete `app/build/generated/assets/react` +
    `app/build/intermediates/{assets,merged_assets}/release` before reassembling,
    and verify with `strings <apk>/assets/index.android.bundle | grep <token>`.
+10. **The keyboard, from Android 15 on**: with `targetSdk` 35 or higher every
+    window is drawn edge to edge, `edgeToEdgeEnabled=false` or not, and
+    `adjustResize` no longer shrinks it. `MainActivity.keepClearOfKeyboard`
+    pads the content by the keyboard's height instead, so screens need no
+    `KeyboardAvoidingView`. It covers the main window only: a text field
+    inside a React Native `Modal` has a window of its own.
 
 ## 6. Feature recipes
 
@@ -693,7 +983,7 @@ network, another app on the phone, the renderer, the environment. What it
 found and what was done, so the reasoning is not lost:
 
 - **Android: a shared file's name was trusted** (the serious one).
-  `copyToCache` joined the display name a content provider reports to the
+  `copyToStaging` (then `copyToCache`) joined the display name a content provider reports to the
   cache directory as it stood. A provider is another app, so
   `../../shared_prefs/x.xml` let any app that shares a file into PortalGems
   write a file anywhere in its private storage - at intake, before the user
@@ -812,8 +1102,7 @@ folder E2E runs - and is the app's default choice; note the CLI examples and
 the reference CLI default to the PUBLIC server, so cross-testing needs
 explicit server flags on one side.
 
-Gaps, each with its reasoning in `docs/BACKLOG.md`: a sender that does not
-finish never releases its nameplate; a connection lost while
+Gaps, each with its reasoning in `docs/BACKLOG.md`: a connection lost while
 waiting goes unnoticed. Not yet
 verified end to end: QR *camera* scan (needs a real phone), cancel in the
 middle of a transfer, and the paired-transfer buttons in the UI (smoke modes

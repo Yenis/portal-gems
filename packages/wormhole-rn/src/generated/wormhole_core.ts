@@ -19,6 +19,8 @@ import {
   type UniffiReferenceHolder,
   type UniffiRustCallStatus,
   AbstractFfiConverterByteArray,
+  FfiConverterArray,
+  FfiConverterBool,
   FfiConverterInt32,
   FfiConverterObject,
   FfiConverterObjectWithCallbacks,
@@ -76,6 +78,159 @@ export function createTestFile(dir: string, sizeKb: number): string /*throws*/ {
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString)
     )
   );
+}
+
+/**
+ * The nameplates claimed on the server, asked once on one connection.
+ */
+export async function listNameplates(
+  server: ServerConfig,
+  asyncOpts_?: { signal: AbortSignal }
+): Promise<Array<string>> /*throws*/ {
+  const __stack = uniffiIsDebug ? new Error().stack : undefined;
+  try {
+    return await uniffiRustCallAsync(
+      /*rustCaller:*/ uniffiCaller,
+      /*rustFutureFunc:*/ () => {
+        return nativeModule().ubrn_uniffi_wormhole_core_fn_func_list_nameplates(
+          FfiConverterTypeServerConfig.lower(
+            server,
+            nativeModule().rustbuffer_alloc
+          )
+        );
+      },
+      /*pollFunc:*/ nativeModule()
+        .ubrn_ffi_wormhole_core_rust_future_poll_rust_buffer,
+      /*cancelFunc:*/ nativeModule()
+        .ubrn_ffi_wormhole_core_rust_future_cancel_rust_buffer,
+      /*completeFunc:*/ nativeModule()
+        .ubrn_ffi_wormhole_core_rust_future_complete_rust_buffer,
+      /*freeFunc:*/ nativeModule()
+        .ubrn_ffi_wormhole_core_rust_future_free_rust_buffer,
+      // Async returns always go through the JS-side converter: the
+      // FFI symbol returns the future handle (u64), and the user-level
+      // RustBuffer comes back via the shared `rust_future_complete_*`
+      // export. The bytes the runtime hands back must be deserialized
+      // here using the per-callable return-type converter.
+      /*liftFunc:*/ FfiConverterSequenceString.lift.bind(
+        FfiConverterSequenceString
+      ),
+      /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
+      /*asyncOpts:*/ asyncOpts_,
+      /*errorHandler:*/ FfiConverterTypeError.lift.bind(FfiConverterTypeError)
+    );
+  } catch (__error: any) {
+    if (uniffiIsDebug && __error instanceof Error) {
+      __error.stack = __stack;
+    }
+    throw __error;
+  }
+}
+
+/**
+ * Join `code` as the receiver of a paired transfer, up to the end of the
+ * handshake. Nothing has been read or acknowledged yet, a text included.
+ */
+export async function pairedConnectReceive(
+  code: string,
+  server: ServerConfig,
+  hello: RotationHello,
+  asyncOpts_?: { signal: AbortSignal }
+): Promise<PairedReceiveConnectionLike> /*throws*/ {
+  const __stack = uniffiIsDebug ? new Error().stack : undefined;
+  try {
+    return await uniffiRustCallAsync(
+      /*rustCaller:*/ uniffiCaller,
+      /*rustFutureFunc:*/ () => {
+        return nativeModule().ubrn_uniffi_wormhole_core_fn_func_paired_connect_receive(
+          FfiConverterString.lower(code, nativeModule().rustbuffer_alloc),
+          FfiConverterTypeServerConfig.lower(
+            server,
+            nativeModule().rustbuffer_alloc
+          ),
+          FfiConverterTypeRotationHello.lower(
+            hello,
+            nativeModule().rustbuffer_alloc
+          )
+        );
+      },
+      /*pollFunc:*/ nativeModule().ubrn_ffi_wormhole_core_rust_future_poll_u64,
+      /*cancelFunc:*/ nativeModule()
+        .ubrn_ffi_wormhole_core_rust_future_cancel_u64,
+      /*completeFunc:*/ nativeModule()
+        .ubrn_ffi_wormhole_core_rust_future_complete_u64,
+      /*freeFunc:*/ nativeModule().ubrn_ffi_wormhole_core_rust_future_free_u64,
+      // Async returns always go through the JS-side converter: the
+      // FFI symbol returns the future handle (u64), and the user-level
+      // RustBuffer comes back via the shared `rust_future_complete_*`
+      // export. The bytes the runtime hands back must be deserialized
+      // here using the per-callable return-type converter.
+      /*liftFunc:*/ FfiConverterTypePairedReceiveConnection.lift.bind(
+        FfiConverterTypePairedReceiveConnection
+      ),
+      /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
+      /*asyncOpts:*/ asyncOpts_,
+      /*errorHandler:*/ FfiConverterTypeError.lift.bind(FfiConverterTypeError)
+    );
+  } catch (__error: any) {
+    if (uniffiIsDebug && __error instanceof Error) {
+      __error.stack = __stack;
+    }
+    throw __error;
+  }
+}
+
+/**
+ * Claim `code` as the sender of a paired transfer and wait for the
+ * receiver, up to the end of the handshake. Nothing is offered yet.
+ */
+export async function pairedConnectSend(
+  code: string,
+  server: ServerConfig,
+  hello: RotationHello,
+  asyncOpts_?: { signal: AbortSignal }
+): Promise<PairedSendConnectionLike> /*throws*/ {
+  const __stack = uniffiIsDebug ? new Error().stack : undefined;
+  try {
+    return await uniffiRustCallAsync(
+      /*rustCaller:*/ uniffiCaller,
+      /*rustFutureFunc:*/ () => {
+        return nativeModule().ubrn_uniffi_wormhole_core_fn_func_paired_connect_send(
+          FfiConverterString.lower(code, nativeModule().rustbuffer_alloc),
+          FfiConverterTypeServerConfig.lower(
+            server,
+            nativeModule().rustbuffer_alloc
+          ),
+          FfiConverterTypeRotationHello.lower(
+            hello,
+            nativeModule().rustbuffer_alloc
+          )
+        );
+      },
+      /*pollFunc:*/ nativeModule().ubrn_ffi_wormhole_core_rust_future_poll_u64,
+      /*cancelFunc:*/ nativeModule()
+        .ubrn_ffi_wormhole_core_rust_future_cancel_u64,
+      /*completeFunc:*/ nativeModule()
+        .ubrn_ffi_wormhole_core_rust_future_complete_u64,
+      /*freeFunc:*/ nativeModule().ubrn_ffi_wormhole_core_rust_future_free_u64,
+      // Async returns always go through the JS-side converter: the
+      // FFI symbol returns the future handle (u64), and the user-level
+      // RustBuffer comes back via the shared `rust_future_complete_*`
+      // export. The bytes the runtime hands back must be deserialized
+      // here using the per-callable return-type converter.
+      /*liftFunc:*/ FfiConverterTypePairedSendConnection.lift.bind(
+        FfiConverterTypePairedSendConnection
+      ),
+      /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
+      /*asyncOpts:*/ asyncOpts_,
+      /*errorHandler:*/ FfiConverterTypeError.lift.bind(FfiConverterTypeError)
+    );
+  } catch (__error: any) {
+    if (uniffiIsDebug && __error instanceof Error) {
+      __error.stack = __stack;
+    }
+    throw __error;
+  }
 }
 
 /**
@@ -594,6 +749,116 @@ const FfiConverterTypeFolderOfferInfo = (() => {
 })();
 
 /**
+ * What a device says about rotation in a paired connection.
+ */
+export type RotationHello = {
+  /**
+   * Whether it asks for a rotation in this exchange. Transfers always do;
+   * a chat only when it starts.
+   */
+  wants: boolean;
+  /**
+   * The fingerprint of the secret it sends on: 16 lower-case hex digits.
+   */
+  base: string;
+};
+
+/**
+ * Generated factory for {@link RotationHello} record objects.
+ */
+export const RotationHello = (() => {
+  const defaults = () => ({});
+  const create = (() => {
+    return uniffiCreateRecord<RotationHello, ReturnType<typeof defaults>>(
+      defaults
+    );
+  })();
+  return Object.freeze({
+    create,
+    new: create,
+    defaults: () => Object.freeze(defaults()) as Partial<RotationHello>,
+  });
+})();
+
+const FfiConverterTypeRotationHello = (() => {
+  type TypeName = RotationHello;
+  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
+    read(from: RustBuffer): TypeName {
+      return {
+        wants: FfiConverterBool.read(from),
+        base: FfiConverterString.read(from),
+      };
+    }
+    write(value: TypeName, into: RustBuffer): void {
+      FfiConverterBool.write(value.wants, into);
+      FfiConverterString.write(value.base, into);
+    }
+    allocationSize(value: TypeName): number {
+      return (
+        FfiConverterBool.allocationSize(value.wants) +
+        FfiConverterString.allocationSize(value.base)
+      );
+    }
+  }
+  return new FFIConverter();
+})();
+
+/**
+ * What the handshake of a paired connection told this side.
+ */
+export type PairedHandshakeInfo = {
+  /**
+   * The other device's hello; `None` when it does not know rotation.
+   */
+  peer?: RotationHello;
+  /**
+   * 32 bytes both sides derive from the session key, as unpadded
+   * base64url: the input to the next secret.
+   */
+  rotationValue: string;
+};
+
+/**
+ * Generated factory for {@link PairedHandshakeInfo} record objects.
+ */
+export const PairedHandshakeInfo = (() => {
+  const defaults = () => ({});
+  const create = (() => {
+    return uniffiCreateRecord<PairedHandshakeInfo, ReturnType<typeof defaults>>(
+      defaults
+    );
+  })();
+  return Object.freeze({
+    create,
+    new: create,
+    defaults: () => Object.freeze(defaults()) as Partial<PairedHandshakeInfo>,
+  });
+})();
+
+const FfiConverterTypePairedHandshakeInfo = (() => {
+  type TypeName = PairedHandshakeInfo;
+  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
+    read(from: RustBuffer): TypeName {
+      return {
+        peer: FfiConverterOptionalTypeRotationHello.read(from),
+        rotationValue: FfiConverterString.read(from),
+      };
+    }
+    write(value: TypeName, into: RustBuffer): void {
+      FfiConverterOptionalTypeRotationHello.write(value.peer, into);
+      FfiConverterString.write(value.rotationValue, into);
+    }
+    allocationSize(value: TypeName): number {
+      return (
+        FfiConverterOptionalTypeRotationHello.allocationSize(value.peer) +
+        FfiConverterString.allocationSize(value.rotationValue)
+      );
+    }
+  }
+  return new FFIConverter();
+})();
+
+/**
  * Which servers a transfer should use. Both fields are optional; a missing or
  * empty field falls back to the public magic-wormhole defaults. Keeping the
  * app id fixed (see `app_config`) means any two clients pointed at the SAME
@@ -659,6 +924,7 @@ export enum Exception_Tags {
   ConnectTimeout = 'ConnectTimeout',
   Crowded = 'Crowded',
   Archive = 'Archive',
+  InvalidFingerprint = 'InvalidFingerprint',
   Wormhole = 'Wormhole',
   Transfer = 'Transfer',
   Io = 'Io',
@@ -840,7 +1106,7 @@ export const Exception = (() => {
       return instanceOf(e) && (e as any)[variantOrdinalSymbol] === 8;
     }
   }
-  class Wormhole extends UniffiError {
+  class InvalidFingerprint extends UniffiError {
     /**
      * @private
      * This field is private and should not be used.
@@ -852,6 +1118,28 @@ export const Exception = (() => {
      */
     readonly [variantOrdinalSymbol] = 9;
 
+    readonly tag = Exception_Tags.InvalidFingerprint;
+
+    constructor(message: string) {
+      super('Exception', 'InvalidFingerprint', message);
+    }
+
+    static instanceOf(e: any): e is InvalidFingerprint {
+      return instanceOf(e) && (e as any)[variantOrdinalSymbol] === 9;
+    }
+  }
+  class Wormhole extends UniffiError {
+    /**
+     * @private
+     * This field is private and should not be used.
+     */
+    readonly [uniffiTypeNameSymbol]: string = 'Exception';
+    /**
+     * @private
+     * This field is private and should not be used.
+     */
+    readonly [variantOrdinalSymbol] = 10;
+
     readonly tag = Exception_Tags.Wormhole;
 
     constructor(message: string) {
@@ -859,7 +1147,7 @@ export const Exception = (() => {
     }
 
     static instanceOf(e: any): e is Wormhole {
-      return instanceOf(e) && (e as any)[variantOrdinalSymbol] === 9;
+      return instanceOf(e) && (e as any)[variantOrdinalSymbol] === 10;
     }
   }
   class Transfer extends UniffiError {
@@ -872,7 +1160,7 @@ export const Exception = (() => {
      * @private
      * This field is private and should not be used.
      */
-    readonly [variantOrdinalSymbol] = 10;
+    readonly [variantOrdinalSymbol] = 11;
 
     readonly tag = Exception_Tags.Transfer;
 
@@ -881,7 +1169,7 @@ export const Exception = (() => {
     }
 
     static instanceOf(e: any): e is Transfer {
-      return instanceOf(e) && (e as any)[variantOrdinalSymbol] === 10;
+      return instanceOf(e) && (e as any)[variantOrdinalSymbol] === 11;
     }
   }
   class Io extends UniffiError {
@@ -894,7 +1182,7 @@ export const Exception = (() => {
      * @private
      * This field is private and should not be used.
      */
-    readonly [variantOrdinalSymbol] = 11;
+    readonly [variantOrdinalSymbol] = 12;
 
     readonly tag = Exception_Tags.Io;
 
@@ -903,7 +1191,7 @@ export const Exception = (() => {
     }
 
     static instanceOf(e: any): e is Io {
-      return instanceOf(e) && (e as any)[variantOrdinalSymbol] === 11;
+      return instanceOf(e) && (e as any)[variantOrdinalSymbol] === 12;
     }
   }
 
@@ -920,6 +1208,7 @@ export const Exception = (() => {
     ConnectTimeout,
     Crowded,
     Archive,
+    InvalidFingerprint,
     Wormhole,
     Transfer,
     Io,
@@ -938,6 +1227,7 @@ export type Exception = InstanceType<
     | 'ConnectTimeout'
     | 'Crowded'
     | 'Archive'
+    | 'InvalidFingerprint'
     | 'Wormhole'
     | 'Transfer'
     | 'Io']
@@ -974,12 +1264,17 @@ const FfiConverterTypeError = (() => {
           return new Exception.Archive(FfiConverterString.read(from));
 
         case 9:
-          return new Exception.Wormhole(FfiConverterString.read(from));
+          return new Exception.InvalidFingerprint(
+            FfiConverterString.read(from)
+          );
 
         case 10:
-          return new Exception.Transfer(FfiConverterString.read(from));
+          return new Exception.Wormhole(FfiConverterString.read(from));
 
         case 11:
+          return new Exception.Transfer(FfiConverterString.read(from));
+
+        case 12:
           return new Exception.Io(FfiConverterString.read(from));
 
         default:
@@ -1564,9 +1859,568 @@ const FfiConverterTypeIncomingFile = new FfiConverterObject(
   uniffiTypeIncomingFileObjectFactory
 );
 
+/**
+ * The receiving side of a paired connection, between handshake and offer.
+ */
+export interface PairedReceiveConnectionLike {
+  /**
+   * End the connection without reading the offer; the sender fails.
+   */
+  close(asyncOpts_?: { signal: AbortSignal }) /*throws*/ : Promise<void>;
+  handshake(): PairedHandshakeInfo;
+  /**
+   * Read the sender's offer, as `request_receive` does: a text arrives
+   * complete (and is acknowledged here), a file waits for `accept`.
+   */
+  request(asyncOpts_?: {
+    signal: AbortSignal;
+  }) /*throws*/ : Promise<IncomingFileLike>;
+}
+/**
+ * @deprecated Use `PairedReceiveConnectionLike` instead.
+ */
+export type PairedReceiveConnectionInterface = PairedReceiveConnectionLike;
+
+/**
+ * The receiving side of a paired connection, between handshake and offer.
+ */
+export class PairedReceiveConnection
+  extends UniffiAbstractObject
+  implements PairedReceiveConnectionLike
+{
+  readonly [uniffiTypeNameSymbol] = 'PairedReceiveConnection';
+  readonly [destructorGuardSymbol]: UniffiGcObject;
+  readonly [pointerLiteralSymbol]: UniffiHandle;
+  // No primary constructor declared for this class.
+  private constructor(pointer: UniffiHandle) {
+    super();
+    this[pointerLiteralSymbol] = pointer;
+    this[destructorGuardSymbol] =
+      uniffiTypePairedReceiveConnectionObjectFactory.bless(pointer);
+  }
+
+  /**
+   * End the connection without reading the offer; the sender fails.
+   */
+  async close(asyncOpts_?: { signal: AbortSignal }): Promise<void> /*throws*/ {
+    const __stack = uniffiIsDebug ? new Error().stack : undefined;
+    try {
+      return await uniffiRustCallAsync(
+        /*rustCaller:*/ uniffiCaller,
+        /*rustFutureFunc:*/ () => {
+          return nativeModule().ubrn_uniffi_wormhole_core_fn_method_pairedreceiveconnection_close(
+            uniffiTypePairedReceiveConnectionObjectFactory.clonePointer(this)
+          );
+        },
+        /*pollFunc:*/ nativeModule()
+          .ubrn_ffi_wormhole_core_rust_future_poll_void,
+        /*cancelFunc:*/ nativeModule()
+          .ubrn_ffi_wormhole_core_rust_future_cancel_void,
+        /*completeFunc:*/ nativeModule()
+          .ubrn_ffi_wormhole_core_rust_future_complete_void,
+        /*freeFunc:*/ nativeModule()
+          .ubrn_ffi_wormhole_core_rust_future_free_void,
+        /*liftFunc:*/ (_v) => {},
+        /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
+        /*asyncOpts:*/ asyncOpts_,
+        /*errorHandler:*/ FfiConverterTypeError.lift.bind(FfiConverterTypeError)
+      );
+    } catch (__error: any) {
+      if (uniffiIsDebug && __error instanceof Error) {
+        __error.stack = __stack;
+      }
+      throw __error;
+    }
+  }
+
+  handshake(): PairedHandshakeInfo {
+    return ((__rb: Uint8Array) => {
+      try {
+        return FfiConverterTypePairedHandshakeInfo.lift(__rb);
+      } finally {
+        nativeModule().rustbuffer_free(__rb);
+      }
+    })(
+      uniffiCaller.rustCall(
+        /*caller:*/ (callStatus) => {
+          return nativeModule().ubrn_uniffi_wormhole_core_fn_method_pairedreceiveconnection_handshake(
+            uniffiTypePairedReceiveConnectionObjectFactory.clonePointer(this),
+            callStatus
+          );
+        },
+        /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString)
+      )
+    );
+  }
+
+  /**
+   * Read the sender's offer, as `request_receive` does: a text arrives
+   * complete (and is acknowledged here), a file waits for `accept`.
+   */
+  async request(asyncOpts_?: {
+    signal: AbortSignal;
+  }): Promise<IncomingFileLike> /*throws*/ {
+    const __stack = uniffiIsDebug ? new Error().stack : undefined;
+    try {
+      return await uniffiRustCallAsync(
+        /*rustCaller:*/ uniffiCaller,
+        /*rustFutureFunc:*/ () => {
+          return nativeModule().ubrn_uniffi_wormhole_core_fn_method_pairedreceiveconnection_request(
+            uniffiTypePairedReceiveConnectionObjectFactory.clonePointer(this)
+          );
+        },
+        /*pollFunc:*/ nativeModule()
+          .ubrn_ffi_wormhole_core_rust_future_poll_u64,
+        /*cancelFunc:*/ nativeModule()
+          .ubrn_ffi_wormhole_core_rust_future_cancel_u64,
+        /*completeFunc:*/ nativeModule()
+          .ubrn_ffi_wormhole_core_rust_future_complete_u64,
+        /*freeFunc:*/ nativeModule()
+          .ubrn_ffi_wormhole_core_rust_future_free_u64,
+        // Async returns always go through the JS-side converter: the
+        // FFI symbol returns the future handle (u64), and the user-level
+        // RustBuffer comes back via the shared `rust_future_complete_*`
+        // export. The bytes the runtime hands back must be deserialized
+        // here using the per-callable return-type converter.
+        /*liftFunc:*/ FfiConverterTypeIncomingFile.lift.bind(
+          FfiConverterTypeIncomingFile
+        ),
+        /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
+        /*asyncOpts:*/ asyncOpts_,
+        /*errorHandler:*/ FfiConverterTypeError.lift.bind(FfiConverterTypeError)
+      );
+    } catch (__error: any) {
+      if (uniffiIsDebug && __error instanceof Error) {
+        __error.stack = __stack;
+      }
+      throw __error;
+    }
+  }
+
+  uniffiDestroy(): void {
+    const ptr = (this as any)[destructorGuardSymbol];
+    if (ptr !== undefined) {
+      const pointer =
+        uniffiTypePairedReceiveConnectionObjectFactory.pointer(this);
+      uniffiTypePairedReceiveConnectionObjectFactory.freePointer(pointer);
+      uniffiTypePairedReceiveConnectionObjectFactory.unbless(ptr);
+      delete (this as any)[destructorGuardSymbol];
+    }
+  }
+
+  static instanceOf(obj_: any): obj_ is PairedReceiveConnection {
+    return uniffiTypePairedReceiveConnectionObjectFactory.isConcreteType(obj_);
+  }
+}
+
+const uniffiTypePairedReceiveConnectionObjectFactory: UniffiObjectFactory<PairedReceiveConnectionLike> =
+  (() => {
+    return {
+      create(pointer: UniffiHandle): PairedReceiveConnectionLike {
+        const instance = Object.create(PairedReceiveConnection.prototype);
+        instance[pointerLiteralSymbol] = pointer;
+        instance[destructorGuardSymbol] = this.bless(pointer);
+        instance[uniffiTypeNameSymbol] = 'PairedReceiveConnection';
+        return instance;
+      },
+
+      bless(p: UniffiHandle): UniffiGcObject {
+        return uniffiCaller.rustCall(
+          /*caller:*/ (status) =>
+            nativeModule().ubrn_uniffi_internal_fn_method_pairedreceiveconnection_ffi__bless_pointer(
+              p,
+              status
+            ),
+          /*liftString:*/ FfiConverterString.lift
+        );
+      },
+
+      unbless(ptr_: UniffiGcObject) {
+        ptr_.markDestroyed();
+      },
+
+      pointer(obj_: PairedReceiveConnectionLike): UniffiHandle {
+        if ((obj_ as any)[destructorGuardSymbol] === undefined) {
+          throw new UniffiInternalError.UnexpectedNullPointer();
+        }
+        return (obj_ as any)[pointerLiteralSymbol];
+      },
+
+      clonePointer(obj_: PairedReceiveConnectionLike): UniffiHandle {
+        const pointer = this.pointer(obj_);
+        return uniffiCaller.rustCall(
+          /*caller:*/ (callStatus) =>
+            nativeModule().ubrn_uniffi_wormhole_core_fn_clone_pairedreceiveconnection(
+              pointer,
+              callStatus
+            ),
+          /*liftString:*/ FfiConverterString.lift
+        );
+      },
+
+      freePointer(pointer: UniffiHandle): void {
+        uniffiCaller.rustCall(
+          /*caller:*/ (callStatus) =>
+            nativeModule().ubrn_uniffi_wormhole_core_fn_free_pairedreceiveconnection(
+              pointer,
+              callStatus
+            ),
+          /*liftString:*/ FfiConverterString.lift
+        );
+      },
+
+      isConcreteType(obj_: any): obj_ is PairedReceiveConnectionLike {
+        return (
+          obj_[destructorGuardSymbol] &&
+          obj_[uniffiTypeNameSymbol] === 'PairedReceiveConnection'
+        );
+      },
+    };
+  })();
+const FfiConverterTypePairedReceiveConnection = new FfiConverterObject(
+  uniffiTypePairedReceiveConnectionObjectFactory
+);
+
+/**
+ * The sending side of a paired connection, between handshake and payload.
+ */
+export interface PairedSendConnectionLike {
+  /**
+   * End the connection without offering anything; the receiver fails.
+   */
+  close(asyncOpts_?: { signal: AbortSignal }) /*throws*/ : Promise<void>;
+  handshake(): PairedHandshakeInfo;
+  /**
+   * Offer one file and send it; returns once the receiver acknowledged it.
+   */
+  sendFile(
+    path: string,
+    listener: TransferListener,
+    asyncOpts_?: { signal: AbortSignal }
+  ) /*throws*/ : Promise<void>;
+  /**
+   * Send a text; returns once the receiver acknowledged it.
+   */
+  sendText(
+    text: string,
+    asyncOpts_?: { signal: AbortSignal }
+  ) /*throws*/ : Promise<void>;
+  /**
+   * Send an app-zipped folder or selection (see `send_zip_as_folder`).
+   */
+  sendZipAsFolder(
+    zipPath: string,
+    dirName: string,
+    numFiles: bigint,
+    numBytes: bigint,
+    loose: LooseBundleInfo | undefined,
+    listener: TransferListener,
+    asyncOpts_?: { signal: AbortSignal }
+  ) /*throws*/ : Promise<void>;
+}
+/**
+ * @deprecated Use `PairedSendConnectionLike` instead.
+ */
+export type PairedSendConnectionInterface = PairedSendConnectionLike;
+
+/**
+ * The sending side of a paired connection, between handshake and payload.
+ */
+export class PairedSendConnection
+  extends UniffiAbstractObject
+  implements PairedSendConnectionLike
+{
+  readonly [uniffiTypeNameSymbol] = 'PairedSendConnection';
+  readonly [destructorGuardSymbol]: UniffiGcObject;
+  readonly [pointerLiteralSymbol]: UniffiHandle;
+  // No primary constructor declared for this class.
+  private constructor(pointer: UniffiHandle) {
+    super();
+    this[pointerLiteralSymbol] = pointer;
+    this[destructorGuardSymbol] =
+      uniffiTypePairedSendConnectionObjectFactory.bless(pointer);
+  }
+
+  /**
+   * End the connection without offering anything; the receiver fails.
+   */
+  async close(asyncOpts_?: { signal: AbortSignal }): Promise<void> /*throws*/ {
+    const __stack = uniffiIsDebug ? new Error().stack : undefined;
+    try {
+      return await uniffiRustCallAsync(
+        /*rustCaller:*/ uniffiCaller,
+        /*rustFutureFunc:*/ () => {
+          return nativeModule().ubrn_uniffi_wormhole_core_fn_method_pairedsendconnection_close(
+            uniffiTypePairedSendConnectionObjectFactory.clonePointer(this)
+          );
+        },
+        /*pollFunc:*/ nativeModule()
+          .ubrn_ffi_wormhole_core_rust_future_poll_void,
+        /*cancelFunc:*/ nativeModule()
+          .ubrn_ffi_wormhole_core_rust_future_cancel_void,
+        /*completeFunc:*/ nativeModule()
+          .ubrn_ffi_wormhole_core_rust_future_complete_void,
+        /*freeFunc:*/ nativeModule()
+          .ubrn_ffi_wormhole_core_rust_future_free_void,
+        /*liftFunc:*/ (_v) => {},
+        /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
+        /*asyncOpts:*/ asyncOpts_,
+        /*errorHandler:*/ FfiConverterTypeError.lift.bind(FfiConverterTypeError)
+      );
+    } catch (__error: any) {
+      if (uniffiIsDebug && __error instanceof Error) {
+        __error.stack = __stack;
+      }
+      throw __error;
+    }
+  }
+
+  handshake(): PairedHandshakeInfo {
+    return ((__rb: Uint8Array) => {
+      try {
+        return FfiConverterTypePairedHandshakeInfo.lift(__rb);
+      } finally {
+        nativeModule().rustbuffer_free(__rb);
+      }
+    })(
+      uniffiCaller.rustCall(
+        /*caller:*/ (callStatus) => {
+          return nativeModule().ubrn_uniffi_wormhole_core_fn_method_pairedsendconnection_handshake(
+            uniffiTypePairedSendConnectionObjectFactory.clonePointer(this),
+            callStatus
+          );
+        },
+        /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString)
+      )
+    );
+  }
+
+  /**
+   * Offer one file and send it; returns once the receiver acknowledged it.
+   */
+  async sendFile(
+    path: string,
+    listener: TransferListener,
+    asyncOpts_?: { signal: AbortSignal }
+  ): Promise<void> /*throws*/ {
+    const __stack = uniffiIsDebug ? new Error().stack : undefined;
+    try {
+      return await uniffiRustCallAsync(
+        /*rustCaller:*/ uniffiCaller,
+        /*rustFutureFunc:*/ () => {
+          return nativeModule().ubrn_uniffi_wormhole_core_fn_method_pairedsendconnection_send_file(
+            uniffiTypePairedSendConnectionObjectFactory.clonePointer(this),
+            FfiConverterString.lower(path, nativeModule().rustbuffer_alloc),
+            FfiConverterTypeTransferListener.lower(
+              listener,
+              nativeModule().rustbuffer_alloc
+            )
+          );
+        },
+        /*pollFunc:*/ nativeModule()
+          .ubrn_ffi_wormhole_core_rust_future_poll_void,
+        /*cancelFunc:*/ nativeModule()
+          .ubrn_ffi_wormhole_core_rust_future_cancel_void,
+        /*completeFunc:*/ nativeModule()
+          .ubrn_ffi_wormhole_core_rust_future_complete_void,
+        /*freeFunc:*/ nativeModule()
+          .ubrn_ffi_wormhole_core_rust_future_free_void,
+        /*liftFunc:*/ (_v) => {},
+        /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
+        /*asyncOpts:*/ asyncOpts_,
+        /*errorHandler:*/ FfiConverterTypeError.lift.bind(FfiConverterTypeError)
+      );
+    } catch (__error: any) {
+      if (uniffiIsDebug && __error instanceof Error) {
+        __error.stack = __stack;
+      }
+      throw __error;
+    }
+  }
+
+  /**
+   * Send a text; returns once the receiver acknowledged it.
+   */
+  async sendText(
+    text: string,
+    asyncOpts_?: { signal: AbortSignal }
+  ): Promise<void> /*throws*/ {
+    const __stack = uniffiIsDebug ? new Error().stack : undefined;
+    try {
+      return await uniffiRustCallAsync(
+        /*rustCaller:*/ uniffiCaller,
+        /*rustFutureFunc:*/ () => {
+          return nativeModule().ubrn_uniffi_wormhole_core_fn_method_pairedsendconnection_send_text(
+            uniffiTypePairedSendConnectionObjectFactory.clonePointer(this),
+            FfiConverterString.lower(text, nativeModule().rustbuffer_alloc)
+          );
+        },
+        /*pollFunc:*/ nativeModule()
+          .ubrn_ffi_wormhole_core_rust_future_poll_void,
+        /*cancelFunc:*/ nativeModule()
+          .ubrn_ffi_wormhole_core_rust_future_cancel_void,
+        /*completeFunc:*/ nativeModule()
+          .ubrn_ffi_wormhole_core_rust_future_complete_void,
+        /*freeFunc:*/ nativeModule()
+          .ubrn_ffi_wormhole_core_rust_future_free_void,
+        /*liftFunc:*/ (_v) => {},
+        /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
+        /*asyncOpts:*/ asyncOpts_,
+        /*errorHandler:*/ FfiConverterTypeError.lift.bind(FfiConverterTypeError)
+      );
+    } catch (__error: any) {
+      if (uniffiIsDebug && __error instanceof Error) {
+        __error.stack = __stack;
+      }
+      throw __error;
+    }
+  }
+
+  /**
+   * Send an app-zipped folder or selection (see `send_zip_as_folder`).
+   */
+  async sendZipAsFolder(
+    zipPath: string,
+    dirName: string,
+    numFiles: bigint,
+    numBytes: bigint,
+    loose: LooseBundleInfo | undefined,
+    listener: TransferListener,
+    asyncOpts_?: { signal: AbortSignal }
+  ): Promise<void> /*throws*/ {
+    const __stack = uniffiIsDebug ? new Error().stack : undefined;
+    try {
+      return await uniffiRustCallAsync(
+        /*rustCaller:*/ uniffiCaller,
+        /*rustFutureFunc:*/ () => {
+          return nativeModule().ubrn_uniffi_wormhole_core_fn_method_pairedsendconnection_send_zip_as_folder(
+            uniffiTypePairedSendConnectionObjectFactory.clonePointer(this),
+            FfiConverterString.lower(zipPath, nativeModule().rustbuffer_alloc),
+            FfiConverterString.lower(dirName, nativeModule().rustbuffer_alloc),
+            FfiConverterUInt64.lower(numFiles, nativeModule().rustbuffer_alloc),
+            FfiConverterUInt64.lower(numBytes, nativeModule().rustbuffer_alloc),
+            FfiConverterOptionalTypeLooseBundleInfo.lower(
+              loose,
+              nativeModule().rustbuffer_alloc
+            ),
+            FfiConverterTypeTransferListener.lower(
+              listener,
+              nativeModule().rustbuffer_alloc
+            )
+          );
+        },
+        /*pollFunc:*/ nativeModule()
+          .ubrn_ffi_wormhole_core_rust_future_poll_void,
+        /*cancelFunc:*/ nativeModule()
+          .ubrn_ffi_wormhole_core_rust_future_cancel_void,
+        /*completeFunc:*/ nativeModule()
+          .ubrn_ffi_wormhole_core_rust_future_complete_void,
+        /*freeFunc:*/ nativeModule()
+          .ubrn_ffi_wormhole_core_rust_future_free_void,
+        /*liftFunc:*/ (_v) => {},
+        /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
+        /*asyncOpts:*/ asyncOpts_,
+        /*errorHandler:*/ FfiConverterTypeError.lift.bind(FfiConverterTypeError)
+      );
+    } catch (__error: any) {
+      if (uniffiIsDebug && __error instanceof Error) {
+        __error.stack = __stack;
+      }
+      throw __error;
+    }
+  }
+
+  uniffiDestroy(): void {
+    const ptr = (this as any)[destructorGuardSymbol];
+    if (ptr !== undefined) {
+      const pointer = uniffiTypePairedSendConnectionObjectFactory.pointer(this);
+      uniffiTypePairedSendConnectionObjectFactory.freePointer(pointer);
+      uniffiTypePairedSendConnectionObjectFactory.unbless(ptr);
+      delete (this as any)[destructorGuardSymbol];
+    }
+  }
+
+  static instanceOf(obj_: any): obj_ is PairedSendConnection {
+    return uniffiTypePairedSendConnectionObjectFactory.isConcreteType(obj_);
+  }
+}
+
+const uniffiTypePairedSendConnectionObjectFactory: UniffiObjectFactory<PairedSendConnectionLike> =
+  (() => {
+    return {
+      create(pointer: UniffiHandle): PairedSendConnectionLike {
+        const instance = Object.create(PairedSendConnection.prototype);
+        instance[pointerLiteralSymbol] = pointer;
+        instance[destructorGuardSymbol] = this.bless(pointer);
+        instance[uniffiTypeNameSymbol] = 'PairedSendConnection';
+        return instance;
+      },
+
+      bless(p: UniffiHandle): UniffiGcObject {
+        return uniffiCaller.rustCall(
+          /*caller:*/ (status) =>
+            nativeModule().ubrn_uniffi_internal_fn_method_pairedsendconnection_ffi__bless_pointer(
+              p,
+              status
+            ),
+          /*liftString:*/ FfiConverterString.lift
+        );
+      },
+
+      unbless(ptr_: UniffiGcObject) {
+        ptr_.markDestroyed();
+      },
+
+      pointer(obj_: PairedSendConnectionLike): UniffiHandle {
+        if ((obj_ as any)[destructorGuardSymbol] === undefined) {
+          throw new UniffiInternalError.UnexpectedNullPointer();
+        }
+        return (obj_ as any)[pointerLiteralSymbol];
+      },
+
+      clonePointer(obj_: PairedSendConnectionLike): UniffiHandle {
+        const pointer = this.pointer(obj_);
+        return uniffiCaller.rustCall(
+          /*caller:*/ (callStatus) =>
+            nativeModule().ubrn_uniffi_wormhole_core_fn_clone_pairedsendconnection(
+              pointer,
+              callStatus
+            ),
+          /*liftString:*/ FfiConverterString.lift
+        );
+      },
+
+      freePointer(pointer: UniffiHandle): void {
+        uniffiCaller.rustCall(
+          /*caller:*/ (callStatus) =>
+            nativeModule().ubrn_uniffi_wormhole_core_fn_free_pairedsendconnection(
+              pointer,
+              callStatus
+            ),
+          /*liftString:*/ FfiConverterString.lift
+        );
+      },
+
+      isConcreteType(obj_: any): obj_ is PairedSendConnectionLike {
+        return (
+          obj_[destructorGuardSymbol] &&
+          obj_[uniffiTypeNameSymbol] === 'PairedSendConnection'
+        );
+      },
+    };
+  })();
+const FfiConverterTypePairedSendConnection = new FfiConverterObject(
+  uniffiTypePairedSendConnectionObjectFactory
+);
+
 // FfiConverter for LooseBundleInfo | undefined
 const FfiConverterOptionalTypeLooseBundleInfo = new FfiConverterOptional(
   FfiConverterTypeLooseBundleInfo
+);
+
+// FfiConverter for RotationHello | undefined
+const FfiConverterOptionalTypeRotationHello = new FfiConverterOptional(
+  FfiConverterTypeRotationHello
 );
 
 // FfiConverter for string | undefined
@@ -1576,6 +2430,9 @@ const FfiConverterOptionalString = new FfiConverterOptional(FfiConverterString);
 const FfiConverterOptionalTypeFolderOfferInfo = new FfiConverterOptional(
   FfiConverterTypeFolderOfferInfo
 );
+
+// FfiConverter for Array<string>
+const FfiConverterSequenceString = new FfiConverterArray(FfiConverterString);
 
 /**
  * This should be called before anything else.
@@ -1605,6 +2462,30 @@ function uniffiEnsureInitialized() {
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       'uniffi_wormhole_core_checksum_func_create_test_file'
+    );
+  }
+  if (
+    nativeModule().ubrn_uniffi_wormhole_core_checksum_func_list_nameplates() !==
+    60609
+  ) {
+    throw new UniffiInternalError.ApiChecksumMismatch(
+      'uniffi_wormhole_core_checksum_func_list_nameplates'
+    );
+  }
+  if (
+    nativeModule().ubrn_uniffi_wormhole_core_checksum_func_paired_connect_receive() !==
+    64389
+  ) {
+    throw new UniffiInternalError.ApiChecksumMismatch(
+      'uniffi_wormhole_core_checksum_func_paired_connect_receive'
+    );
+  }
+  if (
+    nativeModule().ubrn_uniffi_wormhole_core_checksum_func_paired_connect_send() !==
+    4677
+  ) {
+    throw new UniffiInternalError.ApiChecksumMismatch(
+      'uniffi_wormhole_core_checksum_func_paired_connect_send'
     );
   }
   if (
@@ -1702,6 +2583,70 @@ function uniffiEnsureInitialized() {
     );
   }
   if (
+    nativeModule().ubrn_uniffi_wormhole_core_checksum_method_pairedreceiveconnection_close() !==
+    19171
+  ) {
+    throw new UniffiInternalError.ApiChecksumMismatch(
+      'uniffi_wormhole_core_checksum_method_pairedreceiveconnection_close'
+    );
+  }
+  if (
+    nativeModule().ubrn_uniffi_wormhole_core_checksum_method_pairedreceiveconnection_handshake() !==
+    45691
+  ) {
+    throw new UniffiInternalError.ApiChecksumMismatch(
+      'uniffi_wormhole_core_checksum_method_pairedreceiveconnection_handshake'
+    );
+  }
+  if (
+    nativeModule().ubrn_uniffi_wormhole_core_checksum_method_pairedreceiveconnection_request() !==
+    45937
+  ) {
+    throw new UniffiInternalError.ApiChecksumMismatch(
+      'uniffi_wormhole_core_checksum_method_pairedreceiveconnection_request'
+    );
+  }
+  if (
+    nativeModule().ubrn_uniffi_wormhole_core_checksum_method_pairedsendconnection_close() !==
+    8233
+  ) {
+    throw new UniffiInternalError.ApiChecksumMismatch(
+      'uniffi_wormhole_core_checksum_method_pairedsendconnection_close'
+    );
+  }
+  if (
+    nativeModule().ubrn_uniffi_wormhole_core_checksum_method_pairedsendconnection_handshake() !==
+    65421
+  ) {
+    throw new UniffiInternalError.ApiChecksumMismatch(
+      'uniffi_wormhole_core_checksum_method_pairedsendconnection_handshake'
+    );
+  }
+  if (
+    nativeModule().ubrn_uniffi_wormhole_core_checksum_method_pairedsendconnection_send_file() !==
+    50352
+  ) {
+    throw new UniffiInternalError.ApiChecksumMismatch(
+      'uniffi_wormhole_core_checksum_method_pairedsendconnection_send_file'
+    );
+  }
+  if (
+    nativeModule().ubrn_uniffi_wormhole_core_checksum_method_pairedsendconnection_send_text() !==
+    48454
+  ) {
+    throw new UniffiInternalError.ApiChecksumMismatch(
+      'uniffi_wormhole_core_checksum_method_pairedsendconnection_send_text'
+    );
+  }
+  if (
+    nativeModule().ubrn_uniffi_wormhole_core_checksum_method_pairedsendconnection_send_zip_as_folder() !==
+    17382
+  ) {
+    throw new UniffiInternalError.ApiChecksumMismatch(
+      'uniffi_wormhole_core_checksum_method_pairedsendconnection_send_zip_as_folder'
+    );
+  }
+  if (
     nativeModule().ubrn_uniffi_wormhole_core_checksum_method_transferlistener_on_code() !==
     54592
   ) {
@@ -1736,6 +2681,10 @@ export default Object.freeze({
     FfiConverterTypeFolderOfferInfo,
     FfiConverterTypeIncomingFile,
     FfiConverterTypeLooseBundleInfo,
+    FfiConverterTypePairedHandshakeInfo,
+    FfiConverterTypePairedReceiveConnection,
+    FfiConverterTypePairedSendConnection,
+    FfiConverterTypeRotationHello,
     FfiConverterTypeServerConfig,
     FfiConverterTypeTransferListener,
   },

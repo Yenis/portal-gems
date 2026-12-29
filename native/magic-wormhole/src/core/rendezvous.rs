@@ -49,6 +49,10 @@ pub enum RendezvousError {
     #[cfg(target_family = "wasm")]
     #[error("Websocket IO error")]
     IO(#[source] Box<ws_stream_wasm::WsErr>),
+    /// Nothing was heard from the server for as long as
+    /// [`Wormhole::limit_silence`](crate::Wormhole::limit_silence) allows
+    #[error("Nothing heard from the server for {:?}", _0)]
+    Silent(std::time::Duration),
 }
 
 impl RendezvousError {
@@ -90,12 +94,14 @@ struct NameplateList(Vec<Nameplate>);
 #[cfg(not(target_family = "wasm"))]
 struct WsConnection {
     connection: async_tungstenite::WebSocketStream<async_tungstenite::smol::ConnectStream>,
+    silence_limit: Option<std::time::Duration>,
 }
 
 #[cfg(target_family = "wasm")]
 struct WsConnection {
     connection: ws_stream_wasm::WsStream,
     meta: ws_stream_wasm::WsMeta,
+    silence_limit: Option<std::time::Duration>,
 }
 
 impl WsConnection {
@@ -207,13 +213,35 @@ impl WsConnection {
         }
     }
 
-    #[cfg(not(target_family = "wasm"))]
+    /// The next message, waiting no longer than `silence_limit` for it when
+    /// there is one. (PortalGems patch.) Each wait has the whole limit, so a
+    /// slow server is never cut off while it keeps answering. Pings and
+    /// messages of an unknown type are not an answer: they are skipped
+    /// inside the wait, or a server that pings would keep it open for ever.
     async fn receive_message(&mut self) -> Result<Option<InboundMessage>, RendezvousError> {
+        let Some(limit) = self.silence_limit else {
+            return self.read_message().await;
+        };
+        crate::util::timeout(limit, async {
+            loop {
+                if let Some(message) = self.read_message().await? {
+                    break Ok(Some(message));
+                }
+            }
+        })
+        .await
+        .unwrap_or(Err(RendezvousError::Silent(limit)))
+    }
+
+    #[cfg(not(target_family = "wasm"))]
+    async fn read_message(&mut self) -> Result<Option<InboundMessage>, RendezvousError> {
         let message = self
             .connection
             .next()
             .await
-            .expect("TODO this should always be Some")?;
+            // PortalGems patch: this was an `expect`. The stream does end, when
+            // it is read again after the connection is gone.
+            .ok_or(ws2::Error::ConnectionClosed)??;
         match message {
             ws2::Message::Text(message_plain) => {
                 let message = serde_json::from_str(&message_plain)?;
@@ -247,7 +275,7 @@ impl WsConnection {
     }
 
     #[cfg(target_family = "wasm")]
-    async fn receive_message(&mut self) -> Result<Option<InboundMessage>, RendezvousError> {
+    async fn read_message(&mut self) -> Result<Option<InboundMessage>, RendezvousError> {
         let message = self
             .connection
             .next()
@@ -322,11 +350,32 @@ impl MailboxMachine {
     }
 }
 
+/// What was asked of the server and not answered yet. Either may already have
+/// taken a nameplate that [`MailboxMachine`] does not know of. (PortalGems
+/// patch, for [`RendezvousServer`]'s `Drop`.)
+#[cfg_attr(target_family = "wasm", allow(dead_code))]
+enum Asked {
+    Nothing,
+    Allocation,
+    Claim(Nameplate),
+}
+
 /// The rendezvous server is a central server used for connection establishment
+///
+/// Dropping one that still holds a nameplate or a mailbox gives them back in
+/// the background; see its `Drop`.
 pub(crate) struct RendezvousServer {
-    connection: Box<WsConnection>,
+    /// Always there, until `Drop` takes it.
+    connection: Option<Box<WsConnection>>,
     state: Option<MailboxMachine>,
+    asked: Asked,
     side: MySide,
+}
+
+/// The connection of a [`RendezvousServer`] that has not been dropped. Not a
+/// method, so that its other fields can be borrowed at the same time.
+fn live(connection: &mut Option<Box<WsConnection>>) -> &mut WsConnection {
+    connection.as_mut().expect("only Drop takes the connection")
 }
 
 impl std::fmt::Debug for RendezvousServer {
@@ -355,7 +404,10 @@ impl RendezvousServer {
         #[cfg(not(target_arch = "wasm32"))]
         {
             let (stream, _) = async_tungstenite::smol::connect_async(relay_url).await?;
-            connection = WsConnection { connection: stream };
+            connection = WsConnection {
+                connection: stream,
+                silence_limit: None,
+            };
         }
 
         #[cfg(target_arch = "wasm32")]
@@ -364,6 +416,7 @@ impl RendezvousServer {
             connection = WsConnection {
                 meta,
                 connection: stream,
+                silence_limit: None,
             };
         }
 
@@ -410,8 +463,9 @@ impl RendezvousServer {
 
         Ok((
             Self {
-                connection: Box::new(connection),
+                connection: Some(Box::new(connection)),
                 state: None,
+                asked: Asked::Nothing,
                 side,
             },
             welcome.motd,
@@ -423,14 +477,19 @@ impl RendezvousServer {
         &self.side
     }
 
+    /// See [`Wormhole::limit_silence`](crate::Wormhole::limit_silence).
+    pub(crate) fn limit_silence(&mut self, limit: Option<std::time::Duration>) {
+        live(&mut self.connection).silence_limit = limit;
+    }
+
     async fn send_message(&mut self, message: &OutboundMessage) -> Result<(), RendezvousError> {
-        self.connection
+        live(&mut self.connection)
             .send_message(message, self.state.as_mut().map(|state| &mut state.queue))
             .await
     }
 
     async fn receive_reply(&mut self) -> Result<RendezvousReply, RendezvousError> {
-        self.connection
+        live(&mut self.connection)
             .receive_reply(self.state.as_mut().map(|state| &mut state.queue))
             .await
     }
@@ -468,7 +527,7 @@ impl RendezvousServer {
                 return Ok(None);
             }
         }
-        match self.connection.receive_message().await? {
+        match live(&mut self.connection).receive_message().await? {
             Some(InboundMessage::Message(message)) => {
                 if machine.receive_message(&message, &self.side) {
                     Ok(Some(message))
@@ -490,12 +549,15 @@ impl RendezvousServer {
             "Can only call in initial state, and only once"
         );
 
+        self.asked = Asked::Allocation;
         self.send_message(&OutboundMessage::Allocate).await?;
         let nameplate = match self.receive_reply().await? {
             RendezvousReply::Allocated(nameplate) => nameplate,
             other => return Err(RendezvousError::invalid_message("allocated", other)),
         };
 
+        // Allocating has claimed it already.
+        self.asked = Asked::Claim(nameplate.clone());
         self.send_message(&OutboundMessage::claim(nameplate.to_string()))
             .await?;
         let mailbox = match self.receive_reply().await? {
@@ -503,15 +565,17 @@ impl RendezvousServer {
             other => return Err(RendezvousError::invalid_message("claimed", other)),
         };
 
-        self.send_message(&OutboundMessage::open(mailbox.clone()))
-            .await?;
-
         self.state = Some(MailboxMachine {
             nameplate: Some(nameplate.clone()),
             mailbox: mailbox.clone(),
             queue: Default::default(),
             processed: Default::default(),
         });
+        self.asked = Asked::Nothing;
+
+        self.send_message(&OutboundMessage::open(mailbox.clone()))
+            .await?;
+
         Ok((nameplate, mailbox))
     }
 
@@ -522,6 +586,7 @@ impl RendezvousServer {
             "Can only call in initial state, and only once"
         );
 
+        self.asked = Asked::Claim(nameplate.clone());
         self.send_message(&OutboundMessage::claim(nameplate.to_string()))
             .await?;
         let mailbox = match self.receive_reply().await? {
@@ -529,15 +594,17 @@ impl RendezvousServer {
             other => return Err(RendezvousError::invalid_message("claimed", other)),
         };
 
-        self.send_message(&OutboundMessage::open(mailbox.clone()))
-            .await?;
-
         self.state = Some(MailboxMachine {
             nameplate: Some(nameplate.clone()),
             mailbox: mailbox.clone(),
             queue: Default::default(),
             processed: Default::default(),
         });
+        self.asked = Asked::Nothing;
+
+        self.send_message(&OutboundMessage::open(mailbox.clone()))
+            .await?;
+
         Ok(mailbox)
     }
 
@@ -601,36 +668,135 @@ impl RendezvousServer {
     }
 
     pub async fn shutdown(mut self, mood: Mood) -> Result<(), RendezvousError> {
-        if let Some(MailboxMachine {
-            nameplate,
-            mailbox,
-            mut queue,
-            ..
-        }) = self.state
-        {
-            if let Some(nameplate) = nameplate {
-                self.connection
-                    .send_message(
-                        &OutboundMessage::release(nameplate.to_string()),
-                        Some(&mut queue),
-                    )
-                    .await?;
-                match self.connection.receive_reply(Some(&mut queue)).await? {
-                    RendezvousReply::Released => (),
-                    other => return Err(RendezvousError::invalid_message("released", other)),
-                };
-            }
-
-            self.connection
-                .send_message(&OutboundMessage::close(mailbox, mood), Some(&mut queue))
+        // What has been given back is forgotten one by one, so that `Drop`
+        // sees to the rest if this is itself cut short.
+        if self.needs_nameplate_release() {
+            self.release_nameplate().await?;
+        }
+        if let Some(mailbox) = self.state.as_ref().map(|state| state.mailbox.clone()) {
+            self.send_message(&OutboundMessage::close(mailbox, mood))
                 .await?;
-            match self.connection.receive_reply(Some(&mut queue)).await? {
+            match self.receive_reply().await? {
                 RendezvousReply::Closed => (),
                 other => return Err(RendezvousError::invalid_message("closed", other)),
             };
+            self.state = None;
         }
 
-        self.connection.close().await?;
+        live(&mut self.connection).close().await?;
+        Ok(())
+    }
+}
+
+/// How long giving a nameplate and a mailbox back in the background may take.
+#[cfg(not(target_family = "wasm"))]
+const GOODBYE_LIMIT: std::time::Duration = std::time::Duration::from_secs(10);
+
+/// PortalGems patch: a connection dropped while it holds a nameplate or a
+/// mailbox gives them back, in the background.
+///
+/// Only [`shutdown`](RendezvousServer::shutdown) used to, and an exchange that
+/// is cancelled never gets there: cancelling means dropping the future, and
+/// the connection inside it. An error or a timeout drops it too. The server
+/// then kept the nameplate claimed until it expired. See PORTALGEMS-PATCH.md,
+/// "The eighth patch".
+#[cfg(not(target_family = "wasm"))]
+impl Drop for RendezvousServer {
+    fn drop(&mut self) {
+        let state = self.state.take();
+        let asked = std::mem::replace(&mut self.asked, Asked::Nothing);
+        if state.is_none() && matches!(asked, Asked::Nothing) {
+            return;
+        }
+        let Some(connection) = self.connection.take() else {
+            return;
+        };
+        // `drop` cannot wait and there is no runtime to hand this to: the
+        // caller's may be about to stop. A thread that cannot be started
+        // leaves the nameplate to expire, as it always did.
+        let _ = std::thread::Builder::new()
+            .name("wormhole-goodbye".into())
+            .spawn(move || {
+                let goodbye = connection.goodbye(state, asked);
+                match async_io::block_on(crate::util::timeout(GOODBYE_LIMIT, goodbye)) {
+                    Ok(Ok(())) => tracing::debug!("Gave the nameplate and mailbox back"),
+                    Ok(Err(error)) => tracing::debug!("Could not say goodbye: {error}"),
+                    Err(_) => tracing::debug!("The server did not answer the goodbye"),
+                }
+            });
+    }
+}
+
+#[cfg(not(target_family = "wasm"))]
+impl WsConnection {
+    async fn say(&mut self, message: OutboundMessage) -> Result<(), RendezvousError> {
+        tracing::debug!("Sending {}", message);
+        self.connection
+            .send(ws2::Message::text(
+                serde_json::to_string(&message).unwrap(),
+            ))
+            .await?;
+        Ok(())
+    }
+
+    /// Release and close whatever this connection holds.
+    ///
+    /// The exchange may have been cut anywhere, so this assumes nothing about
+    /// what the server still has to say: acknowledgements, peer messages and
+    /// errors are read past, and an answer to an unanswered `allocate` or
+    /// `claim` is acted on. The server answers in order, so once the last
+    /// thing asked for here is confirmed there is nothing left to wait for.
+    async fn goodbye(
+        mut self: Box<Self>,
+        state: Option<MailboxMachine>,
+        asked: Asked,
+    ) -> Result<(), RendezvousError> {
+        self.silence_limit = None;
+        let (mut nameplate, mut mailbox, mut mood) = (None, None, Mood::Lonely);
+        if let Some(state) = state {
+            if !state.processed.is_empty() {
+                mood = Mood::Errory;
+            }
+            nameplate = state.nameplate;
+            mailbox = Some(state.mailbox);
+        }
+        let mut allocating = false;
+        match asked {
+            Asked::Nothing => (),
+            Asked::Allocation => allocating = true,
+            Asked::Claim(claimed) => nameplate = Some(claimed),
+        }
+
+        let (mut releasing, mut closing) = (false, false);
+        loop {
+            if let Some(nameplate) = nameplate.take() {
+                self.say(OutboundMessage::release(nameplate.to_string()))
+                    .await?;
+                releasing = true;
+            }
+            if let Some(mailbox) = mailbox.take() {
+                self.say(OutboundMessage::close(mailbox, mood)).await?;
+                closing = true;
+            }
+            if !(allocating || releasing || closing) {
+                break;
+            }
+            match self.read_message().await {
+                Ok(Some(InboundMessage::Allocated { nameplate: given })) => {
+                    allocating = false;
+                    nameplate = Some(given);
+                },
+                Ok(Some(InboundMessage::Claimed { mailbox: opened })) => mailbox = Some(opened),
+                Ok(Some(InboundMessage::Released)) => releasing = false,
+                Ok(Some(InboundMessage::Closed)) => closing = false,
+                Ok(_) => (),
+                Err(RendezvousError::Server(error)) => {
+                    tracing::debug!("The server objected during the goodbye: {error}");
+                },
+                Err(error) => return Err(error),
+            }
+        }
+        self.close().await?;
         Ok(())
     }
 }

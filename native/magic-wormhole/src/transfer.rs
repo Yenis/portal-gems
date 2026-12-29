@@ -74,6 +74,11 @@ pub enum TransferError {
     #[error("Receive checksum error")]
     Checksum,
 
+    /// Receiving was cancelled before the whole file had arrived (PortalGems
+    /// patch)
+    #[error("The transfer was cancelled")]
+    Cancelled,
+
     /// The file contained a different amount of bytes than advertized
     #[error(
         "The file contained a different amount of bytes than advertized! Sent {} bytes, but should have been {}",

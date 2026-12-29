@@ -27,8 +27,37 @@ export interface PairedDevice {
    * this. Absent, empty or blank means "use the name they gave".
    */
   label?: string;
-  /** shared 32-byte secret, base64url */
+  /**
+   * The shared 32-byte secret this device sends on, base64url: the rules'
+   * `base` in rotation.ts. Rotation replaces it as transfers complete; a
+   * pairing made before rotation holds only this.
+   */
   secret: string;
+  /**
+   * The next secret, stored at a rotating handshake and moved to when the
+   * transfer completes (rotation.ts). Absent between exchanges.
+   */
+  candidate?: string;
+  /** A secret the other device may still be sending on (rotation.ts). */
+  old?: string;
+  /**
+   * 'first' if this device showed the pairing code or QR, 'second' if it
+   * joined. Fixed at pairing, for features that need the two directions
+   * told apart. Absent for pairings made before it was recorded.
+   */
+  role?: 'first' | 'second';
+  /**
+   * The longest text, in bytes, the other device said at pairing that it
+   * can receive. Absent for pairings made before it was announced.
+   */
+  peerMaxText?: number;
+  /**
+   * Paired transfers in a row that never met this device (a send nobody
+   * picked up, a receive that found nothing); absent once they meet. Local
+   * only. Devices out of step look exactly like this, so from
+   * `PAIR_AGAIN_AFTER_MISSES` on the apps suggest pairing again.
+   */
+  missedInARow?: number;
   /** ms epoch when paired */
   addedAt: number;
   /**
@@ -59,6 +88,24 @@ export interface PairingPayload {
    * field left every existing version able to read it.
    */
   hs?: 'msg';
+  /**
+   * The longest text, in bytes, the device that made the payload can
+   * receive (`MAX_TEXT_BYTES`). Absent from payloads made before it was
+   * announced; like `hs`, a reader that does not know it ignores it.
+   */
+  mt?: number;
+}
+
+/**
+ * The longest text, in bytes, this device can receive, announced at
+ * pairing (`mt` in the payload and the handshake). The Symbian client's
+ * is 1,000.
+ */
+export const MAX_TEXT_BYTES = 2000;
+
+/** An announced text ceiling: a positive whole number, or nothing. */
+export function readMaxText(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : undefined;
 }
 
 /** Codes are derived per time bucket; adjacent buckets tolerate clock skew. */
@@ -71,18 +118,27 @@ export const PAIRED_SEND_TIMEOUT_MS = 45_000;
 export const PAIRED_RECEIVE_TIMEOUT_MS = 60_000;
 
 /**
- * How long a single attempt on one candidate code may take before it is
- * abandoned and the next candidate tried.
+ * How long a device showing a pairing invitation - as a QR code, or as text
+ * to copy - waits for the other device to use it.
  *
- * A code nobody has claimed fails in well under a second, and one a live
- * sender is waiting on completes almost as fast. The slow case is a nameplate
- * still held by a sender that died while waiting - killed, crashed, out of
- * battery. The mailbox keeps that claim, a receiver joins it, and then waits
- * for a handshake that will never come. Without a bound on each attempt that
- * one stale code stalls the whole loop past PAIRED_RECEIVE_TIMEOUT_MS, which
- * is only checked between attempts.
+ * Far longer than PAIRED_RECEIVE_TIMEOUT_MS, because the wait starts the
+ * moment the invitation appears, not when the other device acts: scanning
+ * takes a while, and pasting can mean sending the text to the other device
+ * some other way first. A wait of one minute expired under people who were
+ * doing nothing wrong, and then the other device failed too. It still ends,
+ * because the invitation is a live secret on screen, and an unattended
+ * screen should not offer it forever.
+ *
+ * Pairing over a code does not use this: there the wait starts once the
+ * other device holds the invitation, and it sends its answer at once.
  */
-export const PAIRED_ATTEMPT_TIMEOUT_MS = 10_000;
+export const PAIRING_SHOW_TIMEOUT_MS = 10 * 60_000;
+
+/**
+ * What a pairing wait throws when nobody turned up in time, as opposed to a
+ * failure after the other device was found. `friendlyError` recognises it.
+ */
+export const PAIRING_TIMED_OUT = 'pairing timed out';
 
 /**
  * How many codes each bucket holds.
@@ -107,6 +163,23 @@ export const PAIRED_CODE_ATTEMPTS = 3;
  * little latency on the pass that finds the sender and nothing else.
  */
 export const PAIRED_POLL_PAUSE_MS = 500;
+
+/**
+ * The pause once a wait has gone on for a minute. Every pass is a fresh
+ * connection per candidate code, and a pairing invitation can be on screen
+ * for ten minutes: at the short pause that is thousands of connections to the
+ * server for one pairing. By then nobody is counting the seconds, so a longer
+ * pause costs nothing anyone notices.
+ */
+export const PAIRED_POLL_SLOW_PAUSE_MS = 2_000;
+
+/** How long a wait keeps the short pause before it takes the long one. */
+export const PAIRED_POLL_FAST_FOR_MS = 60_000;
+
+/** The pause before the next pass over the candidate codes. */
+export function pollPauseMs(elapsedMs: number): number {
+  return elapsedMs < PAIRED_POLL_FAST_FOR_MS ? PAIRED_POLL_PAUSE_MS : PAIRED_POLL_SLOW_PAUSE_MS;
+}
 
 /** Where both apps keep their in-flight send markers. */
 export const SEND_ATTEMPTS_KEY = 'pg-paired-send-attempts';
@@ -221,6 +294,7 @@ export function createPairingPayload(myDeviceName: string): PairingPayload {
     name: myDeviceName,
     secret: toBase64Url(randomBytes(32)),
     hs: 'msg',
+    mt: MAX_TEXT_BYTES,
   };
 }
 
@@ -234,13 +308,15 @@ export function wantsMessageHandshake(payload: PairingPayload): boolean {
 
 /** Compact string form: shown in QR codes and usable via copy/paste. */
 export function encodePairingPayload(p: PairingPayload): string {
-  // `hs` is written only when set, so a payload without it encodes to exactly
-  // the bytes every earlier version produced.
-  const json = JSON.stringify(
-    p.hs
-      ? { v: p.v, name: p.name, secret: p.secret, hs: p.hs }
-      : { v: p.v, name: p.name, secret: p.secret }
-  );
+  // `hs` and `mt` are written only when set, so a payload without them
+  // encodes to exactly the bytes every earlier version produced.
+  const json = JSON.stringify({
+    v: p.v,
+    name: p.name,
+    secret: p.secret,
+    ...(p.hs ? { hs: p.hs } : {}),
+    ...(p.mt !== undefined ? { mt: p.mt } : {}),
+  });
   return `PGPAIR1:${toBase64Url(utf8Encode(json))}`;
 }
 
@@ -256,12 +332,14 @@ export function parsePairingPayload(raw: string): PairingPayload | null {
     const payload: PairingPayload = {
       t: 'portalgems-pair',
       v: 1,
-      name: json.name,
+      name: receivedDeviceName(json.name),
       secret: json.secret,
     };
     // Unknown values are treated as absent: a future form this build cannot
     // send must not stop it pairing the way it knows.
     if (json.hs === 'msg') payload.hs = 'msg';
+    const mt = readMaxText(json.mt);
+    if (mt !== undefined) payload.mt = mt;
     return payload;
   } catch {
     return null;
@@ -285,7 +363,8 @@ export function candidateBuckets(nowMs: number = Date.now()): number[] {
  *
  * An unclaimed code fails in well under a second, so the extra candidates
  * cost little; the expensive one is a nameplate a dead sender still holds,
- * and that is bounded per attempt by `PAIRED_ATTEMPT_TIMEOUT_MS`.
+ * which the engine gives up on after 10 s of silence (`SILENCE_LIMIT` in
+ * native/wormhole-core/src/paired.rs).
  *
  * The pairing handshake uses these too. Its secret is one-shot, so it has no
  * stale claims to route around, but it has the same need to move on: once the
@@ -461,6 +540,27 @@ export function sanitizeDeviceName(raw: string): string {
 }
 
 /**
+ * What a device is called when the name it gave is empty once cleaned up -
+ * the same words the Symbian client falls back to.
+ */
+export const UNNAMED_DEVICE = 'PortalGems device';
+
+/**
+ * A name as it arrives from the other device, in an invitation or a
+ * handshake, cleaned up the way this device cleans its own.
+ *
+ * Every platform cleans the name it sends, but what arrives is whatever the
+ * other end put there: a build from before the rule, a hand-edited settings
+ * file, or someone who holds the invitation and wants a name that breaks
+ * the list. Stored as it came, a line break or a name of a megabyte would sit
+ * in the paired-devices list for good. Both parsers run names through this,
+ * so nothing that reaches storage has skipped it.
+ */
+export function receivedDeviceName(raw: string): string {
+  return sanitizeDeviceName(raw) || UNNAMED_DEVICE;
+}
+
+/**
  * What to call a paired device on screen: the local rename if there is one,
  * otherwise the name it gave at pairing. Every screen goes through this, so
  * a renamed device reads the same everywhere.
@@ -468,6 +568,48 @@ export function sanitizeDeviceName(raw: string): string {
 export function deviceLabel(device: Pick<PairedDevice, 'name' | 'label'>): string {
   const label = device.label?.trim();
   return label && label.length > 0 ? label : device.name;
+}
+
+/**
+ * The earlier pairing that may be the device just paired again, or null.
+ *
+ * Every pairing makes a new secret, so nothing on the wire says two pairings
+ * are the same device; pairing again used to leave the old entry in the
+ * list, looking the same and no longer working. The name the device gave is
+ * the only clue, and names are not unique - two phones can both be "Pixel
+ * 6a" - so this only finds a candidate for the user to confirm, and never
+ * removes anything itself.
+ *
+ * It looks at `name`, never at a local rename, and finds a candidate only
+ * when exactly one earlier entry matches. With two or more, someone has
+ * already said they are different devices, and there is no telling which
+ * one this would be.
+ */
+export function earlierPairingNamedLike(
+  devices: PairedDevice[],
+  added: Pick<PairedDevice, 'id' | 'name'>
+): PairedDevice | null {
+  const same = devices.filter((d) => d.id !== added.id && d.name === added.name);
+  return same.length === 1 ? same[0] : null;
+}
+
+/**
+ * The list once the user has said `earlierId` is the device just paired as
+ * `addedId`: the earlier entry goes, and its rename moves to the new one,
+ * unless the new one has been given a rename of its own already.
+ */
+export function withEarlierReplaced(
+  devices: PairedDevice[],
+  addedId: string,
+  earlierId: string
+): PairedDevice[] {
+  const earlier = devices.find((d) => d.id === earlierId);
+  const carried = earlier?.label?.trim();
+  return devices
+    .filter((d) => d.id !== earlierId)
+    .map((d) =>
+      d.id === addedId && carried && !d.label?.trim() ? { ...d, label: carried } : d
+    );
 }
 
 /** The list with one device marked as used just now. */
@@ -500,17 +642,26 @@ export function newDeviceId(): string {
 export interface HandshakeMessage {
   v: 1;
   name: string;
+  /** The joiner's text ceiling, as `mt` in the payload. */
+  mt?: number;
 }
 
 export function encodeHandshake(myDeviceName: string): string {
-  return JSON.stringify({ v: 1, name: myDeviceName } satisfies HandshakeMessage);
+  return JSON.stringify({
+    v: 1,
+    name: myDeviceName,
+    mt: MAX_TEXT_BYTES,
+  } satisfies HandshakeMessage);
 }
 
 export function parseHandshake(raw: string): HandshakeMessage | null {
   try {
     const json = JSON.parse(raw);
     if (json?.v !== 1 || typeof json.name !== 'string') return null;
-    return { v: 1, name: json.name };
+    const mt = readMaxText(json.mt);
+    return mt === undefined
+      ? { v: 1, name: receivedDeviceName(json.name) }
+      : { v: 1, name: receivedDeviceName(json.name), mt };
   } catch {
     return null;
   }

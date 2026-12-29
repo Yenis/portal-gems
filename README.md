@@ -105,7 +105,7 @@ PortalGems takes a different approach, inherited from magic-wormhole:
 | | |
 |---|---|
 | Send & receive files | Between any two magic-wormhole clients, any direction |
-| Send whole folders | Pick a folder and it arrives as a folder - subfolders and all, using the standard wormhole directory transfer (CLI-compatible) |
+| Send whole folders | Pick a folder and it arrives as a folder - subfolders and all, and on Linux and macOS a program in it can still be run - using the standard wormhole directory transfer (CLI-compatible). Symbolic links cannot travel; the desktop app tells you how many it left out |
 | Send several files at once | Select as many as you like and they go as one transfer: the receiver accepts once, and every file lands directly in their receive folder - not in a folder of its own. See [Several files, one transfer](#several-files-one-transfer) |
 | Send a text message | Type a message instead of picking a file; it travels inside the handshake, so no relay and no direct connection is ever involved |
 | Receive confirmation | See the file name and size - or the folder name, file count, and total size - and accept or decline before a byte flows |
@@ -115,7 +115,7 @@ PortalGems takes a different approach, inherited from magic-wormhole:
 | Device pairing | Scan a QR once; from then on, transfers need only a confirmation tap |
 | Drag and drop | On the desktop, drop files and folders on a paired device to send them there - any number, in one transfer |
 | Share-sheet integration | Select one photo or fifty in any Android app, "Share → PortalGems", then pick a paired device or a one-time code |
-| Notifications | Told when a transfer finishes or fails while the app is in the background. Nothing in the notification opens a file, a message's text is never shown in it, and you can switch them off in Settings |
+| Notifications | Told when a transfer finishes or fails while the app is in the background - and when a large folder has been packed and the other device should tap Receive. Nothing in the notification opens a file, a message's text is never shown in it, and you can switch them off in Settings |
 | Built-in user guide | Every feature on one page, in the app, in your language |
 | 6 languages | English, Deutsch, Bosanski, Русский, Français, Español |
 | 5 gem themes | Diamond, Sapphire, Emerald, Ruby, Amethyst - each in light & dark |
@@ -225,6 +225,16 @@ file or one folder at a time.
   making online guessing effectively impossible.
 - **No metadata trail:** no accounts, no server-side history, no telemetry.
   Pairing secrets are stored in the Android Keystore / OS keychain.
+- **Pairing secrets move on.** Completing a pairing, and every transfer after
+  it, replaces the shared secret with a new one that both devices derive from
+  that exchange's encrypted session; the old one is kept only until the other
+  device has caught up. So a photo of the pairing QR code is useless once
+  pairing is done, and a copy of the secret taken later - from a backup, say -
+  stops working after the next transfers. The flip side: a device whose app
+  data is restored from a backup older than its last transfer is out of step
+  with the other and must be paired again (the app suggests it after a few
+  tries that find nothing). Pairings with older versions of PortalGems keep
+  their secret.
 - **Text messages** ride inside the offer itself and never touch a transit
   connection, so the relay is not involved and no IP addresses are exchanged.
   The encryption is the same: it is an ordinary mailbox message, sealed with a
@@ -247,7 +257,8 @@ random one. PortalGems uses this to make repeat transfers between your own
 devices effortless - with no server involved:
 
 1. **Pair once,** whichever way suits the two devices. One shows a QR code and
-   the other scans it; or one shows a one-time pairing code and you type it on
+   the other scans it - it waits up to ten minutes for that, so there is no
+   rush; or one shows a one-time pairing code and you type it on
    the other, which is how two computers pair when there is no camera between
    them. Either way the same thing crosses - a device name and a random
    256-bit secret - and both devices store it locally (Keystore/keychain). A
@@ -263,11 +274,14 @@ devices effortless - with no server involved:
    with, which is a label kept on your device alone: renaming a phone to
    "Kitchen tablet" changes nothing on the phone itself. The moment a
    pairing succeeds you are offered exactly that rename, along with a first
-   transfer to try the pairing out.
+   transfer to try the pairing out. Pair a device you were already paired
+   with, and PortalGems asks whether it is the same one, so the old pairing
+   does not linger in the list.
 3. **Transfer forever after:** when you tap *Send* / *Receive* on a paired
    device, both sides independently derive the same one-time wormhole code from
    the shared secret and the current time window - and connect automatically.
-   You just confirm the incoming file. A paired device takes anything a
+   You just confirm the incoming file. Each completed transfer then moves both
+   devices on to a new secret (see the security model above). A paired device takes anything a
    one-time code does: a file, a whole folder, or a text message.
 4. **Both apps must be open.** There is no background service and no push
    server. If the other device isn't listening, the transfer times out with a

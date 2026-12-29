@@ -24202,12 +24202,22 @@
   );
 
   // ../core/src/pairing.ts
+  var MAX_TEXT_BYTES = 2e3;
+  function readMaxText(value) {
+    return typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? value : void 0;
+  }
   var PAIRING_BUCKET_SECONDS = 300;
   var PAIRED_SEND_TIMEOUT_MS = 45e3;
   var PAIRED_RECEIVE_TIMEOUT_MS = 6e4;
-  var PAIRED_ATTEMPT_TIMEOUT_MS = 1e4;
+  var PAIRING_SHOW_TIMEOUT_MS = 10 * 6e4;
+  var PAIRING_TIMED_OUT = "pairing timed out";
   var PAIRED_CODE_ATTEMPTS = 3;
   var PAIRED_POLL_PAUSE_MS = 500;
+  var PAIRED_POLL_SLOW_PAUSE_MS = 2e3;
+  var PAIRED_POLL_FAST_FOR_MS = 6e4;
+  function pollPauseMs(elapsedMs) {
+    return elapsedMs < PAIRED_POLL_FAST_FOR_MS ? PAIRED_POLL_PAUSE_MS : PAIRED_POLL_SLOW_PAUSE_MS;
+  }
   var SEND_ATTEMPTS_KEY = "pg-paired-send-attempts";
   var PAIRING_HANDSHAKE_FILE = "pg-pair-handshake.json";
   var PAIRING_HANDSHAKE_MAX_BYTES = 4096;
@@ -24292,16 +24302,21 @@
       v: 1,
       name: myDeviceName2,
       secret: toBase64Url(randomBytes(32)),
-      hs: "msg"
+      hs: "msg",
+      mt: MAX_TEXT_BYTES
     };
   }
   function wantsMessageHandshake(payload) {
     return payload.hs === "msg";
   }
   function encodePairingPayload(p) {
-    const json = JSON.stringify(
-      p.hs ? { v: p.v, name: p.name, secret: p.secret, hs: p.hs } : { v: p.v, name: p.name, secret: p.secret }
-    );
+    const json = JSON.stringify({
+      v: p.v,
+      name: p.name,
+      secret: p.secret,
+      ...p.hs ? { hs: p.hs } : {},
+      ...p.mt !== void 0 ? { mt: p.mt } : {}
+    });
     return `PGPAIR1:${toBase64Url(utf8Encode(json))}`;
   }
   function parsePairingPayload(raw) {
@@ -24316,10 +24331,12 @@
       const payload = {
         t: "portalgems-pair",
         v: 1,
-        name: json.name,
+        name: receivedDeviceName(json.name),
         secret: json.secret
       };
       if (json.hs === "msg") payload.hs = "msg";
+      const mt = readMaxText(json.mt);
+      if (mt !== void 0) payload.mt = mt;
       return payload;
     } catch {
       return null;
@@ -24405,28 +24422,48 @@
     }
     return out.trim();
   }
+  var UNNAMED_DEVICE = "PortalGems device";
+  function receivedDeviceName(raw) {
+    return sanitizeDeviceName(raw) || UNNAMED_DEVICE;
+  }
   function deviceLabel(device) {
     const label = device.label?.trim();
     return label && label.length > 0 ? label : device.name;
   }
-  function withDeviceUsed(devices, id, nowMs = Date.now()) {
-    return devices.map((d) => d.id === id ? { ...d, lastUsedAt: nowMs } : d);
+  function earlierPairingNamedLike(devices2, added) {
+    const same = devices2.filter((d) => d.id !== added.id && d.name === added.name);
+    return same.length === 1 ? same[0] : null;
   }
-  function sortByRecent(devices) {
+  function withEarlierReplaced(devices2, addedId, earlierId) {
+    const earlier = devices2.find((d) => d.id === earlierId);
+    const carried = earlier?.label?.trim();
+    return devices2.filter((d) => d.id !== earlierId).map(
+      (d) => d.id === addedId && carried && !d.label?.trim() ? { ...d, label: carried } : d
+    );
+  }
+  function withDeviceUsed(devices2, id, nowMs = Date.now()) {
+    return devices2.map((d) => d.id === id ? { ...d, lastUsedAt: nowMs } : d);
+  }
+  function sortByRecent(devices2) {
     const when = (d) => d.lastUsedAt ?? d.addedAt ?? 0;
-    return devices.map((device, index) => ({ device, index })).sort((a, b) => when(b.device) - when(a.device) || a.index - b.index).map(({ device }) => device);
+    return devices2.map((device, index) => ({ device, index })).sort((a, b) => when(b.device) - when(a.device) || a.index - b.index).map(({ device }) => device);
   }
   function newDeviceId() {
     return toBase64Url(randomBytes(9));
   }
   function encodeHandshake(myDeviceName2) {
-    return JSON.stringify({ v: 1, name: myDeviceName2 });
+    return JSON.stringify({
+      v: 1,
+      name: myDeviceName2,
+      mt: MAX_TEXT_BYTES
+    });
   }
   function parseHandshake(raw) {
     try {
       const json = JSON.parse(raw);
       if (json?.v !== 1 || typeof json.name !== "string") return null;
-      return { v: 1, name: json.name };
+      const mt = readMaxText(json.mt);
+      return mt === void 0 ? { v: 1, name: receivedDeviceName(json.name) } : { v: 1, name: receivedDeviceName(json.name), mt };
     } catch {
       return null;
     }
@@ -24438,6 +24475,226 @@
     if (payload) return { kind: "payload", payload };
     if (WORMHOLE_CODE_RE.test(s)) return { kind: "code", code: s };
     return null;
+  }
+
+  // ../core/src/devicestore.ts
+  function parseDeviceList(raw) {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) throw new Error("the paired-device list is not a list");
+    return parsed;
+  }
+  function deviceStore(storage) {
+    let queue = Promise.resolve();
+    const inTurn = (job) => {
+      const result = queue.then(job, job);
+      queue = result.catch(() => void 0);
+      return result;
+    };
+    return {
+      load: () => inTurn(async () => sortByRecent(parseDeviceList(await storage.read()))).catch(
+        () => []
+      ),
+      update: (change) => inTurn(async () => {
+        const after = change(parseDeviceList(await storage.read()));
+        await storage.write(JSON.stringify(after));
+        return after;
+      })
+    };
+  }
+
+  // ../core/src/rotation.ts
+  function lookSecrets(slots) {
+    const out = [];
+    for (const s of [slots.base, slots.candidate, slots.old]) {
+      if (s !== void 0 && !out.includes(s)) out.push(s);
+    }
+    return out;
+  }
+  function afterHandshake(slots, facts) {
+    if (facts.role === "receive") {
+      if (!lookSecrets(slots).includes(facts.met)) {
+        throw new Error("a receiver met on a secret it does not hold");
+      }
+      return { base: facts.met, candidate: facts.next };
+    }
+    if (facts.met !== slots.base) {
+      throw new Error("a sender met on a secret it does not send on");
+    }
+    if (facts.peerBase === void 0) {
+      throw new Error("a sender stores a handshake without the receiver's secret");
+    }
+    return facts.peerBase === facts.met ? { base: facts.met, candidate: facts.next } : { base: facts.met, candidate: facts.next, old: facts.peerBase };
+  }
+  function afterCompletion(slots, met, next) {
+    if (slots.base !== met || slots.candidate !== next) return slots;
+    return { base: next, old: met };
+  }
+  var FINGERPRINT_LABEL = utf8Encode("portalgems-base-v1");
+  function baseFingerprint(secretB64) {
+    const mac = hmac(sha256, fromBase64Url(secretB64), FINGERPRINT_LABEL);
+    return Array.from(mac.slice(0, 8)).map((b) => b.toString(16).padStart(2, "0")).join("");
+  }
+  function secretForFingerprint(slots, fingerprint, fingerprintOf) {
+    return lookSecrets(slots).find((s) => fingerprintOf(s) === fingerprint);
+  }
+  function helloFor(device, wants) {
+    return { wants, base: baseFingerprint(device.secret) };
+  }
+  function rotationAgreed(ours, peer) {
+    return peer != null && (ours.wants || peer.wants);
+  }
+  var ROTATE_LABEL = utf8Encode("portalgems-rotate-v1");
+  function nextSecret(met, rotationValue) {
+    const value = fromBase64Url(rotationValue);
+    const message = new Uint8Array(ROTATE_LABEL.length + value.length);
+    message.set(ROTATE_LABEL);
+    message.set(value, ROTATE_LABEL.length);
+    return toBase64Url(hmac(sha256, fromBase64Url(met), message));
+  }
+  function deviceSlots(device) {
+    return { base: device.secret, candidate: device.candidate, old: device.old };
+  }
+  function withSlots(device, slots) {
+    const { candidate: _c, old: _o, ...rest } = device;
+    return {
+      ...rest,
+      secret: slots.base,
+      ...slots.candidate !== void 0 ? { candidate: slots.candidate } : {},
+      ...slots.old !== void 0 ? { old: slots.old } : {}
+    };
+  }
+  function withHandshakeStored(devices2, id, facts) {
+    return devices2.map((d) => d.id === id ? withSlots(d, afterHandshake(deviceSlots(d), facts)) : d);
+  }
+  function withCompletionStored(devices2, id, met, next) {
+    return devices2.map(
+      (d) => d.id === id ? withSlots(d, afterCompletion(deviceSlots(d), met, next)) : d
+    );
+  }
+  function peerBaseFor(device, fingerprint) {
+    return secretForFingerprint(deviceSlots(device), fingerprint, baseFingerprint);
+  }
+  function senderFingerprintMatches(met, fingerprint) {
+    return baseFingerprint(met) === fingerprint;
+  }
+  function codesToLookFor(device, nowMs = Date.now()) {
+    return lookSecrets(deviceSlots(device)).flatMap(
+      (met) => candidateCodes(met, nowMs).map((code) => ({ code, met }))
+    );
+  }
+  function nameplateOf(code) {
+    return code.split("-")[0];
+  }
+
+  // ../core/src/pairedexchange.ts
+  var PAIRED_OUT_OF_STEP = "the paired device is on a secret this device does not hold";
+  var PAIRED_WRONG_FINGERPRINT = "the paired device sent a fingerprint that does not match";
+  var PAIR_AGAIN_AFTER_MISSES = 3;
+  function pairingTurns() {
+    const tails = /* @__PURE__ */ new Map();
+    const takeTurn = (deviceId) => {
+      const before = tails.get(deviceId) ?? Promise.resolve();
+      let release;
+      const mine = new Promise((resolve) => {
+        release = resolve;
+      });
+      tails.set(deviceId, mine);
+      mine.then(() => {
+        if (tails.get(deviceId) === mine) tails.delete(deviceId);
+      });
+      return before.then(() => release);
+    };
+    return {
+      takeTurn,
+      async inTurn(deviceId, job) {
+        const release = await takeTurn(deviceId);
+        try {
+          return await job();
+        } finally {
+          release();
+        }
+      }
+    };
+  }
+  async function pairedDeviceNow(store, deviceId) {
+    const device = (await store.load()).find((d) => d.id === deviceId);
+    if (!device) throw new Error("the paired device was removed");
+    return device;
+  }
+  function transferHello(device) {
+    return helloFor(device, true);
+  }
+  function withMet(devices2, id) {
+    return devices2.map((d) => {
+      if (d.id !== id || d.missedInARow === void 0) return d;
+      const { missedInARow: _m, ...rest } = d;
+      return rest;
+    });
+  }
+  async function beginPairedSend(store, device, handshake) {
+    const peer = handshake.peer;
+    if (!rotationAgreed(transferHello(device), peer)) {
+      if (device.missedInARow !== void 0) await store.update((l) => withMet(l, device.id));
+      return null;
+    }
+    const peerBase = peerBaseFor(device, peer.base);
+    if (peerBase === void 0) throw new Error(PAIRED_OUT_OF_STEP);
+    const met = device.secret;
+    const next = nextSecret(met, handshake.rotationValue);
+    await store.update(
+      (l) => withMet(withHandshakeStored(l, device.id, { role: "send", met, next, peerBase }), device.id)
+    );
+    return { met, next };
+  }
+  async function beginPairedReceive(store, device, met, handshake) {
+    const peer = handshake.peer;
+    if (!rotationAgreed(transferHello(device), peer)) {
+      if (device.missedInARow !== void 0) await store.update((l) => withMet(l, device.id));
+      return null;
+    }
+    if (!senderFingerprintMatches(met, peer.base)) throw new Error(PAIRED_WRONG_FINGERPRINT);
+    const next = nextSecret(met, handshake.rotationValue);
+    await store.update(
+      (l) => withMet(withHandshakeStored(l, device.id, { role: "receive", met, next }), device.id)
+    );
+    return { met, next };
+  }
+  async function finishPairedExchange(store, deviceId, rotation, nowMs = Date.now()) {
+    await store.update(
+      (l) => withDeviceUsed(
+        rotation ? withCompletionStored(l, deviceId, rotation.met, rotation.next) : l,
+        deviceId,
+        nowMs
+      )
+    );
+  }
+  async function recordPairedMiss(store, deviceId) {
+    const after = await store.update(
+      (l) => l.map((d) => d.id === deviceId ? { ...d, missedInARow: (d.missedInARow ?? 0) + 1 } : d)
+    );
+    return after.find((d) => d.id === deviceId);
+  }
+  function shouldSuggestPairingAgain(device) {
+    return (device?.missedInARow ?? 0) >= PAIR_AGAIN_AFTER_MISSES;
+  }
+  function pairingSecret(initial, handshake) {
+    const ours = { wants: true, base: baseFingerprint(initial) };
+    if (!rotationAgreed(ours, handshake.peer)) return initial;
+    if (handshake.peer.base !== ours.base) throw new Error(PAIRED_WRONG_FINGERPRINT);
+    return nextSecret(initial, handshake.rotationValue);
+  }
+  function pairingHello(initial) {
+    return { wants: true, base: baseFingerprint(initial) };
+  }
+  function newPairing(fields) {
+    return {
+      id: newDeviceId(),
+      name: fields.name,
+      secret: fields.secret,
+      role: fields.role,
+      ...fields.peerMaxText !== void 0 ? { peerMaxText: fields.peerMaxText } : {},
+      addedAt: fields.nowMs ?? Date.now()
+    };
   }
 
   // ../core/src/licenses.json
@@ -28594,6 +28851,7 @@
       codeCopied: "Kopirano!",
       sending: "\u0160aljem {{name}}\u2026",
       preparingFolder: "Pripremam folder\u2026",
+      linksSkipped: "Izostavljene simboli\u010Dke veze: {{n}}. Prijenos foldera ih ne mo\u017Ee prenijeti, pa ono \u0161to zavisi od njih mo\u017Eda ne\u0107e raditi na drugoj strani.",
       sendingFolder: "\u0160aljem folder {{name}}\u2026",
       success: "Datoteka uspje\u0161no poslana.",
       successDetail: "{{name}} \xB7 {{size}}",
@@ -28666,7 +28924,12 @@
       renamePrompt: "\u017Deli\u0161 ga nazvati druga\u010Dije? Ime se koristi samo na ovom ure\u0111aju.",
       sendFirst: "Po\u0161alji datoteku na {{name}}",
       receiveFirst: "Primi sa {{name}}",
-      firstHint: "Da proba\u0161 odmah, jedno od vas dodirne Po\u0161alji, a drugo Primi."
+      firstHint: "Da proba\u0161 odmah, jedno od vas dodirne Po\u0161alji, a drugo Primi.",
+      timedOut: "Uparivanje nije zavr\u0161eno - drugi ure\u0111aj se nije javio. Ako je skenirao ili unio kod, provjeri da oba ure\u0111aja pokazuju ta\u010Dno vrijeme: smiju se razlikovati najvi\u0161e nekoliko minuta.",
+      peerStoppedWaiting: "{{name}} je prestao \u010Dekati prije nego \u0161to je uparivanje zavr\u0161eno. Po\u010Dni ponovo na oba ure\u0111aja i provjeri da oba pokazuju ta\u010Dno vrijeme: smiju se razlikovati najvi\u0161e nekoliko minuta.",
+      sameName: "Ve\u0107 si bio uparen s ure\u0111ajem pod imenom {{name}}. Ako je to isti ure\u0111aj, ranije uparivanje vi\u0161e ne radi.",
+      sameNameReplace: "Isti ure\u0111aj - ukloni ranije uparivanje",
+      sameNameKeep: "Drugi ure\u0111aj - zadr\u017Ei oba"
     },
     devices: {
       title: "Ure\u0111aji",
@@ -28690,10 +28953,11 @@
       oneTimeCode: "Neko drugi - koristi jednokratni kod"
     },
     paired: {
-      sendWaiting: "\u010Cekam {{name}} - provjeri da li je PortalGems tamo otvoren\u2026",
+      sendWaiting: "Spremno - na ure\u0111aju {{name}} otvori PortalGems i dodirni Primi pored ovog ure\u0111aja.",
       notOpen: "Izgleda da {{name}} nema otvoren PortalGems. Zamoli da se aplikacija otvori pa poku\u0161aj ponovo.",
       receiveWaiting: "Tra\u017Eim prijenos od {{name}}\u2026",
-      nothingFound: "Ni\u0161ta nije stiglo od {{name}}. Provjeri da li je tamo pritisnuto Po\u0161alji, pa poku\u0161aj ponovo."
+      nothingFound: "Ni\u0161ta nije stiglo od {{name}}. Provjeri da li je tamo pritisnuto Po\u0161alji, pa poku\u0161aj ponovo.",
+      pairAgainHint: "I dalje ni\u0161ta nakon nekoliko poku\u0161aja? Ako je PortalGems otvoren na {{name}}, dva ure\u0111aja su se mo\u017Eda izgubila - na primjer nakon \u0161to je jedan vra\u0107en iz sigurnosne kopije. Ukloni uparivanje na oba i upari ih ponovo."
     },
     settings: {
       title: "Postavke",
@@ -28731,7 +28995,7 @@
       },
       notifications: {
         title: "Obavijesti",
-        hint: "Javi kada se prijenos zavr\u0161i ili ne uspije dok je PortalGems u pozadini.",
+        hint: "Javi kada se prijenos zavr\u0161i ili ne uspije, i kada je folder spakovan i spreman za slanje, dok je PortalGems u pozadini.",
         on: "Uklju\u010Deno",
         off: "Isklju\u010Deno"
       },
@@ -28753,7 +29017,7 @@
       receiveTitle: "Primi pomo\u0107u koda",
       receiveBody: "Upi\u0161i kod koji ti je dao po\u0161iljalac i dodirni Primi. Prvo vidi\u0161 naziv i veli\u010Dinu, pa mo\u017Ee\u0161 prihvatiti ili odbiti. Ako ne\u0161to s tim nazivom ve\u0107 postoji, bira\u0161 ho\u0107e\u0161 li ga prepisati ili zadr\u017Eati oboje. Poruka se jednostavno prika\u017Ee, spremna za kopiranje.",
       pairTitle: "Upari ure\u0111aje koje \u010Desto koristi\u0161",
-      pairBody: "Upari novi ure\u0111aj povezuje dva ure\u0111aja jednom zauvijek, pa izme\u0111u njih vi\u0161e nikad ne kuca\u0161 kod. Prika\u017Ei QR kod na jednom i skeniraj ga drugim, ili koristi kod za uparivanje kad nema kamere. Odmah nakon uparivanja mo\u017Ee\u0161 ure\u0111aju dati svoje ime i isprobati prvi prijenos.",
+      pairBody: "Upari novi ure\u0111aj povezuje dva ure\u0111aja jednom zauvijek, pa izme\u0111u njih vi\u0161e nikad ne kuca\u0161 kod. Prika\u017Ei QR kod na jednom i skeniraj ga drugim, ili koristi kod za uparivanje kad nema kamere. Odmah nakon uparivanja mo\u017Ee\u0161 ure\u0111aju dati svoje ime i isprobati prvi prijenos. Ako ponovo upari\u0161 isti ure\u0111aj, PortalGems nudi da ukloni ranije uparivanje, jer ono vi\u0161e ne radi.",
       devicesTitle: "Po\u0161alji na upareni ure\u0111aj",
       devicesBody: "Svaki upareni ure\u0111aj ima dugmad Po\u0161alji i Primi: jedno od vas dodirne Po\u0161alji, a drugo Primi pored imena po\u0161iljaoca. PortalGems mora biti otvoren na oba. Dodirni ime ure\u0111aja za vi\u0161e - po\u0161alji folder, po\u0161alji poruku, preimenuj ga ili ukloni. Ure\u0111aj koji si zadnji koristio je na vrhu.",
       shareTitle: "Dijeli iz drugih aplikacija",
@@ -28761,13 +29025,13 @@
       dropTitle: "Prevuci i pusti",
       dropBody: "Prevuci datoteke ili foldere na upareni ure\u0111aj u listi da ih odmah po\u0161alje\u0161 tamo. Vi\u0161e njih prevu\u010Denih zajedno ide kao jedan prijenos, i svaka stavka sti\u017Ee pod svojim nazivom.",
       settingsTitle: "Prilagodi sebi",
-      settingsBody: "U Postavkama mo\u017Ee\u0161 promijeniti ime koje ovaj ure\u0111aj daje pri uparivanju, gdje se spremaju primljene datoteke, jezik i temu boja. PortalGems te obavijesti kada se prijenos zavr\u0161i ili ne uspije dok je u pozadini; i to mo\u017Ee\u0161 tamo isklju\u010Diti. Tamo mo\u017Ee\u0161 promijeniti i server za povezivanje - oba ure\u0111aja moraju koristiti isti.",
+      settingsBody: "U Postavkama mo\u017Ee\u0161 promijeniti ime koje ovaj ure\u0111aj daje pri uparivanju, gdje se spremaju primljene datoteke, jezik i temu boja. PortalGems te obavijesti kada se prijenos zavr\u0161i ili ne uspije, i kada je folder spakovan i spreman za slanje, dok je u pozadini; i to mo\u017Ee\u0161 tamo isklju\u010Diti. Tamo mo\u017Ee\u0161 promijeniti i server za povezivanje - oba ure\u0111aja moraju koristiti isti.",
       serverTitle: "O serveru za povezivanje",
       serverBody: "Da bi prijenos po\u010Deo, dva ure\u0111aja se prvo na\u0111u na serveru za povezivanje. On im samo poma\u017Ee da se prona\u0111u: sve se \u0161ifrira na tvom ure\u0111aju, pa server nikada ne vidi tvoje datoteke ni poruke. Postavke > Server za povezivanje nudi tri: PortalGems server (zadani, za koji se trudimo da bude pouzdan i uvijek dostupan), javni magic-wormhole server koji vodi zajednica i prilago\u0111eni server koji sam hostuje\u0161. Oba ure\u0111aja moraju koristiti isti server, ina\u010De se nikada ne\u0107e na\u0107i. Ako prijenosi stalno ne uspijevaju, probaj drugi server na oba ure\u0111aja.",
       wormholeTitle: "Kori\u0161tenje s drugim magic-wormhole aplikacijama",
       wormholeBody: "PortalGems koristi standardni magic-wormhole protokol, pa radi s terminalskim programom wormhole i drugim magic-wormhole aplikacijama. One koriste javni server, zato prvo odaberi Javni server u Postavke > Server za povezivanje. Zatim \u0161alji kao i obi\u010Dno i na ra\u010Dunaru pokreni wormhole receive s kodom prikazanim ovdje - ili tamo pokreni wormhole send i upi\u0161i njegov kod pod Primi datoteku. Rade datoteke, folderi i poruke. Uparivanje je funkcija PortalGemsa, pa s drugim aplikacijama koristi jednokratne kodove. Poslije se vrati na PortalGems server ako ga koriste tvoji drugi ure\u0111aji.",
       troubleTitle: "Ako prijenos ne po\u010Dne",
-      troubleBody: "Provjeri da je PortalGems otvoren na oba ure\u0111aja i da su oba na mre\u017Ei. Kod uparenih ure\u0111aja provjeri da oba sata pokazuju ta\u010Dno vrijeme - ure\u0111aji se pomo\u0107u njega pronalaze. Jednokratni kod vrijedi samo jednom: ako ne\u0161to po\u0111e po zlu, pokreni slanje ponovo da dobije\u0161 novi."
+      troubleBody: "Provjeri da je PortalGems otvoren na oba ure\u0111aja i da su oba na mre\u017Ei. Veliki folder se prvo spakuje: dodirni Primi na drugom ure\u0111aju kada ure\u0111aj koji \u0161alje javi da je spreman. Kod uparenih ure\u0111aja provjeri da oba sata pokazuju ta\u010Dno vrijeme - ure\u0111aji se pomo\u0107u njega pronalaze. Jednokratni kod vrijedi samo jednom: ako ne\u0161to po\u0111e po zlu, pokreni slanje ponovo da dobije\u0161 novi. Ako prijenosi s uparenim ure\u0111ajem stalno ne uspijevaju iako je PortalGems otvoren na oba, ukloni uparivanje na oba ure\u0111aja i upari ih ponovo - PortalGems to predlo\u017Ei nakon nekoliko poku\u0161aja."
     },
     explain: {
       title: "Kako radi",
@@ -28781,7 +29045,7 @@
       serversTitle: "\u0160ta serveri vide",
       serversBody: "PortalGems ne vodi korisni\u010Dke ra\u010Dune i ne pohranjuje ni\u0161ta o tebi. Oslanja se na mailbox server - gdje se dva ure\u0111aja sretnu i potvrde svoj \u0161ifrovani handshake - i, kada direktna veza nije mogu\u0107a, na relej koji slijepo proslje\u0111uje \u0161ifrovane podatke. U Postavkama bira\u0161 koji server koristi\u0161: javni, PortalGems server ili svoj vlastiti. Mailbox server je klju\u010Dan za sigurnosni model: bez servera koji posreduje handshake, dva ure\u0111aja nemaju na\u010Dina da se prona\u0111u ili dogovore klju\u010D. Zato PortalGems uvijek treba internet vezu i ne mo\u017Ee raditi potpuno offline na lokalnoj mre\u017Ei.",
       pairingTitle: "Kako radi uparivanje",
-      pairingBody: "Pri uparivanju dva ure\u0111aja jednom razmijene veliku nasumi\u010Dnu tajnu - QR kodom ili kopiranjem - i spreme je u za\u0161ti\u0107enu pohranu ure\u0111aja. Od tada oba ure\u0111aja mogu sama izra\u010Dunati isti jednokratni kod za svaki prijenos, pa samo potvr\u0111uje\u0161 umjesto da kuca\u0161. Ovi izvedeni kodovi su daleko ja\u010Di od kucanih i nikada ne napu\u0161taju tvoje ure\u0111aje. Uklanjanjem uparenog ure\u0111aja tajna se bri\u0161e.",
+      pairingBody: "Pri uparivanju dva ure\u0111aja jednom razmijene veliku nasumi\u010Dnu tajnu - QR kodom ili kopiranjem - i spreme je u za\u0161ti\u0107enu pohranu ure\u0111aja. Od tada oba ure\u0111aja mogu sama izra\u010Dunati isti jednokratni kod za svaki prijenos, pa samo potvr\u0111uje\u0161 umjesto da kuca\u0161. Ovi izvedeni kodovi su daleko ja\u010Di od kucanih i nikada ne napu\u0161taju tvoje ure\u0111aje. Tajna ne ostaje ista: nakon uparivanja i nakon svakog prijenosa dva ure\u0111aja je zamijene novom koju zajedno izra\u010Dunaju. Zato je fotografija QR koda za uparivanje beskorisna \u010Dim je uparivanje gotovo, a kopija tajne napravljena kasnije prestaje raditi nakon sljede\u0107ih prijenosa. (Uparivanje sa starijom verzijom PortalGemsa zadr\u017Eava svoju tajnu.) Uklanjanjem uparenog ure\u0111aja tajna se bri\u0161e.",
       limitsTitle: "Od \u010Dega ovo ne \u0161titi",
       limitsBody: "Ko god vidi tvoj ekran dok je kod ili QR za uparivanje prikazan, mo\u017Ee ga iskoristiti. Ko ima pun pristup tvom otklju\u010Danom ure\u0111aju, mo\u017Ee \u010Ditati \u0161ta je na njemu. A posmatra\u010D tvoje mre\u017Ee mo\u017Ee znati da si ne\u0161to prenio/la i otprilike koliko je bilo veliko - ali nikada \u0161ta je bilo.",
       choosingTitle: "Odabir servera",
@@ -28820,7 +29084,8 @@
       cancelled: "Prijenos otkazan.",
       serverUnreachable: "Nije mogu\u0107e dohvatiti server za povezivanje. Mo\u017Eda je privremeno nedostupan. Otvori Postavke i prebaci se na PortalGems server ili koristi vlastiti - pogledaj vodi\u010D za samostalno hostanje.",
       connectTimeout: "Server za povezivanje nije odgovorio na vrijeme. Provjeri da li je ovaj ure\u0111aj na mre\u017Ei. Ako jeste, server je mo\u017Eda nedostupan - mo\u017Ee\u0161 ga promijeniti u Postavkama.",
-      invalidServerUrl: "Adresa servera nije ispravna. Provjeri je u Postavkama. Rendezvous URL izgleda kao wss://host/v1, a relej kao tcp://host:4001."
+      invalidServerUrl: "Adresa servera nije ispravna. Provjeri je u Postavkama. Rendezvous URL izgleda kao wss://host/v1, a relej kao tcp://host:4001.",
+      outOfStep: "Ova dva ure\u0111aja vi\u0161e ne prepoznaju me\u0111usobno uparivanje, pa ni\u0161ta nije poslano. Ukloni uparivanje na oba ure\u0111aja i upari ih ponovo."
     },
     about: {
       title: "O aplikaciji PortalGems",
@@ -28838,7 +29103,9 @@
       received: "Prijenos primljen",
       sent: "Prijenos poslan",
       receiveFailed: "Primanje nije uspjelo",
-      sendFailed: "Slanje nije uspjelo"
+      sendFailed: "Slanje nije uspjelo",
+      ready: "Spremno za slanje",
+      readyCode: "Kod je spreman - podijeli ga s primaocem."
     },
     text: {
       title: "Poruka",
@@ -28885,6 +29152,7 @@
       codeCopied: "Kopiert!",
       sending: "{{name}} wird gesendet\u2026",
       preparingFolder: "Ordner wird vorbereitet\u2026",
+      linksSkipped: "Ausgelassene symbolische Links: {{n}}. Eine Ordner\xFCbertragung kann sie nicht mitnehmen, daher funktioniert, was davon abh\xE4ngt, am anderen Ende vielleicht nicht.",
       sendingFolder: "Ordner {{name}} wird gesendet\u2026",
       success: "Datei erfolgreich gesendet.",
       successDetail: "{{name}} \xB7 {{size}}",
@@ -28957,7 +29225,12 @@
       renamePrompt: "Soll es anders hei\xDFen? Der Name wird nur auf diesem Ger\xE4t verwendet.",
       sendFirst: "Datei an {{name}} senden",
       receiveFirst: "Von {{name}} empfangen",
-      firstHint: "Zum Ausprobieren tippt einer von euch auf Senden und der andere auf Empfangen."
+      firstHint: "Zum Ausprobieren tippt einer von euch auf Senden und der andere auf Empfangen.",
+      timedOut: "Die Kopplung wurde nicht abgeschlossen - das andere Ger\xE4t ist nicht durchgekommen. Falls es den Code gescannt oder eingegeben hat, pr\xFCfe, ob beide Ger\xE4te die richtige Uhrzeit anzeigen: Sie d\xFCrfen h\xF6chstens ein paar Minuten auseinanderliegen.",
+      peerStoppedWaiting: "{{name}} hat aufgeh\xF6rt zu warten, bevor die Kopplung abgeschlossen war. Fang auf beiden Ger\xE4ten neu an und pr\xFCfe, ob beide die richtige Uhrzeit anzeigen: Sie d\xFCrfen h\xF6chstens ein paar Minuten auseinanderliegen.",
+      sameName: "Du warst schon mit einem Ger\xE4t namens {{name}} gekoppelt. Wenn es dasselbe Ger\xE4t ist, funktioniert die fr\xFChere Kopplung nicht mehr.",
+      sameNameReplace: "Dasselbe Ger\xE4t - fr\xFChere Kopplung entfernen",
+      sameNameKeep: "Anderes Ger\xE4t - beide behalten"
     },
     devices: {
       title: "Ger\xE4te",
@@ -28981,10 +29254,11 @@
       oneTimeCode: "Jemand anderes - Einmalcode verwenden"
     },
     paired: {
-      sendWaiting: "Warte auf {{name}} - stelle sicher, dass PortalGems dort ge\xF6ffnet ist\u2026",
+      sendWaiting: "Bereit - \xF6ffne PortalGems auf {{name}} und tippe neben diesem Ger\xE4t auf Empfangen.",
       notOpen: "{{name}} scheint PortalGems nicht ge\xF6ffnet zu haben. Bitte dort die App \xF6ffnen und erneut versuchen.",
       receiveWaiting: "Suche nach einer \xDCbertragung von {{name}}\u2026",
-      nothingFound: "Von {{name}} ist nichts angekommen. Stelle sicher, dass dort auf Senden getippt wurde, und versuche es erneut."
+      nothingFound: "Von {{name}} ist nichts angekommen. Stelle sicher, dass dort auf Senden getippt wurde, und versuche es erneut.",
+      pairAgainHint: "Auch nach mehreren Versuchen nichts? Wenn PortalGems auf {{name}} ge\xF6ffnet ist, haben sich die beiden Ger\xE4te vielleicht aus den Augen verloren - zum Beispiel, nachdem eines aus einer Sicherung wiederhergestellt wurde. Entferne die Kopplung auf beiden und kopple sie erneut."
     },
     settings: {
       title: "Einstellungen",
@@ -29022,7 +29296,7 @@
       },
       notifications: {
         title: "Benachrichtigungen",
-        hint: "Melden, wenn eine \xDCbertragung fertig ist oder fehlschl\xE4gt, w\xE4hrend PortalGems im Hintergrund ist.",
+        hint: "Melden, wenn eine \xDCbertragung fertig ist oder fehlschl\xE4gt und wenn ein Ordner gepackt und bereit zum Senden ist, w\xE4hrend PortalGems im Hintergrund ist.",
         on: "An",
         off: "Aus"
       },
@@ -29044,7 +29318,7 @@
       receiveTitle: "Mit einem Code empfangen",
       receiveBody: "Gib den Code ein, den du vom Absender bekommen hast, und tippe auf Empfangen. Du siehst zuerst Name und Gr\xF6\xDFe und kannst annehmen oder ablehnen. Gibt es schon etwas mit diesem Namen, entscheidest du, ob es \xFCberschrieben wird oder beides bleibt. Eine Nachricht wird einfach angezeigt und l\xE4sst sich kopieren.",
       pairTitle: "Ger\xE4te koppeln, die du oft nutzt",
-      pairBody: "Neues Ger\xE4t koppeln verbindet zwei Ger\xE4te einmalig, sodass du zwischen ihnen nie wieder einen Code eintippen musst. Zeige auf einem Ger\xE4t einen QR-Code und scanne ihn mit dem anderen, oder nutze einen Kopplungscode, wenn keine Kamera vorhanden ist. Direkt nach dem Koppeln kannst du dem Ger\xE4t einen eigenen Namen geben und eine erste \xDCbertragung ausprobieren.",
+      pairBody: "Neues Ger\xE4t koppeln verbindet zwei Ger\xE4te einmalig, sodass du zwischen ihnen nie wieder einen Code eintippen musst. Zeige auf einem Ger\xE4t einen QR-Code und scanne ihn mit dem anderen, oder nutze einen Kopplungscode, wenn keine Kamera vorhanden ist. Direkt nach dem Koppeln kannst du dem Ger\xE4t einen eigenen Namen geben und eine erste \xDCbertragung ausprobieren. Koppelst du ein Ger\xE4t erneut, bietet PortalGems an, die fr\xFChere Kopplung zu entfernen, denn sie funktioniert nicht mehr.",
       devicesTitle: "An ein gekoppeltes Ger\xE4t senden",
       devicesBody: "Jedes gekoppelte Ger\xE4t hat die Schaltfl\xE4chen Senden und Empfangen: Einer tippt auf Senden, der andere auf Empfangen neben dem Namen des Absenders. PortalGems muss auf beiden ge\xF6ffnet sein. Tippe auf den Ger\xE4tenamen f\xFCr mehr - Ordner senden, Nachricht senden, umbenennen oder entfernen. Das zuletzt genutzte Ger\xE4t steht oben.",
       shareTitle: "Aus anderen Apps teilen",
@@ -29052,13 +29326,13 @@
       dropTitle: "Ziehen und Ablegen",
       dropBody: "Ziehe Dateien oder Ordner auf ein gekoppeltes Ger\xE4t in der Liste, um sie sofort dorthin zu senden. Mehrere zusammen abgelegte gehen als eine \xDCbertragung, und jedes kommt unter seinem eigenen Namen an.",
       settingsTitle: "Nach deinem Geschmack",
-      settingsBody: "In den Einstellungen \xE4nderst du den Namen, den dieses Ger\xE4t beim Koppeln nennt, den Speicherort f\xFCr empfangene Dateien, die Sprache und das Farbschema. PortalGems meldet per Benachrichtigung, wenn eine \xDCbertragung im Hintergrund fertig wird oder fehlschl\xE4gt; auch das l\xE4sst sich dort abschalten. Dort kannst du auch den Verbindungsserver wechseln - beide Ger\xE4te m\xFCssen denselben verwenden.",
+      settingsBody: "In den Einstellungen \xE4nderst du den Namen, den dieses Ger\xE4t beim Koppeln nennt, den Speicherort f\xFCr empfangene Dateien, die Sprache und das Farbschema. PortalGems meldet per Benachrichtigung, wenn eine \xDCbertragung im Hintergrund fertig wird oder fehlschl\xE4gt und wenn ein Ordner gepackt und bereit zum Senden ist; auch das l\xE4sst sich dort abschalten. Dort kannst du auch den Verbindungsserver wechseln - beide Ger\xE4te m\xFCssen denselben verwenden.",
       serverTitle: "\xDCber den Verbindungsserver",
       serverBody: "Um eine \xDCbertragung zu starten, treffen sich die beiden Ger\xE4te zuerst auf einem Verbindungsserver. Er hilft ihnen nur, einander zu finden: Alles wird auf deinem Ger\xE4t verschl\xFCsselt, der Server sieht deine Dateien und Nachrichten also nie. Einstellungen > Verbindungsserver bietet drei: den PortalGems-Server (Standard; wir bem\xFChen uns, ihn zuverl\xE4ssig und stets erreichbar zu halten), den \xF6ffentlichen magic-wormhole-Server der Community und einen eigenen Server, den du selbst betreibst. Beide Ger\xE4te m\xFCssen denselben Server verwenden, sonst finden sie sich nie. Wenn \xDCbertragungen immer wieder scheitern, probiere auf beiden einen anderen.",
       wormholeTitle: "Mit anderen magic-wormhole-Apps verwenden",
       wormholeBody: "PortalGems spricht das Standardprotokoll von magic-wormhole und funktioniert daher mit dem Terminalprogramm wormhole und anderen magic-wormhole-Apps. Diese nutzen den \xF6ffentlichen Server, wechsle also zuerst unter Einstellungen > Verbindungsserver zu \xD6ffentlicher Server. Sende dann wie gewohnt und f\xFChre am Computer wormhole receive mit dem hier angezeigten Code aus - oder f\xFChre dort wormhole send aus und gib dessen Code unter Datei empfangen ein. Dateien, Ordner und Nachrichten funktionieren alle. Koppeln ist eine PortalGems-Funktion, verwende mit anderen Apps also Einmalcodes. Wechsle danach zur\xFCck zum PortalGems-Server, wenn deine anderen Ger\xE4te ihn nutzen.",
       troubleTitle: "Wenn eine \xDCbertragung nicht startet",
-      troubleBody: "Pr\xFCfe, ob PortalGems auf beiden Ger\xE4ten ge\xF6ffnet ist und beide online sind. Bei gekoppelten Ger\xE4ten m\xFCssen beide Uhren richtig gehen - die Ger\xE4te finden einander dar\xFCber. Ein Einmalcode funktioniert nur einmal: Ist etwas schiefgegangen, starte das Senden neu, um einen frischen zu bekommen."
+      troubleBody: "Pr\xFCfe, ob PortalGems auf beiden Ger\xE4ten ge\xF6ffnet ist und beide online sind. Ein gro\xDFer Ordner wird vor dem Senden gepackt: Tippe auf dem anderen Ger\xE4t erst auf Empfangen, wenn das sendende meldet, dass es bereit ist. Bei gekoppelten Ger\xE4ten m\xFCssen beide Uhren richtig gehen - die Ger\xE4te finden einander dar\xFCber. Ein Einmalcode funktioniert nur einmal: Ist etwas schiefgegangen, starte das Senden neu, um einen frischen zu bekommen. Wenn \xDCbertragungen mit einem gekoppelten Ger\xE4t immer wieder scheitern, obwohl PortalGems auf beiden ge\xF6ffnet ist, entferne die Kopplung auf beiden Ger\xE4ten und kopple sie erneut - PortalGems schl\xE4gt das nach einigen Versuchen vor."
     },
     explain: {
       title: "So funktioniert's",
@@ -29072,7 +29346,7 @@
       serversTitle: "Was die Server sehen",
       serversBody: "PortalGems f\xFChrt keine Benutzerkonten und speichert nichts \xFCber dich. Es nutzt einen Mailbox-Server - wo sich die beiden Ger\xE4te treffen und ihren verschl\xFCsselten Handshake best\xE4tigen - und, wenn keine direkte Verbindung m\xF6glich ist, ein Relay, das verschl\xFCsselte Daten blind weiterleitet. In den Einstellungen w\xE4hlst du, welchen Server du nutzt: einen \xF6ffentlichen, den PortalGems-Server oder deinen eigenen. Der Mailbox-Server ist f\xFCr das Sicherheitsmodell unverzichtbar: ohne einen Server, der den Handshake vermittelt, k\xF6nnen sich zwei Ger\xE4te nicht finden und auf keinen Schl\xFCssel einigen. PortalGems braucht daher immer eine Internetverbindung und kann nicht rein offline in einem lokalen Netzwerk arbeiten.",
       pairingTitle: "So funktioniert die Kopplung",
-      pairingBody: "Beim Koppeln tauschen zwei Ger\xE4te einmalig ein gro\xDFes zuf\xE4lliges Geheimnis aus - per QR-Code oder Kopieren/Einf\xFCgen - und legen es im gesch\xFCtzten Speicher deines Ger\xE4ts ab. Danach k\xF6nnen beide Ger\xE4te f\xFCr jede \xDCbertragung selbst denselben Einmal-Code berechnen; du best\xE4tigst nur noch, statt zu tippen. Diese abgeleiteten Codes sind weit st\xE4rker als getippte Codes und verlassen deine Ger\xE4te nie. Beim Entfernen eines gekoppelten Ger\xE4ts wird das Geheimnis gel\xF6scht.",
+      pairingBody: "Beim Koppeln tauschen zwei Ger\xE4te einmalig ein gro\xDFes zuf\xE4lliges Geheimnis aus - per QR-Code oder Kopieren/Einf\xFCgen - und legen es im gesch\xFCtzten Speicher deines Ger\xE4ts ab. Danach k\xF6nnen beide Ger\xE4te f\xFCr jede \xDCbertragung selbst denselben Einmal-Code berechnen; du best\xE4tigst nur noch, statt zu tippen. Diese abgeleiteten Codes sind weit st\xE4rker als getippte Codes und verlassen deine Ger\xE4te nie. Das Geheimnis bleibt nicht dasselbe: Nach dem Koppeln und nach jeder \xDCbertragung ersetzen die beiden Ger\xE4te es durch ein neues, das sie gemeinsam ermitteln. Ein Foto des Kopplungs-QR-Codes ist daher nach dem Koppeln nutzlos, und eine sp\xE4ter gemachte Kopie des Geheimnisses funktioniert nach den n\xE4chsten \xDCbertragungen nicht mehr. (Eine Kopplung mit einer \xE4lteren Version von PortalGems beh\xE4lt ihr Geheimnis.) Beim Entfernen eines gekoppelten Ger\xE4ts wird das Geheimnis gel\xF6scht.",
       limitsTitle: "Wovor das nicht sch\xFCtzt",
       limitsBody: "Wer deinen Bildschirm sehen kann, w\xE4hrend ein Code oder Kopplungs-QR angezeigt wird, kann ihn verwenden. Wer vollen Zugriff auf dein entsperrtes Ger\xE4t hat, kann lesen, was darauf gespeichert ist. Und ein Beobachter deines Netzwerks erkennt, dass du etwas \xFCbertragen hast und ungef\xE4hr wie gro\xDF es war - aber nie, was es war.",
       choosingTitle: "Server ausw\xE4hlen",
@@ -29111,7 +29385,8 @@
       cancelled: "\xDCbertragung abgebrochen.",
       serverUnreachable: "Der Verbindungsserver ist nicht erreichbar. M\xF6glicherweise ist er vor\xFCbergehend nicht verf\xFCgbar. \xD6ffne die Einstellungen und wechsle zum PortalGems-Server oder nutze deinen eigenen - siehe die Anleitung zum Selbsthosten.",
       connectTimeout: "Der Verbindungsserver hat nicht rechtzeitig geantwortet. Pr\xFCfe, ob dieses Ger\xE4t online ist. Falls ja, ist der Server m\xF6glicherweise nicht verf\xFCgbar - du kannst ihn in den Einstellungen wechseln.",
-      invalidServerUrl: "Die Serveradresse ist ung\xFCltig. Pr\xFCfe sie in den Einstellungen. Eine Rendezvous-URL sieht aus wie wss://host/v1 und ein Relay wie tcp://host:4001."
+      invalidServerUrl: "Die Serveradresse ist ung\xFCltig. Pr\xFCfe sie in den Einstellungen. Eine Rendezvous-URL sieht aus wie wss://host/v1 und ein Relay wie tcp://host:4001.",
+      outOfStep: "Diese beiden Ger\xE4te erkennen ihre Kopplung gegenseitig nicht mehr, daher wurde nichts gesendet. Entferne die Kopplung auf beiden Ger\xE4ten und kopple sie erneut."
     },
     about: {
       title: "\xDCber PortalGems",
@@ -29129,7 +29404,9 @@
       received: "\xDCbertragung empfangen",
       sent: "\xDCbertragung gesendet",
       receiveFailed: "Empfang fehlgeschlagen",
-      sendFailed: "Senden fehlgeschlagen"
+      sendFailed: "Senden fehlgeschlagen",
+      ready: "Bereit zum Senden",
+      readyCode: "Der Code ist bereit - gib ihn an den Empf\xE4nger weiter."
     },
     text: {
       title: "Nachricht",
@@ -29176,6 +29453,7 @@
       codeCopied: "Copied!",
       sending: "Sending {{name}}\u2026",
       preparingFolder: "Preparing folder\u2026",
+      linksSkipped: "Symbolic links left out: {{n}}. A folder transfer cannot carry them, so anything that relies on them may not work at the other end.",
       sendingFolder: "Sending folder {{name}}\u2026",
       success: "File sent successfully.",
       successDetail: "{{name}} \xB7 {{size}}",
@@ -29248,7 +29526,12 @@
       renamePrompt: "Want to call it something else? The name is only used on this device.",
       sendFirst: "Send a file to {{name}}",
       receiveFirst: "Receive from {{name}}",
-      firstHint: "To try it now, one of you taps Send and the other taps Receive."
+      firstHint: "To try it now, one of you taps Send and the other taps Receive.",
+      timedOut: "Pairing didn't finish - the other device never got through. If it did scan or enter the code, check that both devices show the right time: they must agree to within a few minutes.",
+      peerStoppedWaiting: "{{name}} stopped waiting before pairing finished. Start again on both devices, and check that both show the right time: they must agree to within a few minutes.",
+      sameName: "You were already paired with a device called {{name}}. If this is the same device, that earlier pairing no longer works.",
+      sameNameReplace: "Same device - remove the earlier pairing",
+      sameNameKeep: "Different device - keep both"
     },
     devices: {
       title: "Devices",
@@ -29272,10 +29555,11 @@
       oneTimeCode: "Someone else - use a one-time code"
     },
     paired: {
-      sendWaiting: "Waiting for {{name}} - make sure PortalGems is open there\u2026",
+      sendWaiting: "Ready - on {{name}}, open PortalGems and tap Receive next to this device.",
       notOpen: "{{name}} doesn't seem to have PortalGems open. Ask them to open it, then try again.",
       receiveWaiting: "Looking for a transfer from {{name}}\u2026",
-      nothingFound: "Nothing arrived from {{name}}. Make sure they tapped Send, then try again."
+      nothingFound: "Nothing arrived from {{name}}. Make sure they tapped Send, then try again.",
+      pairAgainHint: "Still nothing after several tries? If PortalGems is open on {{name}}, the two devices may have lost track of each other - for example after one of them was restored from a backup. Remove the pairing on both and pair them again."
     },
     transfer: {
       sendVia: "Sending via {{server}}",
@@ -29332,7 +29616,7 @@
       },
       notifications: {
         title: "Notifications",
-        hint: "Tell you when a transfer finishes or fails while PortalGems is in the background.",
+        hint: "Tell you when a transfer finishes or fails, and when a folder is packed and ready to send, while PortalGems is in the background.",
         on: "On",
         off: "Off"
       },
@@ -29354,7 +29638,7 @@
       receiveTitle: "Receive with a code",
       receiveBody: "Type the code the sender gave you and tap Receive. You see the name and size first, and can accept or decline. If something with that name already exists, you choose whether to overwrite it or keep both. A message is simply shown, ready to copy.",
       pairTitle: "Pair the devices you use often",
-      pairBody: "Pair a new device links two devices once, so you never type a code between them again. Show a QR code on one and scan it with the other, or use a pairing code when there is no camera. Right after pairing you can give the device a name of your own and try a first transfer.",
+      pairBody: "Pair a new device links two devices once, so you never type a code between them again. Show a QR code on one and scan it with the other, or use a pairing code when there is no camera. Right after pairing you can give the device a name of your own and try a first transfer. Pairing a device again? PortalGems offers to remove the earlier pairing, which no longer works.",
       devicesTitle: "Send to a paired device",
       devicesBody: "Every paired device has Send and Receive buttons: one of you taps Send, the other taps Receive next to the sender's name. PortalGems must be open on both. Tap the device's name for more - send a folder, send a message, rename it or remove it. The device you used last is at the top.",
       shareTitle: "Share from other apps",
@@ -29362,13 +29646,13 @@
       dropTitle: "Drag and drop",
       dropBody: "Drop files or folders onto a paired device in the list to send them there straight away. Several dropped together go as one transfer, and each arrives under its own name.",
       settingsTitle: "Make it yours",
-      settingsBody: "In Settings you can change the name this device gives when pairing, where received files are saved, the language and the color theme. PortalGems tells you with a notification when a transfer finishes or fails while it is in the background; you can turn that off there too. You can also switch the connection server there - both devices must use the same one.",
+      settingsBody: "In Settings you can change the name this device gives when pairing, where received files are saved, the language and the color theme. PortalGems tells you with a notification when a transfer finishes or fails, and when a folder is packed and ready to send, while it is in the background; you can turn that off there too. You can also switch the connection server there - both devices must use the same one.",
       serverTitle: "About the connection server",
       serverBody: "To start a transfer, the two devices first meet on a connection server. It only helps them find each other: everything is encrypted on your device, so the server never sees your files or messages. Settings > Connection server offers three: the PortalGems server (the default, which we work to keep reliable and always running), the public magic-wormhole server run by the community, and a custom server you host yourself. Both devices must use the same server, or they will never meet. If transfers keep failing, try a different one on both.",
       wormholeTitle: "Use with other magic-wormhole apps",
       wormholeBody: "PortalGems speaks the standard magic-wormhole protocol, so it works with the wormhole terminal program and other magic-wormhole apps. Those use the public server, so first switch to Public server in Settings > Connection server. Then send as usual and run wormhole receive on the computer with the code shown here - or run wormhole send there and type its code under Receive a file. Files, folders and messages all work. Pairing is a PortalGems feature, so use one-time codes with other apps. Switch back to the PortalGems server afterwards if your other devices use it.",
       troubleTitle: "If a transfer does not start",
-      troubleBody: "Check that PortalGems is open on both devices and that both are online. Between paired devices, make sure both clocks show the right time - the devices use it to find each other. A one-time code works only once: if something went wrong, start the send again to get a fresh one."
+      troubleBody: "Check that PortalGems is open on both devices and that both are online. A large folder is packed before it goes: tap Receive on the other device once the sending one says it is ready. Between paired devices, make sure both clocks show the right time - the devices use it to find each other. A one-time code works only once: if something went wrong, start the send again to get a fresh one. If transfers with a paired device keep failing although PortalGems is open on both, remove the pairing on both devices and pair them again - PortalGems suggests this after a few tries."
     },
     explain: {
       title: "How it works",
@@ -29382,7 +29666,7 @@
       serversTitle: "What the servers can see",
       serversBody: "PortalGems keeps no user accounts and stores nothing about you. It relies on a mailbox server - where the two devices meet and confirm their encrypted handshake - and, when a direct connection is not possible, a relay that blindly forwards encrypted bytes. You choose which server to use in Settings: a public one, the PortalGems server, or your own. The mailbox is essential to the security model: without a server to broker the handshake, two devices have no way to find each other or agree on a key. So PortalGems always needs an internet connection and cannot work purely offline on a local network.",
       pairingTitle: "How pairing works",
-      pairingBody: "When you pair two devices, they exchange one large random secret - via QR code or copy/paste - and store it in your device's protected storage. From then on, both devices can compute the same one-time code by themselves for every transfer, so you only confirm instead of typing. These derived codes are far stronger than typed codes, and they never leave your devices. Removing a paired device deletes the secret.",
+      pairingBody: "When you pair two devices, they exchange one large random secret - via QR code or copy/paste - and store it in your device's protected storage. From then on, both devices can compute the same one-time code by themselves for every transfer, so you only confirm instead of typing. These derived codes are far stronger than typed codes, and they never leave your devices. The secret does not stay the same: once pairing is done, and after every transfer, the two devices replace it with a new one they work out together. So a photo of the pairing QR code is useless once pairing is done, and a copy of the secret taken later stops working after the next transfers. (A pairing with an older version of PortalGems keeps its secret.) Removing a paired device deletes the secret.",
       limitsTitle: "What this does not protect against",
       limitsBody: "Anyone who can see your screen while a code or pairing QR is visible can use it. Anyone with full access to your unlocked device can read what is stored on it. And an observer of your network can tell that you transferred something and roughly how large it was - but never what it was.",
       choosingTitle: "Choosing a server",
@@ -29402,7 +29686,8 @@
       cancelled: "Transfer cancelled.",
       serverUnreachable: "Could not reach the connection server. It may be temporarily down. Open Settings and switch to the PortalGems server, or use your own - see the self-hosting guide.",
       connectTimeout: "Could not reach the connection server in time. Check that this device is online. If it is, the server may be down - you can switch servers in Settings.",
-      invalidServerUrl: "The server address is not valid. Check it in Settings. A rendezvous URL looks like wss://host/v1 and a relay like tcp://host:4001."
+      invalidServerUrl: "The server address is not valid. Check it in Settings. A rendezvous URL looks like wss://host/v1 and a relay like tcp://host:4001.",
+      outOfStep: "These two devices no longer recognize each other's pairing, so nothing was sent. Remove the pairing on both devices and pair them again."
     },
     about: {
       title: "About PortalGems",
@@ -29420,7 +29705,9 @@
       received: "Transfer received",
       sent: "Transfer sent",
       receiveFailed: "Receiving failed",
-      sendFailed: "Sending failed"
+      sendFailed: "Sending failed",
+      ready: "Ready to send",
+      readyCode: "The code is ready - share it with the receiver."
     },
     text: {
       title: "Message",
@@ -29467,6 +29754,7 @@
       codeCopied: "\xA1Copiado!",
       sending: "Enviando {{name}}\u2026",
       preparingFolder: "Preparando carpeta\u2026",
+      linksSkipped: "Enlaces simb\xF3licos omitidos: {{n}}. Una transferencia de carpeta no puede llevarlos, as\xED que lo que dependa de ellos puede no funcionar en el otro lado.",
       sendingFolder: "Enviando carpeta {{name}}\u2026",
       success: "Archivo enviado correctamente.",
       successDetail: "{{name}} \xB7 {{size}}",
@@ -29539,7 +29827,12 @@
       renamePrompt: "\xBFQuieres llamarlo de otra forma? El nombre solo se usa en este dispositivo.",
       sendFirst: "Enviar un archivo a {{name}}",
       receiveFirst: "Recibir de {{name}}",
-      firstHint: "Para probarlo ahora, uno pulsa Enviar y el otro pulsa Recibir."
+      firstHint: "Para probarlo ahora, uno pulsa Enviar y el otro pulsa Recibir.",
+      timedOut: "El emparejamiento no termin\xF3: el otro dispositivo nunca lleg\xF3 a conectar. Si escane\xF3 o introdujo el c\xF3digo, comprueba que ambos dispositivos marcan la hora correcta: no pueden diferir en m\xE1s de unos minutos.",
+      peerStoppedWaiting: "{{name}} dej\xF3 de esperar antes de que terminara el emparejamiento. Vuelve a empezar en ambos dispositivos y comprueba que los dos marcan la hora correcta: no pueden diferir en m\xE1s de unos minutos.",
+      sameName: "Ya estabas emparejado con un dispositivo llamado {{name}}. Si es el mismo dispositivo, ese emparejamiento anterior ya no funciona.",
+      sameNameReplace: "El mismo dispositivo - quitar el emparejamiento anterior",
+      sameNameKeep: "Otro dispositivo - conservar ambos"
     },
     devices: {
       title: "Dispositivos",
@@ -29563,10 +29856,11 @@
       oneTimeCode: "Otra persona - usar un c\xF3digo de un solo uso"
     },
     paired: {
-      sendWaiting: "Esperando a {{name}} - aseg\xFArate de que PortalGems est\xE9 abierto all\xED\u2026",
+      sendWaiting: "Listo - en {{name}}, abre PortalGems y pulsa Recibir junto a este dispositivo.",
       notOpen: "Parece que {{name}} no tiene PortalGems abierto. Pide que abran la aplicaci\xF3n e int\xE9ntalo de nuevo.",
       receiveWaiting: "Buscando una transferencia de {{name}}\u2026",
-      nothingFound: "No lleg\xF3 nada de {{name}}. Aseg\xFArate de que hayan pulsado Enviar e int\xE9ntalo de nuevo."
+      nothingFound: "No lleg\xF3 nada de {{name}}. Aseg\xFArate de que hayan pulsado Enviar e int\xE9ntalo de nuevo.",
+      pairAgainHint: "\xBFSigue sin llegar nada tras varios intentos? Si PortalGems est\xE1 abierto en {{name}}, puede que los dos dispositivos se hayan perdido la pista - por ejemplo, despu\xE9s de restaurar uno de ellos desde una copia de seguridad. Quita el emparejamiento en ambos y vuelve a emparejarlos."
     },
     settings: {
       title: "Ajustes",
@@ -29604,7 +29898,7 @@
       },
       notifications: {
         title: "Notificaciones",
-        hint: "Avisarte cuando una transferencia termina o falla mientras PortalGems est\xE1 en segundo plano.",
+        hint: "Avisarte cuando una transferencia termina o falla, y cuando una carpeta est\xE1 empaquetada y lista para enviar, mientras PortalGems est\xE1 en segundo plano.",
         on: "Activadas",
         off: "Desactivadas"
       },
@@ -29626,7 +29920,7 @@
       receiveTitle: "Recibir con un c\xF3digo",
       receiveBody: "Escribe el c\xF3digo que te dio quien env\xEDa y pulsa Recibir. Primero ves el nombre y el tama\xF1o, y puedes aceptar o rechazar. Si ya existe algo con ese nombre, eliges entre sobrescribirlo o conservar ambos. Un mensaje simplemente se muestra, listo para copiar.",
       pairTitle: "Empareja los dispositivos que usas a menudo",
-      pairBody: "Emparejar un dispositivo nuevo vincula dos dispositivos una sola vez, para no volver a escribir c\xF3digos entre ellos. Muestra un c\xF3digo QR en uno y escan\xE9alo con el otro, o usa un c\xF3digo de emparejamiento si no hay c\xE1mara. Justo despu\xE9s de emparejar puedes darle al dispositivo un nombre a tu gusto y probar una primera transferencia.",
+      pairBody: "Emparejar un dispositivo nuevo vincula dos dispositivos una sola vez, para no volver a escribir c\xF3digos entre ellos. Muestra un c\xF3digo QR en uno y escan\xE9alo con el otro, o usa un c\xF3digo de emparejamiento si no hay c\xE1mara. Justo despu\xE9s de emparejar puedes darle al dispositivo un nombre a tu gusto y probar una primera transferencia. \xBFVuelves a emparejar un dispositivo? PortalGems ofrece quitar el emparejamiento anterior, que ya no funciona.",
       devicesTitle: "Enviar a un dispositivo emparejado",
       devicesBody: "Cada dispositivo emparejado tiene los botones Enviar y Recibir: uno pulsa Enviar y el otro pulsa Recibir junto al nombre de quien env\xEDa. PortalGems debe estar abierto en ambos. Pulsa el nombre del dispositivo para ver m\xE1s: enviar una carpeta, enviar un mensaje, cambiarle el nombre o quitarlo. El \xFAltimo que usaste aparece arriba.",
       shareTitle: "Compartir desde otras apps",
@@ -29634,13 +29928,13 @@
       dropTitle: "Arrastrar y soltar",
       dropBody: "Suelta archivos o carpetas sobre un dispositivo emparejado de la lista para enviarlos all\xED al instante. Varios soltados juntos van en una sola transferencia, y cada uno llega con su propio nombre.",
       settingsTitle: "Hazlo tuyo",
-      settingsBody: "En Ajustes puedes cambiar el nombre que este dispositivo da al emparejarse, d\xF3nde se guardan los archivos recibidos, el idioma y el tema de color. PortalGems te avisa con una notificaci\xF3n cuando una transferencia termina o falla en segundo plano; tambi\xE9n puedes desactivarlo all\xED. Tambi\xE9n puedes cambiar all\xED el servidor de conexi\xF3n: ambos dispositivos deben usar el mismo.",
+      settingsBody: "En Ajustes puedes cambiar el nombre que este dispositivo da al emparejarse, d\xF3nde se guardan los archivos recibidos, el idioma y el tema de color. PortalGems te avisa con una notificaci\xF3n cuando una transferencia termina o falla en segundo plano, y cuando una carpeta est\xE1 empaquetada y lista para enviar; tambi\xE9n puedes desactivarlo all\xED. Tambi\xE9n puedes cambiar all\xED el servidor de conexi\xF3n: ambos dispositivos deben usar el mismo.",
       serverTitle: "Sobre el servidor de conexi\xF3n",
       serverBody: "Para iniciar una transferencia, los dos dispositivos se encuentran primero en un servidor de conexi\xF3n. Solo les ayuda a encontrarse: todo se cifra en tu dispositivo, as\xED que el servidor nunca ve tus archivos ni tus mensajes. Ajustes > Servidor de conexi\xF3n ofrece tres: el servidor de PortalGems (el predeterminado, que nos esforzamos por mantener fiable y siempre en marcha), el servidor p\xFAblico de magic-wormhole gestionado por la comunidad y un servidor personalizado que alojas t\xFA. Ambos dispositivos deben usar el mismo servidor o nunca se encontrar\xE1n. Si las transferencias siguen fallando, prueba otro en los dos.",
       wormholeTitle: "Usar con otras apps de magic-wormhole",
       wormholeBody: "PortalGems habla el protocolo est\xE1ndar de magic-wormhole, as\xED que funciona con el programa de terminal wormhole y con otras apps de magic-wormhole. Estas usan el servidor p\xFAblico, as\xED que primero cambia a Servidor p\xFAblico en Ajustes > Servidor de conexi\xF3n. Luego env\xEDa como siempre y ejecuta wormhole receive en el ordenador con el c\xF3digo que aparece aqu\xED, o ejecuta all\xED wormhole send y escribe su c\xF3digo en Recibir un archivo. Funcionan archivos, carpetas y mensajes. El emparejamiento es una funci\xF3n de PortalGems, as\xED que con otras apps usa c\xF3digos de un solo uso. Despu\xE9s vuelve al servidor de PortalGems si tus otros dispositivos lo usan.",
       troubleTitle: "Si una transferencia no empieza",
-      troubleBody: "Comprueba que PortalGems est\xE1 abierto en ambos dispositivos y que los dos tienen conexi\xF3n. Entre dispositivos emparejados, aseg\xFArate de que ambos relojes marcan la hora correcta: los dispositivos la usan para encontrarse. Un c\xF3digo de un solo uso funciona una \xFAnica vez: si algo sali\xF3 mal, vuelve a iniciar el env\xEDo para obtener uno nuevo."
+      troubleBody: "Comprueba que PortalGems est\xE1 abierto en ambos dispositivos y que los dos tienen conexi\xF3n. Una carpeta grande se empaqueta antes de enviarse: pulsa Recibir en el otro dispositivo cuando el que env\xEDa diga que est\xE1 listo. Entre dispositivos emparejados, aseg\xFArate de que ambos relojes marcan la hora correcta: los dispositivos la usan para encontrarse. Un c\xF3digo de un solo uso funciona una \xFAnica vez: si algo sali\xF3 mal, vuelve a iniciar el env\xEDo para obtener uno nuevo. Si las transferencias con un dispositivo emparejado fallan una y otra vez aunque PortalGems est\xE9 abierto en ambos, quita el emparejamiento en los dos dispositivos y vuelve a emparejarlos: PortalGems lo sugiere tras unos cuantos intentos."
     },
     explain: {
       title: "C\xF3mo funciona",
@@ -29654,7 +29948,7 @@
       serversTitle: "Qu\xE9 ven los servidores",
       serversBody: "PortalGems no mantiene cuentas de usuario ni guarda nada sobre ti. Se apoya en un servidor de buz\xF3n - donde los dos dispositivos se encuentran y confirman su apret\xF3n de manos cifrado - y, cuando una conexi\xF3n directa no es posible, en un rel\xE9 que reenv\xEDa a ciegas datos cifrados. En Ajustes eliges qu\xE9 servidor usar: uno p\xFAblico, el servidor de PortalGems o el tuyo propio. El buz\xF3n es esencial para el modelo de seguridad: sin un servidor que medie el apret\xF3n de manos, dos dispositivos no tienen forma de encontrarse ni de acordar una clave. Por eso PortalGems siempre necesita conexi\xF3n a internet y no puede funcionar totalmente sin conexi\xF3n en una red local.",
       pairingTitle: "C\xF3mo funciona el emparejamiento",
-      pairingBody: "Al emparejar dos dispositivos, estos intercambian una sola vez un gran secreto aleatorio - mediante c\xF3digo QR o copiar/pegar - y lo guardan en el almacenamiento protegido de tu dispositivo. Desde entonces, ambos dispositivos pueden calcular por s\xED mismos el mismo c\xF3digo de un solo uso para cada transferencia, as\xED que solo confirmas en lugar de teclear. Estos c\xF3digos derivados son mucho m\xE1s robustos que los tecleados y nunca salen de tus dispositivos. Al quitar un dispositivo emparejado, el secreto se borra.",
+      pairingBody: "Al emparejar dos dispositivos, estos intercambian una sola vez un gran secreto aleatorio - mediante c\xF3digo QR o copiar/pegar - y lo guardan en el almacenamiento protegido de tu dispositivo. Desde entonces, ambos dispositivos pueden calcular por s\xED mismos el mismo c\xF3digo de un solo uso para cada transferencia, as\xED que solo confirmas en lugar de teclear. Estos c\xF3digos derivados son mucho m\xE1s robustos que los tecleados y nunca salen de tus dispositivos. El secreto no se queda igual: al terminar el emparejamiento, y despu\xE9s de cada transferencia, los dos dispositivos lo sustituyen por uno nuevo que calculan juntos. As\xED, una foto del c\xF3digo QR de emparejamiento no sirve de nada una vez emparejados, y una copia del secreto tomada m\xE1s tarde deja de funcionar tras las siguientes transferencias. (Un emparejamiento con una versi\xF3n anterior de PortalGems conserva su secreto.) Al quitar un dispositivo emparejado, el secreto se borra.",
       limitsTitle: "Contra qu\xE9 no protege",
       limitsBody: "Cualquiera que pueda ver tu pantalla mientras se muestra un c\xF3digo o un QR de emparejamiento puede usarlo. Cualquiera con acceso total a tu dispositivo desbloqueado puede leer lo que contiene. Y un observador de tu red puede saber que transferiste algo y su tama\xF1o aproximado - pero nunca qu\xE9 era.",
       choosingTitle: "Elegir un servidor",
@@ -29693,7 +29987,8 @@
       cancelled: "Transferencia cancelada.",
       serverUnreachable: "No se pudo contactar con el servidor de conexi\xF3n. Puede que est\xE9 temporalmente ca\xEDdo. Abre Ajustes y cambia al servidor de PortalGems, o usa el tuyo - consulta la gu\xEDa de autoalojamiento.",
       connectTimeout: "El servidor de conexi\xF3n no respondi\xF3 a tiempo. Comprueba que este dispositivo est\xE1 conectado. Si lo est\xE1, puede que el servidor est\xE9 ca\xEDdo - puedes cambiarlo en Ajustes.",
-      invalidServerUrl: "La direcci\xF3n del servidor no es v\xE1lida. Compru\xE9bala en Ajustes. Una URL de encuentro es como wss://host/v1 y un rel\xE9 como tcp://host:4001."
+      invalidServerUrl: "La direcci\xF3n del servidor no es v\xE1lida. Compru\xE9bala en Ajustes. Una URL de encuentro es como wss://host/v1 y un rel\xE9 como tcp://host:4001.",
+      outOfStep: "Estos dos dispositivos ya no reconocen su emparejamiento, as\xED que no se envi\xF3 nada. Quita el emparejamiento en ambos dispositivos y vuelve a emparejarlos."
     },
     about: {
       title: "Acerca de PortalGems",
@@ -29711,7 +30006,9 @@
       received: "Transferencia recibida",
       sent: "Transferencia enviada",
       receiveFailed: "Error al recibir",
-      sendFailed: "Error al enviar"
+      sendFailed: "Error al enviar",
+      ready: "Listo para enviar",
+      readyCode: "El c\xF3digo est\xE1 listo - comp\xE1rtelo con quien recibe."
     },
     text: {
       title: "Mensaje",
@@ -29758,6 +30055,7 @@
       codeCopied: "Copi\xE9 !",
       sending: "Envoi de {{name}}\u2026",
       preparingFolder: "Pr\xE9paration du dossier\u2026",
+      linksSkipped: "Liens symboliques ignor\xE9s : {{n}}. Un transfert de dossier ne peut pas les transporter, donc ce qui en d\xE9pend risque de ne pas fonctionner de l'autre c\xF4t\xE9.",
       sendingFolder: "Envoi du dossier {{name}}\u2026",
       success: "Fichier envoy\xE9 avec succ\xE8s.",
       successDetail: "{{name}} \xB7 {{size}}",
@@ -29830,7 +30128,12 @@
       renamePrompt: "Envie de lui donner un autre nom ? Il n'est utilis\xE9 que sur cet appareil.",
       sendFirst: "Envoyer un fichier \xE0 {{name}}",
       receiveFirst: "Recevoir de {{name}}",
-      firstHint: "Pour essayer maintenant, l'un appuie sur Envoyer et l'autre sur Recevoir."
+      firstHint: "Pour essayer maintenant, l'un appuie sur Envoyer et l'autre sur Recevoir.",
+      timedOut: "L'association n'a pas abouti - l'autre appareil ne s'est jamais manifest\xE9. S'il a bien scann\xE9 ou saisi le code, v\xE9rifiez que les deux appareils sont \xE0 l'heure : ils ne doivent pas avoir plus de quelques minutes d'\xE9cart.",
+      peerStoppedWaiting: "{{name}} a cess\xE9 d'attendre avant la fin de l'association. Recommencez sur les deux appareils et v\xE9rifiez qu'ils sont \xE0 l'heure : ils ne doivent pas avoir plus de quelques minutes d'\xE9cart.",
+      sameName: "Vous \xE9tiez d\xE9j\xE0 associ\xE9 \xE0 un appareil nomm\xE9 {{name}}. S'il s'agit du m\xEAme appareil, cette association pr\xE9c\xE9dente ne fonctionne plus.",
+      sameNameReplace: "M\xEAme appareil - supprimer l'association pr\xE9c\xE9dente",
+      sameNameKeep: "Autre appareil - garder les deux"
     },
     devices: {
       title: "Appareils",
@@ -29854,10 +30157,11 @@
       oneTimeCode: "Quelqu'un d'autre - utiliser un code \xE0 usage unique"
     },
     paired: {
-      sendWaiting: "En attente de {{name}} - v\xE9rifiez que PortalGems y est ouvert\u2026",
+      sendWaiting: "Pr\xEAt - sur {{name}}, ouvrez PortalGems et appuyez sur Recevoir \xE0 c\xF4t\xE9 de cet appareil.",
       notOpen: "{{name}} ne semble pas avoir PortalGems ouvert. Demandez de l'ouvrir, puis r\xE9essayez.",
       receiveWaiting: "Recherche d'un transfert depuis {{name}}\u2026",
-      nothingFound: "Rien n'est arriv\xE9 de {{name}}. V\xE9rifiez qu'Envoyer y a bien \xE9t\xE9 touch\xE9, puis r\xE9essayez."
+      nothingFound: "Rien n'est arriv\xE9 de {{name}}. V\xE9rifiez qu'Envoyer y a bien \xE9t\xE9 touch\xE9, puis r\xE9essayez.",
+      pairAgainHint: "Toujours rien apr\xE8s plusieurs essais ? Si PortalGems est ouvert sur {{name}}, les deux appareils se sont peut-\xEAtre perdus de vue - par exemple apr\xE8s la restauration de l'un d'eux depuis une sauvegarde. Retirez l'association sur les deux et associez-les \xE0 nouveau."
     },
     settings: {
       title: "Param\xE8tres",
@@ -29895,7 +30199,7 @@
       },
       notifications: {
         title: "Notifications",
-        hint: "Vous pr\xE9venir quand un transfert se termine ou \xE9choue pendant que PortalGems est en arri\xE8re-plan.",
+        hint: "Vous pr\xE9venir quand un transfert se termine ou \xE9choue, et quand un dossier est pr\xEAt \xE0 envoyer, pendant que PortalGems est en arri\xE8re-plan.",
         on: "Activ\xE9es",
         off: "D\xE9sactiv\xE9es"
       },
@@ -29917,7 +30221,7 @@
       receiveTitle: "Recevoir avec un code",
       receiveBody: "Saisissez le code donn\xE9 par l'exp\xE9diteur et appuyez sur Recevoir. Vous voyez d'abord le nom et la taille, et pouvez accepter ou refuser. Si un \xE9l\xE9ment du m\xEAme nom existe d\xE9j\xE0, vous choisissez de l'\xE9craser ou de garder les deux. Un message est simplement affich\xE9, pr\xEAt \xE0 \xEAtre copi\xE9.",
       pairTitle: "Associer les appareils que vous utilisez souvent",
-      pairBody: "Associer un nouvel appareil relie deux appareils une fois pour toutes, pour ne plus jamais saisir de code entre eux. Affichez un code QR sur l'un et scannez-le avec l'autre, ou utilisez un code d'association s'il n'y a pas de cam\xE9ra. Juste apr\xE8s l'association, vous pouvez donner \xE0 l'appareil le nom de votre choix et essayer un premier transfert.",
+      pairBody: "Associer un nouvel appareil relie deux appareils une fois pour toutes, pour ne plus jamais saisir de code entre eux. Affichez un code QR sur l'un et scannez-le avec l'autre, ou utilisez un code d'association s'il n'y a pas de cam\xE9ra. Juste apr\xE8s l'association, vous pouvez donner \xE0 l'appareil le nom de votre choix et essayer un premier transfert. Vous associez \xE0 nouveau un appareil ? PortalGems propose de supprimer l'association pr\xE9c\xE9dente, qui ne fonctionne plus.",
       devicesTitle: "Envoyer \xE0 un appareil associ\xE9",
       devicesBody: "Chaque appareil associ\xE9 a des boutons Envoyer et Recevoir : l'un appuie sur Envoyer, l'autre sur Recevoir \xE0 c\xF4t\xE9 du nom de l'exp\xE9diteur. PortalGems doit \xEAtre ouvert sur les deux. Appuyez sur le nom de l'appareil pour en voir plus - envoyer un dossier, envoyer un message, le renommer ou le retirer. Le dernier appareil utilis\xE9 est en haut.",
       shareTitle: "Partager depuis d'autres applications",
@@ -29925,13 +30229,13 @@
       dropTitle: "Glisser-d\xE9poser",
       dropBody: "D\xE9posez des fichiers ou des dossiers sur un appareil associ\xE9 de la liste pour les lui envoyer aussit\xF4t. Plusieurs \xE9l\xE9ments d\xE9pos\xE9s ensemble partent en un seul transfert, et chacun arrive sous son propre nom.",
       settingsTitle: "\xC0 votre fa\xE7on",
-      settingsBody: "Dans Param\xE8tres, vous pouvez changer le nom que cet appareil donne lors de l'association, l'emplacement des fichiers re\xE7us, la langue et le th\xE8me de couleur. PortalGems vous pr\xE9vient par une notification quand un transfert se termine ou \xE9choue en arri\xE8re-plan ; vous pouvez aussi la d\xE9sactiver ici. Vous pouvez aussi y changer de serveur de connexion - les deux appareils doivent utiliser le m\xEAme.",
+      settingsBody: "Dans Param\xE8tres, vous pouvez changer le nom que cet appareil donne lors de l'association, l'emplacement des fichiers re\xE7us, la langue et le th\xE8me de couleur. PortalGems vous pr\xE9vient par une notification quand un transfert se termine ou \xE9choue en arri\xE8re-plan, et quand un dossier est pr\xEAt \xE0 envoyer ; vous pouvez aussi la d\xE9sactiver ici. Vous pouvez aussi y changer de serveur de connexion - les deux appareils doivent utiliser le m\xEAme.",
       serverTitle: "\xC0 propos du serveur de connexion",
       serverBody: "Pour d\xE9marrer un transfert, les deux appareils se retrouvent d'abord sur un serveur de connexion. Il les aide seulement \xE0 se trouver : tout est chiffr\xE9 sur votre appareil, le serveur ne voit donc jamais vos fichiers ni vos messages. Param\xE8tres > Serveur de connexion en propose trois : le serveur PortalGems (par d\xE9faut, que nous nous effor\xE7ons de garder fiable et toujours en service), le serveur public magic-wormhole g\xE9r\xE9 par la communaut\xE9 et un serveur personnalis\xE9 que vous h\xE9bergez. Les deux appareils doivent utiliser le m\xEAme serveur, sinon ils ne se trouveront jamais. Si les transferts \xE9chouent sans cesse, essayez-en un autre sur les deux.",
       wormholeTitle: "Utiliser avec d'autres applications magic-wormhole",
       wormholeBody: "PortalGems parle le protocole standard magic-wormhole et fonctionne donc avec le programme en ligne de commande wormhole et les autres applications magic-wormhole. Celles-ci utilisent le serveur public : passez d'abord \xE0 Serveur public dans Param\xE8tres > Serveur de connexion. Envoyez ensuite comme d'habitude et lancez wormhole receive sur l'ordinateur avec le code affich\xE9 ici - ou lancez-y wormhole send et saisissez son code sous Recevoir un fichier. Fichiers, dossiers et messages fonctionnent tous. L'association est une fonction de PortalGems : avec les autres applications, utilisez des codes \xE0 usage unique. Revenez ensuite au serveur PortalGems si vos autres appareils l'utilisent.",
       troubleTitle: "Si un transfert ne d\xE9marre pas",
-      troubleBody: "V\xE9rifiez que PortalGems est ouvert sur les deux appareils et que tous deux sont en ligne. Entre appareils associ\xE9s, assurez-vous que les deux horloges sont \xE0 l'heure - les appareils s'en servent pour se retrouver. Un code \xE0 usage unique ne fonctionne qu'une fois : en cas de probl\xE8me, relancez l'envoi pour en obtenir un nouveau."
+      troubleBody: "V\xE9rifiez que PortalGems est ouvert sur les deux appareils et que tous deux sont en ligne. Un grand dossier est pr\xE9par\xE9 avant l'envoi : appuyez sur Recevoir sur l'autre appareil quand celui qui envoie indique qu'il est pr\xEAt. Entre appareils associ\xE9s, assurez-vous que les deux horloges sont \xE0 l'heure - les appareils s'en servent pour se retrouver. Un code \xE0 usage unique ne fonctionne qu'une fois : en cas de probl\xE8me, relancez l'envoi pour en obtenir un nouveau. Si les transferts avec un appareil associ\xE9 \xE9chouent \xE0 chaque fois alors que PortalGems est ouvert sur les deux, retirez l'association sur les deux appareils et associez-les \xE0 nouveau - PortalGems le propose apr\xE8s quelques essais."
     },
     explain: {
       title: "Comment \xE7a marche",
@@ -29945,7 +30249,7 @@
       serversTitle: "Ce que voient les serveurs",
       serversBody: "PortalGems ne tient aucun compte utilisateur et ne stocke rien \xE0 votre sujet. Il s'appuie sur un serveur de bo\xEEte aux lettres - o\xF9 les deux appareils se rejoignent et confirment leur poign\xE9e de main chiffr\xE9e - et, quand une connexion directe est impossible, sur un relais qui transmet \xE0 l'aveugle des donn\xE9es chiffr\xE9es. Dans les Param\xE8tres, vous choisissez le serveur \xE0 utiliser : un serveur public, le serveur PortalGems ou le v\xF4tre. La bo\xEEte aux lettres est essentielle au mod\xE8le de s\xE9curit\xE9 : sans serveur pour arbitrer la poign\xE9e de main, deux appareils n'ont aucun moyen de se trouver ni de convenir d'une cl\xE9. PortalGems a donc toujours besoin d'une connexion Internet et ne peut pas fonctionner enti\xE8rement hors ligne sur un r\xE9seau local.",
       pairingTitle: "Comment fonctionne l'association",
-      pairingBody: "Lorsque vous associez deux appareils, ils \xE9changent une seule fois un grand secret al\xE9atoire - par code QR ou copier/coller - et le conservent dans le stockage prot\xE9g\xE9 de votre appareil. D\xE8s lors, les deux appareils peuvent calculer eux-m\xEAmes le m\xEAme code \xE0 usage unique pour chaque transfert : vous ne faites que confirmer au lieu de taper. Ces codes d\xE9riv\xE9s sont bien plus robustes que les codes tap\xE9s et ne quittent jamais vos appareils. Retirer un appareil associ\xE9 supprime le secret.",
+      pairingBody: "Lorsque vous associez deux appareils, ils \xE9changent une seule fois un grand secret al\xE9atoire - par code QR ou copier/coller - et le conservent dans le stockage prot\xE9g\xE9 de votre appareil. D\xE8s lors, les deux appareils peuvent calculer eux-m\xEAmes le m\xEAme code \xE0 usage unique pour chaque transfert : vous ne faites que confirmer au lieu de taper. Ces codes d\xE9riv\xE9s sont bien plus robustes que les codes tap\xE9s et ne quittent jamais vos appareils. Le secret ne reste pas le m\xEAme : une fois l'association faite, puis apr\xE8s chaque transfert, les deux appareils le remplacent par un nouveau qu'ils calculent ensemble. Une photo du code QR d'association est donc inutile d\xE8s l'association termin\xE9e, et une copie du secret prise plus tard cesse de fonctionner apr\xE8s les transferts suivants. (Une association avec une version plus ancienne de PortalGems garde son secret.) Retirer un appareil associ\xE9 supprime le secret.",
       limitsTitle: "Ce contre quoi cela ne prot\xE8ge pas",
       limitsBody: "Quiconque peut voir votre \xE9cran pendant qu'un code ou un QR d'association est affich\xE9 peut l'utiliser. Quiconque a un acc\xE8s complet \xE0 votre appareil d\xE9verrouill\xE9 peut lire ce qui s'y trouve. Et un observateur de votre r\xE9seau peut savoir que vous avez transf\xE9r\xE9 quelque chose et sa taille approximative - mais jamais ce que c'\xE9tait.",
       choosingTitle: "Choisir un serveur",
@@ -29984,7 +30288,8 @@
       cancelled: "Transfert annul\xE9.",
       serverUnreachable: "Impossible de joindre le serveur de connexion. Il est peut-\xEAtre temporairement hors service. Ouvrez les Param\xE8tres et passez au serveur PortalGems, ou utilisez le v\xF4tre - voir le guide d'auto-h\xE9bergement.",
       connectTimeout: "Le serveur de connexion n'a pas r\xE9pondu \xE0 temps. V\xE9rifiez que cet appareil est en ligne. Si c'est le cas, le serveur est peut-\xEAtre hors service - vous pouvez en changer dans les Param\xE8tres.",
-      invalidServerUrl: "L'adresse du serveur n'est pas valide. V\xE9rifiez-la dans les Param\xE8tres. Une URL de rendez-vous ressemble \xE0 wss://host/v1 et un relais \xE0 tcp://host:4001."
+      invalidServerUrl: "L'adresse du serveur n'est pas valide. V\xE9rifiez-la dans les Param\xE8tres. Une URL de rendez-vous ressemble \xE0 wss://host/v1 et un relais \xE0 tcp://host:4001.",
+      outOfStep: "Ces deux appareils ne reconnaissent plus leur association, rien n'a donc \xE9t\xE9 envoy\xE9. Retirez l'association sur les deux appareils et associez-les \xE0 nouveau."
     },
     about: {
       title: "\xC0 propos de PortalGems",
@@ -30002,7 +30307,9 @@
       received: "Transfert re\xE7u",
       sent: "Transfert envoy\xE9",
       receiveFailed: "\xC9chec de la r\xE9ception",
-      sendFailed: "\xC9chec de l'envoi"
+      sendFailed: "\xC9chec de l'envoi",
+      ready: "Pr\xEAt \xE0 envoyer",
+      readyCode: "Le code est pr\xEAt - transmettez-le au destinataire."
     },
     text: {
       title: "Message",
@@ -30049,6 +30356,7 @@
       codeCopied: "\u0421\u043A\u043E\u043F\u0438\u0440\u043E\u0432\u0430\u043D\u043E!",
       sending: "\u041E\u0442\u043F\u0440\u0430\u0432\u043A\u0430 {{name}}\u2026",
       preparingFolder: "\u041F\u043E\u0434\u0433\u043E\u0442\u043E\u0432\u043A\u0430 \u043F\u0430\u043F\u043A\u0438\u2026",
+      linksSkipped: "\u041F\u0440\u043E\u043F\u0443\u0449\u0435\u043D\u043E \u0441\u0438\u043C\u0432\u043E\u043B\u0438\u0447\u0435\u0441\u043A\u0438\u0445 \u0441\u0441\u044B\u043B\u043E\u043A: {{n}}. \u041F\u0435\u0440\u0435\u0434\u0430\u0447\u0430 \u043F\u0430\u043F\u043A\u0438 \u043D\u0435 \u043C\u043E\u0436\u0435\u0442 \u0438\u0445 \u043F\u0435\u0440\u0435\u043D\u0435\u0441\u0442\u0438, \u043F\u043E\u044D\u0442\u043E\u043C\u0443 \u0442\u043E, \u0447\u0442\u043E \u043E\u0442 \u043D\u0438\u0445 \u0437\u0430\u0432\u0438\u0441\u0438\u0442, \u043C\u043E\u0436\u0435\u0442 \u043D\u0435 \u0440\u0430\u0431\u043E\u0442\u0430\u0442\u044C \u043D\u0430 \u0434\u0440\u0443\u0433\u043E\u0439 \u0441\u0442\u043E\u0440\u043E\u043D\u0435.",
       sendingFolder: "\u041E\u0442\u043F\u0440\u0430\u0432\u043A\u0430 \u043F\u0430\u043F\u043A\u0438 {{name}}\u2026",
       success: "\u0424\u0430\u0439\u043B \u0443\u0441\u043F\u0435\u0448\u043D\u043E \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u0435\u043D.",
       successDetail: "{{name}} \xB7 {{size}}",
@@ -30121,7 +30429,12 @@
       renamePrompt: "\u0425\u043E\u0442\u0438\u0442\u0435 \u043D\u0430\u0437\u0432\u0430\u0442\u044C \u0435\u0433\u043E \u0438\u043D\u0430\u0447\u0435? \u0418\u043C\u044F \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u0435\u0442\u0441\u044F \u0442\u043E\u043B\u044C\u043A\u043E \u043D\u0430 \u044D\u0442\u043E\u043C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0435.",
       sendFirst: "\u041E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u0444\u0430\u0439\u043B \u043D\u0430 {{name}}",
       receiveFirst: "\u041F\u043E\u043B\u0443\u0447\u0438\u0442\u044C \u043E\u0442 {{name}}",
-      firstHint: "\u0427\u0442\u043E\u0431\u044B \u043F\u043E\u043F\u0440\u043E\u0431\u043E\u0432\u0430\u0442\u044C \u0441\u0435\u0439\u0447\u0430\u0441, \u043E\u0434\u0438\u043D \u043D\u0430\u0436\u0438\u043C\u0430\u0435\u0442 \xAB\u041E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C\xBB, \u0430 \u0434\u0440\u0443\u0433\u043E\u0439 - \xAB\u041F\u043E\u043B\u0443\u0447\u0438\u0442\u044C\xBB."
+      firstHint: "\u0427\u0442\u043E\u0431\u044B \u043F\u043E\u043F\u0440\u043E\u0431\u043E\u0432\u0430\u0442\u044C \u0441\u0435\u0439\u0447\u0430\u0441, \u043E\u0434\u0438\u043D \u043D\u0430\u0436\u0438\u043C\u0430\u0435\u0442 \xAB\u041E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C\xBB, \u0430 \u0434\u0440\u0443\u0433\u043E\u0439 - \xAB\u041F\u043E\u043B\u0443\u0447\u0438\u0442\u044C\xBB.",
+      timedOut: "\u0421\u0432\u044F\u0437\u044B\u0432\u0430\u043D\u0438\u0435 \u043D\u0435 \u0437\u0430\u0432\u0435\u0440\u0448\u0438\u043B\u043E\u0441\u044C - \u0434\u0440\u0443\u0433\u043E\u0435 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E \u0442\u0430\u043A \u0438 \u043D\u0435 \u043E\u0442\u043A\u043B\u0438\u043A\u043D\u0443\u043B\u043E\u0441\u044C. \u0415\u0441\u043B\u0438 \u043E\u043D\u043E \u043E\u0442\u0441\u043A\u0430\u043D\u0438\u0440\u043E\u0432\u0430\u043B\u043E \u0438\u043B\u0438 \u0432\u0432\u0435\u043B\u043E \u043A\u043E\u0434, \u0443\u0431\u0435\u0434\u0438\u0442\u0435\u0441\u044C, \u0447\u0442\u043E \u0432\u0440\u0435\u043C\u044F \u043D\u0430 \u043E\u0431\u043E\u0438\u0445 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430\u0445 \u0432\u0435\u0440\u043D\u043E\u0435: \u043E\u043D\u043E \u0434\u043E\u043B\u0436\u043D\u043E \u0441\u043E\u0432\u043F\u0430\u0434\u0430\u0442\u044C \u0441 \u0442\u043E\u0447\u043D\u043E\u0441\u0442\u044C\u044E \u0434\u043E \u043D\u0435\u0441\u043A\u043E\u043B\u044C\u043A\u0438\u0445 \u043C\u0438\u043D\u0443\u0442.",
+      peerStoppedWaiting: "{{name}} \u043F\u0435\u0440\u0435\u0441\u0442\u0430\u043B\u043E \u0436\u0434\u0430\u0442\u044C \u0434\u043E \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043D\u0438\u044F \u0441\u0432\u044F\u0437\u044B\u0432\u0430\u043D\u0438\u044F. \u041D\u0430\u0447\u043D\u0438\u0442\u0435 \u0437\u0430\u043D\u043E\u0432\u043E \u043D\u0430 \u043E\u0431\u043E\u0438\u0445 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430\u0445 \u0438 \u0443\u0431\u0435\u0434\u0438\u0442\u0435\u0441\u044C, \u0447\u0442\u043E \u0432\u0440\u0435\u043C\u044F \u043D\u0430 \u043E\u0431\u043E\u0438\u0445 \u0432\u0435\u0440\u043D\u043E\u0435: \u043E\u043D\u043E \u0434\u043E\u043B\u0436\u043D\u043E \u0441\u043E\u0432\u043F\u0430\u0434\u0430\u0442\u044C \u0441 \u0442\u043E\u0447\u043D\u043E\u0441\u0442\u044C\u044E \u0434\u043E \u043D\u0435\u0441\u043A\u043E\u043B\u044C\u043A\u0438\u0445 \u043C\u0438\u043D\u0443\u0442.",
+      sameName: "\u0423 \u0432\u0430\u0441 \u0443\u0436\u0435 \u0435\u0441\u0442\u044C \u0441\u0432\u044F\u0437\u044C \u0441 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E\u043C {{name}}. \u0415\u0441\u043B\u0438 \u044D\u0442\u043E \u0442\u043E \u0436\u0435 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E, \u043F\u0440\u0435\u0436\u043D\u044F\u044F \u0441\u0432\u044F\u0437\u044C \u0431\u043E\u043B\u044C\u0448\u0435 \u043D\u0435 \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442.",
+      sameNameReplace: "\u0422\u043E \u0436\u0435 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E - \u0443\u0434\u0430\u043B\u0438\u0442\u044C \u043F\u0440\u0435\u0436\u043D\u044E\u044E \u0441\u0432\u044F\u0437\u044C",
+      sameNameKeep: "\u0414\u0440\u0443\u0433\u043E\u0435 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E - \u043E\u0441\u0442\u0430\u0432\u0438\u0442\u044C \u043E\u0431\u0435"
     },
     devices: {
       title: "\u0423\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430",
@@ -30145,10 +30458,11 @@
       oneTimeCode: "\u041A\u043E\u043C\u0443-\u0442\u043E \u0434\u0440\u0443\u0433\u043E\u043C\u0443 - \u043E\u0434\u043D\u043E\u0440\u0430\u0437\u043E\u0432\u044B\u0439 \u043A\u043E\u0434"
     },
     paired: {
-      sendWaiting: "\u041E\u0436\u0438\u0434\u0430\u043D\u0438\u0435 {{name}} - \u0443\u0431\u0435\u0434\u0438\u0442\u0435\u0441\u044C, \u0447\u0442\u043E \u0442\u0430\u043C \u043E\u0442\u043A\u0440\u044B\u0442 PortalGems\u2026",
+      sendWaiting: "\u0413\u043E\u0442\u043E\u0432\u043E - \u043D\u0430 {{name}} \u043E\u0442\u043A\u0440\u043E\u0439\u0442\u0435 PortalGems \u0438 \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \xAB\u041F\u043E\u043B\u0443\u0447\u0438\u0442\u044C\xBB \u0440\u044F\u0434\u043E\u043C \u0441 \u044D\u0442\u0438\u043C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E\u043C.",
       notOpen: "\u041F\u043E\u0445\u043E\u0436\u0435, \u043D\u0430 {{name}} \u043D\u0435 \u043E\u0442\u043A\u0440\u044B\u0442 PortalGems. \u041F\u043E\u043F\u0440\u043E\u0441\u0438\u0442\u0435 \u043E\u0442\u043A\u0440\u044B\u0442\u044C \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435 \u0438 \u043F\u043E\u043F\u0440\u043E\u0431\u0443\u0439\u0442\u0435 \u0441\u043D\u043E\u0432\u0430.",
       receiveWaiting: "\u0418\u0449\u0443 \u043F\u0435\u0440\u0435\u0434\u0430\u0447\u0443 \u043E\u0442 {{name}}\u2026",
-      nothingFound: "\u041E\u0442 {{name}} \u043D\u0438\u0447\u0435\u0433\u043E \u043D\u0435 \u043F\u0440\u0438\u0448\u043B\u043E. \u0423\u0431\u0435\u0434\u0438\u0442\u0435\u0441\u044C, \u0447\u0442\u043E \u0442\u0430\u043C \u043D\u0430\u0436\u0430\u043B\u0438 \xAB\u041E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C\xBB, \u0438 \u043F\u043E\u043F\u0440\u043E\u0431\u0443\u0439\u0442\u0435 \u0441\u043D\u043E\u0432\u0430."
+      nothingFound: "\u041E\u0442 {{name}} \u043D\u0438\u0447\u0435\u0433\u043E \u043D\u0435 \u043F\u0440\u0438\u0448\u043B\u043E. \u0423\u0431\u0435\u0434\u0438\u0442\u0435\u0441\u044C, \u0447\u0442\u043E \u0442\u0430\u043C \u043D\u0430\u0436\u0430\u043B\u0438 \xAB\u041E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C\xBB, \u0438 \u043F\u043E\u043F\u0440\u043E\u0431\u0443\u0439\u0442\u0435 \u0441\u043D\u043E\u0432\u0430.",
+      pairAgainHint: "\u041D\u0438\u0447\u0435\u0433\u043E \u0438 \u043F\u043E\u0441\u043B\u0435 \u043D\u0435\u0441\u043A\u043E\u043B\u044C\u043A\u0438\u0445 \u043F\u043E\u043F\u044B\u0442\u043E\u043A? \u0415\u0441\u043B\u0438 PortalGems \u043E\u0442\u043A\u0440\u044B\u0442 \u043D\u0430 {{name}}, \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u043C\u043E\u0433\u043B\u0438 \u043F\u043E\u0442\u0435\u0440\u044F\u0442\u044C \u0434\u0440\u0443\u0433 \u0434\u0440\u0443\u0433\u0430 - \u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440, \u043F\u043E\u0441\u043B\u0435 \u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u044F \u043E\u0434\u043D\u043E\u0433\u043E \u0438\u0437 \u043D\u0438\u0445 \u0438\u0437 \u0440\u0435\u0437\u0435\u0440\u0432\u043D\u043E\u0439 \u043A\u043E\u043F\u0438\u0438. \u0423\u0434\u0430\u043B\u0438\u0442\u0435 \u0441\u0432\u044F\u0437\u044C \u043D\u0430 \u043E\u0431\u043E\u0438\u0445 \u0438 \u0441\u0432\u044F\u0436\u0438\u0442\u0435 \u0438\u0445 \u0437\u0430\u043D\u043E\u0432\u043E."
     },
     settings: {
       title: "\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438",
@@ -30186,7 +30500,7 @@
       },
       notifications: {
         title: "\u0423\u0432\u0435\u0434\u043E\u043C\u043B\u0435\u043D\u0438\u044F",
-        hint: "\u0421\u043E\u043E\u0431\u0449\u0430\u0442\u044C, \u043A\u043E\u0433\u0434\u0430 \u043F\u0435\u0440\u0435\u0434\u0430\u0447\u0430 \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043D\u0430 \u0438\u043B\u0438 \u043D\u0435 \u0443\u0434\u0430\u043B\u0430\u0441\u044C, \u043F\u043E\u043A\u0430 PortalGems \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u0432 \u0444\u043E\u043D\u0435.",
+        hint: "\u0421\u043E\u043E\u0431\u0449\u0430\u0442\u044C, \u043A\u043E\u0433\u0434\u0430 \u043F\u0435\u0440\u0435\u0434\u0430\u0447\u0430 \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043D\u0430 \u0438\u043B\u0438 \u043D\u0435 \u0443\u0434\u0430\u043B\u0430\u0441\u044C, \u0430 \u0442\u0430\u043A\u0436\u0435 \u043A\u043E\u0433\u0434\u0430 \u043F\u0430\u043F\u043A\u0430 \u0443\u043F\u0430\u043A\u043E\u0432\u0430\u043D\u0430 \u0438 \u0433\u043E\u0442\u043E\u0432\u0430 \u043A \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u0435, \u043F\u043E\u043A\u0430 PortalGems \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u0432 \u0444\u043E\u043D\u0435.",
         on: "\u0412\u043A\u043B.",
         off: "\u0412\u044B\u043A\u043B."
       },
@@ -30208,7 +30522,7 @@
       receiveTitle: "\u041F\u043E\u043B\u0443\u0447\u0438\u0442\u044C \u043F\u043E \u043A\u043E\u0434\u0443",
       receiveBody: "\u0412\u0432\u0435\u0434\u0438\u0442\u0435 \u043A\u043E\u0434, \u043A\u043E\u0442\u043E\u0440\u044B\u0439 \u0434\u0430\u043B \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u0435\u043B\u044C, \u0438 \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \xAB\u041F\u043E\u043B\u0443\u0447\u0438\u0442\u044C\xBB. \u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u0432\u044B \u0443\u0432\u0438\u0434\u0438\u0442\u0435 \u0438\u043C\u044F \u0438 \u0440\u0430\u0437\u043C\u0435\u0440 \u0438 \u0441\u043C\u043E\u0436\u0435\u0442\u0435 \u043F\u0440\u0438\u043D\u044F\u0442\u044C \u0438\u043B\u0438 \u043E\u0442\u043A\u043B\u043E\u043D\u0438\u0442\u044C. \u0415\u0441\u043B\u0438 \u0447\u0442\u043E-\u0442\u043E \u0441 \u0442\u0430\u043A\u0438\u043C \u0438\u043C\u0435\u043D\u0435\u043C \u0443\u0436\u0435 \u0435\u0441\u0442\u044C, \u0432\u044B \u0432\u044B\u0431\u0438\u0440\u0430\u0435\u0442\u0435: \u0437\u0430\u043C\u0435\u043D\u0438\u0442\u044C \u0438\u043B\u0438 \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u043E\u0431\u0430. \u0421\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u043F\u0440\u043E\u0441\u0442\u043E \u043F\u043E\u043A\u0430\u0437\u044B\u0432\u0430\u0435\u0442\u0441\u044F, \u0435\u0433\u043E \u043C\u043E\u0436\u043D\u043E \u0441\u043A\u043E\u043F\u0438\u0440\u043E\u0432\u0430\u0442\u044C.",
       pairTitle: "\u0421\u0432\u044F\u0436\u0438\u0442\u0435 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430, \u043A\u043E\u0442\u043E\u0440\u044B\u043C\u0438 \u0447\u0430\u0441\u0442\u043E \u043F\u043E\u043B\u044C\u0437\u0443\u0435\u0442\u0435\u0441\u044C",
-      pairBody: "\xAB\u0421\u0432\u044F\u0437\u0430\u0442\u044C \u043D\u043E\u0432\u043E\u0435 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E\xBB \u0441\u0432\u044F\u0437\u044B\u0432\u0430\u0435\u0442 \u0434\u0432\u0430 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u043E\u0434\u0438\u043D \u0440\u0430\u0437, \u0438 \u0431\u043E\u043B\u044C\u0448\u0435 \u0432\u0432\u043E\u0434\u0438\u0442\u044C \u043A\u043E\u0434\u044B \u043C\u0435\u0436\u0434\u0443 \u043D\u0438\u043C\u0438 \u043D\u0435 \u043D\u0443\u0436\u043D\u043E. \u041F\u043E\u043A\u0430\u0436\u0438\u0442\u0435 QR-\u043A\u043E\u0434 \u043D\u0430 \u043E\u0434\u043D\u043E\u043C \u0438 \u043E\u0442\u0441\u043A\u0430\u043D\u0438\u0440\u0443\u0439\u0442\u0435 \u0434\u0440\u0443\u0433\u0438\u043C, \u043B\u0438\u0431\u043E \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u0439\u0442\u0435 \u043A\u043E\u0434 \u0441\u0432\u044F\u0437\u044B\u0432\u0430\u043D\u0438\u044F, \u0435\u0441\u043B\u0438 \u043A\u0430\u043C\u0435\u0440\u044B \u043D\u0435\u0442. \u0421\u0440\u0430\u0437\u0443 \u043F\u043E\u0441\u043B\u0435 \u0441\u0432\u044F\u0437\u044B\u0432\u0430\u043D\u0438\u044F \u043C\u043E\u0436\u043D\u043E \u0434\u0430\u0442\u044C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0443 \u0441\u0432\u043E\u0451 \u0438\u043C\u044F \u0438 \u043F\u043E\u043F\u0440\u043E\u0431\u043E\u0432\u0430\u0442\u044C \u043F\u0435\u0440\u0432\u0443\u044E \u043F\u0435\u0440\u0435\u0434\u0430\u0447\u0443.",
+      pairBody: "\xAB\u0421\u0432\u044F\u0437\u0430\u0442\u044C \u043D\u043E\u0432\u043E\u0435 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E\xBB \u0441\u0432\u044F\u0437\u044B\u0432\u0430\u0435\u0442 \u0434\u0432\u0430 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u043E\u0434\u0438\u043D \u0440\u0430\u0437, \u0438 \u0431\u043E\u043B\u044C\u0448\u0435 \u0432\u0432\u043E\u0434\u0438\u0442\u044C \u043A\u043E\u0434\u044B \u043C\u0435\u0436\u0434\u0443 \u043D\u0438\u043C\u0438 \u043D\u0435 \u043D\u0443\u0436\u043D\u043E. \u041F\u043E\u043A\u0430\u0436\u0438\u0442\u0435 QR-\u043A\u043E\u0434 \u043D\u0430 \u043E\u0434\u043D\u043E\u043C \u0438 \u043E\u0442\u0441\u043A\u0430\u043D\u0438\u0440\u0443\u0439\u0442\u0435 \u0434\u0440\u0443\u0433\u0438\u043C, \u043B\u0438\u0431\u043E \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u0439\u0442\u0435 \u043A\u043E\u0434 \u0441\u0432\u044F\u0437\u044B\u0432\u0430\u043D\u0438\u044F, \u0435\u0441\u043B\u0438 \u043A\u0430\u043C\u0435\u0440\u044B \u043D\u0435\u0442. \u0421\u0440\u0430\u0437\u0443 \u043F\u043E\u0441\u043B\u0435 \u0441\u0432\u044F\u0437\u044B\u0432\u0430\u043D\u0438\u044F \u043C\u043E\u0436\u043D\u043E \u0434\u0430\u0442\u044C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0443 \u0441\u0432\u043E\u0451 \u0438\u043C\u044F \u0438 \u043F\u043E\u043F\u0440\u043E\u0431\u043E\u0432\u0430\u0442\u044C \u043F\u0435\u0440\u0432\u0443\u044E \u043F\u0435\u0440\u0435\u0434\u0430\u0447\u0443. \u0415\u0441\u043B\u0438 \u0441\u0432\u044F\u0437\u0430\u0442\u044C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E \u043F\u043E\u0432\u0442\u043E\u0440\u043D\u043E, PortalGems \u043F\u0440\u0435\u0434\u043B\u043E\u0436\u0438\u0442 \u0443\u0434\u0430\u043B\u0438\u0442\u044C \u043F\u0440\u0435\u0436\u043D\u044E\u044E \u0441\u0432\u044F\u0437\u044C, \u043A\u043E\u0442\u043E\u0440\u0430\u044F \u0431\u043E\u043B\u044C\u0448\u0435 \u043D\u0435 \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442.",
       devicesTitle: "\u041E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u043D\u0430 \u0441\u0432\u044F\u0437\u0430\u043D\u043D\u043E\u0435 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E",
       devicesBody: "\u0423 \u043A\u0430\u0436\u0434\u043E\u0433\u043E \u0441\u0432\u044F\u0437\u0430\u043D\u043D\u043E\u0433\u043E \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u0435\u0441\u0442\u044C \u043A\u043D\u043E\u043F\u043A\u0438 \xAB\u041E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C\xBB \u0438 \xAB\u041F\u043E\u043B\u0443\u0447\u0438\u0442\u044C\xBB: \u043E\u0434\u0438\u043D \u043D\u0430\u0436\u0438\u043C\u0430\u0435\u0442 \xAB\u041E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C\xBB, \u0434\u0440\u0443\u0433\u043E\u0439 - \xAB\u041F\u043E\u043B\u0443\u0447\u0438\u0442\u044C\xBB \u0440\u044F\u0434\u043E\u043C \u0441 \u0438\u043C\u0435\u043D\u0435\u043C \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u0435\u043B\u044F. PortalGems \u0434\u043E\u043B\u0436\u0435\u043D \u0431\u044B\u0442\u044C \u043E\u0442\u043A\u0440\u044B\u0442 \u043D\u0430 \u043E\u0431\u043E\u0438\u0445. \u041D\u0430\u0436\u043C\u0438\u0442\u0435 \u043D\u0430 \u0438\u043C\u044F \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430, \u0447\u0442\u043E\u0431\u044B \u0443\u0432\u0438\u0434\u0435\u0442\u044C \u0431\u043E\u043B\u044C\u0448\u0435: \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u043F\u0430\u043F\u043A\u0443, \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435, \u043F\u0435\u0440\u0435\u0438\u043C\u0435\u043D\u043E\u0432\u0430\u0442\u044C \u0438\u043B\u0438 \u0443\u0434\u0430\u043B\u0438\u0442\u044C. \u041F\u043E\u0441\u043B\u0435\u0434\u043D\u0435\u0435 \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u043D\u043D\u043E\u0435 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E \u0441\u0442\u043E\u0438\u0442 \u043F\u0435\u0440\u0432\u044B\u043C.",
       shareTitle: "\u041F\u043E\u0434\u0435\u043B\u0438\u0442\u044C\u0441\u044F \u0438\u0437 \u0434\u0440\u0443\u0433\u0438\u0445 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0439",
@@ -30216,13 +30530,13 @@
       dropTitle: "\u041F\u0435\u0440\u0435\u0442\u0430\u0441\u043A\u0438\u0432\u0430\u043D\u0438\u0435",
       dropBody: "\u041F\u0435\u0440\u0435\u0442\u0430\u0449\u0438\u0442\u0435 \u0444\u0430\u0439\u043B\u044B \u0438\u043B\u0438 \u043F\u0430\u043F\u043A\u0438 \u043D\u0430 \u0441\u0432\u044F\u0437\u0430\u043D\u043D\u043E\u0435 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E \u0432 \u0441\u043F\u0438\u0441\u043A\u0435, \u0447\u0442\u043E\u0431\u044B \u0441\u0440\u0430\u0437\u0443 \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C. \u041D\u0435\u0441\u043A\u043E\u043B\u044C\u043A\u043E \u044D\u043B\u0435\u043C\u0435\u043D\u0442\u043E\u0432, \u043F\u0435\u0440\u0435\u0442\u0430\u0449\u0435\u043D\u043D\u044B\u0445 \u0432\u043C\u0435\u0441\u0442\u0435, \u0438\u0434\u0443\u0442 \u043E\u0434\u043D\u043E\u0439 \u043F\u0435\u0440\u0435\u0434\u0430\u0447\u0435\u0439, \u0438 \u043A\u0430\u0436\u0434\u044B\u0439 \u043F\u0440\u0438\u0445\u043E\u0434\u0438\u0442 \u043F\u043E\u0434 \u0441\u0432\u043E\u0438\u043C \u0438\u043C\u0435\u043D\u0435\u043C.",
       settingsTitle: "\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u0442\u0435 \u043F\u043E\u0434 \u0441\u0435\u0431\u044F",
-      settingsBody: "\u0412 \xAB\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0430\u0445\xBB \u043C\u043E\u0436\u043D\u043E \u0438\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u0438\u043C\u044F, \u043A\u043E\u0442\u043E\u0440\u044B\u043C \u044D\u0442\u043E \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E \u043D\u0430\u0437\u044B\u0432\u0430\u0435\u0442\u0441\u044F \u043F\u0440\u0438 \u0441\u0432\u044F\u0437\u044B\u0432\u0430\u043D\u0438\u0438, \u043C\u0435\u0441\u0442\u043E \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F \u043F\u043E\u043B\u0443\u0447\u0435\u043D\u043D\u044B\u0445 \u0444\u0430\u0439\u043B\u043E\u0432, \u044F\u0437\u044B\u043A \u0438 \u0446\u0432\u0435\u0442\u043E\u0432\u0443\u044E \u0442\u0435\u043C\u0443. PortalGems \u0441\u043E\u043E\u0431\u0449\u0430\u0435\u0442 \u0443\u0432\u0435\u0434\u043E\u043C\u043B\u0435\u043D\u0438\u0435\u043C, \u043A\u043E\u0433\u0434\u0430 \u043F\u0435\u0440\u0435\u0434\u0430\u0447\u0430 \u0437\u0430\u0432\u0435\u0440\u0448\u0430\u0435\u0442\u0441\u044F \u0438\u043B\u0438 \u043D\u0435 \u0443\u0434\u0430\u0451\u0442\u0441\u044F \u0432 \u0444\u043E\u043D\u0435; \u044D\u0442\u043E \u0442\u043E\u0436\u0435 \u043C\u043E\u0436\u043D\u043E \u043E\u0442\u043A\u043B\u044E\u0447\u0438\u0442\u044C \u0442\u0430\u043C. \u0422\u0430\u043C \u0436\u0435 \u043C\u043E\u0436\u043D\u043E \u0441\u043C\u0435\u043D\u0438\u0442\u044C \u0441\u0435\u0440\u0432\u0435\u0440 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u044F - \u043E\u0431\u0430 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u0434\u043E\u043B\u0436\u043D\u044B \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u044C \u043E\u0434\u0438\u043D \u0438 \u0442\u043E\u0442 \u0436\u0435.",
+      settingsBody: "\u0412 \xAB\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0430\u0445\xBB \u043C\u043E\u0436\u043D\u043E \u0438\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u0438\u043C\u044F, \u043A\u043E\u0442\u043E\u0440\u044B\u043C \u044D\u0442\u043E \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E \u043D\u0430\u0437\u044B\u0432\u0430\u0435\u0442\u0441\u044F \u043F\u0440\u0438 \u0441\u0432\u044F\u0437\u044B\u0432\u0430\u043D\u0438\u0438, \u043C\u0435\u0441\u0442\u043E \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F \u043F\u043E\u043B\u0443\u0447\u0435\u043D\u043D\u044B\u0445 \u0444\u0430\u0439\u043B\u043E\u0432, \u044F\u0437\u044B\u043A \u0438 \u0446\u0432\u0435\u0442\u043E\u0432\u0443\u044E \u0442\u0435\u043C\u0443. PortalGems \u0441\u043E\u043E\u0431\u0449\u0430\u0435\u0442 \u0443\u0432\u0435\u0434\u043E\u043C\u043B\u0435\u043D\u0438\u0435\u043C, \u043A\u043E\u0433\u0434\u0430 \u043F\u0435\u0440\u0435\u0434\u0430\u0447\u0430 \u0437\u0430\u0432\u0435\u0440\u0448\u0430\u0435\u0442\u0441\u044F \u0438\u043B\u0438 \u043D\u0435 \u0443\u0434\u0430\u0451\u0442\u0441\u044F \u0432 \u0444\u043E\u043D\u0435, \u0430 \u0442\u0430\u043A\u0436\u0435 \u043A\u043E\u0433\u0434\u0430 \u043F\u0430\u043F\u043A\u0430 \u0443\u043F\u0430\u043A\u043E\u0432\u0430\u043D\u0430 \u0438 \u0433\u043E\u0442\u043E\u0432\u0430 \u043A \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u0435; \u044D\u0442\u043E \u0442\u043E\u0436\u0435 \u043C\u043E\u0436\u043D\u043E \u043E\u0442\u043A\u043B\u044E\u0447\u0438\u0442\u044C \u0442\u0430\u043C. \u0422\u0430\u043C \u0436\u0435 \u043C\u043E\u0436\u043D\u043E \u0441\u043C\u0435\u043D\u0438\u0442\u044C \u0441\u0435\u0440\u0432\u0435\u0440 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u044F - \u043E\u0431\u0430 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u0434\u043E\u043B\u0436\u043D\u044B \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u044C \u043E\u0434\u0438\u043D \u0438 \u0442\u043E\u0442 \u0436\u0435.",
       serverTitle: "\u041E \u0441\u0435\u0440\u0432\u0435\u0440\u0435 \u0441\u043E\u0435\u0434\u0438\u043D\u0435\u043D\u0438\u044F",
       serverBody: "\u0427\u0442\u043E\u0431\u044B \u043D\u0430\u0447\u0430\u0442\u044C \u043F\u0435\u0440\u0435\u0434\u0430\u0447\u0443, \u0434\u0432\u0430 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u0441\u043D\u0430\u0447\u0430\u043B\u0430 \u0432\u0441\u0442\u0440\u0435\u0447\u0430\u044E\u0442\u0441\u044F \u043D\u0430 \u0441\u0435\u0440\u0432\u0435\u0440\u0435 \u0441\u043E\u0435\u0434\u0438\u043D\u0435\u043D\u0438\u044F. \u041E\u043D \u0442\u043E\u043B\u044C\u043A\u043E \u043F\u043E\u043C\u043E\u0433\u0430\u0435\u0442 \u0438\u043C \u043D\u0430\u0439\u0442\u0438 \u0434\u0440\u0443\u0433 \u0434\u0440\u0443\u0433\u0430: \u0432\u0441\u0451 \u0448\u0438\u0444\u0440\u0443\u0435\u0442\u0441\u044F \u043D\u0430 \u0432\u0430\u0448\u0435\u043C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0435, \u043F\u043E\u044D\u0442\u043E\u043C\u0443 \u0441\u0435\u0440\u0432\u0435\u0440 \u043D\u0438\u043A\u043E\u0433\u0434\u0430 \u043D\u0435 \u0432\u0438\u0434\u0438\u0442 \u0432\u0430\u0448\u0438 \u0444\u0430\u0439\u043B\u044B \u0438 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F. \u0412 \u0440\u0430\u0437\u0434\u0435\u043B\u0435 \u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 > \u0421\u0435\u0440\u0432\u0435\u0440 \u0441\u043E\u0435\u0434\u0438\u043D\u0435\u043D\u0438\u044F \u0438\u0445 \u0442\u0440\u0438: \u0441\u0435\u0440\u0432\u0435\u0440 PortalGems (\u043F\u043E \u0443\u043C\u043E\u043B\u0447\u0430\u043D\u0438\u044E; \u043C\u044B \u0441\u0442\u0430\u0440\u0430\u0435\u043C\u0441\u044F, \u0447\u0442\u043E\u0431\u044B \u043E\u043D \u0431\u044B\u043B \u043D\u0430\u0434\u0451\u0436\u043D\u044B\u043C \u0438 \u0432\u0441\u0435\u0433\u0434\u0430 \u0440\u0430\u0431\u043E\u0442\u0430\u043B), \u043F\u0443\u0431\u043B\u0438\u0447\u043D\u044B\u0439 \u0441\u0435\u0440\u0432\u0435\u0440 magic-wormhole, \u043A\u043E\u0442\u043E\u0440\u044B\u0439 \u0432\u0435\u0434\u0451\u0442 \u0441\u043E\u043E\u0431\u0449\u0435\u0441\u0442\u0432\u043E, \u0438 \u0441\u0432\u043E\u0439 \u0441\u0435\u0440\u0432\u0435\u0440, \u043A\u043E\u0442\u043E\u0440\u044B\u0439 \u0432\u044B \u0440\u0430\u0437\u043C\u0435\u0449\u0430\u0435\u0442\u0435 \u0441\u0430\u043C\u0438. \u041E\u0431\u0430 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u0434\u043E\u043B\u0436\u043D\u044B \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u044C \u043E\u0434\u0438\u043D \u0438 \u0442\u043E\u0442 \u0436\u0435 \u0441\u0435\u0440\u0432\u0435\u0440, \u0438\u043D\u0430\u0447\u0435 \u043E\u043D\u0438 \u043D\u0435 \u0432\u0441\u0442\u0440\u0435\u0442\u044F\u0442\u0441\u044F. \u0415\u0441\u043B\u0438 \u043F\u0435\u0440\u0435\u0434\u0430\u0447\u0438 \u043F\u043E\u0441\u0442\u043E\u044F\u043D\u043D\u043E \u043D\u0435 \u0443\u0434\u0430\u044E\u0442\u0441\u044F, \u043F\u043E\u043F\u0440\u043E\u0431\u0443\u0439\u0442\u0435 \u0434\u0440\u0443\u0433\u043E\u0439 \u0441\u0435\u0440\u0432\u0435\u0440 \u043D\u0430 \u043E\u0431\u043E\u0438\u0445.",
       wormholeTitle: "\u0420\u0430\u0431\u043E\u0442\u0430 \u0441 \u0434\u0440\u0443\u0433\u0438\u043C\u0438 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044F\u043C\u0438 magic-wormhole",
       wormholeBody: "PortalGems \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u0435\u0442 \u0441\u0442\u0430\u043D\u0434\u0430\u0440\u0442\u043D\u044B\u0439 \u043F\u0440\u043E\u0442\u043E\u043A\u043E\u043B magic-wormhole, \u043F\u043E\u044D\u0442\u043E\u043C\u0443 \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u0441 \u043A\u043E\u043D\u0441\u043E\u043B\u044C\u043D\u043E\u0439 \u043F\u0440\u043E\u0433\u0440\u0430\u043C\u043C\u043E\u0439 wormhole \u0438 \u0434\u0440\u0443\u0433\u0438\u043C\u0438 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044F\u043C\u0438 magic-wormhole. \u041E\u043D\u0438 \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u044E\u0442 \u043F\u0443\u0431\u043B\u0438\u0447\u043D\u044B\u0439 \u0441\u0435\u0440\u0432\u0435\u0440, \u043F\u043E\u044D\u0442\u043E\u043C\u0443 \u0441\u043D\u0430\u0447\u0430\u043B\u0430 \u0432\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u041F\u0443\u0431\u043B\u0438\u0447\u043D\u044B\u0439 \u0441\u0435\u0440\u0432\u0435\u0440 \u0432 \u0440\u0430\u0437\u0434\u0435\u043B\u0435 \u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 > \u0421\u0435\u0440\u0432\u0435\u0440 \u0441\u043E\u0435\u0434\u0438\u043D\u0435\u043D\u0438\u044F. \u0417\u0430\u0442\u0435\u043C \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u044F\u0439\u0442\u0435 \u043A\u0430\u043A \u043E\u0431\u044B\u0447\u043D\u043E \u0438 \u0437\u0430\u043F\u0443\u0441\u0442\u0438\u0442\u0435 \u043D\u0430 \u043A\u043E\u043C\u043F\u044C\u044E\u0442\u0435\u0440\u0435 wormhole receive \u0441 \u043A\u043E\u0434\u043E\u043C, \u043F\u043E\u043A\u0430\u0437\u0430\u043D\u043D\u044B\u043C \u0437\u0434\u0435\u0441\u044C, - \u0438\u043B\u0438 \u0437\u0430\u043F\u0443\u0441\u0442\u0438\u0442\u0435 \u0442\u0430\u043C wormhole send \u0438 \u0432\u0432\u0435\u0434\u0438\u0442\u0435 \u0435\u0433\u043E \u043A\u043E\u0434 \u0432 \u0440\u0430\u0437\u0434\u0435\u043B\u0435 \u041F\u043E\u043B\u0443\u0447\u0438\u0442\u044C \u0444\u0430\u0439\u043B. \u0420\u0430\u0431\u043E\u0442\u0430\u044E\u0442 \u0444\u0430\u0439\u043B\u044B, \u043F\u0430\u043F\u043A\u0438 \u0438 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F. \u0421\u0432\u044F\u0437\u044B\u0432\u0430\u043D\u0438\u0435 - \u0444\u0443\u043D\u043A\u0446\u0438\u044F PortalGems, \u043F\u043E\u044D\u0442\u043E\u043C\u0443 \u0441 \u0434\u0440\u0443\u0433\u0438\u043C\u0438 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044F\u043C\u0438 \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u0439\u0442\u0435 \u043E\u0434\u043D\u043E\u0440\u0430\u0437\u043E\u0432\u044B\u0435 \u043A\u043E\u0434\u044B. \u041F\u043E\u0441\u043B\u0435 \u044D\u0442\u043E\u0433\u043E \u0432\u0435\u0440\u043D\u0438\u0442\u0435\u0441\u044C \u043D\u0430 \u0441\u0435\u0440\u0432\u0435\u0440 PortalGems, \u0435\u0441\u043B\u0438 \u0438\u043C \u043F\u043E\u043B\u044C\u0437\u0443\u044E\u0442\u0441\u044F \u0434\u0440\u0443\u0433\u0438\u0435 \u0432\u0430\u0448\u0438 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430.",
       troubleTitle: "\u0415\u0441\u043B\u0438 \u043F\u0435\u0440\u0435\u0434\u0430\u0447\u0430 \u043D\u0435 \u043D\u0430\u0447\u0438\u043D\u0430\u0435\u0442\u0441\u044F",
-      troubleBody: "\u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435, \u0447\u0442\u043E PortalGems \u043E\u0442\u043A\u0440\u044B\u0442 \u043D\u0430 \u043E\u0431\u043E\u0438\u0445 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430\u0445 \u0438 \u043E\u0431\u0430 \u0432 \u0441\u0435\u0442\u0438. \u0414\u043B\u044F \u0441\u0432\u044F\u0437\u0430\u043D\u043D\u044B\u0445 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432 \u0443\u0431\u0435\u0434\u0438\u0442\u0435\u0441\u044C, \u0447\u0442\u043E \u0447\u0430\u0441\u044B \u043D\u0430 \u043E\u0431\u043E\u0438\u0445 \u0438\u0434\u0443\u0442 \u0432\u0435\u0440\u043D\u043E - \u043F\u043E \u043D\u0438\u043C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u043D\u0430\u0445\u043E\u0434\u044F\u0442 \u0434\u0440\u0443\u0433 \u0434\u0440\u0443\u0433\u0430. \u041E\u0434\u043D\u043E\u0440\u0430\u0437\u043E\u0432\u044B\u0439 \u043A\u043E\u0434 \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u043E\u0434\u0438\u043D \u0440\u0430\u0437: \u0435\u0441\u043B\u0438 \u0447\u0442\u043E-\u0442\u043E \u043F\u043E\u0448\u043B\u043E \u043D\u0435 \u0442\u0430\u043A, \u043D\u0430\u0447\u043D\u0438\u0442\u0435 \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u0443 \u0437\u0430\u043D\u043E\u0432\u043E, \u0447\u0442\u043E\u0431\u044B \u043F\u043E\u043B\u0443\u0447\u0438\u0442\u044C \u043D\u043E\u0432\u044B\u0439."
+      troubleBody: "\u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435, \u0447\u0442\u043E PortalGems \u043E\u0442\u043A\u0440\u044B\u0442 \u043D\u0430 \u043E\u0431\u043E\u0438\u0445 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430\u0445 \u0438 \u043E\u0431\u0430 \u0432 \u0441\u0435\u0442\u0438. \u0411\u043E\u043B\u044C\u0448\u0430\u044F \u043F\u0430\u043F\u043A\u0430 \u0441\u043D\u0430\u0447\u0430\u043B\u0430 \u0443\u043F\u0430\u043A\u043E\u0432\u044B\u0432\u0430\u0435\u0442\u0441\u044F: \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \xAB\u041F\u043E\u043B\u0443\u0447\u0438\u0442\u044C\xBB \u043D\u0430 \u0434\u0440\u0443\u0433\u043E\u043C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0435, \u043A\u043E\u0433\u0434\u0430 \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u044F\u044E\u0449\u0435\u0435 \u0441\u043E\u043E\u0431\u0449\u0438\u0442, \u0447\u0442\u043E \u0433\u043E\u0442\u043E\u0432\u043E. \u0414\u043B\u044F \u0441\u0432\u044F\u0437\u0430\u043D\u043D\u044B\u0445 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432 \u0443\u0431\u0435\u0434\u0438\u0442\u0435\u0441\u044C, \u0447\u0442\u043E \u0447\u0430\u0441\u044B \u043D\u0430 \u043E\u0431\u043E\u0438\u0445 \u0438\u0434\u0443\u0442 \u0432\u0435\u0440\u043D\u043E - \u043F\u043E \u043D\u0438\u043C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u043D\u0430\u0445\u043E\u0434\u044F\u0442 \u0434\u0440\u0443\u0433 \u0434\u0440\u0443\u0433\u0430. \u041E\u0434\u043D\u043E\u0440\u0430\u0437\u043E\u0432\u044B\u0439 \u043A\u043E\u0434 \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u043E\u0434\u0438\u043D \u0440\u0430\u0437: \u0435\u0441\u043B\u0438 \u0447\u0442\u043E-\u0442\u043E \u043F\u043E\u0448\u043B\u043E \u043D\u0435 \u0442\u0430\u043A, \u043D\u0430\u0447\u043D\u0438\u0442\u0435 \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u0443 \u0437\u0430\u043D\u043E\u0432\u043E, \u0447\u0442\u043E\u0431\u044B \u043F\u043E\u043B\u0443\u0447\u0438\u0442\u044C \u043D\u043E\u0432\u044B\u0439. \u0415\u0441\u043B\u0438 \u043F\u0435\u0440\u0435\u0434\u0430\u0447\u0438 \u0441\u043E \u0441\u0432\u044F\u0437\u0430\u043D\u043D\u044B\u043C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E\u043C \u0440\u0430\u0437 \u0437\u0430 \u0440\u0430\u0437\u043E\u043C \u043D\u0435 \u0443\u0434\u0430\u044E\u0442\u0441\u044F, \u0445\u043E\u0442\u044F PortalGems \u043E\u0442\u043A\u0440\u044B\u0442 \u043D\u0430 \u043E\u0431\u043E\u0438\u0445, \u0443\u0434\u0430\u043B\u0438\u0442\u0435 \u0441\u0432\u044F\u0437\u044C \u043D\u0430 \u043E\u0431\u043E\u0438\u0445 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430\u0445 \u0438 \u0441\u0432\u044F\u0436\u0438\u0442\u0435 \u0438\u0445 \u0437\u0430\u043D\u043E\u0432\u043E - PortalGems \u043F\u0440\u0435\u0434\u043B\u043E\u0436\u0438\u0442 \u044D\u0442\u043E \u043F\u043E\u0441\u043B\u0435 \u043D\u0435\u0441\u043A\u043E\u043B\u044C\u043A\u0438\u0445 \u043F\u043E\u043F\u044B\u0442\u043E\u043A."
     },
     explain: {
       title: "\u041A\u0430\u043A \u044D\u0442\u043E \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442",
@@ -30236,7 +30550,7 @@
       serversTitle: "\u0427\u0442\u043E \u0432\u0438\u0434\u044F\u0442 \u0441\u0435\u0440\u0432\u0435\u0440\u044B",
       serversBody: "PortalGems \u043D\u0435 \u0445\u0440\u0430\u043D\u0438\u0442 \u0443\u0447\u0451\u0442\u043D\u044B\u0435 \u0437\u0430\u043F\u0438\u0441\u0438 \u0438 \u043D\u0438\u0447\u0435\u0433\u043E \u043E \u0432\u0430\u0441 \u043D\u0435 \u0441\u043E\u0445\u0440\u0430\u043D\u044F\u0435\u0442. \u041E\u043D \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u0435\u0442 \u043F\u043E\u0447\u0442\u043E\u0432\u044B\u0439 \u0441\u0435\u0440\u0432\u0435\u0440 (mailbox) - \u0433\u0434\u0435 \u0434\u0432\u0430 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u0432\u0441\u0442\u0440\u0435\u0447\u0430\u044E\u0442\u0441\u044F \u0438 \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0430\u044E\u0442 \u0437\u0430\u0448\u0438\u0444\u0440\u043E\u0432\u0430\u043D\u043D\u043E\u0435 \u0440\u0443\u043A\u043E\u043F\u043E\u0436\u0430\u0442\u0438\u0435 - \u0438, \u043A\u043E\u0433\u0434\u0430 \u043F\u0440\u044F\u043C\u043E\u0435 \u0441\u043E\u0435\u0434\u0438\u043D\u0435\u043D\u0438\u0435 \u043D\u0435\u0432\u043E\u0437\u043C\u043E\u0436\u043D\u043E, \u0440\u0435\u043B\u0435\u0439, \u043A\u043E\u0442\u043E\u0440\u044B\u0439 \u0432\u0441\u043B\u0435\u043F\u0443\u044E \u043F\u0435\u0440\u0435\u0441\u044B\u043B\u0430\u0435\u0442 \u0437\u0430\u0448\u0438\u0444\u0440\u043E\u0432\u0430\u043D\u043D\u044B\u0435 \u0434\u0430\u043D\u043D\u044B\u0435. \u0412 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0430\u0445 \u0432\u044B \u0432\u044B\u0431\u0438\u0440\u0430\u0435\u0442\u0435, \u043A\u0430\u043A\u043E\u0439 \u0441\u0435\u0440\u0432\u0435\u0440 \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u044C: \u043F\u0443\u0431\u043B\u0438\u0447\u043D\u044B\u0439, \u0441\u0435\u0440\u0432\u0435\u0440 PortalGems \u0438\u043B\u0438 \u0441\u0432\u043E\u0439 \u0441\u043E\u0431\u0441\u0442\u0432\u0435\u043D\u043D\u044B\u0439. \u041F\u043E\u0447\u0442\u043E\u0432\u044B\u0439 \u0441\u0435\u0440\u0432\u0435\u0440 \u043D\u0435\u043E\u0431\u0445\u043E\u0434\u0438\u043C \u0434\u043B\u044F \u043C\u043E\u0434\u0435\u043B\u0438 \u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0441\u0442\u0438: \u0431\u0435\u0437 \u0441\u0435\u0440\u0432\u0435\u0440\u0430, \u043A\u043E\u0442\u043E\u0440\u044B\u0439 \u043F\u043E\u0441\u0440\u0435\u0434\u043D\u0438\u0447\u0430\u0435\u0442 \u0432 \u0440\u0443\u043A\u043E\u043F\u043E\u0436\u0430\u0442\u0438\u0438, \u0434\u0432\u0430 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u043D\u0435 \u043C\u043E\u0433\u0443\u0442 \u043D\u0430\u0439\u0442\u0438 \u0434\u0440\u0443\u0433 \u0434\u0440\u0443\u0433\u0430 \u0438\u043B\u0438 \u0441\u043E\u0433\u043B\u0430\u0441\u043E\u0432\u0430\u0442\u044C \u043A\u043B\u044E\u0447. \u041F\u043E\u044D\u0442\u043E\u043C\u0443 PortalGems \u0432\u0441\u0435\u0433\u0434\u0430 \u0442\u0440\u0435\u0431\u0443\u0435\u0442 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u044F \u043A \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442\u0443 \u0438 \u043D\u0435 \u043C\u043E\u0436\u0435\u0442 \u0440\u0430\u0431\u043E\u0442\u0430\u0442\u044C \u043F\u043E\u043B\u043D\u043E\u0441\u0442\u044C\u044E \u043E\u0444\u043B\u0430\u0439\u043D \u0432 \u043B\u043E\u043A\u0430\u043B\u044C\u043D\u043E\u0439 \u0441\u0435\u0442\u0438.",
       pairingTitle: "\u041A\u0430\u043A \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u0441\u0432\u044F\u0437\u044B\u0432\u0430\u043D\u0438\u0435",
-      pairingBody: "\u041F\u0440\u0438 \u0441\u0432\u044F\u0437\u044B\u0432\u0430\u043D\u0438\u0438 \u0434\u0432\u0430 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u043E\u0434\u0438\u043D \u0440\u0430\u0437 \u043E\u0431\u043C\u0435\u043D\u0438\u0432\u0430\u044E\u0442\u0441\u044F \u0431\u043E\u043B\u044C\u0448\u0438\u043C \u0441\u043B\u0443\u0447\u0430\u0439\u043D\u044B\u043C \u0441\u0435\u043A\u0440\u0435\u0442\u043E\u043C - \u0447\u0435\u0440\u0435\u0437 QR-\u043A\u043E\u0434 \u0438\u043B\u0438 \u043A\u043E\u043F\u0438\u0440\u043E\u0432\u0430\u043D\u0438\u0435 - \u0438 \u0441\u043E\u0445\u0440\u0430\u043D\u044F\u044E\u0442 \u0435\u0433\u043E \u0432 \u0437\u0430\u0449\u0438\u0449\u0451\u043D\u043D\u043E\u043C \u0445\u0440\u0430\u043D\u0438\u043B\u0438\u0449\u0435 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430. \u0421 \u044D\u0442\u043E\u0433\u043E \u043C\u043E\u043C\u0435\u043D\u0442\u0430 \u043E\u0431\u0430 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u043C\u043E\u0433\u0443\u0442 \u0441\u0430\u043C\u0438 \u0432\u044B\u0447\u0438\u0441\u043B\u044F\u0442\u044C \u043E\u0434\u0438\u043D\u0430\u043A\u043E\u0432\u044B\u0439 \u043E\u0434\u043D\u043E\u0440\u0430\u0437\u043E\u0432\u044B\u0439 \u043A\u043E\u0434 \u0434\u043B\u044F \u043A\u0430\u0436\u0434\u043E\u0439 \u043F\u0435\u0440\u0435\u0434\u0430\u0447\u0438, \u0438 \u0432\u0430\u043C \u043E\u0441\u0442\u0430\u0451\u0442\u0441\u044F \u043B\u0438\u0448\u044C \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0434\u0438\u0442\u044C, \u0430 \u043D\u0435 \u0432\u0432\u043E\u0434\u0438\u0442\u044C. \u0422\u0430\u043A\u0438\u0435 \u043A\u043E\u0434\u044B \u043D\u0430\u043C\u043D\u043E\u0433\u043E \u0441\u0442\u043E\u0439\u0447\u0435 \u0432\u0432\u043E\u0434\u0438\u043C\u044B\u0445 \u0432\u0440\u0443\u0447\u043D\u0443\u044E \u0438 \u043D\u0438\u043A\u043E\u0433\u0434\u0430 \u043D\u0435 \u043F\u043E\u043A\u0438\u0434\u0430\u044E\u0442 \u0432\u0430\u0448\u0438 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430. \u041F\u0440\u0438 \u0443\u0434\u0430\u043B\u0435\u043D\u0438\u0438 \u0441\u0432\u044F\u0437\u0430\u043D\u043D\u043E\u0433\u043E \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u0441\u0435\u043A\u0440\u0435\u0442 \u0441\u0442\u0438\u0440\u0430\u0435\u0442\u0441\u044F.",
+      pairingBody: "\u041F\u0440\u0438 \u0441\u0432\u044F\u0437\u044B\u0432\u0430\u043D\u0438\u0438 \u0434\u0432\u0430 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u043E\u0434\u0438\u043D \u0440\u0430\u0437 \u043E\u0431\u043C\u0435\u043D\u0438\u0432\u0430\u044E\u0442\u0441\u044F \u0431\u043E\u043B\u044C\u0448\u0438\u043C \u0441\u043B\u0443\u0447\u0430\u0439\u043D\u044B\u043C \u0441\u0435\u043A\u0440\u0435\u0442\u043E\u043C - \u0447\u0435\u0440\u0435\u0437 QR-\u043A\u043E\u0434 \u0438\u043B\u0438 \u043A\u043E\u043F\u0438\u0440\u043E\u0432\u0430\u043D\u0438\u0435 - \u0438 \u0441\u043E\u0445\u0440\u0430\u043D\u044F\u044E\u0442 \u0435\u0433\u043E \u0432 \u0437\u0430\u0449\u0438\u0449\u0451\u043D\u043D\u043E\u043C \u0445\u0440\u0430\u043D\u0438\u043B\u0438\u0449\u0435 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430. \u0421 \u044D\u0442\u043E\u0433\u043E \u043C\u043E\u043C\u0435\u043D\u0442\u0430 \u043E\u0431\u0430 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u043C\u043E\u0433\u0443\u0442 \u0441\u0430\u043C\u0438 \u0432\u044B\u0447\u0438\u0441\u043B\u044F\u0442\u044C \u043E\u0434\u0438\u043D\u0430\u043A\u043E\u0432\u044B\u0439 \u043E\u0434\u043D\u043E\u0440\u0430\u0437\u043E\u0432\u044B\u0439 \u043A\u043E\u0434 \u0434\u043B\u044F \u043A\u0430\u0436\u0434\u043E\u0439 \u043F\u0435\u0440\u0435\u0434\u0430\u0447\u0438, \u0438 \u0432\u0430\u043C \u043E\u0441\u0442\u0430\u0451\u0442\u0441\u044F \u043B\u0438\u0448\u044C \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0434\u0438\u0442\u044C, \u0430 \u043D\u0435 \u0432\u0432\u043E\u0434\u0438\u0442\u044C. \u0422\u0430\u043A\u0438\u0435 \u043A\u043E\u0434\u044B \u043D\u0430\u043C\u043D\u043E\u0433\u043E \u0441\u0442\u043E\u0439\u0447\u0435 \u0432\u0432\u043E\u0434\u0438\u043C\u044B\u0445 \u0432\u0440\u0443\u0447\u043D\u0443\u044E \u0438 \u043D\u0438\u043A\u043E\u0433\u0434\u0430 \u043D\u0435 \u043F\u043E\u043A\u0438\u0434\u0430\u044E\u0442 \u0432\u0430\u0448\u0438 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430. \u0421\u0435\u043A\u0440\u0435\u0442 \u043D\u0435 \u043E\u0441\u0442\u0430\u0451\u0442\u0441\u044F \u043F\u0440\u0435\u0436\u043D\u0438\u043C: \u043F\u043E\u0441\u043B\u0435 \u0441\u0432\u044F\u0437\u044B\u0432\u0430\u043D\u0438\u044F \u0438 \u043F\u043E\u0441\u043B\u0435 \u043A\u0430\u0436\u0434\u043E\u0439 \u043F\u0435\u0440\u0435\u0434\u0430\u0447\u0438 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u0437\u0430\u043C\u0435\u043D\u044F\u044E\u0442 \u0435\u0433\u043E \u043D\u043E\u0432\u044B\u043C, \u043A\u043E\u0442\u043E\u0440\u044B\u0439 \u0432\u044B\u0447\u0438\u0441\u043B\u044F\u044E\u0442 \u0432\u043C\u0435\u0441\u0442\u0435. \u041F\u043E\u044D\u0442\u043E\u043C\u0443 \u0444\u043E\u0442\u043E\u0433\u0440\u0430\u0444\u0438\u044F QR-\u043A\u043E\u0434\u0430 \u0434\u043B\u044F \u0441\u0432\u044F\u0437\u044B\u0432\u0430\u043D\u0438\u044F \u0431\u0435\u0441\u043F\u043E\u043B\u0435\u0437\u043D\u0430, \u043A\u0430\u043A \u0442\u043E\u043B\u044C\u043A\u043E \u0441\u0432\u044F\u0437\u044B\u0432\u0430\u043D\u0438\u0435 \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043D\u043E, \u0430 \u043A\u043E\u043F\u0438\u044F \u0441\u0435\u043A\u0440\u0435\u0442\u0430, \u0441\u043D\u044F\u0442\u0430\u044F \u043F\u043E\u0437\u0436\u0435, \u043F\u0435\u0440\u0435\u0441\u0442\u0430\u0451\u0442 \u0440\u0430\u0431\u043E\u0442\u0430\u0442\u044C \u043F\u043E\u0441\u043B\u0435 \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0438\u0445 \u043F\u0435\u0440\u0435\u0434\u0430\u0447. (\u0421\u0432\u044F\u0437\u044C \u0441\u043E \u0441\u0442\u0430\u0440\u043E\u0439 \u0432\u0435\u0440\u0441\u0438\u0435\u0439 PortalGems \u0441\u043E\u0445\u0440\u0430\u043D\u044F\u0435\u0442 \u0441\u0432\u043E\u0439 \u0441\u0435\u043A\u0440\u0435\u0442.) \u041F\u0440\u0438 \u0443\u0434\u0430\u043B\u0435\u043D\u0438\u0438 \u0441\u0432\u044F\u0437\u0430\u043D\u043D\u043E\u0433\u043E \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u0441\u0435\u043A\u0440\u0435\u0442 \u0441\u0442\u0438\u0440\u0430\u0435\u0442\u0441\u044F.",
       limitsTitle: "\u041E\u0442 \u0447\u0435\u0433\u043E \u044D\u0442\u043E \u043D\u0435 \u0437\u0430\u0449\u0438\u0449\u0430\u0435\u0442",
       limitsBody: "\u0422\u043E\u0442, \u043A\u0442\u043E \u0432\u0438\u0434\u0438\u0442 \u0432\u0430\u0448 \u044D\u043A\u0440\u0430\u043D, \u043F\u043E\u043A\u0430 \u043F\u043E\u043A\u0430\u0437\u0430\u043D \u043A\u043E\u0434 \u0438\u043B\u0438 QR \u0441\u0432\u044F\u0437\u044B\u0432\u0430\u043D\u0438\u044F, \u043C\u043E\u0436\u0435\u0442 \u0438\u043C \u0432\u043E\u0441\u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u044C\u0441\u044F. \u0422\u043E\u0442, \u0443 \u043A\u043E\u0433\u043E \u043F\u043E\u043B\u043D\u044B\u0439 \u0434\u043E\u0441\u0442\u0443\u043F \u043A \u0432\u0430\u0448\u0435\u043C\u0443 \u0440\u0430\u0437\u0431\u043B\u043E\u043A\u0438\u0440\u043E\u0432\u0430\u043D\u043D\u043E\u043C\u0443 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0443, \u043C\u043E\u0436\u0435\u0442 \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u0435\u0433\u043E \u0441\u043E\u0434\u0435\u0440\u0436\u0438\u043C\u043E\u0435. \u0410 \u043D\u0430\u0431\u043B\u044E\u0434\u0430\u0442\u0435\u043B\u044C \u0432\u0430\u0448\u0435\u0439 \u0441\u0435\u0442\u0438 \u043C\u043E\u0436\u0435\u0442 \u043F\u043E\u043D\u044F\u0442\u044C, \u0447\u0442\u043E \u0432\u044B \u0447\u0442\u043E-\u0442\u043E \u043F\u0435\u0440\u0435\u0434\u0430\u043B\u0438, \u0438 \u043F\u0440\u0438\u043C\u0435\u0440\u043D\u043E \u043A\u0430\u043A\u043E\u0433\u043E \u0440\u0430\u0437\u043C\u0435\u0440\u0430 - \u043D\u043E \u043D\u0438\u043A\u043E\u0433\u0434\u0430 \u043D\u0435 \u0443\u0437\u043D\u0430\u0435\u0442, \u0447\u0442\u043E \u0438\u043C\u0435\u043D\u043D\u043E.",
       choosingTitle: "\u0412\u044B\u0431\u043E\u0440 \u0441\u0435\u0440\u0432\u0435\u0440\u0430",
@@ -30275,7 +30589,8 @@
       cancelled: "\u041F\u0435\u0440\u0435\u0434\u0430\u0447\u0430 \u043E\u0442\u043C\u0435\u043D\u0435\u043D\u0430.",
       serverUnreachable: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0438\u0442\u044C\u0441\u044F \u043A \u0441\u0435\u0440\u0432\u0435\u0440\u0443 \u0441\u043E\u0435\u0434\u0438\u043D\u0435\u043D\u0438\u044F. \u0412\u043E\u0437\u043C\u043E\u0436\u043D\u043E, \u043E\u043D \u0432\u0440\u0435\u043C\u0435\u043D\u043D\u043E \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D. \u041E\u0442\u043A\u0440\u043E\u0439\u0442\u0435 \u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u0438 \u043F\u0435\u0440\u0435\u043A\u043B\u044E\u0447\u0438\u0442\u0435\u0441\u044C \u043D\u0430 \u0441\u0435\u0440\u0432\u0435\u0440 PortalGems \u0438\u043B\u0438 \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u0439\u0442\u0435 \u0441\u043E\u0431\u0441\u0442\u0432\u0435\u043D\u043D\u044B\u0439 - \u0441\u043C. \u0440\u0443\u043A\u043E\u0432\u043E\u0434\u0441\u0442\u0432\u043E \u043F\u043E \u0441\u0430\u043C\u043E\u0441\u0442\u043E\u044F\u0442\u0435\u043B\u044C\u043D\u043E\u043C\u0443 \u0445\u043E\u0441\u0442\u0438\u043D\u0433\u0443.",
       connectTimeout: "\u0421\u0435\u0440\u0432\u0435\u0440 \u0441\u043E\u0435\u0434\u0438\u043D\u0435\u043D\u0438\u044F \u043D\u0435 \u043E\u0442\u0432\u0435\u0442\u0438\u043B \u0432\u043E\u0432\u0440\u0435\u043C\u044F. \u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435, \u0447\u0442\u043E \u044D\u0442\u043E \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u043E \u043A \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442\u0443. \u0415\u0441\u043B\u0438 \u0434\u0430, \u0432\u043E\u0437\u043C\u043E\u0436\u043D\u043E, \u0441\u0435\u0440\u0432\u0435\u0440 \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D - \u0435\u0433\u043E \u043C\u043E\u0436\u043D\u043E \u0441\u043C\u0435\u043D\u0438\u0442\u044C \u0432 \u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0430\u0445.",
-      invalidServerUrl: "\u0410\u0434\u0440\u0435\u0441 \u0441\u0435\u0440\u0432\u0435\u0440\u0430 \u043D\u0435\u0434\u0435\u0439\u0441\u0442\u0432\u0438\u0442\u0435\u043B\u0435\u043D. \u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0435\u0433\u043E \u0432 \u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0430\u0445. URL \u0440\u0430\u043D\u0434\u0435\u0432\u0443 \u0432\u044B\u0433\u043B\u044F\u0434\u0438\u0442 \u043A\u0430\u043A wss://host/v1, \u0430 \u0440\u0435\u043B\u0435\u0439 - \u043A\u0430\u043A tcp://host:4001."
+      invalidServerUrl: "\u0410\u0434\u0440\u0435\u0441 \u0441\u0435\u0440\u0432\u0435\u0440\u0430 \u043D\u0435\u0434\u0435\u0439\u0441\u0442\u0432\u0438\u0442\u0435\u043B\u0435\u043D. \u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0435\u0433\u043E \u0432 \u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0430\u0445. URL \u0440\u0430\u043D\u0434\u0435\u0432\u0443 \u0432\u044B\u0433\u043B\u044F\u0434\u0438\u0442 \u043A\u0430\u043A wss://host/v1, \u0430 \u0440\u0435\u043B\u0435\u0439 - \u043A\u0430\u043A tcp://host:4001.",
+      outOfStep: "\u042D\u0442\u0438 \u0434\u0432\u0430 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u0431\u043E\u043B\u044C\u0448\u0435 \u043D\u0435 \u0443\u0437\u043D\u0430\u044E\u0442 \u0441\u0432\u043E\u044E \u0441\u0432\u044F\u0437\u044C, \u043F\u043E\u044D\u0442\u043E\u043C\u0443 \u043D\u0438\u0447\u0435\u0433\u043E \u043D\u0435 \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u043E. \u0423\u0434\u0430\u043B\u0438\u0442\u0435 \u0441\u0432\u044F\u0437\u044C \u043D\u0430 \u043E\u0431\u043E\u0438\u0445 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430\u0445 \u0438 \u0441\u0432\u044F\u0436\u0438\u0442\u0435 \u0438\u0445 \u0437\u0430\u043D\u043E\u0432\u043E."
     },
     about: {
       title: "\u041E PortalGems",
@@ -30293,7 +30608,9 @@
       received: "\u041F\u0435\u0440\u0435\u0434\u0430\u0447\u0430 \u043F\u043E\u043B\u0443\u0447\u0435\u043D\u0430",
       sent: "\u041F\u0435\u0440\u0435\u0434\u0430\u0447\u0430 \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u0430",
       receiveFailed: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u043E\u043B\u0443\u0447\u0438\u0442\u044C",
-      sendFailed: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C"
+      sendFailed: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C",
+      ready: "\u0413\u043E\u0442\u043E\u0432\u043E \u043A \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u0435",
+      readyCode: "\u041A\u043E\u0434 \u0433\u043E\u0442\u043E\u0432 - \u043F\u0435\u0440\u0435\u0434\u0430\u0439\u0442\u0435 \u0435\u0433\u043E \u043F\u043E\u043B\u0443\u0447\u0430\u0442\u0435\u043B\u044E."
     },
     text: {
       title: "\u0421\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435",
@@ -30342,6 +30659,9 @@
   var SERVER_UNREACHABLE_RE = /rendezvous|connection refused|could not connect to the rendezvous/i;
   var CONNECT_TIMEOUT_RE = /no answer from the connection server in time/i;
   var CROWDED_RE = /this code already has two devices on it/i;
+  var CLOSED_RE = /the paired connection was closed/i;
+  var isOutOfStep = (raw) => raw.includes(PAIRED_OUT_OF_STEP) || raw.includes(PAIRED_WRONG_FINGERPRINT) || CLOSED_RE.test(raw);
+  var DECLINED_RE = /transfer was rejected|rejected the transfer|TransferRejected|transfer rejected/i;
   function isServerUnreachableError(error) {
     const raw = rawMessage(error);
     return SERVER_UNREACHABLE_RE.test(raw) || CONNECT_TIMEOUT_RE.test(raw);
@@ -30355,11 +30675,12 @@
     if (/nameplate is unclaimed/i.test(raw)) return t2("errors.wrongCode");
     if (CROWDED_RE.test(raw)) return t2("errors.codeUnusable");
     if (/invalid server url/i.test(raw)) return t2("errors.invalidServerUrl");
-    if (/transfer was rejected|rejected the transfer|TransferRejected/i.test(raw))
-      return t2("errors.declinedBySender");
+    if (isOutOfStep(raw)) return t2("errors.outOfStep");
+    if (DECLINED_RE.test(raw)) return t2("errors.declinedBySender");
     if (CONNECT_TIMEOUT_RE.test(raw)) return t2("errors.connectTimeout");
     if (isServerUnreachableError(raw)) return t2("errors.serverUnreachable");
     if (isTransitFailure(raw)) return t2("errors.transit");
+    if (raw === PAIRING_TIMED_OUT) return t2("pair.timedOut");
     if (/peer|reset by peer|connection was lost|closed the connection/i.test(raw))
       return t2("errors.peerGone");
     if (/websocket|dns|network|timed? ?out|unreachable|io error/i.test(raw))
@@ -30385,43 +30706,156 @@
 
   // src/renderer/pairing.ts
   var pg = () => window.portalgems;
-  async function loadDevices() {
-    try {
-      const parsed = JSON.parse(await pg().pairsGet());
-      return Array.isArray(parsed) ? sortByRecent(parsed) : [];
-    } catch {
-      return [];
-    }
+  var devices = deviceStore({
+    read: () => pg().pairsGet(),
+    write: (json) => pg().pairsSet(json)
+  });
+  function loadDevices() {
+    return devices.load();
   }
-  async function saveDevices(devices) {
-    await pg().pairsSet(JSON.stringify(devices));
-  }
-  async function addDevice(name, secret) {
-    const devices = await loadDevices();
-    const device = { id: newDeviceId(), name, secret, addedAt: Date.now() };
-    devices.push(device);
-    await saveDevices(devices);
+  async function addDevice(device) {
+    await devices.update((list) => [...list, device]);
     return device;
   }
   async function renameDevice(id, label) {
     const clean2 = sanitizeDeviceName(label);
-    const devices = await loadDevices();
-    await saveDevices(
-      devices.map(
-        (d) => d.id === id ? { ...d, label: clean2.length > 0 ? clean2 : void 0 } : d
-      )
+    await devices.update(
+      (list) => list.map((d) => d.id === id ? { ...d, label: clean2.length > 0 ? clean2 : void 0 } : d)
     );
   }
-  async function markDeviceUsed(id) {
-    await saveDevices(withDeviceUsed(await loadDevices(), id));
+  async function earlierPairingFor(device) {
+    return earlierPairingNamedLike(await loadDevices(), device);
+  }
+  async function replaceEarlierPairing(addedId, earlierId) {
+    await devices.update((list) => withEarlierReplaced(list, addedId, earlierId));
   }
   async function removeDevice(id) {
-    const devices = await loadDevices();
-    await saveDevices(devices.filter((d) => d.id !== id));
+    await devices.update((list) => list.filter((d) => d.id !== id));
   }
-  function requestReceiveBounded(transferId, code) {
-    const timer = setTimeout(() => pg().cancel(transferId), PAIRED_ATTEMPT_TIMEOUT_MS);
-    return pg().requestReceive(transferId, code, currentServer()).finally(() => clearTimeout(timer));
+  var turns = pairingTurns();
+  function notePairedMiss(deviceId) {
+    return recordPairedMiss(devices, deviceId);
+  }
+  function connectReceive(transferId, code, hello) {
+    return pg().pairedConnectReceive(transferId, code, currentServer(), hello);
+  }
+  async function claimedNameplates() {
+    try {
+      return new Set(await pg().listNameplates(currentServer()));
+    } catch {
+      return null;
+    }
+  }
+  function onServer(codes, claimed) {
+    return claimed === null ? codes : codes.filter((c) => claimed.has(nameplateOf(c.code)));
+  }
+  function pause(started) {
+    return new Promise((resolve) => {
+      setTimeout(() => resolve(), pollPauseMs(Date.now() - started));
+    });
+  }
+  async function sendPaired(deviceId, transferId, steps) {
+    const release = await turns.takeTurn(deviceId);
+    try {
+      const device = await pairedDeviceNow(devices, deviceId);
+      if (steps.isCancelled()) throw new Error("cancelled");
+      const code = steps.chooseCode(device);
+      steps.onWaiting();
+      const handshake = await pg().pairedConnectSend(
+        transferId,
+        code,
+        currentServer(),
+        transferHello(device)
+      );
+      steps.onMet();
+      let rotation;
+      try {
+        rotation = await beginPairedSend(devices, device, handshake);
+      } catch (e2) {
+        await pg().pairedClose(transferId).catch(() => void 0);
+        throw e2;
+      }
+      await steps.deliver();
+      await finishPairedExchange(devices, deviceId, rotation);
+    } catch (e2) {
+      pg().cancel(transferId).catch(() => void 0);
+      throw e2;
+    } finally {
+      release();
+    }
+  }
+  async function tryPairedCode(deviceId, transferId, code, met, isCancelled) {
+    const release = await turns.takeTurn(deviceId);
+    let held = true;
+    const end = () => {
+      if (held) {
+        held = false;
+        release();
+      }
+    };
+    try {
+      const device = await pairedDeviceNow(devices, deviceId);
+      if (isCancelled() || !lookSecrets(deviceSlots(device)).includes(met)) {
+        end();
+        return null;
+      }
+      let handshake;
+      try {
+        handshake = await connectReceive(transferId, code, transferHello(device));
+      } catch {
+        end();
+        return null;
+      }
+      let rotation;
+      try {
+        rotation = await beginPairedReceive(devices, device, met, handshake);
+      } catch (e2) {
+        await pg().pairedClose(transferId).catch(() => void 0);
+        if (e2 instanceof Error && e2.message === PAIRED_WRONG_FINGERPRINT) {
+          end();
+          return null;
+        }
+        throw e2;
+      }
+      let offer;
+      try {
+        offer = await pg().pairedRequest(transferId);
+      } catch {
+        end();
+        return null;
+      }
+      return {
+        offer,
+        async finish() {
+          if (!held) return;
+          try {
+            await finishPairedExchange(devices, deviceId, rotation);
+          } finally {
+            end();
+          }
+        },
+        end
+      };
+    } catch (e2) {
+      end();
+      throw e2;
+    }
+  }
+  async function receivePaired(deviceId, transferId, isCancelled) {
+    const started = Date.now();
+    const deadline = started + PAIRED_RECEIVE_TIMEOUT_MS;
+    while (Date.now() < deadline && !isCancelled()) {
+      const claimed = await claimedNameplates();
+      const device = await pairedDeviceNow(devices, deviceId);
+      for (const { code, met } of onServer(codesToLookFor(device), claimed)) {
+        if (isCancelled()) break;
+        const found = await tryPairedCode(deviceId, transferId, code, met, isCancelled);
+        if (found) return found;
+      }
+      if (isCancelled()) break;
+      await pause(started);
+    }
+    throw new Error(PAIRING_TIMED_OUT);
   }
   async function completePairingAsScanner(payload, myName, transferId) {
     const handshake = encodeHandshake(myName);
@@ -30431,12 +30865,27 @@
       for (let attempt = 0; attempt < PAIRED_CODE_ATTEMPTS; attempt += 1) {
         try {
           const code = deriveCode(payload.secret, currentBucket(), attempt);
-          if (path === null) {
-            await pg().sendText(transferId, handshake, code, currentServer());
-          } else {
-            await pg().send(transferId, path, code, currentServer());
+          const met = await pg().pairedConnectSend(
+            transferId,
+            code,
+            currentServer(),
+            pairingHello(payload.secret)
+          );
+          let secret;
+          try {
+            secret = pairingSecret(payload.secret, met);
+          } catch (e2) {
+            await pg().pairedClose(transferId).catch(() => void 0);
+            throw e2;
           }
-          return await addDevice(payload.name, payload.secret);
+          if (path === null) {
+            await pg().pairedSendText(transferId, handshake);
+          } else {
+            await pg().pairedSendFile(transferId, path);
+          }
+          return await addDevice(
+            newPairing({ name: payload.name, secret, role: "second", peerMaxText: payload.mt })
+          );
         } catch (e2) {
           lastError = e2;
           if (!isTransitFailure(e2)) throw e2;
@@ -30447,22 +30896,41 @@
       if (path !== null) pg().deleteFile(path).catch(() => void 0);
     }
   }
-  async function waitForPairingAsDisplayer(payload, transferId, isCancelled) {
+  async function waitForPairingAsDisplayer(payload, transferId, isCancelled, timeoutMs = PAIRED_RECEIVE_TIMEOUT_MS) {
     const tempDir = await pg().tempDir();
-    const deadline = Date.now() + PAIRED_RECEIVE_TIMEOUT_MS;
+    const started = Date.now();
+    const deadline = started + timeoutMs;
+    const hello = pairingHello(payload.secret);
+    const stored = (name, secret, peerMaxText) => addDevice(newPairing({ name, secret, role: "first", peerMaxText }));
     let realError = null;
     while (Date.now() < deadline && !isCancelled()) {
-      for (const code of candidateCodes(payload.secret)) {
+      const claimed = await claimedNameplates();
+      const codes = candidateCodes(payload.secret).map((code) => ({ code }));
+      for (const { code } of onServer(codes, claimed)) {
         if (isCancelled()) break;
+        let secret;
+        try {
+          const met = await connectReceive(transferId, code, hello);
+          try {
+            secret = pairingSecret(payload.secret, met);
+          } catch (e2) {
+            await pg().pairedClose(transferId).catch(() => void 0);
+            realError = e2;
+            continue;
+          }
+        } catch {
+          continue;
+        }
         let offer;
         try {
-          offer = await requestReceiveBounded(transferId, code);
-        } catch {
+          offer = await pg().pairedRequest(transferId);
+        } catch (e2) {
+          realError = e2;
           continue;
         }
         if (offer.text != null) {
           const message = parseHandshake(offer.text);
-          if (message) return await addDevice(message.name, payload.secret);
+          if (message) return await stored(message.name, secret, message.mt);
           realError = new Error("malformed handshake");
           continue;
         }
@@ -30475,18 +30943,16 @@
           const saved = await pg().accept(transferId, tempDir);
           const message = parseHandshake(await pg().readText(saved));
           pg().deleteFile(saved).catch(() => void 0);
-          if (message) return await addDevice(message.name, payload.secret);
+          if (message) return await stored(message.name, secret, message.mt);
           realError = new Error("malformed handshake");
         } catch (e2) {
           realError = e2;
         }
       }
       if (isCancelled()) break;
-      await new Promise((resolve) => {
-        setTimeout(() => resolve(), PAIRED_POLL_PAUSE_MS);
-      });
+      await pause(started);
     }
-    throw realError ?? new Error("pairing timed out");
+    throw realError ?? new Error(PAIRING_TIMED_OUT);
   }
 
   // src/renderer/devicename.ts
@@ -31146,7 +31612,7 @@
   }) {
     const { t: t2 } = useTranslation();
     const [code, setCode] = (0, import_react14.useState)("");
-    const [devices, setDevices] = (0, import_react14.useState)([]);
+    const [devices2, setDevices] = (0, import_react14.useState)([]);
     const [serverChoice] = (0, import_react14.useState)(() => loadServerSettings().choice);
     (0, import_react14.useEffect)(() => {
       loadDevices().then(setDevices);
@@ -31222,7 +31688,7 @@
         onClick: () => setRemovingId(device.id)
       }
     ];
-    return /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Title, { c }, t2("app.name")), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("home.tagline")), /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("home.devicesTitle")), devices.length === 0 ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("home.devicesEmpty")) : null, devices.map((device) => /* @__PURE__ */ import_react14.default.createElement(
+    return /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Title, { c }, t2("app.name")), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("home.tagline")), /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("home.devicesTitle")), devices2.length === 0 ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("home.devicesEmpty")) : null, devices2.map((device) => /* @__PURE__ */ import_react14.default.createElement(
       "div",
       {
         key: device.id,
@@ -31387,7 +31853,7 @@
           }
         )))
       ) : null)
-    )), devices.length > 0 ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("devices.dropHint")) : null, dropError ? /* @__PURE__ */ import_react14.default.createElement("span", { style: { color: c.danger, fontSize: fontSize.small } }, dropError) : null, /* @__PURE__ */ import_react14.default.createElement(GhostButton, { c, label: t2("home.pairNew"), onClick: onPair })), /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("home.sendTitle")), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("home.sendHint")), /* @__PURE__ */ import_react14.default.createElement(PrimaryButton, { c, label: t2("home.sendFilesButton"), onClick: () => pick() }), /* @__PURE__ */ import_react14.default.createElement(
+    )), devices2.length > 0 ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("devices.dropHint")) : null, dropError ? /* @__PURE__ */ import_react14.default.createElement("span", { style: { color: c.danger, fontSize: fontSize.small } }, dropError) : null, /* @__PURE__ */ import_react14.default.createElement(GhostButton, { c, label: t2("home.pairNew"), onClick: onPair })), /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("home.sendTitle")), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("home.sendHint")), /* @__PURE__ */ import_react14.default.createElement(PrimaryButton, { c, label: t2("home.sendFilesButton"), onClick: () => pick() }), /* @__PURE__ */ import_react14.default.createElement(
       GhostButton,
       {
         c,
@@ -31466,8 +31932,11 @@
     const [code, setCode] = (0, import_react14.useState)("");
     const [direct, setDirect] = (0, import_react14.useState)(null);
     const [pct, setPct] = (0, import_react14.useState)(0);
+    const [packPct, setPackPct] = (0, import_react14.useState)(0);
+    const [skippedLinks, setSkippedLinks] = (0, import_react14.useState)(0);
     const [error, setError] = (0, import_react14.useState)("");
     const [serverErr, setServerErr] = (0, import_react14.useState)(false);
+    const [pairAgain, setPairAgain] = (0, import_react14.useState)(false);
     const [copied, setCopied] = (0, import_react14.useState)(false);
     const idRef = (0, import_react14.useRef)(0);
     const cancelledRef = (0, import_react14.useRef)(false);
@@ -31477,33 +31946,40 @@
       const what = item.kind === "text" ? t2("text.title") : item.kind === "bundle" ? itemsText(t2, item.counts) : item.name;
       let connected = false;
       let timedOut = false;
-      let armPairedTimeout = () => {
+      const notifyReady = () => {
+        if (item.kind === "folder" || item.kind === "bundle") {
+          notify(
+            t2("notify.ready"),
+            device ? t2("paired.sendWaiting", { name: deviceLabel(device) }) : t2("notify.readyCode")
+          );
+        }
       };
       handlers.set(id, (ev) => {
         if (ev.event === "code") {
           setCode(ev.code ?? "");
-          armPairedTimeout();
           setPhase("waiting");
+          notifyReady();
         } else if (ev.event === "transit") {
           connected = true;
           setDirect((ev.info ?? "").startsWith("Direct"));
           setPhase("transferring");
         } else if (ev.event === "progress") {
           setPct(ev.total ? Math.floor((ev.done ?? 0) / ev.total * 100) : 100);
+        } else if (ev.event === "packing") {
+          setPackPct(ev.total ? Math.floor((ev.done ?? 0) / ev.total * 100) : 100);
         }
       });
       let attempts = {};
-      let pairedCode;
-      if (device) {
+      const choosePairedCode = (now) => {
         attempts = parseSendAttempts(localStorage.getItem(SEND_ATTEMPTS_KEY));
-        const attempt = nextSendAttempt(attempts, device.id);
-        pairedCode = deriveCode(device.secret, currentBucket(), attempt);
-        attempts = withSendStarted(attempts, device.id, attempt);
+        const attempt = nextSendAttempt(attempts, now.id);
+        attempts = withSendStarted(attempts, now.id, attempt);
         localStorage.setItem(SEND_ATTEMPTS_KEY, JSON.stringify(attempts));
-      }
+        return deriveCode(now.secret, currentBucket(), attempt);
+      };
       let timer = null;
-      armPairedTimeout = () => {
-        if (!device || timer) return;
+      const armPairedTimeout = () => {
+        if (timer) return;
         timer = setTimeout(() => {
           if (!connected) {
             timedOut = true;
@@ -31511,14 +31987,46 @@
           }
         }, PAIRED_SEND_TIMEOUT_MS);
       };
-      const started = item.kind === "text" ? window.portalgems.sendText(id, item.text, pairedCode, currentServer()) : item.kind === "bundle" ? window.portalgems.sendFiles(
+      const prepare = item.kind === "bundle" ? () => window.portalgems.prepareFiles(
         id,
         item.paths,
         // The folder name for a client that does not unpack it loose.
-        bundleName(t2, item.counts),
-        pairedCode,
-        currentServer()
-      ) : (item.kind === "folder" ? window.portalgems.sendFolder : window.portalgems.send)(id, item.path, pairedCode, currentServer());
+        bundleName(t2, item.counts)
+      ) : item.kind === "folder" ? () => window.portalgems.prepareFolder(id, item.path) : null;
+      const prepared = async () => {
+        if (!prepare) return;
+        setPhase("preparing");
+        setSkippedLinks((await prepare()).skippedLinks);
+        if (cancelledRef.current) throw new Error("cancelled");
+        setPhase("starting");
+      };
+      const sendToDevice = async (to) => {
+        await prepared();
+        await sendPaired(to.id, id, {
+          isCancelled: () => cancelledRef.current,
+          chooseCode: choosePairedCode,
+          onWaiting: () => {
+            setPhase("waiting");
+            armPairedTimeout();
+            notifyReady();
+          },
+          onMet: () => {
+            connected = true;
+          },
+          deliver: () => item.kind === "text" ? window.portalgems.pairedSendText(id, item.text) : item.kind === "file" ? window.portalgems.pairedSendFile(id, item.path) : window.portalgems.pairedSendPrepared(id)
+        });
+      };
+      const sendOnCode = async () => {
+        await prepared();
+        if (item.kind === "text") {
+          await window.portalgems.sendText(id, item.text, void 0, currentServer());
+        } else if (item.kind === "file") {
+          await window.portalgems.send(id, item.path, void 0, currentServer());
+        } else {
+          await window.portalgems.sendPrepared(id, void 0, currentServer());
+        }
+      };
+      const started = device ? sendToDevice(device) : sendOnCode();
       started.then(
         () => {
           if (device) {
@@ -31526,13 +32034,18 @@
               SEND_ATTEMPTS_KEY,
               JSON.stringify(withSendFinished(attempts, device.id))
             );
-            markDeviceUsed(device.id).catch(() => void 0);
           }
           notify(t2("notify.sent"), what);
           setPhase("done");
         },
         (e2) => {
           if (timedOut) {
+            if (device) {
+              notePairedMiss(device.id).then(
+                (now) => setPairAgain(shouldSuggestPairingAgain(now)),
+                () => void 0
+              );
+            }
             notify(
               t2("notify.sendFailed"),
               t2("paired.notOpen", { name: device ? deviceLabel(device) : "" })
@@ -31561,7 +32074,7 @@
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     };
-    const busy = phase === "starting" || phase === "waiting" || phase === "transferring";
+    const busy = phase === "starting" || phase === "preparing" || phase === "waiting" || phase === "transferring";
     const summary = item.kind === "text" ? t2("text.title") : item.kind === "bundle" ? bundleText(t2, "summary", item.counts, {
       size: formatSize(item.totalBytes)
     }) : item.kind === "folder" ? t2("folder.summary", {
@@ -31569,18 +32082,19 @@
       count: item.fileCount,
       size: formatSize(item.totalBytes)
     }) : `${item.name} \xB7 ${formatSize(item.size)}`;
-    return /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Title, { c, onBack: onHome }, t2("send.title")), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, summary), /* @__PURE__ */ import_react14.default.createElement(TransferRoute, { c, kind: "send", direct }), /* @__PURE__ */ import_react14.default.createElement(Card, { c }, phase === "starting" ? (
-      // A bundle is zipped before there is a code to show, and for a
-      // large one that is most of this phase.
-      /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, item.kind === "bundle" ? t2("files.preparing") : t2("receive.connecting"))
-    ) : null, phase === "waiting" ? device ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("paired.sendWaiting", { name: deviceLabel(device) })) : /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("send.waitingForReceiver")), /* @__PURE__ */ import_react14.default.createElement(CodeBox, { c, code }), /* @__PURE__ */ import_react14.default.createElement(
+    return /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Title, { c, onBack: onHome }, t2("send.title")), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, summary), skippedLinks > 0 ? (
+      // Said once packing is over and kept to the end: a folder that
+      // arrives without its links looks complete and may not work, and
+      // nothing on the receiving side can tell why.
+      /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("send.linksSkipped", { n: skippedLinks }))
+    ) : null, /* @__PURE__ */ import_react14.default.createElement(TransferRoute, { c, kind: "send", direct }), /* @__PURE__ */ import_react14.default.createElement(Card, { c }, phase === "starting" ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("receive.connecting")) : null, phase === "preparing" ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, item.kind === "bundle" ? t2("files.preparing") : t2("send.preparingFolder")), /* @__PURE__ */ import_react14.default.createElement(ProgressBar, { c, pct: packPct }), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("transfer.progress", { pct: packPct }))) : null, phase === "waiting" ? device ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("paired.sendWaiting", { name: deviceLabel(device) })) : /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("send.waitingForReceiver")), /* @__PURE__ */ import_react14.default.createElement(CodeBox, { c, code }), /* @__PURE__ */ import_react14.default.createElement(
       PrimaryButton,
       {
         c,
         label: copied ? t2("send.codeCopied") : t2("send.copyCode"),
         onClick: copy2
       }
-    )) : null, phase === "transferring" ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, item.kind === "text" ? t2("send.sendingText") : item.kind === "bundle" ? bundleText(t2, "sending", item.counts) : item.kind === "folder" ? t2("send.sendingFolder", { name: item.name }) : t2("send.sending", { name: item.name })), /* @__PURE__ */ import_react14.default.createElement(ProgressBar, { c, pct }), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("transfer.progress", { pct }))) : null, phase === "done" ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, item.kind === "text" ? t2("send.successText") : item.kind === "bundle" ? bundleText(t2, "sent", item.counts) : item.kind === "folder" ? t2("send.successFolder") : t2("send.success")), /* @__PURE__ */ import_react14.default.createElement("p", { style: { color: c.success, margin: 0 } }, summary)) : null, phase === "error" ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("errors.title")), /* @__PURE__ */ import_react14.default.createElement("p", { style: { color: c.danger, margin: 0 } }, error)) : null, phase === "cancelled" ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("errors.cancelled")) : null, phase === "peerNotOpen" && device ? /* @__PURE__ */ import_react14.default.createElement("p", { style: { color: c.danger, margin: 0 } }, t2("paired.notOpen", { name: deviceLabel(device) })) : null), busy ? /* @__PURE__ */ import_react14.default.createElement(GhostButton, { c, label: t2("common.cancel"), danger: true, onClick: cancel }) : phase === "error" && serverErr ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(
+    )) : null, phase === "transferring" ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, item.kind === "text" ? t2("send.sendingText") : item.kind === "bundle" ? bundleText(t2, "sending", item.counts) : item.kind === "folder" ? t2("send.sendingFolder", { name: item.name }) : t2("send.sending", { name: item.name })), /* @__PURE__ */ import_react14.default.createElement(ProgressBar, { c, pct }), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("transfer.progress", { pct }))) : null, phase === "done" ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, item.kind === "text" ? t2("send.successText") : item.kind === "bundle" ? bundleText(t2, "sent", item.counts) : item.kind === "folder" ? t2("send.successFolder") : t2("send.success")), /* @__PURE__ */ import_react14.default.createElement("p", { style: { color: c.success, margin: 0 } }, summary)) : null, phase === "error" ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("errors.title")), /* @__PURE__ */ import_react14.default.createElement("p", { style: { color: c.danger, margin: 0 } }, error)) : null, phase === "cancelled" ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("errors.cancelled")) : null, phase === "peerNotOpen" && device ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement("p", { style: { color: c.danger, margin: 0 } }, t2("paired.notOpen", { name: deviceLabel(device) })), pairAgain ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("paired.pairAgainHint", { name: deviceLabel(device) })) : null) : null), busy ? /* @__PURE__ */ import_react14.default.createElement(GhostButton, { c, label: t2("common.cancel"), danger: true, onClick: cancel }) : phase === "error" && serverErr ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(
       PrimaryButton,
       {
         c,
@@ -31607,9 +32121,22 @@
     const [existingSize, setExistingSize] = (0, import_react14.useState)(0);
     const [copiedText, setCopiedText] = (0, import_react14.useState)(false);
     const [error, setError] = (0, import_react14.useState)("");
+    const [pairAgain, setPairAgain] = (0, import_react14.useState)(false);
     const idRef = (0, import_react14.useRef)(0);
     const cancelledRef = (0, import_react14.useRef)(false);
     const downloadDirRef = (0, import_react14.useRef)(loadDownloadDir());
+    const pairedRef = (0, import_react14.useRef)(null);
+    const undecidedRef = (0, import_react14.useRef)(false);
+    const finishPaired = () => {
+      const held = pairedRef.current;
+      pairedRef.current = null;
+      held?.finish().catch(() => void 0);
+    };
+    const endPaired = () => {
+      const held = pairedRef.current;
+      pairedRef.current = null;
+      held?.end();
+    };
     (0, import_react14.useEffect)(() => {
       const id = nextId++;
       idRef.current = id;
@@ -31622,7 +32149,8 @@
       });
       const gotOffer = (o) => {
         setOffer(o);
-        if (o.text != null && device) markDeviceUsed(device.id).catch(() => void 0);
+        if (o.text != null) finishPaired();
+        else undecidedRef.current = true;
         if (o.text != null) notify(t2("notify.received"), t2("text.title"));
         setPhase(o.text != null ? "message" : "confirm");
       };
@@ -31634,29 +32162,47 @@
           setPhase("error");
         }
       };
+      let left = false;
       if (device) {
-        (async () => {
-          const deadline = Date.now() + PAIRED_RECEIVE_TIMEOUT_MS;
-          while (Date.now() < deadline && !cancelledRef.current) {
-            for (const derived of candidateCodes(device.secret)) {
-              if (cancelledRef.current) break;
-              try {
-                gotOffer(await requestReceiveBounded(id, derived));
-                return;
-              } catch {
+        receivePaired(device.id, id, () => cancelledRef.current || left).then(
+          (found) => {
+            if (left) {
+              if (found.offer.text != null) {
+                found.finish().catch(() => void 0);
+              } else {
+                window.portalgems.reject(id).catch(() => void 0);
+                found.end();
               }
+              return;
             }
+            pairedRef.current = found;
+            gotOffer(found.offer);
+          },
+          (e2) => {
+            if (e2 instanceof Error && e2.message === PAIRING_TIMED_OUT && !cancelledRef.current) {
+              notePairedMiss(device.id).then(
+                (now) => setPairAgain(shouldSuggestPairingAgain(now)),
+                () => void 0
+              );
+              failed(new Error(t2("paired.nothingFound", { name: deviceLabel(device) })));
+            } else failed(e2);
           }
-          failed(new Error(t2("paired.nothingFound", { name: deviceLabel(device) })));
-        })();
+        );
       } else if (code) {
         window.portalgems.requestReceive(id, code, currentServer()).then(gotOffer, failed);
       }
       return () => {
+        left = true;
         handlers.delete(id);
+        if (undecidedRef.current && pairedRef.current) {
+          undecidedRef.current = false;
+          window.portalgems.reject(id).catch(() => void 0);
+          endPaired();
+        }
       };
     }, []);
     const startTransfer = (overwrite) => {
+      undecidedRef.current = false;
       setPhase("transferring");
       window.portalgems.acceptDownload(idRef.current, downloadDirRef.current, overwrite).then(
         ({ name, dir: dir2, fallback, bundle }) => {
@@ -31669,7 +32215,7 @@
               expected: bundle.expected
             });
           }
-          if (device) markDeviceUsed(device.id).catch(() => void 0);
+          finishPaired();
           notify(
             t2("notify.received"),
             bundle ? itemsText(t2, { files: bundle.files, folders: bundle.folders }) : name
@@ -31677,6 +32223,7 @@
           setPhase("done");
         },
         (e2) => {
+          endPaired();
           if (cancelledRef.current) setPhase("cancelled");
           else {
             notify(t2("notify.receiveFailed"), friendlyError(t2, e2));
@@ -31703,7 +32250,9 @@
       startTransfer(false);
     };
     const decline = () => {
+      undecidedRef.current = false;
       window.portalgems.reject(idRef.current).catch(() => void 0);
+      endPaired();
       setPhase("declined");
     };
     const cancel = () => {
@@ -31759,7 +32308,7 @@
         expected: landed.expected,
         folder: downloadDirRef.current && !usedFallback ? savedDir : null
       })
-    ), usedFallback ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("files.folderFallback")) : null) : null, phase === "done" && !landed ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, offer?.folder ? t2("receive.successFolder") : t2("receive.success")), /* @__PURE__ */ import_react14.default.createElement("p", { style: { color: c.success, margin: 0 } }, downloadDirRef.current && !usedFallback ? t2("receive.savedAsIn", { name: savedName, folder: savedDir }) : t2("receive.savedAs", { name: savedName })), usedFallback ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("receive.folderFallback")) : null) : null, phase === "declined" ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("receive.declined")) : null, phase === "error" ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("errors.title")), /* @__PURE__ */ import_react14.default.createElement("p", { style: { color: c.danger, margin: 0 } }, error)) : null, phase === "cancelled" ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("errors.cancelled")) : null), busy ? /* @__PURE__ */ import_react14.default.createElement(GhostButton, { c, label: t2("common.cancel"), danger: true, onClick: cancel }) : phase === "confirm" || phase === "conflict" ? null : /* @__PURE__ */ import_react14.default.createElement(PrimaryButton, { c, label: t2("common.done"), onClick: onHome }));
+    ), usedFallback ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("files.folderFallback")) : null) : null, phase === "done" && !landed ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, offer?.folder ? t2("receive.successFolder") : t2("receive.success")), /* @__PURE__ */ import_react14.default.createElement("p", { style: { color: c.success, margin: 0 } }, downloadDirRef.current && !usedFallback ? t2("receive.savedAsIn", { name: savedName, folder: savedDir }) : t2("receive.savedAs", { name: savedName })), usedFallback ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("receive.folderFallback")) : null) : null, phase === "declined" ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("receive.declined")) : null, phase === "error" ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("errors.title")), /* @__PURE__ */ import_react14.default.createElement("p", { style: { color: c.danger, margin: 0 } }, error), pairAgain && device ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("paired.pairAgainHint", { name: deviceLabel(device) })) : null) : null, phase === "cancelled" ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("errors.cancelled")) : null), busy ? /* @__PURE__ */ import_react14.default.createElement(GhostButton, { c, label: t2("common.cancel"), danger: true, onClick: cancel }) : phase === "confirm" || phase === "conflict" ? null : /* @__PURE__ */ import_react14.default.createElement(PrimaryButton, { c, label: t2("common.done"), onClick: onHome }));
   }
   function Pair({
     c,
@@ -31785,9 +32334,11 @@
       },
       []
     );
+    const [earlier, setEarlier] = (0, import_react14.useState)(null);
     const succeed = (device) => {
       setPeer(device);
       setPhase("done");
+      earlierPairingFor(device).then(setEarlier, () => void 0);
     };
     const saving = (0, import_react14.useRef)(Promise.resolve());
     const rename = (value) => {
@@ -31801,6 +32352,14 @@
       return (await loadDevices()).find((d) => d.id === device.id) ?? device;
     };
     const shownName = peer ? label.trim() || peer.name : "";
+    const replaceEarlier = () => {
+      if (!peer || !earlier) return;
+      const { id } = peer;
+      const carried = earlier.label?.trim() ?? "";
+      setEarlier(null);
+      saving.current = saving.current.then(() => replaceEarlierPairing(id, earlier.id)).catch(() => void 0);
+      if (label.trim().length === 0 && carried.length > 0) setLabel(carried);
+    };
     const sendFirst = async (device) => {
       const picked = await window.portalgems.pickFiles(loadLastSendDir());
       if (!picked) return;
@@ -31815,10 +32374,10 @@
       setError(message);
       setPhase("error");
     };
-    const awaitHandshake = (payload) => {
+    const awaitHandshake = (payload, timeoutMs) => {
       const id = nextId++;
       idRef.current = id;
-      waitForPairingAsDisplayer(payload, id, () => cancelledRef.current).then(
+      waitForPairingAsDisplayer(payload, id, () => cancelledRef.current, timeoutMs).then(
         (device) => succeed(device),
         (e2) => {
           if (!cancelledRef.current) fail(e2);
@@ -31858,7 +32417,7 @@
       setPayloadText(encoded);
       setQrDataUrl(await import_qrcode.default.toDataURL(encoded, { margin: 1, width: 260 }));
       setPhase("showing");
-      awaitHandshake(payload);
+      awaitHandshake(payload, PAIRING_SHOW_TIMEOUT_MS);
     };
     const completeWith = async (payload) => {
       const myName = await myDeviceName();
@@ -31872,7 +32431,7 @@
       completePairingAsScanner(payload, myName, id).then(
         (device) => succeed(device),
         (e2) => {
-          if (timedOut) fail(new Error(t2("paired.notOpen", { name: payload.name })));
+          if (timedOut) failWith(t2("pair.peerStoppedWaiting", { name: payload.name }));
           else if (!cancelledRef.current) fail(e2);
         }
       ).finally(() => clearTimeout(timer));
@@ -31968,7 +32527,7 @@
         placeholder: peer.name,
         monospace: false
       }
-    )), /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("pair.firstHint")), /* @__PURE__ */ import_react14.default.createElement(
+    )), earlier ? /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("pair.sameName", { name: deviceLabel(earlier) })), /* @__PURE__ */ import_react14.default.createElement(GhostButton, { c, label: t2("pair.sameNameReplace"), onClick: replaceEarlier }), /* @__PURE__ */ import_react14.default.createElement(GhostButton, { c, label: t2("pair.sameNameKeep"), onClick: () => setEarlier(null) })) : null, /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("pair.firstHint")), /* @__PURE__ */ import_react14.default.createElement(
       PrimaryButton,
       {
         c,

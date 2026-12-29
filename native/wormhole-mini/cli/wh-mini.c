@@ -848,15 +848,16 @@ static int cmd_receive(const char *host, unsigned int port, const char *path,
  *   pair-join      receive an invitation over a code, then send the handshake
  *   pairs          list stored pairings with the code each derives right now -
  *                  compare with the desktop's PG_SMOKE_DUMP_PAIRCODE
- *   paired-send    send a file to a paired device; --attempt N uses one of
- *                  the later codes of the bucket, as a sender does after a
- *                  send it never finished
- *   paired-receive receive a file from a paired device
+ *   paired-send    send a file (--file) or a message (--text) to a paired
+ *                  device; --attempt N uses one of the later codes of the
+ *                  bucket, as a sender does after a send it never finished
+ *   paired-receive receive a file or a message from a paired device
  *
- * Pairings live in a plain file of "<secret base64url>\t<name>" lines, with
- * an optional third "\t<label>" field holding a local rename - the same
- * shape the phone writes. That is fine for a test tool and nothing more; the
- * phone keeps its pairings in its private directory. */
+ * Pairing and paired transfers rotate the secret as the apps do
+ * (src/rotate.h), and --stop-after-handshake stops a paired transfer once
+ * its handshake is stored. Pairings live in a plain file, one per line (see
+ * pairs_load). That is fine for a test tool and nothing more; the phone
+ * keeps its pairings in its private directory. */
 
 typedef struct {
     const unsigned char *p;
@@ -888,70 +889,171 @@ static int mem_sink(void *ctx, const unsigned char *data, unsigned long len)
 }
 
 #define MAX_PAIRS 16
-static char g_pair_names[MAX_PAIRS][WH_PAIR_NAME_MAX];
-static char g_pair_labels[MAX_PAIRS][WH_PAIR_NAME_MAX];
-static unsigned char g_pair_secrets[MAX_PAIRS][WH_PAIR_SECRET_LEN];
+
+/* One stored pairing. The secrets are rotation's slots (src/rotate.h); a
+ * pairing made before rotation is one with only a base. */
+typedef struct {
+    char name[WH_PAIR_NAME_MAX];
+    char label[WH_PAIR_NAME_MAX];
+    wh_rot_slots slots;
+    char role[8];               /* "first", "second", or "" before roles */
+    unsigned long max_text;     /* the other side's text ceiling, 0 unknown */
+} cli_pair;
+
+static cli_pair g_pairs[MAX_PAIRS];
+static int g_pair_count;
+
+/* With --stop-after-handshake, a paired send or receive stores the handshake
+ * and stops there, as a device that crashed or lost the connection before
+ * the payload: for trying the rules' hard cases against a real peer. */
+static int g_stop_after_handshake;
 
 /* What to call a pairing: the local rename if it has one, else its own name. */
 static const char *pair_label(int i)
 {
-    return g_pair_labels[i][0] ? g_pair_labels[i] : g_pair_names[i];
+    return g_pairs[i].label[0] ? g_pairs[i].label : g_pairs[i].name;
 }
 
+/* Cut `line` at the next tab, returning what follows it (or the end). */
+static char *next_field(char *line)
+{
+    char *tab = strchr(line, '\t');
+    if (!tab) return line + strlen(line);
+    *tab = '\0';
+    return tab + 1;
+}
+
+static void copy_field(char *dst, unsigned long cap, const char *src)
+{
+    strncpy(dst, src, cap - 1);
+    dst[cap - 1] = '\0';
+}
+
+static int read_secret(const char *field, unsigned char out[WH_PAIR_SECRET_LEN])
+{
+    return field[0] &&
+           wh_base64url_decode(field, strlen(field), out, WH_PAIR_SECRET_LEN) == WH_PAIR_SECRET_LEN;
+}
+
+/* One pairing per line, tab-separated:
+ *
+ *   <base>  <name>  <label>  <candidate>  <old>  <role>  <ceiling>
+ *
+ * secrets as base64url, empty fields for what a pairing does not have. The
+ * first three are the shape the phone has always written, label optional,
+ * so a line from before rotation reads as a pairing with only a base, and a
+ * reader that knows only those three still finds them. */
 static int pairs_load(const char *file)
 {
     FILE *f = fopen(file, "r");
-    char line[512];
-    int count = 0;
+    char line[1024];
+    g_pair_count = 0;
     if (!f) return 0;
-    while (count < MAX_PAIRS && fgets(line, sizeof(line), f)) {
-        char *tab = strchr(line, '\t');
-        char *label;
-        char *nl;
-        if (!tab) continue;
-        *tab = '\0';
-        nl = strchr(tab + 1, '\n');
+    while (g_pair_count < MAX_PAIRS && fgets(line, sizeof(line), f)) {
+        cli_pair *p = &g_pairs[g_pair_count];
+        char *name, *label, *cand, *old, *role, *mt;
+        char *nl = strchr(line, '\n');
         if (nl) *nl = '\0';
-        if (wh_base64url_decode(line, strlen(line), g_pair_secrets[count],
-                                WH_PAIR_SECRET_LEN) != WH_PAIR_SECRET_LEN) continue;
-        /* An optional third field is a local rename; without this the whole
-         * rest of the line, rename included, would become the name. */
-        label = strchr(tab + 1, '\t');
-        if (label) *label++ = '\0';
-        strncpy(g_pair_names[count], tab + 1, WH_PAIR_NAME_MAX - 1);
-        g_pair_names[count][WH_PAIR_NAME_MAX - 1] = '\0';
-        g_pair_labels[count][0] = '\0';
-        if (label) {
-            strncpy(g_pair_labels[count], label, WH_PAIR_NAME_MAX - 1);
-            g_pair_labels[count][WH_PAIR_NAME_MAX - 1] = '\0';
+        if (!strchr(line, '\t')) continue;
+        memset(p, 0, sizeof(*p));
+        name = next_field(line);
+        label = next_field(name);
+        cand = next_field(label);
+        old = next_field(cand);
+        role = next_field(old);
+        mt = next_field(role);
+        next_field(mt);
+        if (!read_secret(line, p->slots.base)) continue;
+        copy_field(p->name, sizeof(p->name), name);
+        copy_field(p->label, sizeof(p->label), label);
+        p->slots.has_candidate = read_secret(cand, p->slots.candidate);
+        p->slots.has_old = read_secret(old, p->slots.old);
+        if (strcmp(role, "first") == 0 || strcmp(role, "second") == 0) {
+            copy_field(p->role, sizeof(p->role), role);
         }
-        count++;
+        p->max_text = (unsigned long)strtoul(mt, 0, 10);
+        g_pair_count++;
     }
     fclose(f);
-    return count;
+    return g_pair_count;
+}
+
+static void put_secret(FILE *f, int have, const unsigned char secret[WH_PAIR_SECRET_LEN])
+{
+    char b64[64];
+    if (have && wh_base64url_encode(secret, WH_PAIR_SECRET_LEN, b64, sizeof(b64)) > 0) {
+        fputs(b64, f);
+    }
+}
+
+/* Every pairing, written to a temporary file and renamed over the old one,
+ * so a crash leaves either the old list or the new one, never half of it. */
+static int pairs_save(const char *file)
+{
+    char tmp[1024];
+    FILE *f;
+    int i;
+
+    if (strlen(file) + 5 > sizeof(tmp)) return -1;
+    strcpy(tmp, file);
+    strcat(tmp, ".new");
+    f = fopen(tmp, "w");
+    if (!f) return -1;
+    for (i = 0; i < g_pair_count; i++) {
+        const cli_pair *p = &g_pairs[i];
+        put_secret(f, 1, p->slots.base);
+        fprintf(f, "\t%s\t%s\t", p->name, p->label);
+        put_secret(f, p->slots.has_candidate, p->slots.candidate);
+        fputc('\t', f);
+        put_secret(f, p->slots.has_old, p->slots.old);
+        fprintf(f, "\t%s\t", p->role);
+        if (p->max_text) fprintf(f, "%lu", p->max_text);
+        fputc('\n', f);
+    }
+    if (fclose(f) != 0) { remove(tmp); return -1; }
+    return rename(tmp, file) == 0 ? 0 : -1;
 }
 
 static int pairs_add(const char *file, const char *name,
-                     const unsigned char secret[WH_PAIR_SECRET_LEN])
+                     const unsigned char secret[WH_PAIR_SECRET_LEN],
+                     const char *role, unsigned long max_text)
 {
-    char b64[64];
-    char clean[WH_PAIR_NAME_MAX];
+    cli_pair *p;
     unsigned long i;
-    FILE *f;
 
+    pairs_load(file);
+    if (g_pair_count >= MAX_PAIRS) return -1;
+    p = &g_pairs[g_pair_count++];
+    memset(p, 0, sizeof(*p));
     /* One pairing per line, so neither a tab nor a newline may survive into
      * the name the peer chose for itself. */
-    for (i = 0; name[i] && i + 1 < sizeof(clean); i++) {
-        clean[i] = (name[i] == '\t' || name[i] == '\n' || name[i] == '\r') ? ' ' : name[i];
+    for (i = 0; name[i] && i + 1 < sizeof(p->name); i++) {
+        p->name[i] = (name[i] == '\t' || name[i] == '\n' || name[i] == '\r') ? ' ' : name[i];
     }
-    clean[i] = '\0';
+    p->name[i] = '\0';
+    memcpy(p->slots.base, secret, WH_PAIR_SECRET_LEN);
+    copy_field(p->role, sizeof(p->role), role);
+    p->max_text = max_text;
+    return pairs_save(file);
+}
 
-    if (wh_base64url_encode(secret, WH_PAIR_SECRET_LEN, b64, sizeof(b64)) < 0) return -1;
-    f = fopen(file, "a");
-    if (!f) return -1;
-    fprintf(f, "%s\t%s\n", b64, clean);
-    fclose(f);
+/* Store a pairing's slots: the one write of each step of an exchange. */
+static int pairs_store_slots(const char *file, int device, const wh_rot_slots *slots)
+{
+    g_pairs[device].slots = *slots;
+    if (pairs_save(file) != 0) {
+        fprintf(stderr, "could not store the pairing\n");
+        return -1;
+    }
     return 0;
+}
+
+static void print_fp(int have, const unsigned char secret[WH_PAIR_SECRET_LEN])
+{
+    char fp[WH_ROT_FP_LEN + 1];
+    if (!have) { fputs("-", stdout); return; }
+    wh_rot_fingerprint(secret, fp);
+    fputs(fp, stdout);
 }
 
 static int cmd_pairs(const char *pairsfile)
@@ -960,15 +1062,27 @@ static int cmd_pairs(const char *pairsfile)
     unsigned long b = wh_pair_bucket(wh_net_unix_time());
     char code[WH_PAIR_CODE_MAX];
     for (i = 0; i < n; i++) {
-        wh_pair_derive_code(g_pair_secrets[i], b, code);
+        const cli_pair *p = &g_pairs[i];
+        wh_pair_derive_code(p->slots.base, b, code);
         printf("PAIR-DERIVED:%d:%s:%s\n", i, pair_label(i), code);
+        /* The fingerprint of each secret - base, candidate, old - as the
+         * desktop's PG_SMOKE_DUMP_PAIRCODE prints it, so the two can be
+         * compared after a rotation without printing a secret. */
+        printf("PAIR-SLOTS:%s:", pair_label(i));
+        print_fp(1, p->slots.base);
+        fputs(",", stdout);
+        print_fp(p->slots.has_candidate, p->slots.candidate);
+        fputs(",", stdout);
+        print_fp(p->slots.has_old, p->slots.old);
+        printf(":role=%s:mt=", p->role[0] ? p->role : "-");
+        if (p->max_text) printf("%lu\n", p->max_text); else printf("-\n");
         for (k = -1; k <= 1; k++) {
             unsigned int a;
-            wh_pair_derive_code(g_pair_secrets[i], b + (unsigned long)k, code);
+            wh_pair_derive_code(p->slots.base, b + (unsigned long)k, code);
             printf("PAIR-CANDIDATE:%d:%d:%s\n", i, k, code);
             /* The codes a sender moves to after a failed send. */
             for (a = 1; a < WH_PAIR_CODE_ATTEMPTS; a++) {
-                wh_pair_derive_attempt(g_pair_secrets[i], b + (unsigned long)k, a, code);
+                wh_pair_derive_attempt(p->slots.base, b + (unsigned long)k, a, code);
                 printf("PAIR-ATTEMPT:%d:%d:%u:%s\n", i, k, a, code);
             }
         }
@@ -978,24 +1092,36 @@ static int cmd_pairs(const char *pairsfile)
 }
 
 /* Wait for the joining device's handshake on the codes derived from
- * `secret`, and return its name. */
+ * `secret`, and return its name, its text ceiling, and the secret to store
+ * the pairing with. */
 static int receive_handshake(const wh_paired_server *srv, const char *relay_host,
                              unsigned int relay_port,
                              const unsigned char secret[WH_PAIR_SECRET_LEN],
-                             char *name, unsigned long cap)
+                             char *name, unsigned long cap, unsigned long *max_text,
+                             unsigned char stored[WH_PAIR_SECRET_LEN])
 {
     wh_mailbox m;
     wh_offer offer;
+    wh_rot_hello hello;
+    wh_rot_meeting meeting;
     char code[WH_PAIR_CODE_MAX];
     static unsigned char data[1024];
     TMemSink sink;
-    int rc;
+    int met, rc;
 
+    /* The pairing is the first rotation: both sides say so, made from the
+     * pairing secret, and store the next secret once it has completed. */
+    wh_rot_hello_for(secret, 1, &hello);
     wh_mailbox_init(&m, &g_mbufs);
-    rc = wh_paired_open_receiver(&m, srv, secret, code);
+    rc = wh_paired_open_receiver(&m, srv, secret, 1, code, &met, &hello, &meeting);
     if (rc == -3) { fprintf(stderr, "no handshake arrived in time\n"); return -1; }
     if (rc != 0) { fprintf(stderr, "could not look for the handshake\n"); return -1; }
     printf("handshake arriving on %s\n", code);
+    if (wh_rot_pairing_secret(secret, &meeting, stored) != WH_ROT_OK) {
+        fprintf(stderr, "the other device is on another pairing secret\n");
+        wh_paired_close_refused(&m);
+        return -1;
+    }
 
     if (wh_xfer_await_offer(&m, relay_host, relay_port, &offer) != 0) {
         fprintf(stderr, "that was not a pairing handshake\n");
@@ -1006,7 +1132,7 @@ static int receive_handshake(const wh_paired_server *srv, const char *relay_host
      * and there is no transit and nothing to accept. */
     if (offer.is_text) {
         wh_mailbox_close(&m, "happy");
-        return wh_pair_handshake_decode(offer.text, strlen(offer.text), name, cap);
+        return wh_pair_handshake_decode(offer.text, strlen(offer.text), name, cap, max_text);
     }
     if (offer.is_directory || offer.filesize > sizeof(data)) {
         fprintf(stderr, "that was not a pairing handshake\n");
@@ -1023,7 +1149,7 @@ static int receive_handshake(const wh_paired_server *srv, const char *relay_host
         return -1;
     }
     wh_mailbox_close(&m, "happy");
-    if (wh_pair_handshake_decode((const char *)data, sink.len, name, cap) != 0) {
+    if (wh_pair_handshake_decode((const char *)data, sink.len, name, cap, max_text) != 0) {
         fprintf(stderr, "malformed handshake\n");
         return -1;
     }
@@ -1039,14 +1165,18 @@ static int cmd_pair_host(const wh_paired_server *srv, const char *relay_host,
     char invitation[WH_PAIR_PAYLOAD_MAX];
     char code[WH_CODE_MAX];
     char peer[WH_PAIR_NAME_MAX];
+    unsigned char stored[WH_PAIR_SECRET_LEN];
+    unsigned long peer_max = 0;
     int rc;
 
     strncpy(p.name, myname, sizeof(p.name) - 1);
     p.name[sizeof(p.name) - 1] = '\0';
     wh_net_random(p.secret, WH_PAIR_SECRET_LEN);
     /* We can read a message handshake, so say so: the other device then
-     * sends one, and the pairing needs no connection between the two. */
+     * sends one, and the pairing needs no connection between the two. And
+     * the longest text we can receive. */
     p.wants_message = 1;
+    p.max_text = WH_TEXT_MAX;
     if (wh_pair_encode(&p, invitation, sizeof(invitation)) < 0) return 1;
 
     wh_mailbox_init(&m, &g_mbufs);
@@ -1071,8 +1201,9 @@ static int cmd_pair_host(const wh_paired_server *srv, const char *relay_host,
     wh_mailbox_close(&m, "happy");
     printf("invitation delivered, waiting for the other device's handshake\n");
 
-    if (receive_handshake(srv, relay_host, relay_port, p.secret, peer, sizeof(peer)) != 0) return 1;
-    if (pairs_add(pairsfile, peer, p.secret) != 0) {
+    if (receive_handshake(srv, relay_host, relay_port, p.secret, peer, sizeof(peer),
+                          &peer_max, stored) != 0) return 1;
+    if (pairs_add(pairsfile, peer, stored, "first", peer_max) != 0) {
         fprintf(stderr, "could not store the pairing\n");
         return 1;
     }
@@ -1087,6 +1218,9 @@ static int cmd_pair_join(const wh_paired_server *srv, const char *relay_host,
     wh_mailbox m;
     wh_offer offer;
     wh_pair_payload p;
+    wh_rot_hello hello;
+    wh_rot_meeting meeting;
+    unsigned char stored[WH_PAIR_SECRET_LEN];
     char dcode[WH_PAIR_CODE_MAX];
     char hs[256];
     TMemSource src;
@@ -1118,12 +1252,18 @@ static int cmd_pair_join(const wh_paired_server *srv, const char *relay_host,
     wh_mailbox_close(&m, "happy");
     printf("invitation from %s; sending our handshake\n", p.name);
 
+    wh_rot_hello_for(p.secret, 1, &hello);
     wh_mailbox_init(&m, &g_mbufs);
-    rc = wh_paired_open_sender(&m, srv, p.secret, 0, dcode);
+    rc = wh_paired_open_sender(&m, srv, p.secret, 0, dcode, &hello, &meeting);
     if (rc == -3) { fprintf(stderr, "the other device stopped listening\n"); return 1; }
     if (rc != 0) { fprintf(stderr, "could not reach the other device\n"); return 1; }
+    if (wh_rot_pairing_secret(p.secret, &meeting, stored) != WH_ROT_OK) {
+        fprintf(stderr, "the other device is on another pairing secret\n");
+        wh_paired_close_refused(&m);
+        return 1;
+    }
 
-    hslen = wh_pair_handshake_encode(myname, hs, sizeof(hs));
+    hslen = wh_pair_handshake_encode(myname, WH_TEXT_MAX, hs, sizeof(hs));
     if (hslen < 0) { wh_mailbox_close(&m, "errory"); return 1; }
     /* As a message where the other side said it can read one: that needs no
      * transit, the step most likely to fail between two devices meeting for
@@ -1143,7 +1283,7 @@ static int cmd_pair_join(const wh_paired_server *srv, const char *relay_host,
         return 1;
     }
     wh_mailbox_close(&m, "happy");
-    if (pairs_add(pairsfile, p.name, p.secret) != 0) {
+    if (pairs_add(pairsfile, p.name, stored, "second", p.max_text) != 0) {
         fprintf(stderr, "could not store the pairing\n");
         return 1;
     }
@@ -1151,82 +1291,163 @@ static int cmd_pair_join(const wh_paired_server *srv, const char *relay_host,
     return 0;
 }
 
+/* What a paired exchange that stopped on the other side's refusal says. */
+static const char *paired_failure(int rc)
+{
+    return rc == WH_XFER_CLOSED ? "out of step: pair again\n" :
+           rc == -2 ? "declined\n" : "transfer failed\n";
+}
+
+/* A paired send, as the apps run one (core's sendPaired): the code from the
+ * base, the handshake stored before the payload, the completion after. */
 static int cmd_paired_send(const wh_paired_server *srv, const char *relay_host,
                            unsigned int relay_port, const char *pairsfile,
-                           int device, unsigned int attempt, const char *filepath)
+                           int device, unsigned int attempt, const char *filepath,
+                           const char *text)
 {
     wh_mailbox m;
+    wh_rot_hello hello;
+    wh_rot_meeting meeting;
+    wh_rot_exchange x;
+    wh_rot_slots slots;
     char code[WH_PAIR_CODE_MAX];
-    const char *base;
-    unsigned long size;
-    FILE *f;
+    const char *base = 0;
+    unsigned long size = 0;
+    FILE *f = 0;
     int rc;
 
     if (device < 0 || device >= pairs_load(pairsfile)) {
         fprintf(stderr, "no pairing number %d\n", device);
         return 1;
     }
-    f = fopen(filepath, "rb");
-    if (!f) { fprintf(stderr, "cannot open %s\n", filepath); return 1; }
-    fseek(f, 0, SEEK_END);
-    size = (unsigned long)ftell(f);
-    rewind(f);
-    base = strrchr(filepath, '/');
-    base = base ? base + 1 : filepath;
+    if (!text) {
+        f = fopen(filepath, "rb");
+        if (!f) { fprintf(stderr, "cannot open %s\n", filepath); return 1; }
+        fseek(f, 0, SEEK_END);
+        size = (unsigned long)ftell(f);
+        rewind(f);
+        base = strrchr(filepath, '/');
+        base = base ? base + 1 : filepath;
+    }
 
+    slots = g_pairs[device].slots;
+    wh_rot_transfer_hello(&slots, &hello);
     wh_mailbox_init(&m, &g_mbufs);
     printf("waiting for %s\n", pair_label(device));
-    rc = wh_paired_open_sender(&m, srv, g_pair_secrets[device], attempt, code);
+    rc = wh_paired_open_sender(&m, srv, slots.base, attempt, code, &hello, &meeting);
     if (rc != 0) {
         fprintf(stderr, rc == -3 ? "%s did not pick it up\n" : "could not reach %s\n",
                 pair_label(device));
-        fclose(f);
+        if (f) fclose(f);
         return 1;
     }
     printf("connected on %s\n", code);
-    rc = wh_xfer_send_file(&m, APPID, base, size, relay_host, relay_port,
-                           &g_xfer, file_source, f, show_progress, 0);
-    fclose(f);
-    printf("\n");
+
+    if (wh_rot_begin_send(&slots, &meeting, &x) != WH_ROT_OK) {
+        fprintf(stderr, "out of step: %s is on a secret this device does not hold\n",
+                pair_label(device));
+        wh_paired_close_refused(&m);
+        if (f) fclose(f);
+        return 1;
+    }
+    printf("ROTATES:%s\n", x.rotates ? "yes" : "no");
+    if (x.rotates && pairs_store_slots(pairsfile, device, &slots) != 0) {
+        wh_mailbox_close(&m, "errory");
+        if (f) fclose(f);
+        return 1;
+    }
+    if (g_stop_after_handshake) {
+        printf("STOPPED-AFTER-HANDSHAKE\n");
+        wh_mailbox_close(&m, "errory");
+        if (f) fclose(f);
+        return 3;
+    }
+
+    if (text) {
+        rc = wh_xfer_send_text(&m, text);
+    } else {
+        rc = wh_xfer_send_file(&m, APPID, base, size, relay_host, relay_port,
+                               &g_xfer, file_source, f, show_progress, 0);
+        fclose(f);
+        printf("\n");
+    }
     if (rc != 0) {
-        fprintf(stderr, rc == -2 ? "declined\n" : "transfer failed\n");
+        fputs(paired_failure(rc), stderr);
         wh_mailbox_close(&m, "errory");
         return 1;
     }
     wh_mailbox_close(&m, "happy");
+    if (wh_rot_finish(&slots, &x) && pairs_store_slots(pairsfile, device, &slots) != 0) return 1;
     printf("PAIRED-SEND-OK\n");
     return 0;
 }
 
+/* A paired receive, as the apps run one (core's receivePaired): every code
+ * of every secret the pairing holds, the handshake stored before anything is
+ * acknowledged, the completion once the text or file is in. */
 static int cmd_paired_receive(const wh_paired_server *srv, const char *relay_host,
                               unsigned int relay_port, const char *pairsfile,
                               int device, const char *outdir)
 {
     wh_mailbox m;
     wh_offer offer;
+    wh_rot_hello hello;
+    wh_rot_meeting meeting;
+    wh_rot_exchange x;
+    wh_rot_slots slots;
+    unsigned char look[WH_PAIRED_MAX_SECRETS][WH_ROT_SECRET_LEN];
     char code[WH_PAIR_CODE_MAX];
     char destpath[1024];
     FILE *f;
-    int rc;
+    int n, met, rc;
 
     if (device < 0 || device >= pairs_load(pairsfile)) {
         fprintf(stderr, "no pairing number %d\n", device);
         return 1;
     }
+    slots = g_pairs[device].slots;
+    n = wh_rot_look_secrets(&slots, look);
+    wh_rot_transfer_hello(&slots, &hello);
     wh_mailbox_init(&m, &g_mbufs);
     printf("looking for a transfer from %s\n", pair_label(device));
-    rc = wh_paired_open_receiver(&m, srv, g_pair_secrets[device], code);
+    rc = wh_paired_open_receiver(&m, srv, look[0], n, code, &met, &hello, &meeting);
     if (rc != 0) {
         fprintf(stderr, rc == -3 ? "nothing arrived from %s\n" : "could not look for %s\n",
                 pair_label(device));
         return 1;
     }
-    printf("found it on %s\n", code);
-    if (wh_xfer_await_offer(&m, relay_host, relay_port, &offer) != 0 ||
-        offer.is_text || offer.is_directory) {
-        fprintf(stderr, "no usable file offer\n");
+    printf("found it on %s, secret %d of %d\n", code, met + 1, n);
+
+    if (wh_rot_begin_receive(&slots, look[met], &meeting, &x) != WH_ROT_OK) {
+        fprintf(stderr, "the sender is not on the secret it met on\n");
+        wh_paired_close_refused(&m);
+        return 1;
+    }
+    printf("ROTATES:%s\n", x.rotates ? "yes" : "no");
+    if (x.rotates && pairs_store_slots(pairsfile, device, &slots) != 0) {
         wh_mailbox_close(&m, "errory");
         return 1;
+    }
+    if (g_stop_after_handshake) {
+        printf("STOPPED-AFTER-HANDSHAKE\n");
+        wh_mailbox_close(&m, "errory");
+        return 3;
+    }
+
+    rc = wh_xfer_await_offer(&m, relay_host, relay_port, &offer);
+    if (rc != 0 || offer.is_directory) {
+        fputs(rc == WH_XFER_CLOSED ? paired_failure(rc) : "no usable offer\n", stderr);
+        wh_mailbox_close(&m, "errory");
+        return 1;
+    }
+    if (offer.is_text) {
+        /* Acknowledged when it was read: the transfer is complete. */
+        wh_mailbox_close(&m, "happy");
+        if (wh_rot_finish(&slots, &x) && pairs_store_slots(pairsfile, device, &slots) != 0) {
+            return 1;
+        }
+        printf("PAIRED-TEXT:%s\n", offer.text);
+        return 0;
     }
     if (strchr(offer.filename, '/') || strchr(offer.filename, '\\') ||
         offer.filename[0] == '\0' || strcmp(offer.filename, "..") == 0 ||
@@ -1249,6 +1470,7 @@ static int cmd_paired_receive(const wh_paired_server *srv, const char *relay_hos
         return 1;
     }
     wh_mailbox_close(&m, "happy");
+    if (wh_rot_finish(&slots, &x) && pairs_store_slots(pairsfile, device, &slots) != 0) return 1;
     printf("PAIRED-RECEIVE-OK:%s\n", destpath);
     return 0;
 }
@@ -1302,6 +1524,7 @@ int main(int argc, char **argv)
         else if (strcmp(argv[i], "--name") == 0 && i + 1 < argc) myname = argv[++i];
         else if (strcmp(argv[i], "--pairs") == 0 && i + 1 < argc) pairsfile = argv[++i];
         else if (strcmp(argv[i], "--device") == 0 && i + 1 < argc) device = atoi(argv[++i]);
+        else if (strcmp(argv[i], "--stop-after-handshake") == 0) g_stop_after_handshake = 1;
         else if (strcmp(argv[i], "--attempt") == 0 && i + 1 < argc) {
             attempt = (unsigned int)atoi(argv[++i]);
             if (attempt >= WH_PAIR_CODE_ATTEMPTS) attempt = WH_PAIR_CODE_ATTEMPTS - 1;
@@ -1321,8 +1544,12 @@ int main(int argc, char **argv)
         return cmd_pair_join(&srv, relay_host, relay_port, code, myname, pairsfile);
     }
     if (strcmp(cmd, "paired-send") == 0) {
-        if (!filepath) { fprintf(stderr, "paired-send needs --file\n"); return 2; }
-        return cmd_paired_send(&srv, relay_host, relay_port, pairsfile, device, attempt, filepath);
+        if (!filepath && !text) {
+            fprintf(stderr, "paired-send needs --file PATH or --text MESSAGE\n");
+            return 2;
+        }
+        return cmd_paired_send(&srv, relay_host, relay_port, pairsfile, device, attempt,
+                               filepath, text);
     }
     if (strcmp(cmd, "paired-receive") == 0)
         return cmd_paired_receive(&srv, relay_host, relay_port, pairsfile, device, outdir);

@@ -106,6 +106,7 @@ long wh_pair_encode(const wh_pair_payload *p, char *out, unsigned long cap)
      * the bytes every earlier version produced, or two builds stop agreeing
      * on what a pairing code says. */
     if (p->wants_message) wh_jw_str(&w, "hs", "msg");
+    if (p->max_text) wh_jw_u32(&w, "mt", p->max_text);
     wh_jw_obj_close(&w);
     if (wh_jw_done(&w) != 0) return -1;
 
@@ -137,6 +138,56 @@ static void copy_str(char *dst, unsigned long cap, const char *src)
     unsigned long i = 0;
     while (src[i] && i + 1 < cap) { dst[i] = src[i]; i++; }
     dst[i] = '\0';
+}
+
+static int is_blank(char c)
+{
+    return c == ' ';
+}
+
+void wh_pair_clean_name(char *name)
+{
+    unsigned long i, start = 0, len;
+
+    for (i = 0; name[i]; i++) {
+        unsigned char c = (unsigned char)name[i];
+        if (c < 0x20 || c == 0x7f) name[i] = ' ';
+    }
+    while (is_blank(name[start])) start++;
+    len = 0;
+    while (name[start + len]) {
+        name[len] = name[start + len];
+        len++;
+    }
+    name[len] = '\0';
+
+    if (len > WH_PAIR_NAME_KEEP) {
+        /* A byte of the form 10xxxxxx continues the character before it, so
+         * a cut there would split that character: back up to where it began,
+         * and leave all of it out. */
+        unsigned long cut = WH_PAIR_NAME_KEEP;
+        while (cut > 0 && ((unsigned char)name[cut] & 0xc0) == 0x80) cut--;
+        name[cut] = '\0';
+        len = cut;
+    }
+    while (len > 0 && is_blank(name[len - 1])) name[--len] = '\0';
+}
+
+/* An announced text ceiling, as core's readMaxText: a positive whole
+ * number, or 0 for anything else, absent included. */
+static unsigned long read_max_text(const char *json, unsigned long len)
+{
+    wh_json_val v;
+    unsigned long mt = 0;
+    if (wh_json_get(json, len, "mt", &v) != 0 || wh_json_u32(&v, &mt) != 0) return 0;
+    return mt;
+}
+
+/* A received name: cleaned, and never empty. */
+static void clean_received(char *name, unsigned long cap)
+{
+    wh_pair_clean_name(name);
+    if (name[0] == '\0') copy_str(name, cap, WH_PAIR_UNNAMED);
 }
 
 int wh_pair_decode(const char *text, unsigned long len, wh_pair_payload *out)
@@ -174,8 +225,9 @@ int wh_pair_decode(const char *text, unsigned long len, wh_pair_payload *out)
     if (wh_json_get(json, (unsigned long)n, "name", &v) != 0) return -1;
     if (v.type != WH_JSON_STRING) return -1;
     if (wh_json_str(&v, out->name, sizeof(out->name)) < 0) {
-        copy_str(out->name, sizeof(out->name), "PortalGems device");
+        copy_str(out->name, sizeof(out->name), WH_PAIR_UNNAMED);
     }
+    clean_received(out->name, sizeof(out->name));
 
     /* Absent, or anything this build does not know, reads as "send a file":
      * a form it cannot produce must not stop it pairing the way it can. */
@@ -189,24 +241,29 @@ int wh_pair_decode(const char *text, unsigned long len, wh_pair_payload *out)
         }
     }
 
+    out->max_text = read_max_text(json, (unsigned long)n);
+
     for (i = 0; i < WH_PAIR_SECRET_LEN; i++) out->secret[i] = secret[i];
     return 0;
 }
 
-long wh_pair_handshake_encode(const char *name, char *out, unsigned long cap)
+long wh_pair_handshake_encode(const char *name, unsigned long max_text,
+                              char *out, unsigned long cap)
 {
     wh_jw w;
     wh_jw_init(&w, out, cap);
     wh_jw_obj_open(&w);
     wh_jw_u32(&w, "v", 1);
     wh_jw_str(&w, "name", name);
+    if (max_text) wh_jw_u32(&w, "mt", max_text);
     wh_jw_obj_close(&w);
     if (wh_jw_done(&w) != 0) return -1;
     return (long)pair_strlen(out);
 }
 
 int wh_pair_handshake_decode(const char *json, unsigned long len,
-                             char *name, unsigned long cap)
+                             char *name, unsigned long cap,
+                             unsigned long *max_text)
 {
     wh_json_val v;
     unsigned long version = 0;
@@ -216,7 +273,9 @@ int wh_pair_handshake_decode(const char *json, unsigned long len,
     if (wh_json_get(json, len, "name", &v) != 0) return -1;
     if (v.type != WH_JSON_STRING) return -1;
     if (wh_json_str(&v, name, cap) < 0) {
-        copy_str(name, cap, "PortalGems device");
+        copy_str(name, cap, WH_PAIR_UNNAMED);
     }
+    clean_received(name, cap);
+    if (max_text) *max_text = read_max_text(json, len);
     return 0;
 }

@@ -22,8 +22,9 @@ import { loadDevices } from './src/pairing';
 import { itemFromUris } from './src/picking';
 import { ThemeProvider, useTheme } from './src/theme';
 import {
-  clearIncomingDir,
+  clearStaging,
   consumePendingShare,
+  deleteFile,
   deviceLocale,
   getSetting,
   type SendItem,
@@ -33,10 +34,10 @@ initI18n(deviceLocale);
 getSetting('language')
   .then((saved) => saved && setLanguage(saved))
   .catch(() => undefined);
-// Anything still in the staging directory is debris from a transfer the OS
-// killed - the engine clears its own on failure and on cancel. Done here, at
+// Anything still in the staging directories is debris from a transfer the OS
+// killed - otherwise each file is removed once it is done with. Done here, at
 // bundle load, because no screen exists yet to have a transfer in flight.
-clearIncomingDir().catch(() => undefined);
+clearStaging().catch(() => undefined);
 
 type Route =
   | { name: 'home' }
@@ -84,6 +85,22 @@ function AppShell() {
     });
     return () => sub.remove();
   }, []);
+
+  // A single picked or shared file was copied into app storage to be sent.
+  // The copy goes once no page can send it any more - not when the send ends,
+  // since coming back from Settings to a failed send tries it again.
+  const stagedRef = useRef<string[]>([]);
+  useEffect(() => {
+    const inUse = stack.flatMap((r) =>
+      (r.name === 'send' || r.name === 'shareTarget') && r.item.kind === 'file'
+        ? [r.item.path]
+        : []
+    );
+    for (const path of stagedRef.current) {
+      if (!inUse.includes(path)) deleteFile(path).catch(() => undefined);
+    }
+    stagedRef.current = inUse;
+  }, [stack]);
 
   // "Share → PortalGems": pick up a shared file on launch and whenever the app
   // returns to the foreground. With paired devices there is a choice to make

@@ -2,24 +2,48 @@
 
 Things worth doing that are not done yet, and what has been decided about
 them. Each entry says what the problem actually is, so the next person does
-not have to rediscover it. Reviewed against the code at 1.4.5 (2026-10-12).
+not have to rediscover it. Reviewed against the code at 1.4.11 (2026-12-29).
 
 ## Open gaps, in the order they are to be worked
 
-1. The stale claim is never released
-2. What has not been verified end to end
-3. A connection lost while waiting goes unnoticed
-
-The first is under "Paired send" below, with the findings it comes from.
+1. What has not been verified end to end
+2. A connection lost while waiting goes unnoticed
 
 ### What has not been verified end to end
 
 - QR *camera* scan, which needs a real phone.
-- Cancel in the middle of a transfer. Cancel while waiting is verified on
-  both engines; `cancelled_receive_leaves_no_partial_file` covers the
-  engine's side of a dropped receive, not the apps' screens.
+- Cancel in the middle of a transfer, on the desktop's screens. The engine's
+  side is covered by tests both ways, and on Android a receive cancelled
+  partway was watched in an emulator (2026-12-29).
 - The paired-transfer buttons in the UI. The desktop smoke modes drive the
   same code underneath them.
+- The 1.4.6 folder changes on the screens. The engine's half - packing
+  progress, the executable bit, the skipped-link count, a packed archive
+  discarded on cancel - ran end to end through the desktop addon over the
+  public server. Not yet watched: the desktop and Android progress bars,
+  the "ready" notification on either, the Android `pgPackProgress` events
+  on a phone (the Kotlin compiles), and Symbian's "Building archive..."
+  percentage on the E72 (it builds).
+- The 1.4.7 pairing changes, on any device. Covered by core's tests and
+  `test_pair.c`, and the apps type-check and build; not yet seen: a QR code
+  scanned after more than a minute on screen, the two timeout messages,
+  the "same device?" question on all three apps, and on the E72 the
+  16-pairing note, a long Cyrillic device name, and a file handshake
+  retried against a build older than 1.4.0.
+- The 1.4.8 rotation of the pairing secret, case by case on real devices.
+  It works in general use on Android and the E72 (2026-12-29). Covered by
+  core's model and tests, the engine's tests, `test_rotate.c`, and the
+  apps' pairing code run against each other and against the C client on a
+  local mailbox; the checklist of what needs real devices is
+  `docs/PAIRING-ROTATION-TESTING.md`.
+- The 1.4.9 fix for a slow server, on a phone while the server is slow.
+  1.4.10, which includes it, works on a phone (2026-12-29); the slow case
+  itself has only been seen in Node, against a server slowed to 3 s a round
+  trip and the public server on a slow day.
+- The 1.4.11 changes, on a phone. The keyboard fix was measured in emulators
+  on Android 14, 15 and 16, on the home, pairing and settings screens (the
+  message screen on 16 only). Codes given back on a cancel were checked on
+  Android 16. Paired transfers were not run again on Android with this engine.
 
 Android has one Jest file and the desktop two test files, so the UI on both
 is covered by hand and by the smoke harness. That Jest file is the React
@@ -91,9 +115,47 @@ written down so that they are not forgotten:
   Code signing for Windows and macOS is a separate matter and costs money
   every year.
 
-**Done since, and released in 1.4.5** (PortalGems Mini 0.13.2): the cap on
-the number of entries in a received archive (`entry_cap`, `wh_entry_cap`)
-and the overflow fix in the byte cap.
+- **Tell the sender when a receiver fails before it starts.** If the engine
+  cannot create the file it is about to receive (`create_unique` in
+  `PendingReceive::accept`), it returns the error without telling the other
+  side, whose send then waits with nothing to end it. Seen on 2026-12-28
+  with the staging directory missing; a full disk can still cause it. It
+  should send the transfer protocol's error message first, as a decline
+  does.
+
+**Released in 1.4.11** (PortalGems Mini stays 0.13.5): a cancelled exchange
+gives its code back to the server (under "Paired send" below), and a receive
+cancelled partway on the desktop is no longer taken for a finished one. It
+used to save the part that had arrived, over an existing file if asked to
+replace it (`PORTALGEMS-PATCH.md`, "The ninth patch"). On Android 15 and
+later the keyboard no longer covers the field being typed into
+(ARCHITECTURE, section 5, item 10).
+
+**Released in 1.4.10** (PortalGems Mini stays 0.13.5): on
+Android, files being sent or received no longer wait in the cache
+directory, which Android empties when storage runs low, and a transfer
+that fails at once no longer crashes the app (ARCHITECTURE,
+"Staging is not in the cache directory").
+
+**Released in 1.4.9** (PortalGems Mini stays 0.13.5): a
+paired receiver gives a code up after hearing nothing for 10 s, and no
+longer after 10 s in all, which a slow server used up on a live sender
+(ARCHITECTURE, "Why silence is what is limited").
+
+**Released in 1.4.8** (PortalGems Mini 0.13.5): the
+pairing secret rotates. Every completed paired transfer, and pairing
+itself, moves both devices to a new secret, so a copied secret stops
+working (`docs/PAIRING-ROTATION-DESIGN.md`). With it: a hint to pair again
+after repeated misses, an out-of-step message, a bounded wait for the offer
+once two paired devices have met, and the pairing record's role and text
+ceiling for the planned chat.
+
+**Released in 1.4.7** (PortalGems Mini 0.13.4): an audit
+of pairing across the three apps. A shown invitation waits ten minutes,
+a timeout says what went wrong, paired receive paces its polling, names
+that arrive are cleaned up, pairing the same device again offers to drop
+the old entry, and Symbian checks its pairing limit first and retries a
+file handshake. No change to the wire format or the code derivation.
 
 **Standing notes:**
 
@@ -179,7 +241,7 @@ claim on that nameplate. Confirmed on the host (2026-09-18) against a local
   it: `ServerError: crowded`. The send could not complete for the rest of the
   bucket, and the failure surfaced on the wrong device.
 - The sender retry was not even needed. A dead sender plus one bounded
-  receiver attempt (`PAIRED_ATTEMPT_TIMEOUT_MS`) sufficed: the receiver's own
+  receiver attempt (now the engine's `SILENCE_LIMIT`) sufficed: the receiver's own
   second poll of that code got `crowded`.
 - A completed transfer releases cleanly, so back-to-back paired sends inside
   one bucket were always fine. The fault is strictly the sender that does not
@@ -195,20 +257,22 @@ bounded 10 s attempt on the dead code and then completes on the next one -
 where before, the same retry left the receiver with `crowded` and no way
 through until the bucket rolled over.
 
-What that does **not** cover, in the order it is worth doing:
+**Fixed in 1.4.11: a cancelled send gives its code back,** on the
+desktop and Android. The vendored crate releases the nameplate and closes the
+mailbox whenever a connection is dropped (`PORTALGEMS-PATCH.md`, "The eighth
+patch"), so a cancel, a timeout and an error no longer leave a claim behind.
+On the stock server a receiver joining such a code used to wait 10 s, and the
+code was then unusable; now it hears at once that nobody is there, and the
+code works again. The attempt codes stay, for what cannot say goodbye: a
+crash, a killed app, a lost network.
 
-- **The stale claim is still never released.** The cheap-sounding fix - hand
-  the engine a real cancel future instead of cancel-by-drop - does not work:
-  `sender_connect` claims the nameplate in `MailboxConnection::connect` and
-  then waits inside `Wormhole::connect(mailbox)`, which consumes the mailbox,
-  and `wormhole-core` races that whole future against `cancel`, so the losing
-  side is dropped either way. `MailboxConnection::shutdown` (it sends
-  `release` then `close`) can only be reached by keeping the mailbox alive
-  across cancellation, which means patching the vendored crate. Worth doing
-  only if stale claims turn out to matter beyond the retry case, since the
-  attempt codes already route around them.
-- **A different device's dead send still burns the code.** The derivation is
-  direction-agnostic, so if the peer was the one that died mid-send, the
+What that does **not** cover:
+
+- **The Nokia app's cancelled send still leaves its claim.** Its cancel stops
+  every network call at once, the goodbye included. Its own attempt marker
+  routes around the claim, as the other apps' did.
+- **A different device's crashed send still burns the code.** The derivation
+  is direction-agnostic, so if the peer was the one that died mid-send, the
   marker on this device knows nothing about it. Ground truth would be a
   `list_nameplates` probe in the engine before claiming; it costs a round
   trip per send and a rebuild of both bindings.

@@ -7,7 +7,8 @@
 //! Transfers and pending receives are tracked in id-keyed registries instead
 //! of napi classes: the JS side allocates an id, passes it to the async
 //! functions, and can call `cancel_transfer(id)` / `accept_receive(id, ..)` /
-//! `reject_receive(id)` against it. This sidesteps napi lifetime rules for
+//! `reject_receive(id)` against it. A paired transfer uses one id throughout:
+//! `paired_connect_*`, then the `paired_*` call that finishes it. This sidesteps napi lifetime rules for
 //! async methods on class instances.
 
 use std::collections::HashMap;
@@ -19,14 +20,27 @@ use napi_derive::napi;
 use once_cell::sync::Lazy;
 use tokio::sync::oneshot;
 
-use wormhole_core::PendingReceive;
+use wormhole_core::{PairedReceiver, PairedSender, PendingReceive, StagedArchive};
 
 static CANCELS: Lazy<Mutex<HashMap<u32, oneshot::Sender<()>>>> =
     Lazy::new(|| Mutex::new(HashMap::new()));
 static RECEIVES: Lazy<Mutex<HashMap<u32, PendingReceive>>> =
     Lazy::new(|| Mutex::new(HashMap::new()));
+/// Archives packed by `prepare_folder` / `prepare_files`, waiting for
+/// `send_prepared` under the same id. Dropping one removes its workspace.
+static STAGED: Lazy<Mutex<HashMap<u32, StagedArchive>>> =
+    Lazy::new(|| Mutex::new(HashMap::new()));
+/// Paired connections between handshake and payload, parked by
+/// `paired_connect_send` / `paired_connect_receive` under the transfer's id
+/// until one `paired_*` call finishes them.
+static PAIRED_SENDERS: Lazy<Mutex<HashMap<u32, PairedSender>>> =
+    Lazy::new(|| Mutex::new(HashMap::new()));
+static PAIRED_RECEIVERS: Lazy<Mutex<HashMap<u32, PairedReceiver>>> =
+    Lazy::new(|| Mutex::new(HashMap::new()));
 
-/// One transfer event; `event` is "code" | "transit" | "progress".
+/// One transfer event; `event` is "code" | "transit" | "progress" |
+/// "packing" (bytes packed of the total, while a folder or a selection is
+/// being prepared).
 #[napi(object)]
 #[derive(Clone)]
 pub struct TransferEvent {
@@ -117,6 +131,25 @@ fn progress_event(done: u64, total: u64) -> TransferEvent {
     }
 }
 
+fn packing_event(done: u64, total: u64) -> TransferEvent {
+    TransferEvent {
+        event: "packing".into(),
+        code: None,
+        info: None,
+        done: Some(done as f64),
+        total: Some(total as f64),
+    }
+}
+
+/// What a prepared archive will be offered as, and the symbolic links
+/// packing left out - which the sender should be told about.
+#[napi(object)]
+pub struct PreparedArchive {
+    pub num_files: f64,
+    pub num_bytes: f64,
+    pub skipped_links: f64,
+}
+
 fn to_napi_err(e: wormhole_core::Error) -> Error {
     Error::from_reason(e.to_string())
 }
@@ -138,12 +171,18 @@ fn clear_cancel(id: u32) {
     CANCELS.lock().unwrap().remove(&id);
 }
 
-/// Cancel the transfer registered under `id` (send, request or accept phase).
+/// Cancel the transfer registered under `id` (prepare, send, request or
+/// accept phase). An archive prepared and not yet sent is discarded, and so
+/// is a paired connection waiting between handshake and payload - which
+/// leaves its other side to time out; `paired_close` tells it at once.
 #[napi]
 pub fn cancel_transfer(id: u32) {
     if let Some(tx) = CANCELS.lock().unwrap().remove(&id) {
         let _ = tx.send(());
     }
+    STAGED.lock().unwrap().remove(&id);
+    PAIRED_SENDERS.lock().unwrap().remove(&id);
+    PAIRED_RECEIVERS.lock().unwrap().remove(&id);
 }
 
 #[napi]
@@ -257,13 +296,103 @@ pub async fn send_folder(
     result.map_err(to_napi_err)
 }
 
+fn park_staged(
+    id: u32,
+    result: std::result::Result<StagedArchive, wormhole_core::Error>,
+) -> Result<PreparedArchive> {
+    let staged = result.map_err(to_napi_err)?;
+    let stats = staged.stats();
+    STAGED.lock().unwrap().insert(id, staged);
+    Ok(PreparedArchive {
+        num_files: stats.num_files as f64,
+        num_bytes: stats.num_bytes as f64,
+        skipped_links: stats.skipped_links as f64,
+    })
+}
+
+/// Pack the folder at `path` and park the archive under `id` for
+/// `send_prepared`. "packing" events say how far it has got. Nothing is
+/// offered, and no code claimed, until `send_prepared` - so the app can show
+/// the packing and choose the code only once it is done.
+#[napi]
+pub async fn prepare_folder(id: u32, path: String, callback: Callback) -> Result<PreparedArchive> {
+    let cancel = cancel_future(id);
+    let result = wormhole_core::stage_folder(
+        &path,
+        move |d, t| emit(&callback, packing_event(d, t)),
+        cancel,
+    )
+    .await;
+    clear_cancel(id);
+    park_staged(id, result)
+}
+
+/// Pack several files and folders as one loose bundle (see `send_files`)
+/// and park the archive under `id` for `send_prepared`.
+#[napi]
+pub async fn prepare_files(
+    id: u32,
+    paths: Vec<String>,
+    bundle_name: String,
+    callback: Callback,
+) -> Result<PreparedArchive> {
+    let cancel = cancel_future(id);
+    let paths: Vec<std::path::PathBuf> = paths.into_iter().map(Into::into).collect();
+    let result = wormhole_core::stage_files(
+        &paths,
+        &bundle_name,
+        move |d, t| emit(&callback, packing_event(d, t)),
+        cancel,
+    )
+    .await;
+    clear_cancel(id);
+    park_staged(id, result)
+}
+
+/// Send the archive parked under `id` by `prepare_folder` / `prepare_files`.
+/// Its workspace is removed when this returns, whatever the outcome.
+#[napi]
+pub async fn send_prepared(
+    id: u32,
+    code: Option<String>,
+    server: ServerConfig,
+    callback: Callback,
+) -> Result<()> {
+    let staged = STAGED
+        .lock()
+        .unwrap()
+        .remove(&id)
+        .ok_or_else(|| to_napi_err(wormhole_core::Error::Cancelled))?;
+    let on_code = callback.clone();
+    let on_transit = callback.clone();
+    let on_progress = callback;
+    let cancel = cancel_future(id);
+    let result = wormhole_core::send_staged(
+        staged,
+        code.as_deref(),
+        &server.into(),
+        move |c| emit(&on_code, code_event(c)),
+        move |i| emit(&on_transit, transit_event(i)),
+        move |d, t| emit(&on_progress, progress_event(d, t)),
+        cancel,
+    )
+    .await;
+    clear_cancel(id);
+    result.map_err(to_napi_err)
+}
+
 /// Wait for the offer under `code`; park it under `id` for accept/reject.
 #[napi]
 pub async fn request_receive(id: u32, code: String, server: ServerConfig) -> Result<FileOffer> {
     let cancel = cancel_future(id);
     let result = wormhole_core::request_receive(&code, &server.into(), cancel).await;
     clear_cancel(id);
-    let pending = result.map_err(to_napi_err)?;
+    park_offer(id, result.map_err(to_napi_err)?)
+}
+
+/// What the app sees of `pending`, which is parked under `id` for
+/// `accept_receive` / `reject_receive`.
+fn park_offer(id: u32, pending: PendingReceive) -> Result<FileOffer> {
     let offer = FileOffer {
         file_name: pending.file_name.clone(),
         file_size: pending.file_size as f64,
@@ -315,6 +444,178 @@ pub async fn reject_receive(id: u32) -> Result<()> {
         .remove(&id)
         .ok_or_else(|| Error::from_reason("no pending receive under this id"))?;
     pending.reject().await.map_err(to_napi_err)
+}
+
+// ---- Paired connections (wormhole-core src/paired.rs) ----
+
+/// What a device says about rotation: whether it asks for one in this
+/// exchange, and the fingerprint of the secret it sends on.
+#[napi(object)]
+#[derive(Clone)]
+pub struct RotationHello {
+    pub wants: bool,
+    pub base: String,
+}
+
+/// What the handshake of a paired connection told this side.
+#[napi(object)]
+pub struct PairedHandshake {
+    /// The other device's hello; absent when it does not know rotation.
+    pub peer: Option<RotationHello>,
+    /// 32 bytes both sides derive from the session key, unpadded base64url.
+    pub rotation_value: String,
+}
+
+fn to_core_hello(h: RotationHello) -> wormhole_core::RotationHello {
+    wormhole_core::RotationHello { wants: h.wants, base: h.base }
+}
+
+fn handshake_out(h: &wormhole_core::PairedHandshake) -> PairedHandshake {
+    PairedHandshake {
+        peer: h.peer.clone().map(|p| RotationHello { wants: p.wants, base: p.base }),
+        rotation_value: h.rotation_value_base64url(),
+    }
+}
+
+fn no_paired(side: &str) -> Error {
+    Error::from_reason(format!("no paired {side} connection under this id"))
+}
+
+/// Claim `code` as the sender of a paired transfer and wait for the
+/// receiver, up to the end of the handshake; park the connection under
+/// `id`. Nothing is offered until a `paired_send_*` call.
+#[napi]
+pub async fn paired_connect_send(
+    id: u32,
+    code: String,
+    server: ServerConfig,
+    hello: RotationHello,
+) -> Result<PairedHandshake> {
+    let cancel = cancel_future(id);
+    let result =
+        wormhole_core::paired_connect_send(&code, &server.into(), &to_core_hello(hello), cancel)
+            .await;
+    clear_cancel(id);
+    let sender = result.map_err(to_napi_err)?;
+    let out = handshake_out(sender.handshake());
+    PAIRED_SENDERS.lock().unwrap().insert(id, sender);
+    Ok(out)
+}
+
+/// Join `code` as the receiver of a paired transfer, up to the end of the
+/// handshake; park the connection under `id`. Nothing is read or
+/// acknowledged until `paired_request`.
+#[napi]
+pub async fn paired_connect_receive(
+    id: u32,
+    code: String,
+    server: ServerConfig,
+    hello: RotationHello,
+) -> Result<PairedHandshake> {
+    let cancel = cancel_future(id);
+    let result =
+        wormhole_core::paired_connect_receive(&code, &server.into(), &to_core_hello(hello), cancel)
+            .await;
+    clear_cancel(id);
+    let receiver = result.map_err(to_napi_err)?;
+    let out = handshake_out(receiver.handshake());
+    PAIRED_RECEIVERS.lock().unwrap().insert(id, receiver);
+    Ok(out)
+}
+
+fn take_sender(id: u32) -> Result<PairedSender> {
+    PAIRED_SENDERS.lock().unwrap().remove(&id).ok_or_else(|| no_paired("send"))
+}
+
+/// Send one file on the paired connection parked under `id`.
+#[napi]
+pub async fn paired_send_file(id: u32, path: String, callback: Callback) -> Result<()> {
+    let sender = take_sender(id)?;
+    let on_transit = callback.clone();
+    let on_progress = callback;
+    let cancel = cancel_future(id);
+    let result = sender
+        .send_file(
+            &path,
+            move |i| emit(&on_transit, transit_event(i)),
+            move |d, t| emit(&on_progress, progress_event(d, t)),
+            cancel,
+        )
+        .await;
+    clear_cancel(id);
+    result.map_err(to_napi_err)
+}
+
+/// Send the archive `prepare_folder` / `prepare_files` parked under `id` on
+/// the paired connection parked under the same id.
+#[napi]
+pub async fn paired_send_prepared(id: u32, callback: Callback) -> Result<()> {
+    let sender = take_sender(id)?;
+    let staged = STAGED
+        .lock()
+        .unwrap()
+        .remove(&id)
+        .ok_or_else(|| to_napi_err(wormhole_core::Error::Cancelled))?;
+    let on_transit = callback.clone();
+    let on_progress = callback;
+    let cancel = cancel_future(id);
+    let result = sender
+        .send_staged(
+            staged,
+            move |i| emit(&on_transit, transit_event(i)),
+            move |d, t| emit(&on_progress, progress_event(d, t)),
+            cancel,
+        )
+        .await;
+    clear_cancel(id);
+    result.map_err(to_napi_err)
+}
+
+/// Send a text on the paired connection parked under `id`.
+#[napi]
+pub async fn paired_send_text(id: u32, text: String) -> Result<()> {
+    let sender = take_sender(id)?;
+    let cancel = cancel_future(id);
+    let result = sender.send_text(&text, cancel).await;
+    clear_cancel(id);
+    result.map_err(to_napi_err)
+}
+
+/// Read the sender's offer on the paired connection parked under `id` and
+/// park it under the same id for `accept_receive` / `reject_receive`. A text
+/// arrives complete, acknowledged here.
+#[napi]
+pub async fn paired_request(id: u32) -> Result<FileOffer> {
+    let receiver = PAIRED_RECEIVERS
+        .lock()
+        .unwrap()
+        .remove(&id)
+        .ok_or_else(|| no_paired("receive"))?;
+    let cancel = cancel_future(id);
+    let result = receiver.request(cancel).await;
+    clear_cancel(id);
+    park_offer(id, result.map_err(to_napi_err)?)
+}
+
+/// End the paired connection parked under `id` without a transfer, telling
+/// the other side. Nothing parked there is not an error.
+#[napi]
+pub async fn paired_close(id: u32) -> Result<()> {
+    let sender = PAIRED_SENDERS.lock().unwrap().remove(&id);
+    if let Some(sender) = sender {
+        return sender.close().await.map_err(to_napi_err);
+    }
+    let receiver = PAIRED_RECEIVERS.lock().unwrap().remove(&id);
+    if let Some(receiver) = receiver {
+        return receiver.close().await.map_err(to_napi_err);
+    }
+    Ok(())
+}
+
+/// The nameplates claimed on the server, asked once on one connection.
+#[napi]
+pub async fn list_nameplates(server: ServerConfig) -> Result<Vec<String>> {
+    wormhole_core::list_nameplates(&server.into()).await.map_err(to_napi_err)
 }
 
 #[napi]

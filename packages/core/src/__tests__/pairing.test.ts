@@ -4,6 +4,7 @@ import {
   candidateCodes,
   classifyPairingInput,
   createPairingPayload,
+  MAX_TEXT_BYTES,
   currentBucket,
   deriveCode,
   nextSendAttempt,
@@ -11,6 +12,12 @@ import {
   withSendFinished,
   withSendStarted,
   PAIRED_CODE_ATTEMPTS,
+  PAIRED_POLL_FAST_FOR_MS,
+  PAIRED_POLL_PAUSE_MS,
+  PAIRED_POLL_SLOW_PAUSE_MS,
+  PAIRED_RECEIVE_TIMEOUT_MS,
+  PAIRING_SHOW_TIMEOUT_MS,
+  pollPauseMs,
   isHandshakeOffer,
   PAIRING_HANDSHAKE_MAX_BYTES,
   encodePairingPayload,
@@ -23,8 +30,14 @@ import {
   PAIRING_BUCKET_SECONDS,
   deviceLabel,
   sanitizeDeviceName,
+  receivedDeviceName,
+  UNNAMED_DEVICE,
+  encodeHandshake,
+  parseHandshake,
   DEVICE_NAME_MAX_BYTES,
   sortByRecent,
+  earlierPairingNamedLike,
+  withEarlierReplaced,
   withDeviceUsed,
 } from '../pairing';
 
@@ -117,6 +130,47 @@ describe('code derivation', () => {
         'FBRUNBd1FGQmdjSUNRb0xEQTBPRHhBUkVoTVVGUllYR0JrYUd4d2RIaDgiLCJocyI6' +
         'Im1zZyJ9'
     );
+  });
+
+  // Pinned on both sides like the one above: test_pair.c decodes this
+  // string and must ignore `mt`, which it does not know yet.
+  it('pins the encoding of a payload that announces its text ceiling', () => {
+    expect(
+      encodePairingPayload({
+        t: 'portalgems-pair',
+        v: 1,
+        name: 'Nokia E72 čćž',
+        secret,
+        hs: 'msg',
+        mt: 2000,
+      })
+    ).toBe(
+      'PGPAIR1:eyJ2IjoxLCJuYW1lIjoiTm9raWEgRTcyIMSNxIfFviIsInNlY3JldCI6IkFB' +
+        'RUNBd1FGQmdjSUNRb0xEQTBPRHhBUkVoTVVGUllYR0JrYUd4d2RIaDgiLCJocyI6Im1z' +
+        'ZyIsIm10IjoyMDAwfQ'
+    );
+  });
+
+  it('announces this device\'s text ceiling in new payloads and handshakes', () => {
+    const fresh = createPairingPayload('Laptop');
+    expect(fresh.mt).toBe(MAX_TEXT_BYTES);
+    expect(parsePairingPayload(encodePairingPayload(fresh))!.mt).toBe(MAX_TEXT_BYTES);
+    expect(JSON.parse(encodeHandshake('Laptop'))).toEqual({ v: 1, name: 'Laptop', mt: 2000 });
+    expect(parseHandshake(encodeHandshake('Laptop'))).toEqual({ v: 1, name: 'Laptop', mt: 2000 });
+  });
+
+  it('reads a missing or unusable ceiling as none', () => {
+    const payloadWith = (mt: unknown) =>
+      parsePairingPayload(
+        `PGPAIR1:${toBase64Url(utf8Encode(JSON.stringify({ v: 1, name: 'x', secret, mt })))}`
+      )!;
+    expect(payloadWith(1000).mt).toBe(1000);
+    for (const bad of [undefined, 0, -5, 1.5, '2000', null, 1e300]) {
+      expect(payloadWith(bad).mt).toBeUndefined();
+      expect('mt' in payloadWith(bad)).toBe(false);
+    }
+    expect(parseHandshake('{"v":1,"name":"Old"}')).toEqual({ v: 1, name: 'Old' });
+    expect(parseHandshake('{"v":1,"name":"Odd","mt":"lots"}')).toEqual({ v: 1, name: 'Odd' });
   });
 
   it('treats a payload without the capability as wanting a file', () => {
@@ -255,6 +309,27 @@ describe('in-flight send markers', () => {
   });
 });
 
+describe('waiting for the other device', () => {
+  it('waits far longer for an invitation on screen than for an answer', () => {
+    // The QR wait starts when the code appears, before anyone has scanned
+    // it; a minute was not enough.
+    expect(PAIRING_SHOW_TIMEOUT_MS).toBeGreaterThanOrEqual(5 * PAIRED_RECEIVE_TIMEOUT_MS);
+  });
+
+  it('polls quickly at first, then backs off', () => {
+    expect(pollPauseMs(0)).toBe(PAIRED_POLL_PAUSE_MS);
+    expect(pollPauseMs(PAIRED_POLL_FAST_FOR_MS - 1)).toBe(PAIRED_POLL_PAUSE_MS);
+    expect(pollPauseMs(PAIRED_POLL_FAST_FOR_MS)).toBe(PAIRED_POLL_SLOW_PAUSE_MS);
+    expect(pollPauseMs(PAIRING_SHOW_TIMEOUT_MS)).toBe(PAIRED_POLL_SLOW_PAUSE_MS);
+  });
+
+  it('keeps every ordinary wait on the short pause throughout', () => {
+    // A paired receive lasts PAIRED_RECEIVE_TIMEOUT_MS, and someone is
+    // watching it: it should never take the slow pause.
+    expect(PAIRED_POLL_FAST_FOR_MS).toBeGreaterThanOrEqual(PAIRED_RECEIVE_TIMEOUT_MS);
+  });
+});
+
 describe('time buckets', () => {
   it('buckets by 300 seconds', () => {
     const t = 1_760_000_000_000;
@@ -358,11 +433,74 @@ describe('device names and local renames', () => {
     expect(fits.endsWith('🙂')).toBe(true);
   });
 
+  it('cleans up a name that arrives, whoever sent it', () => {
+    const secret = toBase64Url(new Uint8Array(32).fill(7));
+    const invite = (name: string) =>
+      parsePairingPayload(
+        `PGPAIR1:${toBase64Url(utf8Encode(JSON.stringify({ v: 1, name, secret })))}`
+      );
+    expect(invite('Nokia\nE72\t')?.name).toBe('Nokia E72');
+    expect(invite('a'.repeat(5000))?.name).toBe('a'.repeat(DEVICE_NAME_MAX_BYTES));
+    expect(invite('   ')?.name).toBe(UNNAMED_DEVICE);
+
+    // The handshake is the other way a name arrives.
+    expect(parseHandshake(JSON.stringify({ v: 1, name: 'Pixel\r\n6a' }))?.name).toBe('Pixel  6a');
+    expect(parseHandshake(JSON.stringify({ v: 1, name: '' }))?.name).toBe(UNNAMED_DEVICE);
+  });
+
+  it('leaves a name that was already clean exactly as it was', () => {
+    const name = 'Nokia E72 čćž';
+    expect(receivedDeviceName(name)).toBe(name);
+    expect(parseHandshake(encodeHandshake(name))?.name).toBe(name);
+  });
+
   it('a sanitized name survives the payload round trip', () => {
     const name = sanitizeDeviceName('  Yenis\u2019 Nokia E72 čćž  ');
     const payload = createPairingPayload(name);
     const back = parsePairingPayload(encodePairingPayload(payload));
     expect(back?.name).toBe(name);
+  });
+});
+
+describe('pairing the same device again', () => {
+  const dev = (id: string, name: string, label?: string) => ({
+    id,
+    name,
+    label,
+    secret: id,
+    addedAt: 1,
+  });
+
+  it('finds the one earlier entry with the same name', () => {
+    const list = [dev('old', 'Pixel 6a', 'Work phone'), dev('x', 'Nokia E72'), dev('new', 'Pixel 6a')];
+    expect(earlierPairingNamedLike(list, list[2])?.id).toBe('old');
+  });
+
+  it('goes by the name the device gave, not by a rename', () => {
+    const list = [dev('old', 'Pixel 6a', 'Nokia E72'), dev('new', 'Nokia E72')];
+    expect(earlierPairingNamedLike(list, list[1])).toBeNull();
+  });
+
+  it('offers nothing when two earlier entries share the name', () => {
+    const list = [dev('a', 'Pixel 6a'), dev('b', 'Pixel 6a'), dev('new', 'Pixel 6a')];
+    expect(earlierPairingNamedLike(list, list[2])).toBeNull();
+  });
+
+  it('never offers the new entry itself', () => {
+    expect(earlierPairingNamedLike([dev('new', 'Pixel 6a')], dev('new', 'Pixel 6a'))).toBeNull();
+  });
+
+  it('replaces the earlier entry and carries its rename over', () => {
+    const list = [dev('old', 'Pixel 6a', 'Work phone'), dev('x', 'Nokia E72'), dev('new', 'Pixel 6a')];
+    const out = withEarlierReplaced(list, 'new', 'old');
+    expect(out.map((d) => d.id)).toEqual(['x', 'new']);
+    expect(out[1].label).toBe('Work phone');
+    expect(out[1].secret).toBe('new');
+  });
+
+  it('keeps a rename the new entry was already given', () => {
+    const list = [dev('old', 'Pixel 6a', 'Work phone'), dev('new', 'Pixel 6a', 'Home phone')];
+    expect(withEarlierReplaced(list, 'new', 'old')[0].label).toBe('Home phone');
   });
 });
 

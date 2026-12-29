@@ -35,6 +35,11 @@ cargo run --manifest-path native/wormhole-mini/tools/genvectors/Cargo.toml \
   > native/wormhole-mini/tests/vectors/vectors.h
 ```
 
+Pairing and rotation are pinned the same way, against the literals core's
+own tests pin: `tests/test_pair.c` (code derivation, payload, handshake)
+and `tests/test_rotate.c` (the rotation rules' named cases, the
+fingerprint, the rotation value and the next secret).
+
 ## Local test harness
 
 Everything through phase S3 is developed against a mailbox server on
@@ -99,10 +104,15 @@ E72's ARM11, so building there catches width and alignment mistakes that a
 host build cannot see.
 
 ```sh
-sudo apt-get install gcc-arm-linux-gnueabi qemu-user-static
-make test-arm    # both suites, cross-compiled and run under qemu
-make cli-arm     # build/arm/wh-mini, runnable with qemu-arm-static
+sudo apt-get install gcc-arm-linux-gnueabi qemu-user
+make test-arm    # every suite, cross-compiled and run under qemu
+make cli-arm     # build/arm/wh-mini, runnable with qemu-arm
 ```
+
+`make test-arm` uses `qemu-arm-static` if it is installed and `qemu-arm`
+otherwise; Ubuntu 26.04 no longer has the `qemu-user-static` package, and
+`qemu-user` is enough because the test binaries are linked statically. Set
+`QEMU=` to use another.
 
 The ARM `wh-mini` really does transfer files - it has completed round trips
 with `native/wormhole-core` in both directions under emulation. What that

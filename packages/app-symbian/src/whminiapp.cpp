@@ -32,6 +32,7 @@
 extern "C" {
 #include "../../../native/wormhole-mini/src/net.h"
 #include "../../../native/wormhole-mini/src/xfer.h"
+#include "../../../native/wormhole-mini/src/pair.h"
 }
 
 /* Implemented in the Symbian platform layer: raises the cancel flag the
@@ -130,9 +131,11 @@ private:
     void CancelTransferL();
     void StartSendTextL();
     void ShowMessageL();
+    void ShowPairAgainL();
     void ShowHelpL();
     void DynInitMenuPaneL(TInt aResourceId, CEikMenuPane* aMenuPane);
     void LaunchJobL();
+    TBool RoomForPairingL();
     void StartPairHostL();
     void StartPairJoinL();
     void StartPairedSendL(TInt aIndex);
@@ -144,6 +147,7 @@ private:
     TBool PickFileL();
     TBool PickFolderL();
     TBool AskTextL();
+    void AskAboutEarlierPairingL();
     void OfferFirstStepL();
     TInt StartWorker();
     TBool PrepareJobL();
@@ -183,6 +187,7 @@ void CWhminiAppUi::ConstructL()
     AddToStackL(iContainer);
 
     iTimer = CPeriodic::NewL(CActive::EPriorityStandard);
+    User::LeaveIfError(WhminiPairsInit());
 
     iJob.iState = EJobIdle;
     iJob.iDone = 0;
@@ -248,6 +253,17 @@ static void ClockLine(TDes& aOut)
     now.UniversalTime();
     TDateTime dt = now.DateTime();
     aOut.Format(_L("Phone clock: %02d:%02d UTC"), dt.Hour(), dt.Minute());
+    }
+
+/* Percent done. `done * 100` wraps a 32-bit TUint past 42 MB, which is
+ * one video, so a large total is divided first; a hundredth of 16 MB is
+ * still finer than a percent. No 64-bit division: GCC 3.4 would need
+ * libgcc for it. */
+static TUint Percent(TUint aDone, TUint aTotal)
+    {
+    if (aTotal == 0) return 0;
+    if (aDone >= aTotal) return 100;
+    return aTotal >= 0x01000000UL ? aDone / (aTotal / 100) : aDone * 100 / aTotal;
     }
 
 /* What the worker is doing and for how long. A screen that cannot show the
@@ -328,6 +344,12 @@ void CWhminiAppUi::Refresh()
             }
         case EJobZipping:
             iContainer->SetLine(3, _L("Building archive..."));
+            if (iJob.iTotal)
+                {
+                line.Format(_L("%u%%  (%u / %u bytes)"),
+                            Percent(iJob.iDone, iJob.iTotal), iJob.iDone, iJob.iTotal);
+                iContainer->SetLine(4, line);
+                }
             break;
         case EJobUnpacking:
             iContainer->SetLine(3, _L("Unpacking..."));
@@ -375,7 +397,7 @@ void CWhminiAppUi::Refresh()
                 }
             iContainer->SetLine(2, _L("Sending:"));
             iContainer->SetLine(3, name);
-            TUint pct = iJob.iTotal ? (iJob.iDone * 100 / iJob.iTotal) : 0;
+            TUint pct = Percent(iJob.iDone, iJob.iTotal);
             line.Format(_L("%u%%  (%u / %u bytes)"), pct, iJob.iDone, iJob.iTotal);
             iContainer->SetLine(4, line);
             if (iJob.iRoute == WH_ROUTE_DIRECT)
@@ -427,7 +449,7 @@ void CWhminiAppUi::Refresh()
             TBuf<64> name;
             name.Copy(TPtrC8((const TUint8*)iJob.iFileName));
             iContainer->SetLine(3, name);
-            TUint pct = iJob.iTotal ? (iJob.iDone * 100 / iJob.iTotal) : 0;
+            TUint pct = Percent(iJob.iDone, iJob.iTotal);
             line.Format(_L("%u%%  (%u / %u bytes)"), pct, iJob.iDone, iJob.iTotal);
             iContainer->SetLine(4, line);
             break;
@@ -533,14 +555,15 @@ TInt CWhminiAppUi::Tick(TAny* aSelf)
             self->iMessageShown = ETrue;
             TRAP_IGNORE(self->ShowMessageL());
             }
-        /* A paired transfer that completed moves its device to the top of
-         * the paired menus. Done here rather than on the worker, which has
-         * finished and can no longer be reading the same file. */
-        if (self->iJob.iPaired && self->iJob.iState == EJobDone &&
-            self->iJob.iKind != EJobKindPairHost &&
-            self->iJob.iKind != EJobKindPairJoin)
+        /* A paired transfer that failed in a way that pairing again would
+         * fix says so in full: the screen's line holds only the start. A
+         * completed one has already moved its device to the top of the
+         * paired menus, on the worker, with the secret it stored. */
+        if (self->iJob.iState == EJobFailed && self->iJob.iPairAgain != EPairAgainNo &&
+            !self->iMessageShown)
             {
-            WhminiTouchPair(self->iJob.iSecret);
+            self->iMessageShown = ETrue;
+            TRAP_IGNORE(self->ShowPairAgainL());
             }
         /* A pairing that has just succeeded is the moment to use it: offer
          * the first transfer and the rename here, rather than leave them to
@@ -572,7 +595,12 @@ _LIT(KHelpText,
     "sends one file or one folder at a time.\n\n"
     "PAIR\n"
     "Options > Pair a device. One device shows a code and the other enters "
-    "it. After that the two need no codes.\n\n"
+    "it. After that the two need no codes. Pairing a device again? Say "
+    "it is the same device, and the old pairing goes.\n\n"
+    "The two devices share a secret, and replace it with a new one once "
+    "pairing is done and after every transfer. A copy of the pairing code, "
+    "or of this phone's data, stops working after the next transfers. "
+    "(A pairing with an older version of PortalGems keeps its secret.)\n\n"
     "PAIRED DEVICES\n"
     "Options > Send to paired device, pick the device, then File, Folder or "
     "Message; the other side chooses Receive from you. To get something, "
@@ -594,7 +622,11 @@ _LIT(KHelpText,
     "PortalGems only.\n\n"
     "IF IT FAILS\n"
     "Check that both apps are open and that this phone's clock is right - "
-    "paired devices find each other by the time.\n\n"
+    "paired devices find each other by the time. A large folder is packed "
+    "before it goes: choose Receive on the other device once the sender "
+    "says it is waiting. If transfers with a paired device keep failing "
+    "although PortalGems is open on both, remove the pairing on both and "
+    "pair again - this phone suggests it after a few tries.\n\n"
     "ABOUT\n"
     "PortalGems Mini is free software under the GNU General Public "
     "License, version 3 or later, with no warranty. Source code, "
@@ -611,6 +643,49 @@ void CWhminiAppUi::ShowHelpL()
     CleanupStack::PopAndDestroy(text);
     }
 
+/* Pairing the same device again used to leave the earlier pairing in the
+ * list, looking the same and no longer working: every pairing makes a new
+ * secret, and nothing on the wire says two of them are one device. The name
+ * it gave is the only clue, and names are not unique, so this asks - and only
+ * when exactly one earlier pairing has that name, as earlierPairingNamedLike
+ * does in core. With two or more, someone already said they are different
+ * devices. Yes removes the earlier one, and its rename moves to the new one. */
+void CWhminiAppUi::AskAboutEarlierPairingL()
+    {
+    iPairCount = WhminiLoadPairs(iPairs, KMaxPairs);
+    TPtrC8 added((const TUint8*)iPairs[0].iName);
+    TInt earlier = -1;
+    TInt i;
+    for (i = 1; i < iPairCount; i++)
+        {
+        if (TPtrC8((const TUint8*)iPairs[i].iName).Compare(added) != 0) continue;
+        if (earlier >= 0) return;   /* more than one: no telling which */
+        earlier = i;
+        }
+    if (earlier < 0) return;
+
+    TBuf<40> name;
+    TBuf<128> prompt;
+    Utf8ToDes(WhminiPairLabel(iPairs[earlier]), name);
+    prompt.Format(_L("Already paired with %S. Same device? Yes removes the old pairing."),
+                  &name);
+    CAknQueryDialog* dlg = CAknQueryDialog::NewL();
+    dlg->SetPromptL(prompt);
+    if (!dlg->ExecuteLD(R_WHMINI_CONFIRM_QUERY)) return;
+
+    /* The engine works on its own copy of the list, so these labels are
+     * still the ones just loaded. */
+    if (iPairs[earlier].iLabel[0] && !iPairs[0].iLabel[0])
+        WhminiRenamePair(0, iPairs[earlier].iLabel);
+    TInt err = WhminiRemovePair(earlier);
+    iPairCount = WhminiLoadPairs(iPairs, KMaxPairs);
+    if (err != KErrNone)
+        {
+        CAknErrorNote* note = new (ELeave) CAknErrorNote(ETrue);
+        note->ExecuteLD(_L("Could not remove it"));
+        }
+    }
+
 /* What to do with the device that was just paired. The order of the cases is
  * the order of r_whmini_paired_next_items; cancelling leaves everything where
  * the menu has always had it. */
@@ -619,6 +694,8 @@ void CWhminiAppUi::OfferFirstStepL()
     iPairCount = WhminiLoadPairs(iPairs, KMaxPairs);
     if (iPairCount == 0) return;
     TInt index = 0;   /* WhminiAddPair puts a new pairing first */
+
+    AskAboutEarlierPairingL();
 
     TInt what = 0;
     CAknListQueryDialog* dlg = new (ELeave) CAknListQueryDialog(&what);
@@ -643,6 +720,32 @@ void CWhminiAppUi::OfferFirstStepL()
 /* Display a received message. The wire carries UTF-8 and the screen wants
  * UTF-16, so this is a real conversion - a byte-wise widening would turn
  * every accented character into two pieces of nonsense. */
+/* The words the other apps use (errors.outOfStep and paired.pairAgainHint in
+ * packages/core/src/i18n/en.json). */
+void CWhminiAppUi::ShowPairAgainL()
+    {
+    HBufC* text = HBufC::NewLC(400);
+    TPtr ptr = text->Des();
+    if (iJob.iPairAgain == EPairAgainOutOfStep)
+        {
+        ptr.Copy(_L("These two devices no longer recognize each other's pairing, so "
+                    "nothing was sent. Remove the pairing on both devices and pair "
+                    "them again."));
+        }
+    else
+        {
+        TBuf<64> name;
+        Utf8ToDes(iJob.iPeerName, name);
+        ptr.Format(_L("Still nothing after several tries? If PortalGems is open on %S, "
+                      "the two devices may have lost track of each other - for example "
+                      "after one of them was restored from a backup. Remove the pairing "
+                      "on both and pair them again."), &name);
+        }
+    CAknMessageQueryDialog* dlg = CAknMessageQueryDialog::NewL(ptr);
+    dlg->ExecuteLD(R_WHMINI_MESSAGE_QUERY);
+    CleanupStack::PopAndDestroy(text);
+    }
+
 void CWhminiAppUi::ShowMessageL()
     {
     if (iJob.iText[0] == '\0') return;
@@ -797,6 +900,7 @@ TBool CWhminiAppUi::PrepareJobL()
     iTicks = 0;
     iJob.iPeerName[0] = '\0';
     Mem::FillZ(iJob.iSecret, sizeof(iJob.iSecret));
+    iJob.iPairAgain = EPairAgainNo;
     return ETrue;
     }
 
@@ -1030,13 +1134,29 @@ TBool CWhminiAppUi::UsePairL(TInt aIndex)
     iPairCount = WhminiLoadPairs(iPairs, KMaxPairs);
     if (aIndex < 0 || aIndex >= iPairCount) return EFalse;
     iJob.iPaired = 1;
-    Mem::Copy(iJob.iSecret, iPairs[aIndex].iSecret, sizeof(iJob.iSecret));
+    Mem::Copy(iJob.iSecret, iPairs[aIndex].iSlots.base, sizeof(iJob.iSecret));
     CopyToJobName(iJob.iPeerName, sizeof(iJob.iPeerName), WhminiPairLabel(iPairs[aIndex]));
     return ETrue;
     }
 
+/* Pairing fills a slot on both devices, and the other device saves its end
+ * before this one can. A full list has to be found out before anything is
+ * sent: afterwards the other device would keep a pairing this phone had no
+ * room for. */
+TBool CWhminiAppUi::RoomForPairingL()
+    {
+    iPairCount = WhminiLoadPairs(iPairs, KMaxPairs);
+    if (iPairCount < KMaxPairs) return ETrue;
+    TBuf<96> text;
+    text.Format(_L("%d devices are paired already. Remove one first."), KMaxPairs);
+    CAknInformationNote* note = new (ELeave) CAknInformationNote(ETrue);
+    note->ExecuteLD(text);
+    return EFalse;
+    }
+
 void CWhminiAppUi::StartPairHostL()
     {
+    if (!RoomForPairingL()) return;
     if (!PrepareJobL()) return;
     iJob.iKind = EJobKindPairHost;
     LaunchJobL();
@@ -1044,6 +1164,7 @@ void CWhminiAppUi::StartPairHostL()
 
 void CWhminiAppUi::StartPairJoinL()
     {
+    if (!RoomForPairingL()) return;
     if (!PrepareJobL()) return;
 
     TBuf<64> code;
@@ -1174,16 +1295,22 @@ void CWhminiAppUi::EditDeviceNameL()
     dlg->SetPromptL(_L("Device name"));
     if (!dlg->ExecuteLD(R_AVKON_DIALOG_QUERY_VALUE_TEXT)) return;
 
-    TBuf8<64> utf8;
+    /* Room for all forty characters in UTF-8, so a long name in Cyrillic is
+     * shortened rather than refused without a word, and then the same rule
+     * the other apps apply: no control characters, at most
+     * WH_PAIR_NAME_KEEP bytes, cut on a character boundary. */
+    TBuf8<160> utf8;
+    char clean[161];
     if (value.Length() == 0 ||
-        CnvUtfConverter::ConvertFromUnicodeToUtf8(utf8, value) != 0 ||
-        utf8.Length() >= (TInt)sizeof(iSettings.iDeviceName))
+        CnvUtfConverter::ConvertFromUnicodeToUtf8(utf8, value) != 0)
         {
         return;
         }
-    Mem::Copy(iSettings.iDeviceName, utf8.Ptr(), utf8.Length());
-    iSettings.iDeviceName[utf8.Length()] = '\0';
-    WhminiTrim(iSettings.iDeviceName);
+    Mem::Copy(clean, utf8.Ptr(), utf8.Length());
+    clean[utf8.Length()] = '\0';
+    wh_pair_clean_name(clean);
+    if (clean[0] == '\0') return;
+    Mem::Copy(iSettings.iDeviceName, clean, User::StringLength((const TUint8*)clean) + 1);
     WhminiSaveSettings(iSettings);
     }
 

@@ -30,6 +30,7 @@
     "codeCopied": "Kopiert!",
     "sending": "{{name}} wird gesendet…",
     "preparingFolder": "Ordner wird vorbereitet…",
+    "linksSkipped": "Ausgelassene symbolische Links: {{n}}. Eine Ordnerübertragung kann sie nicht mitnehmen, daher funktioniert, was davon abhängt, am anderen Ende vielleicht nicht.",
     "sendingFolder": "Ordner {{name}} wird gesendet…",
     "success": "Datei erfolgreich gesendet.",
     "successDetail": "{{name}} · {{size}}",
@@ -102,7 +103,12 @@
     "renamePrompt": "Soll es anders heißen? Der Name wird nur auf diesem Gerät verwendet.",
     "sendFirst": "Datei an {{name}} senden",
     "receiveFirst": "Von {{name}} empfangen",
-    "firstHint": "Zum Ausprobieren tippt einer von euch auf Senden und der andere auf Empfangen."
+    "firstHint": "Zum Ausprobieren tippt einer von euch auf Senden und der andere auf Empfangen.",
+    "timedOut": "Die Kopplung wurde nicht abgeschlossen - das andere Gerät ist nicht durchgekommen. Falls es den Code gescannt oder eingegeben hat, prüfe, ob beide Geräte die richtige Uhrzeit anzeigen: Sie dürfen höchstens ein paar Minuten auseinanderliegen.",
+    "peerStoppedWaiting": "{{name}} hat aufgehört zu warten, bevor die Kopplung abgeschlossen war. Fang auf beiden Geräten neu an und prüfe, ob beide die richtige Uhrzeit anzeigen: Sie dürfen höchstens ein paar Minuten auseinanderliegen.",
+    "sameName": "Du warst schon mit einem Gerät namens {{name}} gekoppelt. Wenn es dasselbe Gerät ist, funktioniert die frühere Kopplung nicht mehr.",
+    "sameNameReplace": "Dasselbe Gerät - frühere Kopplung entfernen",
+    "sameNameKeep": "Anderes Gerät - beide behalten"
   },
   "devices": {
     "title": "Geräte",
@@ -126,10 +132,11 @@
     "oneTimeCode": "Jemand anderes - Einmalcode verwenden"
   },
   "paired": {
-    "sendWaiting": "Warte auf {{name}} - stelle sicher, dass PortalGems dort geöffnet ist…",
+    "sendWaiting": "Bereit - öffne PortalGems auf {{name}} und tippe neben diesem Gerät auf Empfangen.",
     "notOpen": "{{name}} scheint PortalGems nicht geöffnet zu haben. Bitte dort die App öffnen und erneut versuchen.",
     "receiveWaiting": "Suche nach einer Übertragung von {{name}}…",
-    "nothingFound": "Von {{name}} ist nichts angekommen. Stelle sicher, dass dort auf Senden getippt wurde, und versuche es erneut."
+    "nothingFound": "Von {{name}} ist nichts angekommen. Stelle sicher, dass dort auf Senden getippt wurde, und versuche es erneut.",
+    "pairAgainHint": "Auch nach mehreren Versuchen nichts? Wenn PortalGems auf {{name}} geöffnet ist, haben sich die beiden Geräte vielleicht aus den Augen verloren - zum Beispiel, nachdem eines aus einer Sicherung wiederhergestellt wurde. Entferne die Kopplung auf beiden und kopple sie erneut."
   },
   "settings": {
     "title": "Einstellungen",
@@ -167,7 +174,7 @@
     },
     "notifications": {
       "title": "Benachrichtigungen",
-      "hint": "Melden, wenn eine Übertragung fertig ist oder fehlschlägt, während PortalGems im Hintergrund ist.",
+      "hint": "Melden, wenn eine Übertragung fertig ist oder fehlschlägt und wenn ein Ordner gepackt und bereit zum Senden ist, während PortalGems im Hintergrund ist.",
       "on": "An",
       "off": "Aus"
     },
@@ -189,7 +196,7 @@
     "receiveTitle": "Mit einem Code empfangen",
     "receiveBody": "Gib den Code ein, den du vom Absender bekommen hast, und tippe auf Empfangen. Du siehst zuerst Name und Größe und kannst annehmen oder ablehnen. Gibt es schon etwas mit diesem Namen, entscheidest du, ob es überschrieben wird oder beides bleibt. Eine Nachricht wird einfach angezeigt und lässt sich kopieren.",
     "pairTitle": "Geräte koppeln, die du oft nutzt",
-    "pairBody": "Neues Gerät koppeln verbindet zwei Geräte einmalig, sodass du zwischen ihnen nie wieder einen Code eintippen musst. Zeige auf einem Gerät einen QR-Code und scanne ihn mit dem anderen, oder nutze einen Kopplungscode, wenn keine Kamera vorhanden ist. Direkt nach dem Koppeln kannst du dem Gerät einen eigenen Namen geben und eine erste Übertragung ausprobieren.",
+    "pairBody": "Neues Gerät koppeln verbindet zwei Geräte einmalig, sodass du zwischen ihnen nie wieder einen Code eintippen musst. Zeige auf einem Gerät einen QR-Code und scanne ihn mit dem anderen, oder nutze einen Kopplungscode, wenn keine Kamera vorhanden ist. Direkt nach dem Koppeln kannst du dem Gerät einen eigenen Namen geben und eine erste Übertragung ausprobieren. Koppelst du ein Gerät erneut, bietet PortalGems an, die frühere Kopplung zu entfernen, denn sie funktioniert nicht mehr.",
     "devicesTitle": "An ein gekoppeltes Gerät senden",
     "devicesBody": "Jedes gekoppelte Gerät hat die Schaltflächen Senden und Empfangen: Einer tippt auf Senden, der andere auf Empfangen neben dem Namen des Absenders. PortalGems muss auf beiden geöffnet sein. Tippe auf den Gerätenamen für mehr - Ordner senden, Nachricht senden, umbenennen oder entfernen. Das zuletzt genutzte Gerät steht oben.",
     "shareTitle": "Aus anderen Apps teilen",
@@ -197,13 +204,13 @@
     "dropTitle": "Ziehen und Ablegen",
     "dropBody": "Ziehe Dateien oder Ordner auf ein gekoppeltes Gerät in der Liste, um sie sofort dorthin zu senden. Mehrere zusammen abgelegte gehen als eine Übertragung, und jedes kommt unter seinem eigenen Namen an.",
     "settingsTitle": "Nach deinem Geschmack",
-    "settingsBody": "In den Einstellungen änderst du den Namen, den dieses Gerät beim Koppeln nennt, den Speicherort für empfangene Dateien, die Sprache und das Farbschema. PortalGems meldet per Benachrichtigung, wenn eine Übertragung im Hintergrund fertig wird oder fehlschlägt; auch das lässt sich dort abschalten. Dort kannst du auch den Verbindungsserver wechseln - beide Geräte müssen denselben verwenden.",
+    "settingsBody": "In den Einstellungen änderst du den Namen, den dieses Gerät beim Koppeln nennt, den Speicherort für empfangene Dateien, die Sprache und das Farbschema. PortalGems meldet per Benachrichtigung, wenn eine Übertragung im Hintergrund fertig wird oder fehlschlägt und wenn ein Ordner gepackt und bereit zum Senden ist; auch das lässt sich dort abschalten. Dort kannst du auch den Verbindungsserver wechseln - beide Geräte müssen denselben verwenden.",
     "serverTitle": "Über den Verbindungsserver",
     "serverBody": "Um eine Übertragung zu starten, treffen sich die beiden Geräte zuerst auf einem Verbindungsserver. Er hilft ihnen nur, einander zu finden: Alles wird auf deinem Gerät verschlüsselt, der Server sieht deine Dateien und Nachrichten also nie. Einstellungen > Verbindungsserver bietet drei: den PortalGems-Server (Standard; wir bemühen uns, ihn zuverlässig und stets erreichbar zu halten), den öffentlichen magic-wormhole-Server der Community und einen eigenen Server, den du selbst betreibst. Beide Geräte müssen denselben Server verwenden, sonst finden sie sich nie. Wenn Übertragungen immer wieder scheitern, probiere auf beiden einen anderen.",
     "wormholeTitle": "Mit anderen magic-wormhole-Apps verwenden",
     "wormholeBody": "PortalGems spricht das Standardprotokoll von magic-wormhole und funktioniert daher mit dem Terminalprogramm wormhole und anderen magic-wormhole-Apps. Diese nutzen den öffentlichen Server, wechsle also zuerst unter Einstellungen > Verbindungsserver zu Öffentlicher Server. Sende dann wie gewohnt und führe am Computer wormhole receive mit dem hier angezeigten Code aus - oder führe dort wormhole send aus und gib dessen Code unter Datei empfangen ein. Dateien, Ordner und Nachrichten funktionieren alle. Koppeln ist eine PortalGems-Funktion, verwende mit anderen Apps also Einmalcodes. Wechsle danach zurück zum PortalGems-Server, wenn deine anderen Geräte ihn nutzen.",
     "troubleTitle": "Wenn eine Übertragung nicht startet",
-    "troubleBody": "Prüfe, ob PortalGems auf beiden Geräten geöffnet ist und beide online sind. Bei gekoppelten Geräten müssen beide Uhren richtig gehen - die Geräte finden einander darüber. Ein Einmalcode funktioniert nur einmal: Ist etwas schiefgegangen, starte das Senden neu, um einen frischen zu bekommen."
+    "troubleBody": "Prüfe, ob PortalGems auf beiden Geräten geöffnet ist und beide online sind. Ein großer Ordner wird vor dem Senden gepackt: Tippe auf dem anderen Gerät erst auf Empfangen, wenn das sendende meldet, dass es bereit ist. Bei gekoppelten Geräten müssen beide Uhren richtig gehen - die Geräte finden einander darüber. Ein Einmalcode funktioniert nur einmal: Ist etwas schiefgegangen, starte das Senden neu, um einen frischen zu bekommen. Wenn Übertragungen mit einem gekoppelten Gerät immer wieder scheitern, obwohl PortalGems auf beiden geöffnet ist, entferne die Kopplung auf beiden Geräten und kopple sie erneut - PortalGems schlägt das nach einigen Versuchen vor."
   },
   "explain": {
     "title": "So funktioniert's",
@@ -217,7 +224,7 @@
     "serversTitle": "Was die Server sehen",
     "serversBody": "PortalGems führt keine Benutzerkonten und speichert nichts über dich. Es nutzt einen Mailbox-Server - wo sich die beiden Geräte treffen und ihren verschlüsselten Handshake bestätigen - und, wenn keine direkte Verbindung möglich ist, ein Relay, das verschlüsselte Daten blind weiterleitet. In den Einstellungen wählst du, welchen Server du nutzt: einen öffentlichen, den PortalGems-Server oder deinen eigenen. Der Mailbox-Server ist für das Sicherheitsmodell unverzichtbar: ohne einen Server, der den Handshake vermittelt, können sich zwei Geräte nicht finden und auf keinen Schlüssel einigen. PortalGems braucht daher immer eine Internetverbindung und kann nicht rein offline in einem lokalen Netzwerk arbeiten.",
     "pairingTitle": "So funktioniert die Kopplung",
-    "pairingBody": "Beim Koppeln tauschen zwei Geräte einmalig ein großes zufälliges Geheimnis aus - per QR-Code oder Kopieren/Einfügen - und legen es im geschützten Speicher deines Geräts ab. Danach können beide Geräte für jede Übertragung selbst denselben Einmal-Code berechnen; du bestätigst nur noch, statt zu tippen. Diese abgeleiteten Codes sind weit stärker als getippte Codes und verlassen deine Geräte nie. Beim Entfernen eines gekoppelten Geräts wird das Geheimnis gelöscht.",
+    "pairingBody": "Beim Koppeln tauschen zwei Geräte einmalig ein großes zufälliges Geheimnis aus - per QR-Code oder Kopieren/Einfügen - und legen es im geschützten Speicher deines Geräts ab. Danach können beide Geräte für jede Übertragung selbst denselben Einmal-Code berechnen; du bestätigst nur noch, statt zu tippen. Diese abgeleiteten Codes sind weit stärker als getippte Codes und verlassen deine Geräte nie. Das Geheimnis bleibt nicht dasselbe: Nach dem Koppeln und nach jeder Übertragung ersetzen die beiden Geräte es durch ein neues, das sie gemeinsam ermitteln. Ein Foto des Kopplungs-QR-Codes ist daher nach dem Koppeln nutzlos, und eine später gemachte Kopie des Geheimnisses funktioniert nach den nächsten Übertragungen nicht mehr. (Eine Kopplung mit einer älteren Version von PortalGems behält ihr Geheimnis.) Beim Entfernen eines gekoppelten Geräts wird das Geheimnis gelöscht.",
     "limitsTitle": "Wovor das nicht schützt",
     "limitsBody": "Wer deinen Bildschirm sehen kann, während ein Code oder Kopplungs-QR angezeigt wird, kann ihn verwenden. Wer vollen Zugriff auf dein entsperrtes Gerät hat, kann lesen, was darauf gespeichert ist. Und ein Beobachter deines Netzwerks erkennt, dass du etwas übertragen hast und ungefähr wie groß es war - aber nie, was es war.",
     "choosingTitle": "Server auswählen",
@@ -256,7 +263,8 @@
     "cancelled": "Übertragung abgebrochen.",
     "serverUnreachable": "Der Verbindungsserver ist nicht erreichbar. Möglicherweise ist er vorübergehend nicht verfügbar. Öffne die Einstellungen und wechsle zum PortalGems-Server oder nutze deinen eigenen - siehe die Anleitung zum Selbsthosten.",
     "connectTimeout": "Der Verbindungsserver hat nicht rechtzeitig geantwortet. Prüfe, ob dieses Gerät online ist. Falls ja, ist der Server möglicherweise nicht verfügbar - du kannst ihn in den Einstellungen wechseln.",
-    "invalidServerUrl": "Die Serveradresse ist ungültig. Prüfe sie in den Einstellungen. Eine Rendezvous-URL sieht aus wie wss://host/v1 und ein Relay wie tcp://host:4001."
+    "invalidServerUrl": "Die Serveradresse ist ungültig. Prüfe sie in den Einstellungen. Eine Rendezvous-URL sieht aus wie wss://host/v1 und ein Relay wie tcp://host:4001.",
+    "outOfStep": "Diese beiden Geräte erkennen ihre Kopplung gegenseitig nicht mehr, daher wurde nichts gesendet. Entferne die Kopplung auf beiden Geräten und kopple sie erneut."
   },
   "about": {
     "title": "Über PortalGems",
@@ -274,7 +282,9 @@
     "received": "Übertragung empfangen",
     "sent": "Übertragung gesendet",
     "receiveFailed": "Empfang fehlgeschlagen",
-    "sendFailed": "Senden fehlgeschlagen"
+    "sendFailed": "Senden fehlgeschlagen",
+    "ready": "Bereit zum Senden",
+    "readyCode": "Der Code ist bereit - gib ihn an den Empfänger weiter."
   },
   "text": {
     "title": "Nachricht",

@@ -1,6 +1,6 @@
 {
   "name": "com.gemstech.portalgems",
-  "version": "1.4.5",
+  "version": "1.4.11",
   "private": true,
   "scripts": {
     "android": "react-native run-android",

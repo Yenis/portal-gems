@@ -11,6 +11,7 @@
 #include "ws.h"
 #include "spake2.h"
 #include "box.h"
+#include "rotate.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -75,6 +76,12 @@ int wh_mailbox_claim(wh_mailbox *m, const char *code);
  * as "not there yet" and move on. */
 int wh_mailbox_nameplate_listed(wh_mailbox *m, const char *code);
 
+/* The same question for many codes at once, on one list: `listed[i]` is set
+ * to 1 if the nameplate of `codes[i]` is claimed, 0 if not. Returns 0, or -1
+ * on a failure, as above. */
+int wh_mailbox_nameplates_listed(wh_mailbox *m, const char *const *codes,
+                                 int count, unsigned char *listed);
+
 /* Ask the server for a fresh nameplate, build a full code from it with two
  * words from the PGP list, claim it and open the mailbox. The code is what
  * the user reads out or types into the other device. */
@@ -89,6 +96,14 @@ int wh_mailbox_pake(wh_mailbox *m, const char *appid, const char *code);
  * right: their version body only decrypts if both sides derived the same
  * key. Returns 0 on success, -2 specifically on a decryption failure. */
 int wh_mailbox_version(wh_mailbox *m);
+
+/* The same for a paired connection: our version record carries `ours` as
+ * its "portalgems-rotation" field (NULL: none, as wh_mailbox_version), and
+ * `meeting` gets the peer's hello - `peer_has_hello` zero if its record has
+ * none this client understands - and the rotation value of this session.
+ * The field's form is the engine's (native/wormhole-core/src/paired.rs). */
+int wh_mailbox_version_paired(wh_mailbox *m, const wh_rot_hello *ours,
+                              wh_rot_meeting *meeting);
 
 /* Send `plaintext` in the next numeric phase, encrypted. */
 int wh_mailbox_send_phase(wh_mailbox *m, const char *plaintext,

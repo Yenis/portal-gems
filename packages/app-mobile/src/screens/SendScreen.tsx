@@ -20,6 +20,7 @@ import {
   SEND_ATTEMPTS_KEY,
   type BundleCounts,
   type PairedDevice,
+  shouldSuggestPairingAgain,
   type SendAttempts,
 } from '@portalgems/core';
 import {
@@ -39,16 +40,17 @@ import {
   deleteFile,
   formatSize,
   getSetting,
+  onPackProgress,
   setSetting,
   withTransferService,
-  zipTreeToCache,
-  zipUrisToCache,
+  zipTreeToStaging,
+  zipUrisToStaging,
   type SendItem,
   type ZippedBundle,
   type ZippedFolder,
 } from '../native';
 import { currentServer } from '../server';
-import { markDeviceUsed } from '../pairing';
+import { notePairedMiss, sendPaired } from '../pairing';
 import { useTheme } from '../theme';
 
 type Phase =
@@ -88,9 +90,16 @@ export default function SendScreen({
   const [code, setCode] = useState('');
   const [direct, setDirect] = useState<boolean | null>(null);
   const [pct, setPct] = useState(0);
+  // Null until packing has said how far it has got - a bundle whose sizes
+  // are unknown never does, and then shows no bar.
+  const [packPct, setPackPct] = useState<number | null>(null);
   const [folderStats, setFolderStats] = useState<ZippedFolder | null>(null);
   const [bundleStats, setBundleStats] = useState<ZippedBundle | null>(null);
   const [error, setError] = useState('');
+  // From the third paired transfer in a row that never met (see
+  // shouldSuggestPairingAgain): two devices out of step look exactly like
+  // one that is not open.
+  const [pairAgain, setPairAgain] = useState(false);
   const [serverErr, setServerErr] = useState(false);
   const [copied, setCopied] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
@@ -107,12 +116,12 @@ export default function SendScreen({
     // The timer is armed when the wormhole work starts - for folders that is
     // AFTER zipping, so a slow zip cannot eat into the peer's window.
     //
-    // Which of the bucket's codes to use is decided below, once the marker
-    // left by the previous send has been read.
-    let pairedCode: string | undefined;
+    // Which of the bucket's codes to use is decided in `choosePairedCode`,
+    // once the marker left by the previous send has been read. The wait
+    // ends when the two meet, at the handshake.
     let timer: ReturnType<typeof setTimeout> | null = null;
     const armPairedTimeout = () => {
-      if (!device) return;
+      if (timer) return;
       timer = setTimeout(() => {
         if (!connected) {
           timedOut = true;
@@ -121,10 +130,27 @@ export default function SendScreen({
       }, PAIRED_SEND_TIMEOUT_MS);
     };
 
+    // Packing a large folder takes long enough to switch to another app -
+    // or to the other device, where Receive must be tapped only now that
+    // there is something to receive. Shown only while this app is in the
+    // background, like every notification.
+    const notifyReady = () => {
+      if (item.kind === 'folder' || item.kind === 'bundle') {
+        notify(
+          t('notify.ready'),
+          device
+            ? t('paired.sendWaiting', { name: deviceLabel(device) })
+            : t('notify.readyCode')
+        );
+      }
+    };
     const listener = {
+      // Only a send on a fresh code reports one; a paired send knows its
+      // code, and says it is waiting through `onWaiting` below.
       onCode: (value: string) => {
         setCode(value);
         setPhase('waiting');
+        notifyReady();
       },
       onTransit: (info: string) => {
         connected = true;
@@ -136,6 +162,10 @@ export default function SendScreen({
       },
     };
 
+    const stopPackProgress = onPackProgress((done, total) =>
+      setPackPct(total > 0 ? Math.floor((done / total) * 100) : 100)
+    );
+
     void (async () => {
     const server = await currentServer();
     // A send that does not finish leaves its claim on the nameplate until the
@@ -144,88 +174,112 @@ export default function SendScreen({
     // completes, so a crash, a cancel and a timeout all push the next send on
     // to the following code.
     let attempts: SendAttempts = {};
-    if (device) {
+    // The code is chosen just before it is claimed - after zipping, for a
+    // folder or a bundle, and in the pairing's turn - and not when the
+    // screen opens. A paired code belongs to a five-minute bucket and a
+    // receiver looks one bucket back at most, so a code chosen before a long
+    // zip could be one nobody looks for any more by the time it is claimed.
+    // And it comes from the secret as stored then, which the last transfer
+    // may have moved on.
+    const choosePairedCode = async (now: PairedDevice): Promise<string> => {
       attempts = parseSendAttempts(await getSetting(SEND_ATTEMPTS_KEY).catch(() => null));
-      const attempt = nextSendAttempt(attempts, device.id);
-      pairedCode = deriveCode(device.secret, currentBucket(), attempt);
-      attempts = withSendStarted(attempts, device.id, attempt);
+      const attempt = nextSendAttempt(attempts, now.id);
+      attempts = withSendStarted(attempts, now.id, attempt);
       await setSetting(SEND_ATTEMPTS_KEY, JSON.stringify(attempts)).catch(
         () => undefined
       );
-    }
-    const work = async () => {
-      if (item.kind === 'text') {
-        // Text rides inside the offer itself - no transit, no progress, so
-        // this call fires only onCode before it completes. That also means a
-        // paired send has no transit event to mark it "connected": the 45s
-        // timeout stands for "the other device never picked this up", which
-        // is what it should mean, since delivery is one mailbox round-trip
-        // once the peer joins.
-        armPairedTimeout();
-        await sendText(item.text, pairedCode, server, listener, {
-          signal: controller.signal,
-        });
-      } else if (item.kind === 'bundle') {
-        // Several files in one transfer: zipped straight from their sources
-        // into the cache, then sent as a directory offer marked loose, so a
-        // PortalGems receiver puts them in its receive folder and any other
-        // client saves a folder under the bundle's name.
+      return deriveCode(now.secret, currentBucket(), attempt);
+    };
+    // A folder or a bundle is zipped into app storage first (Rust cannot read
+    // content:// URIs), then sent as a protocol-v1 directory offer with the
+    // stats counted while zipping. A bundle's offer is marked loose, so a
+    // PortalGems receiver puts its files in its receive folder and any other
+    // client saves a folder under the bundle's name; one real folder has no
+    // marker, so it arrives as a folder.
+    const zipItem = async () => {
+      if (item.kind === 'bundle') {
         setPhase('preparing');
-        const zipped = await zipUrisToCache(item.uris, item.names);
+        const zipped = await zipUrisToStaging(item.uris, item.names);
         setBundleStats(zipped);
-        if (controller.signal.aborted) {
-          await deleteFile(zipped.path).catch(() => undefined);
-          throw new Error('cancelled');
-        }
-        armPairedTimeout();
-        try {
-          await sendZipAsFolder(
-            zipped.path,
-            bundleName(t as any, bundleCounts),
-            BigInt(zipped.fileCount),
-            BigInt(zipped.totalBytes),
-            { files: BigInt(bundleCounts.files), folders: BigInt(bundleCounts.folders) },
-            pairedCode,
-            server,
-            listener,
-            { signal: controller.signal }
-          );
-        } finally {
-          await deleteFile(zipped.path).catch(() => undefined);
-        }
-      } else if (item.kind === 'folder') {
-        // The SAF tree is zipped into the cache first (Rust cannot read
-        // content:// URIs); the engine then sends the zip under a
-        // protocol-v1 directory offer with the stats counted while zipping.
+        return {
+          path: zipped.path,
+          dirName: bundleName(t as any, bundleCounts),
+          numFiles: BigInt(zipped.fileCount),
+          numBytes: BigInt(zipped.totalBytes),
+          loose: { files: BigInt(bundleCounts.files), folders: BigInt(bundleCounts.folders) },
+        };
+      }
+      if (item.kind === 'folder') {
         setPhase('preparing');
-        const zipped = await zipTreeToCache(item.uri);
+        const zipped = await zipTreeToStaging(item.uri);
         setFolderStats(zipped);
-        if (controller.signal.aborted) {
-          await deleteFile(zipped.path).catch(() => undefined);
-          throw new Error('cancelled');
-        }
-        armPairedTimeout();
-        try {
+        return {
+          path: zipped.path,
+          dirName: zipped.name,
+          numFiles: BigInt(zipped.fileCount),
+          numBytes: BigInt(zipped.totalBytes),
+          loose: undefined,
+        };
+      }
+      return null;
+    };
+    const signal = controller.signal;
+    const work = async () => {
+      const zip = await zipItem();
+      try {
+        if (signal.aborted) throw new Error('cancelled');
+        if (device) {
+          // To a paired device: connect, then deliver on the connection,
+          // with the stores around it in sendPaired. Text rides inside the
+          // offer - no transit, no progress - which is why meeting marks a
+          // send "connected": the timeout stands for "the other device never
+          // picked this up".
+          await sendPaired(device.id, signal, {
+            chooseCode: choosePairedCode,
+            onWaiting: () => {
+              setPhase('waiting');
+              armPairedTimeout();
+              notifyReady();
+            },
+            onMet: () => {
+              connected = true;
+            },
+            deliver: (connection) =>
+              item.kind === 'text'
+                ? connection.sendText(item.text, { signal })
+                : zip
+                  ? connection.sendZipAsFolder(
+                      zip.path,
+                      zip.dirName,
+                      zip.numFiles,
+                      zip.numBytes,
+                      zip.loose,
+                      listener,
+                      { signal }
+                    )
+                  : item.kind === 'file'
+                    ? connection.sendFile(item.path, listener, { signal })
+                    : Promise.reject(new Error('nothing to send')),
+          });
+        } else if (item.kind === 'text') {
+          await sendText(item.text, undefined, server, listener, { signal });
+        } else if (zip) {
           await sendZipAsFolder(
-            zipped.path,
-            zipped.name,
-            BigInt(zipped.fileCount),
-            BigInt(zipped.totalBytes),
-            // One real folder: no loose marker, so it arrives as a folder.
+            zip.path,
+            zip.dirName,
+            zip.numFiles,
+            zip.numBytes,
+            zip.loose,
             undefined,
-            pairedCode,
             server,
             listener,
-            { signal: controller.signal }
+            { signal }
           );
-        } finally {
-          await deleteFile(zipped.path).catch(() => undefined);
+        } else if (item.kind === 'file') {
+          await sendFile(item.path, undefined, server, listener, { signal });
         }
-      } else {
-        armPairedTimeout();
-        await sendFile(item.path, pairedCode, server, listener, {
-          signal: controller.signal,
-        });
+      } finally {
+        if (zip) await deleteFile(zip.path).catch(() => undefined);
       }
     };
     withTransferService(t('send.title'), work).then(
@@ -235,13 +289,18 @@ export default function SendScreen({
             SEND_ATTEMPTS_KEY,
             JSON.stringify(withSendFinished(attempts, device.id))
           ).catch(() => undefined);
-          await markDeviceUsed(device.id).catch(() => undefined);
         }
         notify(t('notify.sent'), what);
         setPhase('done');
       },
       (e) => {
         if (timedOut) {
+          if (device) {
+            notePairedMiss(device.id).then(
+              (now) => setPairAgain(shouldSuggestPairingAgain(now)),
+              () => undefined
+            );
+          }
           notify(
             t('notify.sendFailed'),
             t('paired.notOpen', { name: device ? deviceLabel(device) : '' })
@@ -264,6 +323,7 @@ export default function SendScreen({
     return () => {
       cancelled = true;
       controller.abort();
+      stopPackProgress();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -303,9 +363,17 @@ export default function SendScreen({
       <Card>
         {phase === 'starting' ? <Muted>{t('receive.connecting')}</Muted> : null}
         {phase === 'preparing' ? (
-          <Muted>
-            {item.kind === 'bundle' ? t('files.preparing') : t('send.preparingFolder')}
-          </Muted>
+          <>
+            <Muted>
+              {item.kind === 'bundle' ? t('files.preparing') : t('send.preparingFolder')}
+            </Muted>
+            {packPct !== null ? (
+              <>
+                <ProgressBar pct={packPct} />
+                <Muted>{t('transfer.progress', { pct: packPct })}</Muted>
+              </>
+            ) : null}
+          </>
         ) : null}
 
         {phase === 'waiting' ? (
@@ -368,9 +436,14 @@ export default function SendScreen({
         {phase === 'cancelled' ? <Muted>{t('errors.cancelled')}</Muted> : null}
 
         {phase === 'peerNotOpen' && device ? (
-          <Text style={{ color: c.danger, fontSize: fontSize.body }}>
-            {t('paired.notOpen', { name: deviceLabel(device) })}
-          </Text>
+          <>
+            <Text style={{ color: c.danger, fontSize: fontSize.body }}>
+              {t('paired.notOpen', { name: deviceLabel(device) })}
+            </Text>
+            {pairAgain ? (
+              <Muted>{t('paired.pairAgainHint', { name: deviceLabel(device) })}</Muted>
+            ) : null}
+          </>
         ) : null}
       </Card>
 

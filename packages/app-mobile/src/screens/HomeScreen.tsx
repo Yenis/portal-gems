@@ -165,7 +165,8 @@ export default function HomeScreen({
   return (
     <ScrollView
       style={{ backgroundColor: c.background }}
-      contentContainerStyle={styles.container}>
+      contentContainerStyle={styles.container}
+      keyboardShouldPersistTaps="handled">
       <Title>{t('app.name')}</Title>
       <Muted>{t('home.tagline')}</Muted>
 

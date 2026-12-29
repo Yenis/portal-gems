@@ -8,7 +8,9 @@ import { createRequire } from 'node:module';
 import * as path from 'node:path';
 
 export interface NativeTransferEvent {
-  event: 'code' | 'transit' | 'progress';
+  /// "packing" reports bytes packed of the total while a folder or a
+  /// selection is prepared; "progress" is the transfer itself.
+  event: 'code' | 'transit' | 'progress' | 'packing';
   code?: string;
   info?: string;
   done?: number;
@@ -36,11 +38,35 @@ export interface FileOffer {
   text?: string | null;
 }
 
+/// What a prepared archive will be offered as, and the symbolic links
+/// packing left out.
+export interface PreparedArchive {
+  numFiles: number;
+  numBytes: number;
+  skippedLinks: number;
+}
+
 /// Which servers a transfer should use; empty/missing fields fall back to the
 /// public magic-wormhole defaults. Mirrors `wormhole_core::ServerConfig`.
 export interface ServerConfig {
   rendezvousUrl?: string;
   transitUrl?: string;
+}
+
+/// What a device says about rotation in a paired connection: whether it
+/// asks for one now, and the fingerprint of the secret it sends on
+/// (`baseFingerprint` in core).
+export interface RotationHello {
+  wants: boolean;
+  base: string;
+}
+
+/// What the handshake of a paired connection told this side: the other
+/// device's hello (absent if it does not know rotation) and the 32-byte
+/// value both sides derived from the session key, as base64url.
+export interface PairedHandshake {
+  peer?: RotationHello | null;
+  rotationValue: string;
 }
 
 interface NativeAddon {
@@ -75,6 +101,27 @@ interface NativeAddon {
     server: ServerConfig,
     cb: (ev: NativeTransferEvent) => void
   ): Promise<void>;
+  /// Pack a folder, or several files and folders as one loose bundle, and
+  /// hold the archive under `id` until `sendPrepared`. Nothing is offered
+  /// and no code claimed before that, so the code can be chosen once the
+  /// packing - which for a large folder takes minutes - is over.
+  prepareFolder(
+    id: number,
+    path: string,
+    cb: (ev: NativeTransferEvent) => void
+  ): Promise<PreparedArchive>;
+  prepareFiles(
+    id: number,
+    paths: string[],
+    bundleName: string,
+    cb: (ev: NativeTransferEvent) => void
+  ): Promise<PreparedArchive>;
+  sendPrepared(
+    id: number,
+    code: string | null,
+    server: ServerConfig,
+    cb: (ev: NativeTransferEvent) => void
+  ): Promise<void>;
   requestReceive(
     id: number,
     code: string,
@@ -86,6 +133,34 @@ interface NativeAddon {
     cb: (ev: NativeTransferEvent) => void
   ): Promise<string>;
   rejectReceive(id: number): Promise<void>;
+  /// Paired connections (native/wormhole-core/src/paired.rs), opened in two
+  /// steps so the next pairing secret can be stored between the handshake
+  /// and the payload. One id throughout: `pairedConnectSend` /
+  /// `pairedConnectReceive` stop after the handshake and park the
+  /// connection; one of the calls below finishes it.
+  pairedConnectSend(
+    id: number,
+    code: string,
+    server: ServerConfig,
+    hello: RotationHello
+  ): Promise<PairedHandshake>;
+  pairedConnectReceive(
+    id: number,
+    code: string,
+    server: ServerConfig,
+    hello: RotationHello
+  ): Promise<PairedHandshake>;
+  pairedSendFile(id: number, path: string, cb: (ev: NativeTransferEvent) => void): Promise<void>;
+  /// The archive `prepareFolder` / `prepareFiles` parked under the same id.
+  pairedSendPrepared(id: number, cb: (ev: NativeTransferEvent) => void): Promise<void>;
+  pairedSendText(id: number, text: string): Promise<void>;
+  /// Reads the offer and parks it for `acceptReceive` / `rejectReceive`; a
+  /// text arrives complete, acknowledged here.
+  pairedRequest(id: number): Promise<FileOffer>;
+  /// Ends a parked connection without a transfer, telling the other side.
+  pairedClose(id: number): Promise<void>;
+  /// The nameplates claimed on the server, asked once.
+  listNameplates(server: ServerConfig): Promise<string[]>;
   cancelTransfer(id: number): void;
   createTestFile(dir: string, sizeKb: number): string;
 }
