@@ -5,7 +5,10 @@ All notable changes to PortalGems are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.4.11] - 2026-12-29
+
+Cancelling a transfer cleans up properly, and the keyboard keeps out of the
+way on newer Android versions.
 
 ### Fixed
 
@@ -17,6 +20,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the code in use for several minutes, and a device that tried it waited
   for a sender that was no longer there. The same goes for a transfer that
   timed out or failed. This is in the desktop and Android apps.
+- **Android 15 and later: the keyboard no longer covers what you type.** It
+  opened over the code field on the home screen, so you typed the code
+  without seeing it. The page now moves up, and Receive works with the
+  keyboard still open.
+
+### Good to know
+
+- **PortalGems Mini (Symbian)** does not change and stays at 0.13.5.
+
+[1.4.11]: https://github.com/Yenis/portal-gems/releases/tag/v1.4.11
 
 ## [1.4.10] - 2026-12-28
 

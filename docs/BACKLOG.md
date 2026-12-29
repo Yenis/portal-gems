@@ -2,13 +2,12 @@
 
 Things worth doing that are not done yet, and what has been decided about
 them. Each entry says what the problem actually is, so the next person does
-not have to rediscover it. Reviewed against the code at 1.4.10 (2026-12-28).
+not have to rediscover it. Reviewed against the code at 1.4.11 (2026-12-29).
 
 ## Open gaps, in the order they are to be worked
 
 1. What has not been verified end to end
 2. A connection lost while waiting goes unnoticed
-3. On Android 15 and later the keyboard covers what is being typed
 
 ### What has not been verified end to end
 
@@ -41,6 +40,10 @@ not have to rediscover it. Reviewed against the code at 1.4.10 (2026-12-28).
   1.4.10, which includes it, works on a phone (2026-12-29); the slow case
   itself has only been seen in Node, against a server slowed to 3 s a round
   trip and the public server on a slow day.
+- The 1.4.11 changes, on a phone. The keyboard fix was measured in emulators
+  on Android 14, 15 and 16, on the home, pairing and settings screens (the
+  message screen on 16 only). Codes given back on a cancel were checked on
+  Android 16. Paired transfers were not run again on Android with this engine.
 
 Android has one Jest file and the desktop two test files, so the UI on both
 is covered by hand and by the smoke harness. That Jest file is the React
@@ -75,17 +78,6 @@ claimed. A sender whose Wi-Fi drops after that, while its code is on screen,
 still shows a code nobody can use until the user cancels. Telling that apart
 from an ordinary wait needs a liveness check on the mailbox connection
 (a WebSocket ping), inside the vendored crate.
-
-### On Android 15 and later the keyboard covers what is being typed
-
-Seen on 2026-12-29 in an Android 16 emulator: tapping the code field on the
-home screen opens the keyboard over it, so the code is typed blind, and the
-Receive button is covered too until the keyboard is closed. The app targets
-SDK 36, for which Android draws every app edge to edge; `adjustResize` in the
-manifest no longer shrinks the window, and `edgeToEdgeEnabled=false` does not
-bring that back. `ComposeScreen` has a `KeyboardAvoidingView`; the home screen
-does not, and the other screens with a field (pairing, settings) have not been
-looked at. Older Android versions are not affected.
 
 ### Left from the security review (2026-10-11)
 
@@ -131,12 +123,13 @@ written down so that they are not forgotten:
   should send the transfer protocol's error message first, as a decline
   does.
 
-**Done since 1.4.10, not released yet:** a cancelled exchange gives its code
-back to the server (under "Paired send" below), and a receive cancelled
-partway on the desktop is no longer taken for a finished one. It used to save
-the part that had arrived, over an existing file if asked to replace it
-(`PORTALGEMS-PATCH.md`, "The ninth patch"). Desktop and Android need a
-release; the Nokia app does not change.
+**Released in 1.4.11** (PortalGems Mini stays 0.13.5): a cancelled exchange
+gives its code back to the server (under "Paired send" below), and a receive
+cancelled partway on the desktop is no longer taken for a finished one. It
+used to save the part that had arrived, over an existing file if asked to
+replace it (`PORTALGEMS-PATCH.md`, "The ninth patch"). On Android 15 and
+later the keyboard no longer covers the field being typed into
+(ARCHITECTURE, section 5, item 10).
 
 **Released in 1.4.10** (PortalGems Mini stays 0.13.5): on
 Android, files being sent or received no longer wait in the cache
@@ -264,7 +257,7 @@ bounded 10 s attempt on the dead code and then completes on the next one -
 where before, the same retry left the receiver with `crowded` and no way
 through until the bucket rolled over.
 
-**Fixed since, after 1.4.10: a cancelled send gives its code back,** on the
+**Fixed in 1.4.11: a cancelled send gives its code back,** on the
 desktop and Android. The vendored crate releases the nameplate and closes the
 mailbox whenever a connection is dropped (`PORTALGEMS-PATCH.md`, "The eighth
 patch"), so a cancel, a timeout and an error no longer leave a claim behind.

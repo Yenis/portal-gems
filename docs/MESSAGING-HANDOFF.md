@@ -18,7 +18,7 @@ The design's order of work (its section 14):
 |---|---|
 | 1. The `todo!()` in the vendored crate | Done, on master |
 | 2. Rotation, with role and byte ceiling in the pairing record | Released in 1.4.8, working on Android, desktop and the E72 |
-| 3. Release on cancel | Done on master, 2026-12-29, not released yet |
+| 3. Release on cancel | Released in 1.4.11, on desktop and Android |
 | 4. The poll in the engine, through both bindings | **Next, after section 2 below is settled** |
 | 5 to 11 | Not started |
 
@@ -105,10 +105,6 @@ goes over a paired connection: `paired_connect_send` with a hello, then
   in Node, but 1.2 s with the JIT compiler off, which is closer to Hermes on
   Android. Keep the codes and add the new seconds, or derive them in the
   engine.
-- **The keyboard on Android 15 and later.** With `targetSdk` 36 the window no
-  longer shrinks for the keyboard. Seen on Android 16: it covers the code
-  field on the home screen (`docs/BACKLOG.md`). A chat input sits exactly
-  there. `ComposeScreen.tsx` has a `KeyboardAvoidingView` to start from.
 
 ## 3. Settled since the design was written
 
@@ -134,6 +130,10 @@ Also known now:
 - **Give up on silence, not on total time.** 1.4.8 cut off live transfers on
   a slow server that way. Where the design says "one attempt on a slot: 10
   seconds", use the engine's `SILENCE_LIMIT`.
+- **The keyboard makes room by itself.** Since 1.4.11 the Android window
+  shrinks for the keyboard on every version, so a chat input at the bottom of
+  the screen needs no `KeyboardAvoidingView` (ARCHITECTURE, section 5, item
+  10).
 - **The poll needs its own engine call.** `list_nameplates` opens a new
   connection each time. The server connection type is internal to the
   vendored crate, so holding one open and asking repeatedly needs a small

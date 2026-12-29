@@ -3,7 +3,7 @@
 The single document to read before building new features. Deferred work with
 its reasoning lives in `docs/BACKLOG.md`; the Symbian client has its own map
 in `docs/SYMBIAN.md`. This describes the
-released 1.4.10 (2026-12-28); what was verified, and how, is in section 8.
+released 1.4.11 (2026-12-29); what was verified, and how, is in section 8.
 Per-phase discovery notes live in the other `docs/*.md` files; this is the
 consolidated map.
 
@@ -958,6 +958,12 @@ excuse for letting it drift.
    safe (clean checkout); locally, delete `app/build/generated/assets/react` +
    `app/build/intermediates/{assets,merged_assets}/release` before reassembling,
    and verify with `strings <apk>/assets/index.android.bundle | grep <token>`.
+10. **The keyboard, from Android 15 on**: with `targetSdk` 35 or higher every
+    window is drawn edge to edge, `edgeToEdgeEnabled=false` or not, and
+    `adjustResize` no longer shrinks it. `MainActivity.keepClearOfKeyboard`
+    pads the content by the keyboard's height instead, so screens need no
+    `KeyboardAvoidingView`. It covers the main window only: a text field
+    inside a React Native `Modal` has a window of its own.
 
 ## 6. Feature recipes
 

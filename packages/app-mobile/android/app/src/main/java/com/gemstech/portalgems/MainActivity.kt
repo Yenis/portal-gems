@@ -4,6 +4,8 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.view.View
+import android.view.WindowInsets
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
 import com.facebook.react.defaults.DefaultNewArchitectureEntryPoint.fabricEnabled
@@ -18,7 +20,22 @@ class MainActivity : ReactActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    keepClearOfKeyboard()
     captureShare(intent)
+  }
+
+  // From Android 15 on, an app that targets it is drawn edge to edge, and
+  // `adjustResize` in the manifest then no longer makes room for the keyboard:
+  // it covered the field being typed into. Padding the content by the
+  // keyboard's height makes that room again, for every screen at once, and
+  // the focused field is scrolled into view as it always was. Older versions
+  // still resize the window themselves and are left alone.
+  private fun keepClearOfKeyboard() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return
+    findViewById<View>(android.R.id.content).setOnApplyWindowInsetsListener { content, insets ->
+      content.setPadding(0, 0, 0, insets.getInsets(WindowInsets.Type.ime()).bottom)
+      insets
+    }
   }
 
   override fun onNewIntent(intent: Intent) {
