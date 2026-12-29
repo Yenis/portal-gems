@@ -132,7 +132,8 @@ export function transferHello(device: PairedDevice): RotationHello {
   return helloFor(device, true);
 }
 
-function withMet(devices: PairedDevice[], id: string): PairedDevice[] {
+/** The device was met: no more transfers in a row that missed it. */
+export function withMet(devices: PairedDevice[], id: string): PairedDevice[] {
   return devices.map((d) => {
     if (d.id !== id || d.missedInARow === undefined) return d;
     const { missedInARow: _m, ...rest } = d;

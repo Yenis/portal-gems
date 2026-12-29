@@ -172,6 +172,14 @@ file handshake. No change to the wire format or the code derivation.
   Android app does not carry the license texts themselves, only the list
   and the address where they are.
 
+## For 2.0.0
+
+- **Change the codes of paired devices again**, the transfer codes and the
+  chat codes together. Decided on 2026-12-29; the first change comes with
+  chat. Both are in `packages/core` and `native/wormhole-mini`, and all
+  three apps have to be released at once
+  (`docs/MESSAGING-DESIGN-REVISION-3.md`, "Versions").
+
 ## Features: what has been decided (2026-10-11)
 
 Undecided:

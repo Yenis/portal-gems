@@ -4,7 +4,8 @@ Status: **final for step one, agreed 2026-10-12** (branch `messaging`).
 Corrected on 2026-12-29, once rotation had been built: how a chat rotates
 (section 4), the mark in the message, what the app resends by itself, and
 how the poll is divided (section 3). The rules of section 4 are built and
-modelled, and so is the poll in the engine; nothing else of chat is. Section 15 lists what still has to be
+modelled, and so are the poll in the engine and the other rules, in
+`packages/core`; nothing else of chat is. Section 15 lists what still has to be
 verified while building.
 
 This is the consolidated design. It stands on its own for what is to be
@@ -69,6 +70,14 @@ branch of its own taken from this one; nothing here may make that harder.
   is "first", the one that joined is "second". Both can send. The role
   only makes the two directions use different codes, so two people
   sending at once do not meet each other.
+- Exactly: HMAC-SHA256(secret, `portalgems-chat-v1:<role>:<second>`), with
+  the role as `first` or `second` and the second in Unix time. Bytes 0 to 3
+  and 4 to 7, as big-endian numbers, give the two halves of the slot number
+  (10,000,000 + n mod 90,000,000, and n mod 100,000,000 with its zeros), so
+  nobody needs 64-bit arithmetic; bytes 8 to 17 in hex are the password,
+  `xxxxxxxxxx-xxxxxxxxxx`. **Once chat is released it changes only together
+  with the transfer codes** ("Versions", below): two devices that calculate
+  it differently never meet, and it looks as if the other were not there.
 - **Every message gets a slot of its own and no slot is used twice.** A
   retry goes out on a new slot. The limit of one message a second is what
   makes "the second" unique.
@@ -89,7 +98,9 @@ branch of its own taken from this one; nothing here may make that harder.
 4. Not picked up, or failed for any reason: the message shows as failed
    with a retry button, **and every message queued behind it fails with
    it**, each with its own button.
-5. A waiting message can be cancelled; it becomes a failed one.
+5. A waiting message can be cancelled; it becomes a failed one. A message
+   that is retried moves to the end of the conversation, where the other
+   device will show it.
 6. Whenever a wait ends without success, the sender **releases its claim
    cleanly**.
 7. **The app resends by itself in one case only:** transfers have moved the
@@ -130,8 +141,10 @@ branch of its own taken from this one; nothing here may make that harder.
    heard, for the handshake and again for the message. There is no limit on
    the total: one cut off live devices on a slow server until 1.4.9.
 8. **When the server is slow, the device eases off.** If a poll takes
-   more than 3 seconds to answer, the polling interval doubles, up to 2
-   minutes, and returns to normal once replies are quick again. Section 9
+   more than 3 seconds to answer, or gets no answer, the polling interval
+   doubles, up to 1 minute, and returns to normal once replies are quick
+   again. No longer than that, because a message waits only 2 minutes and
+   would otherwise be missed. Section 9
    shows why: a busy server is otherwise pushed over by its own clients.
 
 Polling stops when the chat screen is left, and when the app leaves the
@@ -144,7 +157,7 @@ and marked failed.
 
 No nested JSON, so that the Symbian client can read it with what it has.
 The `1` is the format's version. The identity is random and chosen by the
-sender, and a retry keeps it. The mark is `r` if this exchange rotates the
+sender, 16 hex digits, and a retry keeps it. The mark is `r` if this exchange rotates the
 pairing secret and `n` if it does not (section 4); a retry decides it
 again. No timestamp travels: each device shows its own time of sending or
 receiving.
@@ -167,6 +180,32 @@ receiving.
 Sending needs nothing new: it is a paired connection
 (`paired_connect_send`, which carries the fingerprint and the wish to
 rotate) and `send_text` on it.
+
+### Versions
+
+What two devices need before they meet cannot be agreed between them, and is
+fixed: the server, the secret, the codes, and how long a sender waits against
+how far back a receiver looks. Everything after that can change from one
+release to the next, because the handshake comes before the message: a newer
+version says there what it can do, and an older one passes over what it does
+not know. That is how secret rotation was added in 1.4.8, and how replies or
+photos would be.
+
+Decided on 2026-12-29:
+
+- **The transfer codes change once, in the release that brings chat,** and
+  again at 2.0.0. There are few users yet, so this is the time for it. The
+  chat codes start with that release and change with the transfer codes
+  from then on.
+- **A device going back to an older version is not supported.** If that
+  breaks a pairing, the two devices are paired again.
+
+What the change means for a pair where only one device has been updated:
+paired transfers and chat do not work until the other is updated too, and
+neither can it be paired anew. One-time codes keep working between all
+versions. Nothing has to be paired again once both are updated, since a
+pairing keeps the secret and not the codes. (Only a pairing from before
+1.4.8 has to be, and only for chat: section 4.)
 
 ## 4. What chat needs from pairing
 
@@ -242,7 +281,7 @@ Rules broken on purpose, the two above among them, are caught.
 | Sending | 1 message per second |
 | Wait for the other device | 2 minutes |
 | Polling | every 10 s for a minute after any message, otherwise every 30 s |
-| Easing off | a poll slower than 3 s doubles the interval, up to 2 minutes |
+| Easing off | a poll slower than 3 s doubles the interval, up to 1 minute |
 | One attempt on a slot | given up after 10 seconds of silence, for the handshake and again for the message |
 | Rotation due | on the first message since the app started, then every 24 hours |
 | Clock tolerance | 5 minutes either way |
@@ -257,7 +296,9 @@ sender, before sending, with the reason.
 ## 6. What a message may contain
 
 Text. Line breaks are kept. Control characters and direction-override
-characters are stripped on receipt. Nothing in a message is a link,
+characters are stripped on receipt, and from what is typed, so that both
+people see the same. The plain direction marks that Arabic and Hebrew need
+stay. Nothing in a message is a link,
 nothing is rendered as markup, nothing is fetched. A message can be
 copied to the clipboard.
 
@@ -432,8 +473,6 @@ it must never have. Step one needs nothing removed.
 ## 13. Deferred, with where it is written down
 
 - Features beyond step one: first document, section 6.
-- Versions between releases of chat (5.20): to be settled before the
-  branch is released. The format's `1` is already there.
 - Symbian: its own branch. Its client does one exchange at a time, so
   sending and receiving at once needs a design of its own (revision 2,
   section 7).
@@ -457,15 +496,22 @@ tests:
    from master.) Then the rules of rotation in a chat, with their model
    (section 4).
 4. The poll in the engine, through both bindings. (Done.)
-5. Chat codes and the other rules in `packages/core`.
+5. Chat codes and the other rules in `packages/core`. (Done. The vectors in
+   `native/wormhole-mini` come with Symbian's own branch.)
 6. The chat receive in the engine; the command-line example.
 7. The setting, the disclaimer, and the refusal on the public server.
 8. The desktop chat; its smoke modes.
 9. The Android chat.
 10. The explanation, the guide, `PRIVACY.md`, the README.
 11. The load test against the real VPS; the database moved to memory.
+12. The new transfer codes (section 3, "Versions"), in `packages/core` and
+    `native/wormhole-mini` at once, with new vectors in both. What only
+    served older versions goes with it: the pairing handshake as a file, and
+    peers that do not rotate. The release notes say that both devices need
+    the update. **PortalGems Mini has to be released together with the
+    apps,** or a Nokia can no longer exchange files with a paired device.
 
-Then Symbian, on its own branch.
+Then chat for Symbian, on its own branch.
 
 ## 15. Still to verify while building
 
@@ -481,5 +527,5 @@ has checked yet.
    rotation work on master. **Verified** for older versions of PortalGems;
    only paired devices meet on chat codes.
 3. **The measurements on the real VPS, through Caddy,** before release.
-4. **The easing-off numbers** (3 seconds, 2 minutes). Starting values, to
+4. **The easing-off numbers** (3 seconds, 1 minute). Starting values, to
    be adjusted against that same test.

@@ -395,7 +395,9 @@ Consumed by both apps as **npm `file:` symlinks** (see §5 build gotchas).
   `friendlyError` maps to `pair.timedOut` (the other device never got through,
   or the clocks disagree) rather than to a network problem; the joining
   side's own timeout says `pair.peerStoppedWaiting`. A frozen test vector pins the
-  derivation - **changing it breaks pairing between app versions**. The
+  derivation - **changing it breaks pairing between app versions**, so it
+  changes only on purpose: once in the release that brings chat, and again
+  at 2.0.0 (`docs/MESSAGING-DESIGN-REVISION-3.md`, "Versions"). The
   literals are pinned in core's tests and in `native/wormhole-mini`'s
   `test_pair.c`, and were checked against an independent Python
   implementation; the old test compared `deriveCode` with itself and could
@@ -533,6 +535,15 @@ Consumed by both apps as **npm `file:` symlinks** (see §5 build gotchas).
   `chatRotationDue`, `chatSendStep`, `chatReceiveStep`. No app uses it yet.
   `__tests__/chat-rotation-model.test.ts` plays exchanges that overlap;
   after a change to any rotation rule, run it with `MODEL_FULL=1` too.
+- The rest of chat, also not used by an app yet: `chatcodes.ts`
+  (`deriveChatCode`; `ChatCodes`, the slots to look for, kept between polls
+  and filled in small pieces because Hermes has no JIT compiler - a second
+  of work on a laptop without one; `nextChatSecond`), `chat.ts` (the message
+  `PGCHAT1:...`, what it may contain, its limits, `chatPollPauseMs` and
+  `nextEasing`), `conversation.ts` (what is shown and what is queued, as one
+  list and pure functions; memory only) and `chatexchange.ts` (what an
+  exchange stores and when, as `pairedexchange.ts` does for transfers, and
+  without touching `lastUsedAt`).
 - `errors.ts` - engine-string → i18n-key mapping. A paired exchange stopped
   out of step (`PAIRED_OUT_OF_STEP`, `PAIRED_WRONG_FINGERPRINT`, or the
   engine's `CLOSED_REASON` from a receiver that closed) is
@@ -540,6 +551,17 @@ Consumed by both apps as **npm `file:` symlinks** (see §5 build gotchas).
   "transfer rejected") is `errors.declinedBySender`.
 
 Tests: `cd packages/core && npm test` (vitest, 244 tests).
+
+### Which versions work together
+
+- One-time codes work between all versions, and with other wormhole clients.
+- Paired devices need the same code derivation, and nothing else: whatever
+  comes after the two have met is agreed in the handshake, where an older
+  version passes over what it does not know. Every release so far has the
+  same derivation. When it changes, both devices need the update; pairings
+  stay valid.
+- Going back to an older version is not supported. A pairing it breaks is
+  made again.
 
 ## 4. The apps
 

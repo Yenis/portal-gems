@@ -20,10 +20,12 @@ The design's order of work (its section 14):
 | 3. Release on cancel | Released in 1.4.11, on desktop and Android |
 | Between them: how a chat rotates, rules and model | Built on `messaging` |
 | 4. The poll in the engine, through both bindings | Built on `messaging` |
-| 5. Chat codes and the other rules in `packages/core` | **Next** |
-| 6 to 11 | Not started |
+| 5. Chat codes and the other rules in `packages/core` | Built on `messaging` |
+| 6. The chat receive in the engine; the command-line example | **Next** |
+| 7 to 11 | Not started |
+| 12. New transfer codes, in all three apps at once | Not started; in the same release as chat |
 
-Of chat itself, only those rules and the poll exist; no app uses either.
+No app uses any of it yet.
 Branch `messaging` has master up to 1.4.11.
 
 ## 2. Settled before any code
@@ -35,15 +37,14 @@ section 4 (how a chat rotates) and section 7 (what reaches the disk). The
 rotation rules are built and modelled:
 `packages/core/src/chatrotation.ts`.
 
-What they still need from existing code, when their step comes:
+What it still needs from existing code: the vendored crate acknowledges a
+text as soon as it reads the offer (`request` in
+`native/magic-wormhole/src/transfer/v1.rs`). The chat receive needs a patch
+there, the eleventh, in the design's step 6. `takeChatMessage` in
+`packages/core/src/chatexchange.ts` is what runs between the two.
 
-- `transferHello` always asks to rotate, and `beginPairedSend` and
-  `beginPairedReceive` assume it. A chat passes its own hello
-  (`helloFor(device, wants)`), and has steps of its own for storing.
-- `finishPairedExchange` writes "last used", which a chat must not.
-- The vendored crate acknowledges a text as soon as it reads the offer
-  (`request` in `native/magic-wormhole/src/transfer/v1.rs`). The chat receive
-  needs a patch there, the eleventh, in the design's step 6.
+Left for the app steps: a completed transfer has to note its time in memory
+for `chatRotationDue`, as a chat does.
 
 ## 3. Settled since the design was written
 
@@ -84,7 +85,8 @@ Also known now:
 |---|---|
 | Paired connections, hello, silence limits | `native/wormhole-core/src/paired.rs` |
 | The poll of a chat | `native/wormhole-core/src/poll.rs` |
-| How a chat rotates | `packages/core/src/chatrotation.ts` |
+| How a chat rotates; the steps of an exchange | `packages/core/src/chatrotation.ts`, `chatexchange.ts` |
+| Chat codes; message, limits, poll timing; queue and conversation | `packages/core/src/chatcodes.ts`, `chat.ts`, `conversation.ts` |
 | Vendored crate, every patch explained | `native/magic-wormhole/PORTALGEMS-PATCH.md` |
 | Bindings: desktop, Android | `native/wormhole-node`, `packages/wormhole-rn` |
 | Rotation rules; the steps of an exchange | `packages/core/src/rotation.ts`, `pairedexchange.ts` |
@@ -126,6 +128,6 @@ section 12). Worth arranging early.
 
 > Read docs/MESSAGING-HANDOFF.md, then docs/MESSAGING-DESIGN-REVISION-3.md
 > (on branch messaging). We are building chat, one step and one commit at a
-> time. Next is step 5 of the design's section 14, the chat codes and the
-> other rules in `packages/core`: agree it with me, then build it with its
-> tests.
+> time. Next is step 6 of the design's section 14, the chat receive in the
+> engine and the command-line example: agree it with me, then build it with
+> its tests.
