@@ -68,26 +68,40 @@ export const PAIR_AGAIN_AFTER_MISSES = 3;
  */
 export interface PairingTurns {
   takeTurn(deviceId: string): Promise<() => void>;
+  /**
+   * The turn if nobody holds it or waits for it, else null at once. For a
+   * chat message, which goes without rotating rather than wait
+   * (chatrotation.ts).
+   */
+  takeTurnIfFree(deviceId: string): (() => void) | null;
   /** `job` in its own turn, released however it ends. */
   inTurn<T>(deviceId: string, job: () => Promise<T>): Promise<T>;
 }
 
 export function pairingTurns(): PairingTurns {
   const tails = new Map<string, Promise<void>>();
-  const takeTurn = (deviceId: string): Promise<() => void> => {
-    const before = tails.get(deviceId) ?? Promise.resolve();
-    let release!: () => void;
+  /** Join the queue: what to wait for first, if anything, and the release. */
+  const join = (deviceId: string): { before: Promise<void> | undefined; release: () => void } => {
+    const before = tails.get(deviceId);
+    let done!: () => void;
     const mine = new Promise<void>((resolve) => {
-      release = resolve;
+      done = resolve;
     });
     tails.set(deviceId, mine);
-    mine.then(() => {
+    const release = () => {
       if (tails.get(deviceId) === mine) tails.delete(deviceId);
-    });
-    return before.then(() => release);
+      done();
+    };
+    return { before, release };
+  };
+  const takeTurn = async (deviceId: string): Promise<() => void> => {
+    const { before, release } = join(deviceId);
+    await before;
+    return release;
   };
   return {
     takeTurn,
+    takeTurnIfFree: (deviceId) => (tails.has(deviceId) ? null : join(deviceId).release),
     async inTurn<T>(deviceId: string, job: () => Promise<T>): Promise<T> {
       const release = await takeTurn(deviceId);
       try {

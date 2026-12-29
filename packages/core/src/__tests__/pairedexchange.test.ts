@@ -193,6 +193,36 @@ describe('pairing turns', () => {
     await expect(turns.inTurn('b', async () => Promise.reject(new Error('boom')))).rejects.toThrow('boom');
     await expect(turns.inTurn('b', async () => 'next')).resolves.toBe('next');
   });
+
+  it('give a turn at once only when nobody holds it or waits for it', async () => {
+    const turns = pairingTurns();
+    const first = turns.takeTurnIfFree('b');
+    expect(first).not.toBeNull();
+    expect(turns.takeTurnIfFree('b')).toBeNull();
+    expect(turns.takeTurnIfFree('c')).not.toBeNull();
+
+    // One that waits goes first, also right after the release.
+    const waiting = turns.takeTurn('b');
+    first!();
+    expect(turns.takeTurnIfFree('b')).toBeNull();
+    (await waiting)();
+    first!(); // a second release still changes nothing
+    expect(turns.takeTurnIfFree('b')).not.toBeNull();
+  });
+
+  it('make a transfer wait for a turn taken that way', async () => {
+    const turns = pairingTurns();
+    const release = turns.takeTurnIfFree('b')!;
+    let got = false;
+    const transfer = turns.takeTurn('b').then(() => {
+      got = true;
+    });
+    await tick();
+    expect(got).toBe(false);
+    release();
+    await transfer;
+    expect(got).toBe(true);
+  });
 });
 
 describe('pairing as the first rotation', () => {

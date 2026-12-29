@@ -1,8 +1,11 @@
 # Messaging between paired devices - design, revision 3
 
-Status: **final for step one, agreed 2026-10-12, nothing built** (branch
-`messaging`). Section 15 lists what still has to be verified while
-building.
+Status: **final for step one, agreed 2026-10-12** (branch `messaging`).
+Corrected on 2026-12-29, once rotation had been built: how a chat rotates
+(section 4), the mark in the message, what the app resends by itself, and
+how the poll is divided (section 3). The rules of section 4 are built and
+modelled; nothing else of chat is. Section 15 lists what still has to be
+verified while building.
 
 This is the consolidated design. It stands on its own for what is to be
 built. The reasoning behind each choice, and everything that was
@@ -89,6 +92,16 @@ branch of its own taken from this one; nothing here may make that harder.
 5. A waiting message can be cancelled; it becomes a failed one.
 6. Whenever a wait ends without success, the sender **releases its claim
    cleanly**.
+7. **The app resends by itself in one case only:** transfers have moved the
+   secret on twice while the message waited, so the other device no longer
+   looks for its code. The message then goes out again on the current
+   secret, with the same identity and within the same 2 minutes. When the
+   other person is simply not there, it fails with its button.
+8. **Every message checks that the two devices are in step,** by the
+   fingerprints in the handshake, whether or not it rotates. If they are
+   not, the message and the queue behind it fail, and the chat says on both
+   devices that they have to be paired again. Retry stays available and
+   nothing is removed.
 
 ### Receiving
 
@@ -98,7 +111,10 @@ branch of its own taken from this one; nothing here may make that harder.
    seconds.** Each number is one constant.
 2. It computes the codes the other device could be using now - every
    second of the last 2 minutes, plus the clock tolerance - and looks for
-   their slots in the list.
+   their slots in the list. It keeps the codes and adds the new seconds:
+   for three secrets they are 2,160, too many to work out again at every
+   poll on a phone. The first batch is computed in small pieces, and none
+   at all while the list holds no 16-digit slot.
 3. It joins only **the newest one it finds**. Anything older is a
    leftover.
 4. The engine checks the offer **before acknowledging it**: it must be a
@@ -110,7 +126,9 @@ branch of its own taken from this one; nothing here may make that harder.
 6. After a message, the device asks for the list again at once. Only the
    first message of a burst waits for a poll.
 7. A slot that was joined and turned out dead is remembered and skipped.
-   An attempt on a slot is cut off after 10 seconds, as today.
+   An attempt on a slot is given up after 10 seconds in which nothing is
+   heard, for the handshake and again for the message. There is no limit on
+   the total: one cut off live devices on a slow server until 1.4.9.
 8. **When the server is slow, the device eases off.** If a poll takes
    more than 3 seconds to answer, the polling interval doubles, up to 2
    minutes, and returns to normal once replies are quick again. Section 9
@@ -122,12 +140,14 @@ and marked failed.
 
 ### The message
 
-    PGCHAT1:<identity>:<text>
+    PGCHAT1:<identity>:<mark>:<text>
 
 No nested JSON, so that the Symbian client can read it with what it has.
 The `1` is the format's version. The identity is random and chosen by the
-sender, and a retry keeps it. No timestamp travels: each device shows its
-own time of sending or receiving.
+sender, and a retry keeps it. The mark is `r` if this exchange rotates the
+pairing secret and `n` if it does not (section 4); a retry decides it
+again. No timestamp travels: each device shows its own time of sending or
+receiving.
 
 ### What the engine gains
 
@@ -135,11 +155,18 @@ own time of sending or receiving.
   chat, and first.
 - Release on cancel, in the vendored crate. Paired transfers gain from it
   too.
-- A poll: one connection, asked for the list repeatedly, compared against
-  a set of codes.
-- A chat receive that refuses before acknowledging.
+- A poll, as three calls: open a connection, list its slots, close it.
+  When to ask, easing off, and matching the list against the codes are in
+  `packages/core`, where both apps share them and they can be tested as
+  plain functions. Only the chat on screen polls, so there is one such
+  connection at a time.
+- A chat receive that hands over the message before acknowledging it, so
+  that the app can refuse it, or store a rotation first. Today a text is
+  acknowledged as soon as it is read.
 
-Sending needs nothing new: it is `send_text` on a given code.
+Sending needs nothing new: it is a paired connection
+(`paired_connect_send`, which carries the fingerprint and the wish to
+rotate) and `send_text` on it.
 
 ## 4. What chat needs from pairing
 
@@ -150,19 +177,60 @@ Sending needs nothing new: it is `send_text` on a given code.
   so and asks for the two devices to be paired again.
 - Because the ceiling is exchanged at pairing, a sender always knows it
   before the first message.
-- **Rotation.** On master, every completed paired transfer rotates the
-  secret, a text outside chat included. Chat does not rotate on every
-  message. It rotates **once per new chat: on the first message that is
-  delivered in it.**
-- **What "new" means.** Two devices never open a chat at the same
-  instant, and one may have been restarted while the other was not. A
-  chat is new on a device when it holds no conversation with that peer in
-  memory. The first message a device sends or receives in a chat that is
-  new on its side asks for a rotation during the handshake, and asking
-  means both rotate. Two devices that both start fresh therefore rotate
-  once or twice, never per message.
+- **Rotation.** Every completed paired transfer rotates the secret, a text
+  outside chat included. Chat rotates when one is due, and only when it can
+  do so without holding anything up; the rules are below.
 - With rotation a device may hold up to three secrets for a pairing, so a
   receiver computes its candidate codes for each of them.
+
+### How a chat rotates
+
+Rotation is safe only while one exchange per pairing touches the secrets at
+a time. A transfer sees to that by holding the pairing's turn from before
+it claims its code until it is complete. A chat message cannot: it may wait
+2 minutes while the same device goes on receiving, both people may send at
+once, and a file may be on its way beside them. So a chat holds the turn
+only while it really rotates, and **a message that cannot rotate is
+delivered without**. A transfer never delays a message.
+
+- **When one is due:** on the first message since the app started, and
+  again once 24 hours have passed since the last rotation with that device.
+  A completed transfer is a rotation too. The time is kept in memory only.
+- **Either device may ask.** The first messages of two people may cross:
+  both are then delivered without rotating, and the next one asks again.
+- **The receiver** takes its turn before it joins, if it is free, and says
+  in the handshake whether it got it. It gives the turn back at once if the
+  sender does not want to rotate.
+- **The sender,** once the two have met, rotates only if the receiver can,
+  its own turn is free, and **none of the secrets it holds has changed**
+  since it claimed the code. It stores the handshake and marks the message
+  `r`. Otherwise it stores nothing and marks it `n`.
+- **The receiver stores the handshake once the message has arrived, and
+  then acknowledges.** A transfer's receiver stores as soon as the two have
+  met; here that is too early.
+- A receiver that said it cannot rotate refuses an `r`. A repeated
+  message marked `r` still rotates; it is only not shown again.
+
+Two of these were found by playing the sequences, and each breaks the
+pairing without its rule:
+
+1. *A message meets B, and B gives up before A acts on it. A sends a file; B
+   completes it and its acknowledgement is lost. A acts on the message's
+   handshake.* A's base is still the same, so checking only that would let
+   the handshake replace the candidate B has moved to.
+2. *A sends a file. B completes it, and A has not yet read the
+   acknowledgement. B finds an older message of A's on its previous secret
+   and stores its handshake at once.* That drops the secret A is about to
+   move to.
+
+The rules are `packages/core/src/chatrotation.ts`.
+`__tests__/chat-rotation-model.test.ts` plays every sequence of overlapping
+exchanges through them, with the checks of the rotation model
+(`docs/PAIRING-ROTATION-DESIGN.md`, section 16): any three open at once,
+which includes a message each way beside a file, and any two with a thief
+who copies the secrets and takes part. Any three with a thief takes most of
+a minute, so it runs on request (`MODEL_FULL=1`); it passed on 2026-12-29.
+Rules broken on purpose, the two above among them, are caught.
 
 ## 5. The numbers
 
@@ -175,7 +243,8 @@ Sending needs nothing new: it is `send_text` on a given code.
 | Wait for the other device | 2 minutes |
 | Polling | every 10 s for a minute after any message, otherwise every 30 s |
 | Easing off | a poll slower than 3 s doubles the interval, up to 2 minutes |
-| One attempt on a slot | 10 seconds |
+| One attempt on a slot | given up after 10 seconds of silence, for the handshake and again for the message |
+| Rotation due | on the first message since the app started, then every 24 hours |
 | Clock tolerance | 5 minutes either way |
 | Conversation in memory | the last 500 messages per paired device; the oldest drop off and the screen says so |
 | Slot number | 16 digits |
@@ -208,10 +277,20 @@ copied to the clipboard.
   only block there is, and it is reachable from inside the chat.
 - **Chat does not touch the "last used" time** of a paired device. That
   value is written to disk and would record when two people last talked.
+- **A rotation does leave a trace.** It stores a new secret, so the file
+  the pairings are kept in shows when it was last changed: that there was a
+  chat or a transfer, not with whom. Accepted, since the alternative is not
+  to rotate; `PRIVACY.md` says so.
+- **An unanswered message does not count towards the hint to pair again**
+  that follows three transfers in a row that never met. In a chat it
+  mostly means that the other person is not there. A message that meets the
+  other device clears that count. The words on a failed message may name
+  pairing again as one possible cause.
 - **No notifications** for chat. It only works while it is on screen.
 - A transfer and a chat with the same device can run at once.
-- A peer with chat switched off, a peer that is not there, and a pairing
-  that has fallen out of step all look the same: the message times out.
+- A peer with chat switched off and a peer that is not there look the same:
+  the message times out. So does a pairing so far out of step that the two
+  never meet; one where they still do is found out at once (section 3).
 
 ## 8. The server
 
@@ -374,9 +453,11 @@ On master first:
 Then on this branch, one step and one commit at a time, each with its
 tests:
 
-3. Release on cancel, in the Rust crate.
+3. Release on cancel, in the Rust crate. (1 to 3 are done and released, 3
+   from master.) Then the rules of rotation in a chat, with their model
+   (section 4).
 4. The poll in the engine, through both bindings.
-5. Chat codes and the rules in `packages/core`.
+5. Chat codes and the other rules in `packages/core`.
 6. The chat receive in the engine; the command-line example.
 7. The setting, the disclaimer, and the refusal on the public server.
 8. The desktop chat; its smoke modes.
@@ -393,10 +474,12 @@ has checked yet.
 
 1. **The server's limit on the length of a slot number.** The 16-digit
    chat slots depend on it. Checked in the first engine step; if the
-   limit is lower, the slot number shrinks to fit.
+   limit is lower, the slot number shrinks to fit. **Verified:** the stock
+   server 0.8.0 allows 40 digits, and a message crossed on 16.
 2. **That other wormhole clients ignore an extra field in the handshake's
    version record,** which the rotation request relies on. Part of the
-   rotation work on master.
+   rotation work on master. **Verified** for older versions of PortalGems;
+   only paired devices meet on chat codes.
 3. **The measurements on the real VPS, through Caddy,** before release.
 4. **The easing-off numbers** (3 seconds, 2 minutes). Starting values, to
    be adjusted against that same test.

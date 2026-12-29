@@ -502,7 +502,8 @@ Consumed by both apps as **npm `file:` symlinks** (see §5 build gotchas).
   engine's two-step connections, so what is stored when lives in one
   place: `pairingTurns()` (one exchange per pairing at a time;
   `takeTurn(id)` resolves once earlier turns are released, `inTurn` wraps
-  a job), `pairedDeviceNow` (the record read fresh inside the turn),
+  a job, `takeTurnIfFree` gives the turn at once or not at all, for a
+  chat), `pairedDeviceNow` (the record read fresh inside the turn),
   `transferHello`, `beginPairedSend` / `beginPairedReceive` (after the
   connect: store the handshake if the two rotate, clear the missed
   counter; throw `PAIRED_OUT_OF_STEP` / `PAIRED_WRONG_FINGERPRINT` when the
@@ -513,6 +514,11 @@ Consumed by both apps as **npm `file:` symlinks** (see §5 build gotchas).
   when both rotate, else the pairing secret) and `newPairing` (the record,
   with role and the peer's ceiling). Both apps run it: the desktop in
   `renderer/pairing.ts`, Android in `app-mobile/src/pairing.ts`.
+- `chatrotation.ts` - when a chat message rotates the secret, and when it
+  is delivered without (`docs/MESSAGING-DESIGN-REVISION-3.md`, section 4):
+  `chatRotationDue`, `chatSendStep`, `chatReceiveStep`. No app uses it yet.
+  `__tests__/chat-rotation-model.test.ts` plays exchanges that overlap;
+  after a change to any rotation rule, run it with `MODEL_FULL=1` too.
 - `errors.ts` - engine-string → i18n-key mapping. A paired exchange stopped
   out of step (`PAIRED_OUT_OF_STEP`, `PAIRED_WRONG_FINGERPRINT`, or the
   engine's `CLOSED_REASON` from a receiver that closed) is
