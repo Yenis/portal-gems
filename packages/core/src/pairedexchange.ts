@@ -21,7 +21,6 @@ import {
   helloFor,
   nextSecret,
   peerBaseFor,
-  rotationAgreed,
   senderFingerprintMatches,
   withCompletionStored,
   withHandshakeStored,
@@ -143,21 +142,17 @@ export function withMet(devices: PairedDevice[], id: string): PairedDevice[] {
 
 /**
  * Sender, once `pairedConnectSend` has returned for `device` (the one whose
- * `transferHello` it sent). Stores the handshake if the two rotate, and
- * notes that they met. Throws `PAIRED_OUT_OF_STEP` if the receiver named a
- * secret this device does not hold.
+ * `transferHello` it sent). Stores the handshake, and notes that they met.
+ * Throws `PAIRED_OUT_OF_STEP` if the receiver named a secret this device does
+ * not hold, or named none: every version that derives these codes names one.
  */
 export async function beginPairedSend(
   store: DeviceStore,
   device: PairedDevice,
   handshake: PairedHandshakeInfo
-): Promise<Rotation | null> {
-  const peer = handshake.peer;
-  if (!rotationAgreed(transferHello(device), peer)) {
-    if (device.missedInARow !== undefined) await store.update((l) => withMet(l, device.id));
-    return null;
-  }
-  const peerBase = peerBaseFor(device, peer!.base);
+): Promise<Rotation> {
+  const { peer } = handshake;
+  const peerBase = peer ? peerBaseFor(device, peer.base) : undefined;
   if (peerBase === undefined) throw new Error(PAIRED_OUT_OF_STEP);
   const met = device.secret;
   const next = nextSecret(met, handshake.rotationValue);
@@ -170,21 +165,17 @@ export async function beginPairedSend(
 /**
  * Receiver, once `pairedConnectReceive` has returned on a code derived from
  * `met` (one of `device`'s secrets, from `codesToLookFor`). Stores the
- * handshake if the two rotate, and notes that they met. Throws
- * `PAIRED_WRONG_FINGERPRINT` if the sender is not on `met`.
+ * handshake, and notes that they met. Throws `PAIRED_WRONG_FINGERPRINT` if
+ * the sender is not on `met`, or did not say.
  */
 export async function beginPairedReceive(
   store: DeviceStore,
   device: PairedDevice,
   met: string,
   handshake: PairedHandshakeInfo
-): Promise<Rotation | null> {
-  const peer = handshake.peer;
-  if (!rotationAgreed(transferHello(device), peer)) {
-    if (device.missedInARow !== undefined) await store.update((l) => withMet(l, device.id));
-    return null;
-  }
-  if (!senderFingerprintMatches(met, peer!.base)) throw new Error(PAIRED_WRONG_FINGERPRINT);
+): Promise<Rotation> {
+  const { peer } = handshake;
+  if (!peer || !senderFingerprintMatches(met, peer.base)) throw new Error(PAIRED_WRONG_FINGERPRINT);
   const next = nextSecret(met, handshake.rotationValue);
   await store.update((l) =>
     withMet(withHandshakeStored(l, device.id, { role: 'receive', met, next }), device.id)
@@ -195,17 +186,17 @@ export async function beginPairedReceive(
 /**
  * Either side, once the transfer has completed: the sender when its send
  * returned, the receiver when a text arrived or a file was saved. Stores the
- * rotation, if there was one, and that the device was just used - one write.
+ * rotation and that the device was just used, in one write.
  */
 export async function finishPairedExchange(
   store: DeviceStore,
   deviceId: string,
-  rotation: Rotation | null,
+  rotation: Rotation,
   nowMs: number = Date.now()
 ): Promise<void> {
   await store.update((l) =>
     withDeviceUsed(
-      rotation ? withCompletionStored(l, deviceId, rotation.met, rotation.next) : l,
+      withCompletionStored(l, deviceId, rotation.met, rotation.next),
       deviceId,
       nowMs
     )
@@ -245,18 +236,15 @@ export function shouldSuggestPairingAgain(device: PairedDevice | undefined): boo
 /**
  * The secret to store for a new pairing, from the handshake of the exchange
  * that completed it. Neither side stores the pairing before this exchange
- * completes, so there is nothing to keep in step: if both rotate, each
- * stores the next secret straight away, with no `old`, and the pairing
- * secret itself - in the QR code or the pasted text - is spent. A peer
- * without rotation (an older version, Symbian) keeps the pairing secret.
+ * completes, so there is nothing to keep in step: each stores the next secret
+ * straight away, with no `old`, and the pairing secret itself - in the QR
+ * code or the pasted text - is spent.
  *
  * Both sides hold only `initial`, so the other side's fingerprint must name
- * it; otherwise this throws `PAIRED_WRONG_FINGERPRINT`.
+ * it; otherwise, or without one, this throws `PAIRED_WRONG_FINGERPRINT`.
  */
 export function pairingSecret(initial: string, handshake: PairedHandshakeInfo): string {
-  const ours: RotationHello = { wants: true, base: baseFingerprint(initial) };
-  if (!rotationAgreed(ours, handshake.peer)) return initial;
-  if (handshake.peer!.base !== ours.base) throw new Error(PAIRED_WRONG_FINGERPRINT);
+  if (handshake.peer?.base !== baseFingerprint(initial)) throw new Error(PAIRED_WRONG_FINGERPRINT);
   return nextSecret(initial, handshake.rotationValue);
 }
 

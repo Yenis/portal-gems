@@ -174,7 +174,6 @@ class PortalGemsNativeModule(reactContext: ReactApplicationContext) :
     return mapOf(
       "appVersion" to appVersion,
       "incomingDir" to stagingDir("incoming").absolutePath,
-      "outgoingDir" to stagingDir("outgoing").absolutePath,
       "deviceName" to deviceName,
       "locale" to java.util.Locale.getDefault().language,
     )
@@ -366,26 +365,6 @@ class PortalGemsNativeModule(reactContext: ReactApplicationContext) :
   }
 
   // ---- Small file helpers for the pairing handshake ----
-
-  @ReactMethod
-  fun writeTextFile(dir: String, name: String, content: String, promise: Promise) {
-    try {
-      val file = File(dir, name)
-      file.writeText(content)
-      promise.resolve(file.absolutePath)
-    } catch (e: Exception) {
-      promise.reject("write_text_failed", e.message, e)
-    }
-  }
-
-  @ReactMethod
-  fun readTextFile(path: String, promise: Promise) {
-    try {
-      promise.resolve(File(path).readText())
-    } catch (e: Exception) {
-      promise.reject("read_text_failed", e.message, e)
-    }
-  }
 
   @ReactMethod
   fun deleteFile(path: String, promise: Promise) {

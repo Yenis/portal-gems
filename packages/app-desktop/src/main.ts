@@ -131,30 +131,6 @@ function writePairs(json: string): void {
   }
 }
 
-// ---- The pairing handshake's working directory ----
-
-// The handshake that finishes a pairing with an older peer is a small file,
-// written here before it is sent and received here before it is read. It
-// used to live in the system temp directory under a fixed name, which on a
-// shared machine is a place other accounts can read and can plant a link
-// in. This directory is inside the profile and private to the user, and the
-// three handlers that touch files on the renderer's say-so - write, read,
-// delete - are confined to it, as is `pg:accept`. The renderer is trusted
-// code, but none of them has a reason to reach anywhere else.
-function handshakeDir(): string {
-  const dir = path.join(app.getPath('userData'), 'handshake');
-  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-  return dir;
-}
-
-/** `p` if it is a file directly inside the handshake directory; throws otherwise. */
-function insideHandshakeDir(p: string): string {
-  const dir = path.resolve(handshakeDir());
-  const target = path.resolve(String(p));
-  if (path.dirname(target) !== dir) throw new Error('path outside the handshake directory');
-  return target;
-}
-
 const forward = (id: number) => (ev: NativeTransferEvent) => {
   win?.webContents.send('pg:event', { id, ...ev });
 };
@@ -428,16 +404,6 @@ ipcMain.handle('pg:listNameplates', (_e, server?: ServerConfig) =>
   engine.listNameplates(server ?? {})
 );
 
-// Plain accept, with no confirmation: only the pairing handshake uses it,
-// so it writes into the handshake directory and nowhere else.
-ipcMain.handle('pg:accept', async (_e, id: number, destDir: string) => {
-  const dir = handshakeDir();
-  if (path.resolve(String(destDir)) !== path.resolve(dir)) {
-    throw new Error('path outside the handshake directory');
-  }
-  return engine.acceptReceive(id, dir, forward(id));
-});
-
 // Accept a user-visible download. The transfer lands in a per-transfer
 // staging dir first, so the destination - including a file the user agreed
 // to overwrite - is only touched after the file has fully arrived. A failed
@@ -533,20 +499,8 @@ ipcMain.handle('pg:statTarget', async (_e, dir: string | null, fileName: string)
 
 ipcMain.handle('pg:deviceName', () => os.hostname());
 ipcMain.handle('pg:version', () => app.getVersion());
-ipcMain.handle('pg:tempDir', () => handshakeDir());
 ipcMain.handle('pg:pairs:get', () => readPairs());
 ipcMain.handle('pg:pairs:set', (_e, json: string) => writePairs(json));
-ipcMain.handle('pg:writeTemp', async (_e, name: string, content: string) => {
-  const file = path.join(handshakeDir(), safeFileName(String(name)));
-  await fs.promises.writeFile(file, content, { encoding: 'utf8', mode: 0o600 });
-  return file;
-});
-ipcMain.handle('pg:readText', async (_e, p: string) =>
-  fs.promises.readFile(insideHandshakeDir(p), 'utf8')
-);
-ipcMain.handle('pg:deleteFile', async (_e, p: string) =>
-  fs.promises.unlink(insideHandshakeDir(p)).catch(() => undefined)
-);
 
 ipcMain.handle('pg:reject', (_e, id: number) => {
   looseReceives.delete(id);
@@ -811,7 +765,7 @@ async function runSmokePairShow() {
   await smokeWaitFor('Copy pairing code', 10000);
   await smokeClick('Copy pairing code');
   await new Promise((r) => setTimeout(r, 300));
-  console.log(`PAIR-PAYLOAD:${clipboard.readText()}`);
+  console.log(`PAIR-PAYLOAD:${await clipboard.readText()}`);
   await smokeWaitFor('Paired with', 120000);
   console.log('SMOKE:PAIRED-OK');
   app.exit(0);

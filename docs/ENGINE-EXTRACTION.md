@@ -184,17 +184,14 @@ spread out:
   (`SILENCE_LIMIT`).
 
 Moving derivation and polling into Rust would give every binding, including
-non-JS apps, one implementation. Two compatibility constraints come with it:
+non-JS apps, one implementation. One compatibility constraint comes with it:
 
-- The derivation label `portalgems-code-v1:` and the frozen test vector must
-  stay byte-identical for PortalGems. (The label changes with the release
-  that brings chat; take the one in `packages/core/src/pairing.ts`.) New apps should use their own label
+- The derivation label `portalgems-code-v2:` and the frozen test vector must
+  stay byte-identical for PortalGems until the codes change on purpose
+  (2.0.0); `packages/core/src/pairing.ts` has the current one. New apps should
+  use their own label
   (domain separation), so that a pairing made in one app cannot open codes in
   another.
-- The handshake is still sent as a file (`pg-pair-handshake.json` through
-  `sendFile`/`receiveFile`). A library would naturally use text messages, but
-  an older PortalGems receiver calls `receiveFile`, and that fails with
-  `NotAFileOffer` on a text offer. Keep a compat mode for PortalGems.
 
 ## 5. Distribution per runtime
 

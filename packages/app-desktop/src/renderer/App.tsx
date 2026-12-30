@@ -25,6 +25,7 @@ import {
   friendlyError,
   bundleName,
   bundleText,
+  isOldPairingPayload,
   isServerUnreachableError,
   nextSendAttempt,
   parsePairingPayload,
@@ -171,7 +172,6 @@ declare global {
       ): Promise<void>;
       onClosing(cb: () => void): () => void;
       listNameplates(server?: ServerConfig): Promise<string[]>;
-      accept(id: number, destDir: string): Promise<string>;
       acceptDownload(
         id: number,
         dir: string | null,
@@ -192,12 +192,8 @@ declare global {
       cancel(id: number): Promise<void>;
       deviceName(): Promise<string>;
       version(): Promise<string>;
-      tempDir(): Promise<string>;
       pairsGet(): Promise<string>;
       pairsSet(json: string): Promise<void>;
-      writeTemp(name: string, content: string): Promise<string>;
-      readText(path: string): Promise<string>;
-      deleteFile(path: string): Promise<void>;
       notify(title: string, body: string): Promise<void>;
       onEvent(cb: (ev: PgEvent) => void): void;
     };
@@ -1778,6 +1774,10 @@ function Pair({
       failWith(t('pair.invalidPayload'));
       return;
     }
+    if (input.kind === 'old-payload') {
+      failWith(t('pair.oldPayload'));
+      return;
+    }
     setPhase('working');
     if (input.kind === 'payload') {
       completeWith(input.payload);
@@ -1801,7 +1801,7 @@ function Pair({
     }
     const payload = parsePairingPayload(offer.text);
     if (!payload) {
-      failWith(t('pair.notAnInvitation'));
+      failWith(t(isOldPairingPayload(offer.text) ? 'pair.oldPayload' : 'pair.notAnInvitation'));
       return;
     }
     completeWith(payload);

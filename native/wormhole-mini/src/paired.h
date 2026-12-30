@@ -67,8 +67,8 @@ int wh_paired_open_sender(wh_mailbox *m, const wh_paired_server *srv,
  * because a sender that died while waiting leaves its nameplate listed and
  * would otherwise hold the attempt open.
  *
- * `hello` and `meeting` as for the sender. With a hello, a sender that
- * rotates but whose fingerprint does not name the secret met on is told the
+ * `hello` and `meeting` as for the sender. With a hello, a sender whose
+ * fingerprint does not name the secret met on, or that sends none, is told the
  * connection is closed (WH_ROT_CLOSED_REASON) and left, and the search goes
  * on: wh_rot_begin_receive would refuse it anyway.
  *

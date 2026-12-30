@@ -150,8 +150,6 @@ contextBridge.exposeInMainWorld('portalgems', {
   },
   listNameplates: (server?: ServerConfig): Promise<string[]> =>
     ipcRenderer.invoke('pg:listNameplates', server),
-  accept: (id: number, destDir: string): Promise<string> =>
-    ipcRenderer.invoke('pg:accept', id, destDir),
   // Resolves to where the file actually landed: `dir` is the real destination
   // (not necessarily the requested one) and `fallback` is true when the
   // chosen folder was unusable and Downloads was used instead.
@@ -179,13 +177,8 @@ contextBridge.exposeInMainWorld('portalgems', {
   cancel: (id: number): Promise<void> => ipcRenderer.invoke('pg:cancel', id),
   deviceName: (): Promise<string> => ipcRenderer.invoke('pg:deviceName'),
   version: (): Promise<string> => ipcRenderer.invoke('pg:version'),
-  tempDir: (): Promise<string> => ipcRenderer.invoke('pg:tempDir'),
   pairsGet: (): Promise<string> => ipcRenderer.invoke('pg:pairs:get'),
   pairsSet: (json: string): Promise<void> => ipcRenderer.invoke('pg:pairs:set', json),
-  writeTemp: (name: string, content: string): Promise<string> =>
-    ipcRenderer.invoke('pg:writeTemp', name, content),
-  readText: (path: string): Promise<string> => ipcRenderer.invoke('pg:readText', path),
-  deleteFile: (path: string): Promise<void> => ipcRenderer.invoke('pg:deleteFile', path),
   notify: (title: string, body: string): Promise<void> =>
     ipcRenderer.invoke('pg:notify', title, body),
   onEvent: (cb: (ev: PgEvent) => void) => {

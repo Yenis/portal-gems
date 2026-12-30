@@ -108,16 +108,16 @@ describe('a paired transfer', () => {
     expect(() => metAtReceiver(nowB, nowA)).not.toThrow();
   });
 
-  it('stores nothing with a device that does not rotate, and only marks it used', async () => {
+  it('stops with a device that says nothing of its secret, and stores nothing', async () => {
     const [a] = pair();
-    const atA = await a.peer();
-    const old = { peer: null, rotationValue: bytes(80) };
-    expect(await beginPairedSend(a.store, atA, old)).toBeNull();
-    expect(await beginPairedReceive(a.store, atA, S0, old)).toBeNull();
+    const silent = { peer: null, rotationValue: bytes(80) };
+    await expect(beginPairedSend(a.store, await a.peer(), silent)).rejects.toThrow(
+      PAIRED_OUT_OF_STEP
+    );
+    await expect(beginPairedReceive(a.store, await a.peer(), S0, silent)).rejects.toThrow(
+      PAIRED_WRONG_FINGERPRINT
+    );
     expect(a.writes()).toBe(0);
-    await finishPairedExchange(a.store, 'b', null, 7);
-    expect(await a.peer()).toMatchObject({ secret: S0, lastUsedAt: 7 });
-    expect((await a.peer()).candidate).toBeUndefined();
   });
 
   it('stops a sender whose receiver names a secret it does not hold', async () => {
@@ -147,10 +147,7 @@ describe('devices that never meet', () => {
     expect(shouldSuggestPairingAgain(await recordPairedMiss(a.store, 'b'))).toBe(true);
     expect((await a.peer()).missedInARow).toBe(3);
 
-    // Meeting, rotating or not, clears it.
-    await beginPairedSend(a.store, await a.peer(), { peer: null, rotationValue: bytes(1) });
-    expect((await a.peer()).missedInARow).toBeUndefined();
-    await recordPairedMiss(a.store, 'b');
+    // Meeting clears it.
     const h = handshakes(await a.peer(), await b.peer(), bytes(2));
     await beginPairedSend(a.store, await a.peer(), h.atSender);
     expect('missedInARow' in (await a.peer())).toBe(false);
@@ -235,9 +232,12 @@ describe('pairing as the first rotation', () => {
     expect(joiner).not.toBe(S0);
   });
 
-  it('keeps the pairing secret with a device that does not rotate', () => {
-    expect(pairingSecret(S0, { peer: null, rotationValue: bytes(1) })).toBe(S0);
-    expect(pairingSecret(S0, { rotationValue: bytes(1) })).toBe(S0);
+  it('refuses a peer that says nothing of its secret', () => {
+    for (const silent of [{ peer: null }, {}]) {
+      expect(() => pairingSecret(S0, { ...silent, rotationValue: bytes(1) })).toThrow(
+        PAIRED_WRONG_FINGERPRINT
+      );
+    }
   });
 
   it('refuses a peer that is not on the pairing secret', () => {

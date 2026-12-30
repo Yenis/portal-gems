@@ -24219,11 +24219,6 @@
     return elapsedMs < PAIRED_POLL_FAST_FOR_MS ? PAIRED_POLL_PAUSE_MS : PAIRED_POLL_SLOW_PAUSE_MS;
   }
   var SEND_ATTEMPTS_KEY = "pg-paired-send-attempts";
-  var PAIRING_HANDSHAKE_FILE = "pg-pair-handshake.json";
-  var PAIRING_HANDSHAKE_MAX_BYTES = 4096;
-  function isHandshakeOffer(fileSize, isFolder) {
-    return !isFolder && Number.isFinite(fileSize) && fileSize >= 0 && fileSize <= PAIRING_HANDSHAKE_MAX_BYTES;
-  }
   var B64URL = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
   function utf8Encode(s) {
     const out = [];
@@ -24299,42 +24294,41 @@
   function createPairingPayload(myDeviceName2) {
     return {
       t: "portalgems-pair",
-      v: 1,
+      v: 2,
       name: myDeviceName2,
       secret: toBase64Url(randomBytes(32)),
-      hs: "msg",
       mt: MAX_TEXT_BYTES
     };
   }
-  function wantsMessageHandshake(payload) {
-    return payload.hs === "msg";
+  var PAYLOAD_PREFIX = "PGPAIR2:";
+  var OLD_PAYLOAD = /^PGPAIR1:/;
+  function isOldPairingPayload(raw) {
+    return OLD_PAYLOAD.test(raw.trim());
   }
   function encodePairingPayload(p) {
     const json = JSON.stringify({
       v: p.v,
       name: p.name,
       secret: p.secret,
-      ...p.hs ? { hs: p.hs } : {},
       ...p.mt !== void 0 ? { mt: p.mt } : {}
     });
-    return `PGPAIR1:${toBase64Url(utf8Encode(json))}`;
+    return `${PAYLOAD_PREFIX}${toBase64Url(utf8Encode(json))}`;
   }
   function parsePairingPayload(raw) {
-    const match = raw.trim().match(/^PGPAIR1:([A-Za-z0-9\-_]+)$/);
-    if (!match) return null;
+    const text = raw.trim();
+    if (!text.startsWith(PAYLOAD_PREFIX)) return null;
     try {
-      const json = JSON.parse(utf8Decode(fromBase64Url(match[1])));
-      if (json?.v !== 1 || typeof json.name !== "string" || typeof json.secret !== "string") {
+      const json = JSON.parse(utf8Decode(fromBase64Url(text.slice(PAYLOAD_PREFIX.length))));
+      if (json?.v !== 2 || typeof json.name !== "string" || typeof json.secret !== "string") {
         return null;
       }
       if (fromBase64Url(json.secret).length !== 32) return null;
       const payload = {
         t: "portalgems-pair",
-        v: 1,
+        v: 2,
         name: receivedDeviceName(json.name),
         secret: json.secret
       };
-      if (json.hs === "msg") payload.hs = "msg";
       const mt = readMaxText(json.mt);
       if (mt !== void 0) payload.mt = mt;
       return payload;
@@ -24396,13 +24390,7 @@
   }
   function deriveCode(secretB64, bucket, attempt = 0) {
     const key = fromBase64Url(secretB64);
-    const mac = hmac(
-      sha256,
-      key,
-      utf8Encode(
-        attempt === 0 ? `portalgems-code-v1:${bucket}` : `portalgems-code-v1:${bucket}:${attempt}`
-      )
-    );
+    const mac = hmac(sha256, key, utf8Encode(`portalgems-code-v2:${bucket}:${attempt}`));
     const u322 = (mac[0] << 24 | mac[1] << 16 | mac[2] << 8 | mac[3]) >>> 0;
     const nameplate = String(1e7 + u322 % 9e7);
     const hex2 = Array.from(mac.slice(4, 14)).map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -24473,6 +24461,7 @@
     const s = raw.trim();
     const payload = parsePairingPayload(s);
     if (payload) return { kind: "payload", payload };
+    if (isOldPairingPayload(s)) return { kind: "old-payload" };
     if (WORMHOLE_CODE_RE.test(s)) return { kind: "code", code: s };
     return null;
   }
@@ -24539,9 +24528,6 @@
   }
   function helloFor(device, wants) {
     return { wants, base: baseFingerprint(device.secret) };
-  }
-  function rotationAgreed(ours, peer) {
-    return peer != null && (ours.wants || peer.wants);
   }
   var ROTATE_LABEL = utf8Encode("portalgems-rotate-v1");
   function nextSecret(met, rotationValue) {
@@ -24639,12 +24625,8 @@
     });
   }
   async function beginPairedSend(store, device, handshake) {
-    const peer = handshake.peer;
-    if (!rotationAgreed(transferHello(device), peer)) {
-      if (device.missedInARow !== void 0) await store.update((l) => withMet(l, device.id));
-      return null;
-    }
-    const peerBase = peerBaseFor(device, peer.base);
+    const { peer } = handshake;
+    const peerBase = peer ? peerBaseFor(device, peer.base) : void 0;
     if (peerBase === void 0) throw new Error(PAIRED_OUT_OF_STEP);
     const met = device.secret;
     const next2 = nextSecret(met, handshake.rotationValue);
@@ -24654,12 +24636,8 @@
     return { met, next: next2 };
   }
   async function beginPairedReceive(store, device, met, handshake) {
-    const peer = handshake.peer;
-    if (!rotationAgreed(transferHello(device), peer)) {
-      if (device.missedInARow !== void 0) await store.update((l) => withMet(l, device.id));
-      return null;
-    }
-    if (!senderFingerprintMatches(met, peer.base)) throw new Error(PAIRED_WRONG_FINGERPRINT);
+    const { peer } = handshake;
+    if (!peer || !senderFingerprintMatches(met, peer.base)) throw new Error(PAIRED_WRONG_FINGERPRINT);
     const next2 = nextSecret(met, handshake.rotationValue);
     await store.update(
       (l) => withMet(withHandshakeStored(l, device.id, { role: "receive", met, next: next2 }), device.id)
@@ -24669,7 +24647,7 @@
   async function finishPairedExchange(store, deviceId, rotation, nowMs = Date.now()) {
     await store.update(
       (l) => withDeviceUsed(
-        rotation ? withCompletionStored(l, deviceId, rotation.met, rotation.next) : l,
+        withCompletionStored(l, deviceId, rotation.met, rotation.next),
         deviceId,
         nowMs
       )
@@ -24685,9 +24663,7 @@
     return (device?.missedInARow ?? 0) >= PAIR_AGAIN_AFTER_MISSES;
   }
   function pairingSecret(initial, handshake) {
-    const ours = { wants: true, base: baseFingerprint(initial) };
-    if (!rotationAgreed(ours, handshake.peer)) return initial;
-    if (handshake.peer.base !== ours.base) throw new Error(PAIRED_WRONG_FINGERPRINT);
+    if (handshake.peer?.base !== baseFingerprint(initial)) throw new Error(PAIRED_WRONG_FINGERPRINT);
     return nextSecret(initial, handshake.rotationValue);
   }
   function pairingHello(initial) {
@@ -29716,6 +29692,7 @@
       copied: "Kopirano!",
       waiting: "\u010Cekam da drugi ure\u0111aj zavr\u0161i uparivanje\u2026",
       invalidPayload: "Ovo nije va\u017Ee\u0107i PortalGems kod za uparivanje.",
+      oldPayload: "Ovaj kod za uparivanje dolazi iz starije verzije PortalGemsa. A\u017Euriraj PortalGems na drugom ure\u0111aju, pa tamo po\u010Dni ispo\u010Detka.",
       success: "Upareno s {{name}}!",
       failed: "Uparivanje nije uspjelo: {{message}}",
       codeButton: "Upari pomo\u0107u koda",
@@ -29762,7 +29739,7 @@
       notOpen: "Izgleda da {{name}} nema otvoren PortalGems. Zamoli da se aplikacija otvori pa poku\u0161aj ponovo.",
       receiveWaiting: "Tra\u017Eim prijenos od {{name}}\u2026",
       nothingFound: "Ni\u0161ta nije stiglo od {{name}}. Provjeri da li je tamo pritisnuto Po\u0161alji, pa poku\u0161aj ponovo.",
-      pairAgainHint: "I dalje ni\u0161ta nakon nekoliko poku\u0161aja? Ako je PortalGems otvoren na {{name}}, dva ure\u0111aja su se mo\u017Eda izgubila - na primjer nakon \u0161to je jedan vra\u0107en iz sigurnosne kopije. Ukloni uparivanje na oba i upari ih ponovo."
+      pairAgainHint: "I dalje ni\u0161ta nakon nekoliko poku\u0161aja? Prvo provjeri da su oba ure\u0111aja a\u017Eurirana: PortalGems 1.5.0 ili noviji, odnosno PortalGems Mini 0.15.0 na Nokiji. Upareni ure\u0111aj sa starijom verzijom se vi\u0161e ne pronalazi. Ako je PortalGems otvoren na {{name}}, dva ure\u0111aja su se mo\u017Eda izgubila - na primjer nakon \u0161to je jedan vra\u0107en iz sigurnosne kopije. Ukloni uparivanje na oba i upari ih ponovo."
     },
     settings: {
       title: "Postavke",
@@ -29871,7 +29848,7 @@
       wormholeTitle: "Kori\u0161tenje s drugim magic-wormhole aplikacijama",
       wormholeBody: "PortalGems koristi standardni magic-wormhole protokol, pa radi s terminalskim programom wormhole i drugim magic-wormhole aplikacijama. One koriste javni server, zato prvo odaberi Javni server u Postavke > Server za povezivanje. Zatim \u0161alji kao i obi\u010Dno i na ra\u010Dunaru pokreni wormhole receive s kodom prikazanim ovdje - ili tamo pokreni wormhole send i upi\u0161i njegov kod pod Primi datoteku. Rade datoteke, folderi i poruke. Uparivanje je funkcija PortalGemsa, pa s drugim aplikacijama koristi jednokratne kodove. Poslije se vrati na PortalGems server ako ga koriste tvoji drugi ure\u0111aji.",
       troubleTitle: "Ako prijenos ne po\u010Dne",
-      troubleBody: "Provjeri da je PortalGems otvoren na oba ure\u0111aja i da su oba na mre\u017Ei. Veliki folder se prvo spakuje: dodirni Primi na drugom ure\u0111aju kada ure\u0111aj koji \u0161alje javi da je spreman. Kod uparenih ure\u0111aja provjeri da oba sata pokazuju ta\u010Dno vrijeme - ure\u0111aji se pomo\u0107u njega pronalaze. Jednokratni kod vrijedi samo jednom: ako ne\u0161to po\u0111e po zlu, pokreni slanje ponovo da dobije\u0161 novi. Ako prijenosi s uparenim ure\u0111ajem stalno ne uspijevaju iako je PortalGems otvoren na oba, ukloni uparivanje na oba ure\u0111aja i upari ih ponovo - PortalGems to predlo\u017Ei nakon nekoliko poku\u0161aja."
+      troubleBody: "Provjeri da je PortalGems otvoren na oba ure\u0111aja i da su oba na mre\u017Ei. Veliki folder se prvo spakuje: dodirni Primi na drugom ure\u0111aju kada ure\u0111aj koji \u0161alje javi da je spreman. Kod uparenih ure\u0111aja provjeri da oba sata pokazuju ta\u010Dno vrijeme - ure\u0111aji se pomo\u0107u njega pronalaze. Jednokratni kod vrijedi samo jednom: ako ne\u0161to po\u0111e po zlu, pokreni slanje ponovo da dobije\u0161 novi. A\u017Euriraj PortalGems na oba ure\u0111aja: od verzije 1.5.0 upareni ure\u0111aj sa starijom verzijom se ne pronalazi. Ako prijenosi s uparenim ure\u0111ajem stalno ne uspijevaju iako je PortalGems otvoren na oba, ukloni uparivanje na oba ure\u0111aja i upari ih ponovo - PortalGems to predlo\u017Ei nakon nekoliko poku\u0161aja."
     },
     explain: {
       title: "Kako radi",
@@ -30111,6 +30088,7 @@
       copied: "Kopiert!",
       waiting: "Warte, bis das andere Ger\xE4t die Kopplung abschlie\xDFt\u2026",
       invalidPayload: "Das ist kein g\xFCltiger PortalGems-Kopplungscode.",
+      oldPayload: "Dieser Kopplungscode stammt aus einer \xE4lteren Version von PortalGems. Aktualisiere PortalGems auf dem anderen Ger\xE4t und beginne dort von vorn.",
       success: "Mit {{name}} gekoppelt!",
       failed: "Kopplung fehlgeschlagen: {{message}}",
       codeButton: "Mit einem Code koppeln",
@@ -30157,7 +30135,7 @@
       notOpen: "{{name}} scheint PortalGems nicht ge\xF6ffnet zu haben. Bitte dort die App \xF6ffnen und erneut versuchen.",
       receiveWaiting: "Suche nach einer \xDCbertragung von {{name}}\u2026",
       nothingFound: "Von {{name}} ist nichts angekommen. Stelle sicher, dass dort auf Senden getippt wurde, und versuche es erneut.",
-      pairAgainHint: "Auch nach mehreren Versuchen nichts? Wenn PortalGems auf {{name}} ge\xF6ffnet ist, haben sich die beiden Ger\xE4te vielleicht aus den Augen verloren - zum Beispiel, nachdem eines aus einer Sicherung wiederhergestellt wurde. Entferne die Kopplung auf beiden und kopple sie erneut."
+      pairAgainHint: "Auch nach mehreren Versuchen nichts? Pr\xFCfe zuerst, ob beide Ger\xE4te aktuell sind: PortalGems 1.5.0 oder neuer, auf einem Nokia PortalGems Mini 0.15.0. Ein gekoppeltes Ger\xE4t mit einer \xE4lteren Version wird nicht mehr gefunden. Wenn PortalGems auf {{name}} ge\xF6ffnet ist, haben sich die beiden Ger\xE4te vielleicht aus den Augen verloren - zum Beispiel, nachdem eines aus einer Sicherung wiederhergestellt wurde. Entferne die Kopplung auf beiden und kopple sie erneut."
     },
     settings: {
       title: "Einstellungen",
@@ -30266,7 +30244,7 @@
       wormholeTitle: "Mit anderen magic-wormhole-Apps verwenden",
       wormholeBody: "PortalGems spricht das Standardprotokoll von magic-wormhole und funktioniert daher mit dem Terminalprogramm wormhole und anderen magic-wormhole-Apps. Diese nutzen den \xF6ffentlichen Server, wechsle also zuerst unter Einstellungen > Verbindungsserver zu \xD6ffentlicher Server. Sende dann wie gewohnt und f\xFChre am Computer wormhole receive mit dem hier angezeigten Code aus - oder f\xFChre dort wormhole send aus und gib dessen Code unter Datei empfangen ein. Dateien, Ordner und Nachrichten funktionieren alle. Koppeln ist eine PortalGems-Funktion, verwende mit anderen Apps also Einmalcodes. Wechsle danach zur\xFCck zum PortalGems-Server, wenn deine anderen Ger\xE4te ihn nutzen.",
       troubleTitle: "Wenn eine \xDCbertragung nicht startet",
-      troubleBody: "Pr\xFCfe, ob PortalGems auf beiden Ger\xE4ten ge\xF6ffnet ist und beide online sind. Ein gro\xDFer Ordner wird vor dem Senden gepackt: Tippe auf dem anderen Ger\xE4t erst auf Empfangen, wenn das sendende meldet, dass es bereit ist. Bei gekoppelten Ger\xE4ten m\xFCssen beide Uhren richtig gehen - die Ger\xE4te finden einander dar\xFCber. Ein Einmalcode funktioniert nur einmal: Ist etwas schiefgegangen, starte das Senden neu, um einen frischen zu bekommen. Wenn \xDCbertragungen mit einem gekoppelten Ger\xE4t immer wieder scheitern, obwohl PortalGems auf beiden ge\xF6ffnet ist, entferne die Kopplung auf beiden Ger\xE4ten und kopple sie erneut - PortalGems schl\xE4gt das nach einigen Versuchen vor."
+      troubleBody: "Pr\xFCfe, ob PortalGems auf beiden Ger\xE4ten ge\xF6ffnet ist und beide online sind. Ein gro\xDFer Ordner wird vor dem Senden gepackt: Tippe auf dem anderen Ger\xE4t erst auf Empfangen, wenn das sendende meldet, dass es bereit ist. Bei gekoppelten Ger\xE4ten m\xFCssen beide Uhren richtig gehen - die Ger\xE4te finden einander dar\xFCber. Ein Einmalcode funktioniert nur einmal: Ist etwas schiefgegangen, starte das Senden neu, um einen frischen zu bekommen. Aktualisiere PortalGems auch auf beiden Ger\xE4ten: Ab 1.5.0 wird ein gekoppeltes Ger\xE4t mit einer \xE4lteren Version nicht gefunden. Wenn \xDCbertragungen mit einem gekoppelten Ger\xE4t immer wieder scheitern, obwohl PortalGems auf beiden ge\xF6ffnet ist, entferne die Kopplung auf beiden Ger\xE4ten und kopple sie erneut - PortalGems schl\xE4gt das nach einigen Versuchen vor."
     },
     explain: {
       title: "So funktioniert's",
@@ -30506,6 +30484,7 @@
       copied: "Copied!",
       waiting: "Waiting for the other device to finish pairing\u2026",
       invalidPayload: "That is not a valid PortalGems pairing code.",
+      oldPayload: "This pairing code comes from an older version of PortalGems. Update PortalGems on the other device, then start again there.",
       success: "Paired with {{name}}!",
       failed: "Pairing failed: {{message}}",
       codeButton: "Pair using a code",
@@ -30552,7 +30531,7 @@
       notOpen: "{{name}} doesn't seem to have PortalGems open. Ask them to open it, then try again.",
       receiveWaiting: "Looking for a transfer from {{name}}\u2026",
       nothingFound: "Nothing arrived from {{name}}. Make sure they tapped Send, then try again.",
-      pairAgainHint: "Still nothing after several tries? If PortalGems is open on {{name}}, the two devices may have lost track of each other - for example after one of them was restored from a backup. Remove the pairing on both and pair them again."
+      pairAgainHint: "Still nothing after several tries? First make sure both devices are up to date: PortalGems 1.5.0 or newer, or PortalGems Mini 0.15.0 on a Nokia. A paired device on an older version is no longer found. If PortalGems is open on {{name}}, the two devices may have lost track of each other - for example after one of them was restored from a backup. Remove the pairing on both and pair them again."
     },
     transfer: {
       sendVia: "Sending via {{server}}",
@@ -30680,7 +30659,7 @@
       wormholeTitle: "Use with other magic-wormhole apps",
       wormholeBody: "PortalGems speaks the standard magic-wormhole protocol, so it works with the wormhole terminal program and other magic-wormhole apps. Those use the public server, so first switch to Public server in Settings > Connection server. Then send as usual and run wormhole receive on the computer with the code shown here - or run wormhole send there and type its code under Receive a file. Files, folders and messages all work. Pairing is a PortalGems feature, so use one-time codes with other apps. Switch back to the PortalGems server afterwards if your other devices use it.",
       troubleTitle: "If a transfer does not start",
-      troubleBody: "Check that PortalGems is open on both devices and that both are online. A large folder is packed before it goes: tap Receive on the other device once the sending one says it is ready. Between paired devices, make sure both clocks show the right time - the devices use it to find each other. A one-time code works only once: if something went wrong, start the send again to get a fresh one. If transfers with a paired device keep failing although PortalGems is open on both, remove the pairing on both devices and pair them again - PortalGems suggests this after a few tries."
+      troubleBody: "Check that PortalGems is open on both devices and that both are online. A large folder is packed before it goes: tap Receive on the other device once the sending one says it is ready. Between paired devices, make sure both clocks show the right time - the devices use it to find each other. A one-time code works only once: if something went wrong, start the send again to get a fresh one. Update PortalGems on both, too: from 1.5.0 on, a paired device on an older version is not found. If transfers with a paired device keep failing although PortalGems is open on both, remove the pairing on both devices and pair them again - PortalGems suggests this after a few tries."
     },
     explain: {
       title: "How it works",
@@ -30901,6 +30880,7 @@
       copied: "\xA1Copiado!",
       waiting: "Esperando a que el otro dispositivo termine el emparejamiento\u2026",
       invalidPayload: "Eso no es un c\xF3digo de emparejamiento v\xE1lido de PortalGems.",
+      oldPayload: "Este c\xF3digo de emparejamiento viene de una versi\xF3n anterior de PortalGems. Actualiza PortalGems en el otro dispositivo y vuelve a empezar all\xED.",
       success: "\xA1Emparejado con {{name}}!",
       failed: "El emparejamiento fall\xF3: {{message}}",
       codeButton: "Emparejar con un c\xF3digo",
@@ -30947,7 +30927,7 @@
       notOpen: "Parece que {{name}} no tiene PortalGems abierto. Pide que abran la aplicaci\xF3n e int\xE9ntalo de nuevo.",
       receiveWaiting: "Buscando una transferencia de {{name}}\u2026",
       nothingFound: "No lleg\xF3 nada de {{name}}. Aseg\xFArate de que hayan pulsado Enviar e int\xE9ntalo de nuevo.",
-      pairAgainHint: "\xBFSigue sin llegar nada tras varios intentos? Si PortalGems est\xE1 abierto en {{name}}, puede que los dos dispositivos se hayan perdido la pista - por ejemplo, despu\xE9s de restaurar uno de ellos desde una copia de seguridad. Quita el emparejamiento en ambos y vuelve a emparejarlos."
+      pairAgainHint: "\xBFSigue sin llegar nada tras varios intentos? Primero comprueba que ambos dispositivos est\xE1n actualizados: PortalGems 1.5.0 o posterior, o PortalGems Mini 0.15.0 en un Nokia. Un dispositivo emparejado con una versi\xF3n anterior ya no se encuentra. Si PortalGems est\xE1 abierto en {{name}}, puede que los dos dispositivos se hayan perdido la pista - por ejemplo, despu\xE9s de restaurar uno de ellos desde una copia de seguridad. Quita el emparejamiento en ambos y vuelve a emparejarlos."
     },
     settings: {
       title: "Ajustes",
@@ -31056,7 +31036,7 @@
       wormholeTitle: "Usar con otras apps de magic-wormhole",
       wormholeBody: "PortalGems habla el protocolo est\xE1ndar de magic-wormhole, as\xED que funciona con el programa de terminal wormhole y con otras apps de magic-wormhole. Estas usan el servidor p\xFAblico, as\xED que primero cambia a Servidor p\xFAblico en Ajustes > Servidor de conexi\xF3n. Luego env\xEDa como siempre y ejecuta wormhole receive en el ordenador con el c\xF3digo que aparece aqu\xED, o ejecuta all\xED wormhole send y escribe su c\xF3digo en Recibir un archivo. Funcionan archivos, carpetas y mensajes. El emparejamiento es una funci\xF3n de PortalGems, as\xED que con otras apps usa c\xF3digos de un solo uso. Despu\xE9s vuelve al servidor de PortalGems si tus otros dispositivos lo usan.",
       troubleTitle: "Si una transferencia no empieza",
-      troubleBody: "Comprueba que PortalGems est\xE1 abierto en ambos dispositivos y que los dos tienen conexi\xF3n. Una carpeta grande se empaqueta antes de enviarse: pulsa Recibir en el otro dispositivo cuando el que env\xEDa diga que est\xE1 listo. Entre dispositivos emparejados, aseg\xFArate de que ambos relojes marcan la hora correcta: los dispositivos la usan para encontrarse. Un c\xF3digo de un solo uso funciona una \xFAnica vez: si algo sali\xF3 mal, vuelve a iniciar el env\xEDo para obtener uno nuevo. Si las transferencias con un dispositivo emparejado fallan una y otra vez aunque PortalGems est\xE9 abierto en ambos, quita el emparejamiento en los dos dispositivos y vuelve a emparejarlos: PortalGems lo sugiere tras unos cuantos intentos."
+      troubleBody: "Comprueba que PortalGems est\xE1 abierto en ambos dispositivos y que los dos tienen conexi\xF3n. Una carpeta grande se empaqueta antes de enviarse: pulsa Recibir en el otro dispositivo cuando el que env\xEDa diga que est\xE1 listo. Entre dispositivos emparejados, aseg\xFArate de que ambos relojes marcan la hora correcta: los dispositivos la usan para encontrarse. Un c\xF3digo de un solo uso funciona una \xFAnica vez: si algo sali\xF3 mal, vuelve a iniciar el env\xEDo para obtener uno nuevo. Actualiza tambi\xE9n PortalGems en ambos: desde la 1.5.0, un dispositivo emparejado con una versi\xF3n anterior no se encuentra. Si las transferencias con un dispositivo emparejado fallan una y otra vez aunque PortalGems est\xE9 abierto en ambos, quita el emparejamiento en los dos dispositivos y vuelve a emparejarlos: PortalGems lo sugiere tras unos cuantos intentos."
     },
     explain: {
       title: "C\xF3mo funciona",
@@ -31296,6 +31276,7 @@
       copied: "Copi\xE9 !",
       waiting: "En attente que l'autre appareil termine l'association\u2026",
       invalidPayload: "Ceci n'est pas un code d'association PortalGems valide.",
+      oldPayload: "Ce code d'association vient d'une ancienne version de PortalGems. Mettez PortalGems \xE0 jour sur l'autre appareil, puis recommencez sur cet autre appareil.",
       success: "Associ\xE9 \xE0 {{name}} !",
       failed: "\xC9chec de l'association : {{message}}",
       codeButton: "Associer avec un code",
@@ -31342,7 +31323,7 @@
       notOpen: "{{name}} ne semble pas avoir PortalGems ouvert. Demandez de l'ouvrir, puis r\xE9essayez.",
       receiveWaiting: "Recherche d'un transfert depuis {{name}}\u2026",
       nothingFound: "Rien n'est arriv\xE9 de {{name}}. V\xE9rifiez qu'Envoyer y a bien \xE9t\xE9 touch\xE9, puis r\xE9essayez.",
-      pairAgainHint: "Toujours rien apr\xE8s plusieurs essais ? Si PortalGems est ouvert sur {{name}}, les deux appareils se sont peut-\xEAtre perdus de vue - par exemple apr\xE8s la restauration de l'un d'eux depuis une sauvegarde. Retirez l'association sur les deux et associez-les \xE0 nouveau."
+      pairAgainHint: "Toujours rien apr\xE8s plusieurs essais ? V\xE9rifiez d'abord que les deux appareils sont \xE0 jour : PortalGems 1.5.0 ou plus r\xE9cent, ou PortalGems Mini 0.15.0 sur un Nokia. Un appareil associ\xE9 rest\xE9 sur une ancienne version n'est plus trouv\xE9. Si PortalGems est ouvert sur {{name}}, les deux appareils se sont peut-\xEAtre perdus de vue - par exemple apr\xE8s la restauration de l'un d'eux depuis une sauvegarde. Retirez l'association sur les deux et associez-les \xE0 nouveau."
     },
     settings: {
       title: "Param\xE8tres",
@@ -31451,7 +31432,7 @@
       wormholeTitle: "Utiliser avec d'autres applications magic-wormhole",
       wormholeBody: "PortalGems parle le protocole standard magic-wormhole et fonctionne donc avec le programme en ligne de commande wormhole et les autres applications magic-wormhole. Celles-ci utilisent le serveur public : passez d'abord \xE0 Serveur public dans Param\xE8tres > Serveur de connexion. Envoyez ensuite comme d'habitude et lancez wormhole receive sur l'ordinateur avec le code affich\xE9 ici - ou lancez-y wormhole send et saisissez son code sous Recevoir un fichier. Fichiers, dossiers et messages fonctionnent tous. L'association est une fonction de PortalGems : avec les autres applications, utilisez des codes \xE0 usage unique. Revenez ensuite au serveur PortalGems si vos autres appareils l'utilisent.",
       troubleTitle: "Si un transfert ne d\xE9marre pas",
-      troubleBody: "V\xE9rifiez que PortalGems est ouvert sur les deux appareils et que tous deux sont en ligne. Un grand dossier est pr\xE9par\xE9 avant l'envoi : appuyez sur Recevoir sur l'autre appareil quand celui qui envoie indique qu'il est pr\xEAt. Entre appareils associ\xE9s, assurez-vous que les deux horloges sont \xE0 l'heure - les appareils s'en servent pour se retrouver. Un code \xE0 usage unique ne fonctionne qu'une fois : en cas de probl\xE8me, relancez l'envoi pour en obtenir un nouveau. Si les transferts avec un appareil associ\xE9 \xE9chouent \xE0 chaque fois alors que PortalGems est ouvert sur les deux, retirez l'association sur les deux appareils et associez-les \xE0 nouveau - PortalGems le propose apr\xE8s quelques essais."
+      troubleBody: "V\xE9rifiez que PortalGems est ouvert sur les deux appareils et que tous deux sont en ligne. Un grand dossier est pr\xE9par\xE9 avant l'envoi : appuyez sur Recevoir sur l'autre appareil quand celui qui envoie indique qu'il est pr\xEAt. Entre appareils associ\xE9s, assurez-vous que les deux horloges sont \xE0 l'heure - les appareils s'en servent pour se retrouver. Un code \xE0 usage unique ne fonctionne qu'une fois : en cas de probl\xE8me, relancez l'envoi pour en obtenir un nouveau. Mettez aussi PortalGems \xE0 jour sur les deux : depuis la 1.5.0, un appareil associ\xE9 rest\xE9 sur une ancienne version n'est pas trouv\xE9. Si les transferts avec un appareil associ\xE9 \xE9chouent \xE0 chaque fois alors que PortalGems est ouvert sur les deux, retirez l'association sur les deux appareils et associez-les \xE0 nouveau - PortalGems le propose apr\xE8s quelques essais."
     },
     explain: {
       title: "Comment \xE7a marche",
@@ -31691,6 +31672,7 @@
       copied: "\u0421\u043A\u043E\u043F\u0438\u0440\u043E\u0432\u0430\u043D\u043E!",
       waiting: "\u041E\u0436\u0438\u0434\u0430\u043D\u0438\u0435, \u043F\u043E\u043A\u0430 \u0434\u0440\u0443\u0433\u043E\u0435 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E \u0437\u0430\u0432\u0435\u0440\u0448\u0438\u0442 \u0441\u0432\u044F\u0437\u044B\u0432\u0430\u043D\u0438\u0435\u2026",
       invalidPayload: "\u042D\u0442\u043E \u043D\u0435 \u043F\u043E\u0445\u043E\u0436\u0435 \u043D\u0430 \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u0442\u0435\u043B\u044C\u043D\u044B\u0439 \u043A\u043E\u0434 \u0441\u0432\u044F\u0437\u044B\u0432\u0430\u043D\u0438\u044F PortalGems.",
+      oldPayload: "\u042D\u0442\u043E\u0442 \u043A\u043E\u0434 \u0441\u0432\u044F\u0437\u044B\u0432\u0430\u043D\u0438\u044F \u0441\u043E\u0437\u0434\u0430\u043D \u0432 \u0441\u0442\u0430\u0440\u043E\u0439 \u0432\u0435\u0440\u0441\u0438\u0438 PortalGems. \u041E\u0431\u043D\u043E\u0432\u0438\u0442\u0435 PortalGems \u043D\u0430 \u0434\u0440\u0443\u0433\u043E\u043C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0435 \u0438 \u043D\u0430\u0447\u043D\u0438\u0442\u0435 \u0442\u0430\u043C \u0437\u0430\u043D\u043E\u0432\u043E.",
       success: "\u0421\u0432\u044F\u0437\u0430\u043D\u043E \u0441 {{name}}!",
       failed: "\u0421\u0432\u044F\u0437\u044B\u0432\u0430\u043D\u0438\u0435 \u043D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C: {{message}}",
       codeButton: "\u0421\u0432\u044F\u0437\u0430\u0442\u044C \u043F\u043E \u043A\u043E\u0434\u0443",
@@ -31737,7 +31719,7 @@
       notOpen: "\u041F\u043E\u0445\u043E\u0436\u0435, \u043D\u0430 {{name}} \u043D\u0435 \u043E\u0442\u043A\u0440\u044B\u0442 PortalGems. \u041F\u043E\u043F\u0440\u043E\u0441\u0438\u0442\u0435 \u043E\u0442\u043A\u0440\u044B\u0442\u044C \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435 \u0438 \u043F\u043E\u043F\u0440\u043E\u0431\u0443\u0439\u0442\u0435 \u0441\u043D\u043E\u0432\u0430.",
       receiveWaiting: "\u0418\u0449\u0443 \u043F\u0435\u0440\u0435\u0434\u0430\u0447\u0443 \u043E\u0442 {{name}}\u2026",
       nothingFound: "\u041E\u0442 {{name}} \u043D\u0438\u0447\u0435\u0433\u043E \u043D\u0435 \u043F\u0440\u0438\u0448\u043B\u043E. \u0423\u0431\u0435\u0434\u0438\u0442\u0435\u0441\u044C, \u0447\u0442\u043E \u0442\u0430\u043C \u043D\u0430\u0436\u0430\u043B\u0438 \xAB\u041E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C\xBB, \u0438 \u043F\u043E\u043F\u0440\u043E\u0431\u0443\u0439\u0442\u0435 \u0441\u043D\u043E\u0432\u0430.",
-      pairAgainHint: "\u041D\u0438\u0447\u0435\u0433\u043E \u0438 \u043F\u043E\u0441\u043B\u0435 \u043D\u0435\u0441\u043A\u043E\u043B\u044C\u043A\u0438\u0445 \u043F\u043E\u043F\u044B\u0442\u043E\u043A? \u0415\u0441\u043B\u0438 PortalGems \u043E\u0442\u043A\u0440\u044B\u0442 \u043D\u0430 {{name}}, \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u043C\u043E\u0433\u043B\u0438 \u043F\u043E\u0442\u0435\u0440\u044F\u0442\u044C \u0434\u0440\u0443\u0433 \u0434\u0440\u0443\u0433\u0430 - \u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440, \u043F\u043E\u0441\u043B\u0435 \u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u044F \u043E\u0434\u043D\u043E\u0433\u043E \u0438\u0437 \u043D\u0438\u0445 \u0438\u0437 \u0440\u0435\u0437\u0435\u0440\u0432\u043D\u043E\u0439 \u043A\u043E\u043F\u0438\u0438. \u0423\u0434\u0430\u043B\u0438\u0442\u0435 \u0441\u0432\u044F\u0437\u044C \u043D\u0430 \u043E\u0431\u043E\u0438\u0445 \u0438 \u0441\u0432\u044F\u0436\u0438\u0442\u0435 \u0438\u0445 \u0437\u0430\u043D\u043E\u0432\u043E."
+      pairAgainHint: "\u041D\u0438\u0447\u0435\u0433\u043E \u0438 \u043F\u043E\u0441\u043B\u0435 \u043D\u0435\u0441\u043A\u043E\u043B\u044C\u043A\u0438\u0445 \u043F\u043E\u043F\u044B\u0442\u043E\u043A? \u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u0443\u0431\u0435\u0434\u0438\u0442\u0435\u0441\u044C, \u0447\u0442\u043E \u043E\u0431\u0430 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u044B: PortalGems 1.5.0 \u0438\u043B\u0438 \u043D\u043E\u0432\u0435\u0435, \u0430 \u043D\u0430 Nokia - PortalGems Mini 0.15.0. \u0421\u0432\u044F\u0437\u0430\u043D\u043D\u043E\u0435 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E \u0441\u043E \u0441\u0442\u0430\u0440\u043E\u0439 \u0432\u0435\u0440\u0441\u0438\u0435\u0439 \u0431\u043E\u043B\u044C\u0448\u0435 \u043D\u0435 \u043D\u0430\u0445\u043E\u0434\u0438\u0442\u0441\u044F. \u0415\u0441\u043B\u0438 PortalGems \u043E\u0442\u043A\u0440\u044B\u0442 \u043D\u0430 {{name}}, \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u043C\u043E\u0433\u043B\u0438 \u043F\u043E\u0442\u0435\u0440\u044F\u0442\u044C \u0434\u0440\u0443\u0433 \u0434\u0440\u0443\u0433\u0430 - \u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440, \u043F\u043E\u0441\u043B\u0435 \u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u044F \u043E\u0434\u043D\u043E\u0433\u043E \u0438\u0437 \u043D\u0438\u0445 \u0438\u0437 \u0440\u0435\u0437\u0435\u0440\u0432\u043D\u043E\u0439 \u043A\u043E\u043F\u0438\u0438. \u0423\u0434\u0430\u043B\u0438\u0442\u0435 \u0441\u0432\u044F\u0437\u044C \u043D\u0430 \u043E\u0431\u043E\u0438\u0445 \u0438 \u0441\u0432\u044F\u0436\u0438\u0442\u0435 \u0438\u0445 \u0437\u0430\u043D\u043E\u0432\u043E."
     },
     settings: {
       title: "\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438",
@@ -31846,7 +31828,7 @@
       wormholeTitle: "\u0420\u0430\u0431\u043E\u0442\u0430 \u0441 \u0434\u0440\u0443\u0433\u0438\u043C\u0438 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044F\u043C\u0438 magic-wormhole",
       wormholeBody: "PortalGems \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u0435\u0442 \u0441\u0442\u0430\u043D\u0434\u0430\u0440\u0442\u043D\u044B\u0439 \u043F\u0440\u043E\u0442\u043E\u043A\u043E\u043B magic-wormhole, \u043F\u043E\u044D\u0442\u043E\u043C\u0443 \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u0441 \u043A\u043E\u043D\u0441\u043E\u043B\u044C\u043D\u043E\u0439 \u043F\u0440\u043E\u0433\u0440\u0430\u043C\u043C\u043E\u0439 wormhole \u0438 \u0434\u0440\u0443\u0433\u0438\u043C\u0438 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044F\u043C\u0438 magic-wormhole. \u041E\u043D\u0438 \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u044E\u0442 \u043F\u0443\u0431\u043B\u0438\u0447\u043D\u044B\u0439 \u0441\u0435\u0440\u0432\u0435\u0440, \u043F\u043E\u044D\u0442\u043E\u043C\u0443 \u0441\u043D\u0430\u0447\u0430\u043B\u0430 \u0432\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u041F\u0443\u0431\u043B\u0438\u0447\u043D\u044B\u0439 \u0441\u0435\u0440\u0432\u0435\u0440 \u0432 \u0440\u0430\u0437\u0434\u0435\u043B\u0435 \u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 > \u0421\u0435\u0440\u0432\u0435\u0440 \u0441\u043E\u0435\u0434\u0438\u043D\u0435\u043D\u0438\u044F. \u0417\u0430\u0442\u0435\u043C \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u044F\u0439\u0442\u0435 \u043A\u0430\u043A \u043E\u0431\u044B\u0447\u043D\u043E \u0438 \u0437\u0430\u043F\u0443\u0441\u0442\u0438\u0442\u0435 \u043D\u0430 \u043A\u043E\u043C\u043F\u044C\u044E\u0442\u0435\u0440\u0435 wormhole receive \u0441 \u043A\u043E\u0434\u043E\u043C, \u043F\u043E\u043A\u0430\u0437\u0430\u043D\u043D\u044B\u043C \u0437\u0434\u0435\u0441\u044C, - \u0438\u043B\u0438 \u0437\u0430\u043F\u0443\u0441\u0442\u0438\u0442\u0435 \u0442\u0430\u043C wormhole send \u0438 \u0432\u0432\u0435\u0434\u0438\u0442\u0435 \u0435\u0433\u043E \u043A\u043E\u0434 \u0432 \u0440\u0430\u0437\u0434\u0435\u043B\u0435 \u041F\u043E\u043B\u0443\u0447\u0438\u0442\u044C \u0444\u0430\u0439\u043B. \u0420\u0430\u0431\u043E\u0442\u0430\u044E\u0442 \u0444\u0430\u0439\u043B\u044B, \u043F\u0430\u043F\u043A\u0438 \u0438 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F. \u0421\u0432\u044F\u0437\u044B\u0432\u0430\u043D\u0438\u0435 - \u0444\u0443\u043D\u043A\u0446\u0438\u044F PortalGems, \u043F\u043E\u044D\u0442\u043E\u043C\u0443 \u0441 \u0434\u0440\u0443\u0433\u0438\u043C\u0438 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044F\u043C\u0438 \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u0439\u0442\u0435 \u043E\u0434\u043D\u043E\u0440\u0430\u0437\u043E\u0432\u044B\u0435 \u043A\u043E\u0434\u044B. \u041F\u043E\u0441\u043B\u0435 \u044D\u0442\u043E\u0433\u043E \u0432\u0435\u0440\u043D\u0438\u0442\u0435\u0441\u044C \u043D\u0430 \u0441\u0435\u0440\u0432\u0435\u0440 PortalGems, \u0435\u0441\u043B\u0438 \u0438\u043C \u043F\u043E\u043B\u044C\u0437\u0443\u044E\u0442\u0441\u044F \u0434\u0440\u0443\u0433\u0438\u0435 \u0432\u0430\u0448\u0438 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430.",
       troubleTitle: "\u0415\u0441\u043B\u0438 \u043F\u0435\u0440\u0435\u0434\u0430\u0447\u0430 \u043D\u0435 \u043D\u0430\u0447\u0438\u043D\u0430\u0435\u0442\u0441\u044F",
-      troubleBody: "\u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435, \u0447\u0442\u043E PortalGems \u043E\u0442\u043A\u0440\u044B\u0442 \u043D\u0430 \u043E\u0431\u043E\u0438\u0445 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430\u0445 \u0438 \u043E\u0431\u0430 \u0432 \u0441\u0435\u0442\u0438. \u0411\u043E\u043B\u044C\u0448\u0430\u044F \u043F\u0430\u043F\u043A\u0430 \u0441\u043D\u0430\u0447\u0430\u043B\u0430 \u0443\u043F\u0430\u043A\u043E\u0432\u044B\u0432\u0430\u0435\u0442\u0441\u044F: \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \xAB\u041F\u043E\u043B\u0443\u0447\u0438\u0442\u044C\xBB \u043D\u0430 \u0434\u0440\u0443\u0433\u043E\u043C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0435, \u043A\u043E\u0433\u0434\u0430 \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u044F\u044E\u0449\u0435\u0435 \u0441\u043E\u043E\u0431\u0449\u0438\u0442, \u0447\u0442\u043E \u0433\u043E\u0442\u043E\u0432\u043E. \u0414\u043B\u044F \u0441\u0432\u044F\u0437\u0430\u043D\u043D\u044B\u0445 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432 \u0443\u0431\u0435\u0434\u0438\u0442\u0435\u0441\u044C, \u0447\u0442\u043E \u0447\u0430\u0441\u044B \u043D\u0430 \u043E\u0431\u043E\u0438\u0445 \u0438\u0434\u0443\u0442 \u0432\u0435\u0440\u043D\u043E - \u043F\u043E \u043D\u0438\u043C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u043D\u0430\u0445\u043E\u0434\u044F\u0442 \u0434\u0440\u0443\u0433 \u0434\u0440\u0443\u0433\u0430. \u041E\u0434\u043D\u043E\u0440\u0430\u0437\u043E\u0432\u044B\u0439 \u043A\u043E\u0434 \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u043E\u0434\u0438\u043D \u0440\u0430\u0437: \u0435\u0441\u043B\u0438 \u0447\u0442\u043E-\u0442\u043E \u043F\u043E\u0448\u043B\u043E \u043D\u0435 \u0442\u0430\u043A, \u043D\u0430\u0447\u043D\u0438\u0442\u0435 \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u0443 \u0437\u0430\u043D\u043E\u0432\u043E, \u0447\u0442\u043E\u0431\u044B \u043F\u043E\u043B\u0443\u0447\u0438\u0442\u044C \u043D\u043E\u0432\u044B\u0439. \u0415\u0441\u043B\u0438 \u043F\u0435\u0440\u0435\u0434\u0430\u0447\u0438 \u0441\u043E \u0441\u0432\u044F\u0437\u0430\u043D\u043D\u044B\u043C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E\u043C \u0440\u0430\u0437 \u0437\u0430 \u0440\u0430\u0437\u043E\u043C \u043D\u0435 \u0443\u0434\u0430\u044E\u0442\u0441\u044F, \u0445\u043E\u0442\u044F PortalGems \u043E\u0442\u043A\u0440\u044B\u0442 \u043D\u0430 \u043E\u0431\u043E\u0438\u0445, \u0443\u0434\u0430\u043B\u0438\u0442\u0435 \u0441\u0432\u044F\u0437\u044C \u043D\u0430 \u043E\u0431\u043E\u0438\u0445 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430\u0445 \u0438 \u0441\u0432\u044F\u0436\u0438\u0442\u0435 \u0438\u0445 \u0437\u0430\u043D\u043E\u0432\u043E - PortalGems \u043F\u0440\u0435\u0434\u043B\u043E\u0436\u0438\u0442 \u044D\u0442\u043E \u043F\u043E\u0441\u043B\u0435 \u043D\u0435\u0441\u043A\u043E\u043B\u044C\u043A\u0438\u0445 \u043F\u043E\u043F\u044B\u0442\u043E\u043A."
+      troubleBody: "\u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435, \u0447\u0442\u043E PortalGems \u043E\u0442\u043A\u0440\u044B\u0442 \u043D\u0430 \u043E\u0431\u043E\u0438\u0445 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430\u0445 \u0438 \u043E\u0431\u0430 \u0432 \u0441\u0435\u0442\u0438. \u0411\u043E\u043B\u044C\u0448\u0430\u044F \u043F\u0430\u043F\u043A\u0430 \u0441\u043D\u0430\u0447\u0430\u043B\u0430 \u0443\u043F\u0430\u043A\u043E\u0432\u044B\u0432\u0430\u0435\u0442\u0441\u044F: \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \xAB\u041F\u043E\u043B\u0443\u0447\u0438\u0442\u044C\xBB \u043D\u0430 \u0434\u0440\u0443\u0433\u043E\u043C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0435, \u043A\u043E\u0433\u0434\u0430 \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u044F\u044E\u0449\u0435\u0435 \u0441\u043E\u043E\u0431\u0449\u0438\u0442, \u0447\u0442\u043E \u0433\u043E\u0442\u043E\u0432\u043E. \u0414\u043B\u044F \u0441\u0432\u044F\u0437\u0430\u043D\u043D\u044B\u0445 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432 \u0443\u0431\u0435\u0434\u0438\u0442\u0435\u0441\u044C, \u0447\u0442\u043E \u0447\u0430\u0441\u044B \u043D\u0430 \u043E\u0431\u043E\u0438\u0445 \u0438\u0434\u0443\u0442 \u0432\u0435\u0440\u043D\u043E - \u043F\u043E \u043D\u0438\u043C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u043D\u0430\u0445\u043E\u0434\u044F\u0442 \u0434\u0440\u0443\u0433 \u0434\u0440\u0443\u0433\u0430. \u041E\u0434\u043D\u043E\u0440\u0430\u0437\u043E\u0432\u044B\u0439 \u043A\u043E\u0434 \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u043E\u0434\u0438\u043D \u0440\u0430\u0437: \u0435\u0441\u043B\u0438 \u0447\u0442\u043E-\u0442\u043E \u043F\u043E\u0448\u043B\u043E \u043D\u0435 \u0442\u0430\u043A, \u043D\u0430\u0447\u043D\u0438\u0442\u0435 \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u0443 \u0437\u0430\u043D\u043E\u0432\u043E, \u0447\u0442\u043E\u0431\u044B \u043F\u043E\u043B\u0443\u0447\u0438\u0442\u044C \u043D\u043E\u0432\u044B\u0439. \u041E\u0431\u043D\u043E\u0432\u0438\u0442\u0435 PortalGems \u043D\u0430 \u043E\u0431\u043E\u0438\u0445 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430\u0445: \u043D\u0430\u0447\u0438\u043D\u0430\u044F \u0441 1.5.0 \u0441\u0432\u044F\u0437\u0430\u043D\u043D\u043E\u0435 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E \u0441\u043E \u0441\u0442\u0430\u0440\u043E\u0439 \u0432\u0435\u0440\u0441\u0438\u0435\u0439 \u043D\u0435 \u043D\u0430\u0445\u043E\u0434\u0438\u0442\u0441\u044F. \u0415\u0441\u043B\u0438 \u043F\u0435\u0440\u0435\u0434\u0430\u0447\u0438 \u0441\u043E \u0441\u0432\u044F\u0437\u0430\u043D\u043D\u044B\u043C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E\u043C \u0440\u0430\u0437 \u0437\u0430 \u0440\u0430\u0437\u043E\u043C \u043D\u0435 \u0443\u0434\u0430\u044E\u0442\u0441\u044F, \u0445\u043E\u0442\u044F PortalGems \u043E\u0442\u043A\u0440\u044B\u0442 \u043D\u0430 \u043E\u0431\u043E\u0438\u0445, \u0443\u0434\u0430\u043B\u0438\u0442\u0435 \u0441\u0432\u044F\u0437\u044C \u043D\u0430 \u043E\u0431\u043E\u0438\u0445 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430\u0445 \u0438 \u0441\u0432\u044F\u0436\u0438\u0442\u0435 \u0438\u0445 \u0437\u0430\u043D\u043E\u0432\u043E - PortalGems \u043F\u0440\u0435\u0434\u043B\u043E\u0436\u0438\u0442 \u044D\u0442\u043E \u043F\u043E\u0441\u043B\u0435 \u043D\u0435\u0441\u043A\u043E\u043B\u044C\u043A\u0438\u0445 \u043F\u043E\u043F\u044B\u0442\u043E\u043A."
     },
     explain: {
       title: "\u041A\u0430\u043A \u044D\u0442\u043E \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442",
@@ -32071,7 +32053,7 @@
   var rotatedAt = /* @__PURE__ */ new Map();
   async function finishExchange(deviceId, rotation) {
     await finishPairedExchange(devices, deviceId, rotation);
-    if (rotation) rotatedAt.set(deviceId, Date.now());
+    rotatedAt.set(deviceId, Date.now());
   }
   function notePairedMiss(deviceId) {
     return recordPairedMiss(devices, deviceId);
@@ -32198,46 +32180,25 @@
     throw new Error(PAIRING_TIMED_OUT);
   }
   async function completePairingAsScanner(payload, myName, transferId) {
-    const handshake = encodeHandshake(myName);
-    const path = wantsMessageHandshake(payload) ? null : await pg().writeTemp(PAIRING_HANDSHAKE_FILE, handshake);
+    const met = await pg().pairedConnectSend(
+      transferId,
+      deriveCode(payload.secret, currentBucket()),
+      currentServer(),
+      pairingHello(payload.secret)
+    );
+    let secret;
     try {
-      let lastError = null;
-      for (let attempt = 0; attempt < PAIRED_CODE_ATTEMPTS; attempt += 1) {
-        try {
-          const code = deriveCode(payload.secret, currentBucket(), attempt);
-          const met = await pg().pairedConnectSend(
-            transferId,
-            code,
-            currentServer(),
-            pairingHello(payload.secret)
-          );
-          let secret;
-          try {
-            secret = pairingSecret(payload.secret, met);
-          } catch (e2) {
-            await pg().pairedClose(transferId).catch(() => void 0);
-            throw e2;
-          }
-          if (path === null) {
-            await pg().pairedSendText(transferId, handshake);
-          } else {
-            await pg().pairedSendFile(transferId, path);
-          }
-          return await addDevice(
-            newPairing({ name: payload.name, secret, role: "second", peerMaxText: payload.mt })
-          );
-        } catch (e2) {
-          lastError = e2;
-          if (!isTransitFailure(e2)) throw e2;
-        }
-      }
-      throw lastError ?? new Error("pairing failed");
-    } finally {
-      if (path !== null) pg().deleteFile(path).catch(() => void 0);
+      secret = pairingSecret(payload.secret, met);
+    } catch (e2) {
+      await pg().pairedClose(transferId).catch(() => void 0);
+      throw e2;
     }
+    await pg().pairedSendText(transferId, encodeHandshake(myName));
+    return addDevice(
+      newPairing({ name: payload.name, secret, role: "second", peerMaxText: payload.mt })
+    );
   }
   async function waitForPairingAsDisplayer(payload, transferId, isCancelled, timeoutMs = PAIRED_RECEIVE_TIMEOUT_MS) {
-    const tempDir = await pg().tempDir();
     const started = Date.now();
     const deadline = started + timeoutMs;
     const hello = pairingHello(payload.secret);
@@ -32268,26 +32229,10 @@
           realError = e2;
           continue;
         }
-        if (offer.text != null) {
-          const message = parseHandshake(offer.text);
-          if (message) return await stored(message.name, secret, message.mt);
-          realError = new Error("malformed handshake");
-          continue;
-        }
-        try {
-          if (!isHandshakeOffer(offer.fileSize, offer.folder != null)) {
-            pg().reject(transferId).catch(() => void 0);
-            realError = new Error("malformed handshake");
-            continue;
-          }
-          const saved = await pg().accept(transferId, tempDir);
-          const message = parseHandshake(await pg().readText(saved));
-          pg().deleteFile(saved).catch(() => void 0);
-          if (message) return await stored(message.name, secret, message.mt);
-          realError = new Error("malformed handshake");
-        } catch (e2) {
-          realError = e2;
-        }
+        const message = offer.text != null ? parseHandshake(offer.text) : null;
+        if (message) return await stored(message.name, secret, message.mt);
+        if (offer.text == null) pg().reject(transferId).catch(() => void 0);
+        realError = new Error("malformed handshake");
       }
       if (isCancelled()) break;
       await pause(started);
@@ -34302,6 +34247,10 @@
         failWith(t2("pair.invalidPayload"));
         return;
       }
+      if (input.kind === "old-payload") {
+        failWith(t2("pair.oldPayload"));
+        return;
+      }
       setPhase("working");
       if (input.kind === "payload") {
         completeWith(input.payload);
@@ -34323,7 +34272,7 @@
       }
       const payload = parsePairingPayload(offer.text);
       if (!payload) {
-        failWith(t2("pair.notAnInvitation"));
+        failWith(t2(isOldPairingPayload(offer.text) ? "pair.oldPayload" : "pair.notAnInvitation"));
         return;
       }
       completeWith(payload);

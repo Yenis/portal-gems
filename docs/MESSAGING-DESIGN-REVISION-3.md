@@ -223,6 +223,20 @@ versions. Nothing has to be paired again once both are updated, since a
 pairing keeps the secret and not the codes. (Only a pairing from before
 1.4.8 has to be, and only for chat: section 4.)
 
+As built (2026-12-30), for 1.5.0 and PortalGems Mini 0.15.0:
+
+- A transfer code is taken from
+  `HMAC-SHA256(secret, "portalgems-code-v2:<bucket>:<attempt>")`, the attempt
+  always included. Its shape is unchanged.
+- An invitation starts with `PGPAIR2:` instead of `PGPAIR1:`. A new version
+  that meets an old invitation says that the other device needs the update;
+  an old one says that it is not an invitation.
+- The pairing handshake is always a message.
+- Both sides of a paired connection send their rotation record. One without
+  it is treated as out of step.
+- After three tries that found nothing, the app suggests updating both
+  devices before pairing them again.
+
 ## 4. What chat needs from pairing
 
 - **A role and the device's byte ceiling in the pairing record**,
@@ -578,6 +592,7 @@ tests:
     peers that do not rotate. The release notes say that both devices need
     the update. **PortalGems Mini has to be released together with the
     apps,** or a Nokia can no longer exchange files with a paired device.
+    (Done.)
 
 Then chat for Symbian, on its own branch.
 

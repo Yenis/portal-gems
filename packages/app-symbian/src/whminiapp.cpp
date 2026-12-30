@@ -599,8 +599,7 @@ _LIT(KHelpText,
     "it is the same device, and the old pairing goes.\n\n"
     "The two devices share a secret, and replace it with a new one once "
     "pairing is done and after every transfer. A copy of the pairing code, "
-    "or of this phone's data, stops working after the next transfers. "
-    "(A pairing with an older version of PortalGems keeps its secret.)\n\n"
+    "or of this phone's data, stops working after the next transfers.\n\n"
     "PAIRED DEVICES\n"
     "Options > Send to paired device, pick the device, then File, Folder or "
     "Message; the other side chooses Receive from you. To get something, "
@@ -624,7 +623,9 @@ _LIT(KHelpText,
     "Check that both apps are open and that this phone's clock is right - "
     "paired devices find each other by the time. A large folder is packed "
     "before it goes: choose Receive on the other device once the sender "
-    "says it is waiting. If transfers with a paired device keep failing "
+    "says it is waiting. Update PortalGems on both, too: a paired device "
+    "needs PortalGems 1.5.0 or newer, or PortalGems Mini 0.15.0. "
+    "If transfers with a paired device keep failing "
     "although PortalGems is open on both, remove the pairing on both and "
     "pair again - this phone suggests it after a few tries.\n\n"
     "ABOUT\n"
@@ -724,7 +725,7 @@ void CWhminiAppUi::OfferFirstStepL()
  * packages/core/src/i18n/en.json). */
 void CWhminiAppUi::ShowPairAgainL()
     {
-    HBufC* text = HBufC::NewLC(400);
+    HBufC* text = HBufC::NewLC(700);
     TPtr ptr = text->Des();
     if (iJob.iPairAgain == EPairAgainOutOfStep)
         {
@@ -736,7 +737,10 @@ void CWhminiAppUi::ShowPairAgainL()
         {
         TBuf<64> name;
         Utf8ToDes(iJob.iPeerName, name);
-        ptr.Format(_L("Still nothing after several tries? If PortalGems is open on %S, "
+        ptr.Format(_L("Still nothing after several tries? First make sure both devices "
+                      "are up to date: PortalGems 1.5.0 or newer, or PortalGems Mini "
+                      "0.15.0 on a Nokia. A paired device on an older version is no "
+                      "longer found. If PortalGems is open on %S, "
                       "the two devices may have lost track of each other - for example "
                       "after one of them was restored from a backup. Remove the pairing "
                       "on both and pair them again."), &name);

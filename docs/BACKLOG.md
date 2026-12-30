@@ -37,8 +37,7 @@ and an email address for it; the chat release does not wait for them
   `test_pair.c`, and the apps type-check and build; not yet seen: a QR code
   scanned after more than a minute on screen, the two timeout messages,
   the "same device?" question on all three apps, and on the E72 the
-  16-pairing note, a long Cyrillic device name, and a file handshake
-  retried against a build older than 1.4.0.
+  16-pairing note and a long Cyrillic device name.
 - The 1.4.8 rotation of the pairing secret, case by case on real devices.
   It works in general use on Android and the E72 (2026-12-29). Covered by
   core's model and tests, the engine's tests, `test_rotate.c`, and the
@@ -185,7 +184,8 @@ file handshake. No change to the wire format or the code derivation.
 
 - **Change the codes of paired devices again**, the transfer codes and the
   chat codes together. Decided on 2026-12-29; the first change comes with
-  chat. Both are in `packages/core` and `native/wormhole-mini`, and all
+  chat, in 1.5.0. The prefix of the pairing invitation (`PGPAIR2:`) counts up
+  with them. Both are in `packages/core` and `native/wormhole-mini`, and all
   three apps have to be released at once
   (`docs/MESSAGING-DESIGN-REVISION-3.md`, "Versions").
 
@@ -330,7 +330,8 @@ handshake accepts into a shared directory on both platforms (the OS temp
 directory on the desktop, `incomingDir` on Android), where a cancelled or
 failed handshake left its partial `pg-pair-handshake.json` behind for good.
 Harmless, since that path is used as returned and then deleted, but it is the
-same fault and the same guard fixes it. The Symbian client has its own C
+same fault and the same guard fixes it. (Since 1.5.0 the handshake is never a
+file.) The Symbian client has its own C
 implementation and never ran this code.
 
 ## ~~Using the reference CLI against the PortalGems server~~ - done

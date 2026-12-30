@@ -90,6 +90,7 @@
     "copied": "Copié !",
     "waiting": "En attente que l'autre appareil termine l'association…",
     "invalidPayload": "Ceci n'est pas un code d'association PortalGems valide.",
+    "oldPayload": "Ce code d'association vient d'une ancienne version de PortalGems. Mettez PortalGems à jour sur l'autre appareil, puis recommencez sur cet autre appareil.",
     "success": "Associé à {{name}} !",
     "failed": "Échec de l'association : {{message}}",
     "codeButton": "Associer avec un code",
@@ -136,7 +137,7 @@
     "notOpen": "{{name}} ne semble pas avoir PortalGems ouvert. Demandez de l'ouvrir, puis réessayez.",
     "receiveWaiting": "Recherche d'un transfert depuis {{name}}…",
     "nothingFound": "Rien n'est arrivé de {{name}}. Vérifiez qu'Envoyer y a bien été touché, puis réessayez.",
-    "pairAgainHint": "Toujours rien après plusieurs essais ? Si PortalGems est ouvert sur {{name}}, les deux appareils se sont peut-être perdus de vue - par exemple après la restauration de l'un d'eux depuis une sauvegarde. Retirez l'association sur les deux et associez-les à nouveau."
+    "pairAgainHint": "Toujours rien après plusieurs essais ? Vérifiez d'abord que les deux appareils sont à jour : PortalGems 1.5.0 ou plus récent, ou PortalGems Mini 0.15.0 sur un Nokia. Un appareil associé resté sur une ancienne version n'est plus trouvé. Si PortalGems est ouvert sur {{name}}, les deux appareils se sont peut-être perdus de vue - par exemple après la restauration de l'un d'eux depuis une sauvegarde. Retirez l'association sur les deux et associez-les à nouveau."
   },
   "settings": {
     "title": "Paramètres",
@@ -245,7 +246,7 @@
     "wormholeTitle": "Utiliser avec d'autres applications magic-wormhole",
     "wormholeBody": "PortalGems parle le protocole standard magic-wormhole et fonctionne donc avec le programme en ligne de commande wormhole et les autres applications magic-wormhole. Celles-ci utilisent le serveur public : passez d'abord à Serveur public dans Paramètres > Serveur de connexion. Envoyez ensuite comme d'habitude et lancez wormhole receive sur l'ordinateur avec le code affiché ici - ou lancez-y wormhole send et saisissez son code sous Recevoir un fichier. Fichiers, dossiers et messages fonctionnent tous. L'association est une fonction de PortalGems : avec les autres applications, utilisez des codes à usage unique. Revenez ensuite au serveur PortalGems si vos autres appareils l'utilisent.",
     "troubleTitle": "Si un transfert ne démarre pas",
-    "troubleBody": "Vérifiez que PortalGems est ouvert sur les deux appareils et que tous deux sont en ligne. Un grand dossier est préparé avant l'envoi : appuyez sur Recevoir sur l'autre appareil quand celui qui envoie indique qu'il est prêt. Entre appareils associés, assurez-vous que les deux horloges sont à l'heure - les appareils s'en servent pour se retrouver. Un code à usage unique ne fonctionne qu'une fois : en cas de problème, relancez l'envoi pour en obtenir un nouveau. Si les transferts avec un appareil associé échouent à chaque fois alors que PortalGems est ouvert sur les deux, retirez l'association sur les deux appareils et associez-les à nouveau - PortalGems le propose après quelques essais."
+    "troubleBody": "Vérifiez que PortalGems est ouvert sur les deux appareils et que tous deux sont en ligne. Un grand dossier est préparé avant l'envoi : appuyez sur Recevoir sur l'autre appareil quand celui qui envoie indique qu'il est prêt. Entre appareils associés, assurez-vous que les deux horloges sont à l'heure - les appareils s'en servent pour se retrouver. Un code à usage unique ne fonctionne qu'une fois : en cas de problème, relancez l'envoi pour en obtenir un nouveau. Mettez aussi PortalGems à jour sur les deux : depuis la 1.5.0, un appareil associé resté sur une ancienne version n'est pas trouvé. Si les transferts avec un appareil associé échouent à chaque fois alors que PortalGems est ouvert sur les deux, retirez l'association sur les deux appareils et associez-les à nouveau - PortalGems le propose après quelques essais."
   },
   "explain": {
     "title": "Comment ça marche",

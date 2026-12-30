@@ -2277,13 +2277,7 @@ function candidateCodes(secretB64, nowMs = Date.now()) {
 }
 function deriveCode(secretB64, bucket, attempt = 0) {
   const key = fromBase64Url(secretB64);
-  const mac = hmac(
-    sha256,
-    key,
-    utf8Encode(
-      attempt === 0 ? `portalgems-code-v1:${bucket}` : `portalgems-code-v1:${bucket}:${attempt}`
-    )
-  );
+  const mac = hmac(sha256, key, utf8Encode(`portalgems-code-v2:${bucket}:${attempt}`));
   const u32 = (mac[0] << 24 | mac[1] << 16 | mac[2] << 8 | mac[3]) >>> 0;
   const nameplate = String(1e7 + u32 % 9e7);
   const hex = Array.from(mac.slice(4, 14)).map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -5284,17 +5278,6 @@ function writePairs(json) {
   } catch {
   }
 }
-function handshakeDir() {
-  const dir2 = path4.join(import_electron2.app.getPath("userData"), "handshake");
-  fs3.mkdirSync(dir2, { recursive: true, mode: 448 });
-  return dir2;
-}
-function insideHandshakeDir(p) {
-  const dir2 = path4.resolve(handshakeDir());
-  const target = path4.resolve(String(p));
-  if (path4.dirname(target) !== dir2) throw new Error("path outside the handshake directory");
-  return target;
-}
 var forward = (id) => (ev) => {
   win?.webContents.send("pg:event", { id, ...ev });
 };
@@ -5484,13 +5467,6 @@ import_electron2.ipcMain.handle(
   "pg:listNameplates",
   (_e, server) => engine.listNameplates(server ?? {})
 );
-import_electron2.ipcMain.handle("pg:accept", async (_e, id, destDir) => {
-  const dir2 = handshakeDir();
-  if (path4.resolve(String(destDir)) !== path4.resolve(dir2)) {
-    throw new Error("path outside the handshake directory");
-  }
-  return engine.acceptReceive(id, dir2, forward(id));
-});
 import_electron2.ipcMain.handle(
   "pg:acceptDownload",
   async (_e, id, dir2, overwrite) => {
@@ -5551,22 +5527,8 @@ import_electron2.ipcMain.handle("pg:statTarget", async (_e, dir2, fileName) => {
 });
 import_electron2.ipcMain.handle("pg:deviceName", () => os.hostname());
 import_electron2.ipcMain.handle("pg:version", () => import_electron2.app.getVersion());
-import_electron2.ipcMain.handle("pg:tempDir", () => handshakeDir());
 import_electron2.ipcMain.handle("pg:pairs:get", () => readPairs());
 import_electron2.ipcMain.handle("pg:pairs:set", (_e, json) => writePairs(json));
-import_electron2.ipcMain.handle("pg:writeTemp", async (_e, name, content) => {
-  const file = path4.join(handshakeDir(), safeFileName(String(name)));
-  await fs3.promises.writeFile(file, content, { encoding: "utf8", mode: 384 });
-  return file;
-});
-import_electron2.ipcMain.handle(
-  "pg:readText",
-  async (_e, p) => fs3.promises.readFile(insideHandshakeDir(p), "utf8")
-);
-import_electron2.ipcMain.handle(
-  "pg:deleteFile",
-  async (_e, p) => fs3.promises.unlink(insideHandshakeDir(p)).catch(() => void 0)
-);
 import_electron2.ipcMain.handle("pg:reject", (_e, id) => {
   looseReceives.delete(id);
   return engine.rejectReceive(id);
@@ -5768,7 +5730,7 @@ async function runSmokePairShow() {
   await smokeWaitFor("Copy pairing code", 1e4);
   await smokeClick("Copy pairing code");
   await new Promise((r) => setTimeout(r, 300));
-  console.log(`PAIR-PAYLOAD:${import_electron2.clipboard.readText()}`);
+  console.log(`PAIR-PAYLOAD:${await import_electron2.clipboard.readText()}`);
   await smokeWaitFor("Paired with", 12e4);
   console.log("SMOKE:PAIRED-OK");
   import_electron2.app.exit(0);

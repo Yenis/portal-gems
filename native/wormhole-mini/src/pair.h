@@ -47,19 +47,10 @@ extern "C" {
 typedef struct {
     char name[WH_PAIR_NAME_MAX];
     unsigned char secret[WH_PAIR_SECRET_LEN];
-    /* Non-zero when the device that made this payload can be handed the
-     * handshake as a text message ("hs":"msg"), which needs no transit at
-     * all; zero means it only knows the original file form, which does.
-     * Every sender must honour it - that is what lets this client pair with
-     * a PortalGems that predates the message form, and the other way round.
-     * Always set it explicitly: encode writes the key only when it is set,
-     * so a payload without it is byte-for-byte what every earlier version
-     * produced. */
-    int wants_message;
     /* The longest text, in bytes, the device that made this payload can
-     * receive ("mt", MAX_TEXT_BYTES in core); 0 when it did not say. Like
-     * `wants_message`, set it explicitly: encode writes it only when it is
-     * not 0, and decode reads anything but a positive whole number as 0. */
+     * receive ("mt", MAX_TEXT_BYTES in core); 0 when it did not say. Always
+     * set it explicitly: encode writes it only when it is not 0, and decode
+     * reads anything but a positive whole number as 0. */
     unsigned long max_text;
 } wh_pair_payload;
 
@@ -68,18 +59,18 @@ typedef struct {
  * disagree by a few minutes and still meet - but not by much more. */
 unsigned long wh_pair_bucket(unsigned long unix_seconds);
 
-/* The one-time wormhole code for a bucket: HMAC-SHA256(secret,
- * "portalgems-code-v1:<bucket>"), the first four bytes as an 8-digit
- * nameplate, the next ten as two groups of hex. */
-void wh_pair_derive_code(const unsigned char secret[WH_PAIR_SECRET_LEN],
-                         unsigned long bucket, char out[WH_PAIR_CODE_MAX]);
-
-/* The same for one of the later codes a bucket holds: attempt 0 is
- * wh_pair_derive_code to the byte, and attempt n > 0 hashes
- * "portalgems-code-v1:<bucket>:<n>", as core's deriveCode does. */
+/* The one-time wormhole code for one of the attempts a bucket holds:
+ * HMAC-SHA256(secret, "portalgems-code-v2:<bucket>:<attempt>"), the first
+ * four bytes as an 8-digit nameplate, the next ten as two groups of hex. The
+ * label decides which versions can meet: it changes only together with
+ * core's deriveCode and with the invitation's prefix. */
 void wh_pair_derive_attempt(const unsigned char secret[WH_PAIR_SECRET_LEN],
                             unsigned long bucket, unsigned int attempt,
                             char out[WH_PAIR_CODE_MAX]);
+
+/* The first of them. */
+void wh_pair_derive_code(const unsigned char secret[WH_PAIR_SECRET_LEN],
+                         unsigned long bucket, char out[WH_PAIR_CODE_MAX]);
 
 /* A paired send that was started and never seen through: the code it used
  * must be assumed to hold a claim until its bucket is over. Whoever stores
@@ -97,24 +88,25 @@ typedef struct {
 unsigned int wh_pair_next_attempt(const wh_pair_send_marker *marker,
                                   unsigned long bucket);
 
-/* "PGPAIR1:" + base64url(JSON {"v":1,"name":...,"secret":...}), plus
- * "hs":"msg" when `wants_message` is set and "mt":<max_text> when that is not
- * 0, in that order, as core's encodePairingPayload. Returns the length, or -1
- * if `cap` is too small. */
+/* "PGPAIR2:" + base64url(JSON {"v":2,"name":...,"secret":...}), plus
+ * "mt":<max_text> when that is not 0, as core's encodePairingPayload. Returns
+ * the length, or -1 if `cap` is too small. */
 long wh_pair_encode(const wh_pair_payload *p, char *out, unsigned long cap);
 
-/* Parse an invitation, tolerating surrounding whitespace. Returns 0, or -1 for
- * anything that is not a v1 payload with a 32-byte secret - the same things
- * parsePairingPayload rejects. A name too long for WH_PAIR_NAME_MAX is not a
- * reason to refuse a pairing; it is replaced rather than truncated mid-way
- * through a character. */
+/* wh_pair_decode: an invitation from a version before 1.5.0 (PortalGems Mini
+ * 0.15.0), whose codes are other ones. That device needs the update. */
+#define WH_PAIR_OLD_INVITATION -2
+
+/* Parse an invitation, tolerating surrounding whitespace. Returns 0,
+ * WH_PAIR_OLD_INVITATION, or -1 for anything that is not a v2 payload with a
+ * 32-byte secret - the same things parsePairingPayload rejects. A name too
+ * long for WH_PAIR_NAME_MAX is not a reason to refuse a pairing; it is
+ * replaced rather than truncated mid-way through a character. */
 int wh_pair_decode(const char *text, unsigned long len, wh_pair_payload *out);
 
-/* The handshake the joining side sends back over the derived code:
- * {"v":1,"name":"..."}, and "mt":<max_text> when that is not 0, as core's
- * encodeHandshake. Sent as a text message when the invitation asked for one
- * (`wants_message`), otherwise as the contents of a small file. Returns the
- * length, or -1. */
+/* The handshake the joining side sends back over the derived code, as a text
+ * message: {"v":1,"name":"..."}, and "mt":<max_text> when that is not 0, as
+ * core's encodeHandshake. Returns the length, or -1. */
 long wh_pair_handshake_encode(const char *name, unsigned long max_text,
                               char *out, unsigned long cap);
 
@@ -133,9 +125,6 @@ int wh_pair_handshake_decode(const char *json, unsigned long len,
  * own. The one difference from core: JavaScript's trim also removes Unicode
  * blanks such as a no-break space, and this removes only the ASCII ones. */
 void wh_pair_clean_name(char *name);
-
-/* The file name the handshake travels under; PAIRING_HANDSHAKE_FILE in core. */
-#define WH_PAIR_HANDSHAKE_FILE "pg-pair-handshake.json"
 
 #ifdef __cplusplus
 }

@@ -90,6 +90,7 @@
     "copied": "Kopiert!",
     "waiting": "Warte, bis das andere Gerät die Kopplung abschließt…",
     "invalidPayload": "Das ist kein gültiger PortalGems-Kopplungscode.",
+    "oldPayload": "Dieser Kopplungscode stammt aus einer älteren Version von PortalGems. Aktualisiere PortalGems auf dem anderen Gerät und beginne dort von vorn.",
     "success": "Mit {{name}} gekoppelt!",
     "failed": "Kopplung fehlgeschlagen: {{message}}",
     "codeButton": "Mit einem Code koppeln",
@@ -136,7 +137,7 @@
     "notOpen": "{{name}} scheint PortalGems nicht geöffnet zu haben. Bitte dort die App öffnen und erneut versuchen.",
     "receiveWaiting": "Suche nach einer Übertragung von {{name}}…",
     "nothingFound": "Von {{name}} ist nichts angekommen. Stelle sicher, dass dort auf Senden getippt wurde, und versuche es erneut.",
-    "pairAgainHint": "Auch nach mehreren Versuchen nichts? Wenn PortalGems auf {{name}} geöffnet ist, haben sich die beiden Geräte vielleicht aus den Augen verloren - zum Beispiel, nachdem eines aus einer Sicherung wiederhergestellt wurde. Entferne die Kopplung auf beiden und kopple sie erneut."
+    "pairAgainHint": "Auch nach mehreren Versuchen nichts? Prüfe zuerst, ob beide Geräte aktuell sind: PortalGems 1.5.0 oder neuer, auf einem Nokia PortalGems Mini 0.15.0. Ein gekoppeltes Gerät mit einer älteren Version wird nicht mehr gefunden. Wenn PortalGems auf {{name}} geöffnet ist, haben sich die beiden Geräte vielleicht aus den Augen verloren - zum Beispiel, nachdem eines aus einer Sicherung wiederhergestellt wurde. Entferne die Kopplung auf beiden und kopple sie erneut."
   },
   "settings": {
     "title": "Einstellungen",
@@ -245,7 +246,7 @@
     "wormholeTitle": "Mit anderen magic-wormhole-Apps verwenden",
     "wormholeBody": "PortalGems spricht das Standardprotokoll von magic-wormhole und funktioniert daher mit dem Terminalprogramm wormhole und anderen magic-wormhole-Apps. Diese nutzen den öffentlichen Server, wechsle also zuerst unter Einstellungen > Verbindungsserver zu Öffentlicher Server. Sende dann wie gewohnt und führe am Computer wormhole receive mit dem hier angezeigten Code aus - oder führe dort wormhole send aus und gib dessen Code unter Datei empfangen ein. Dateien, Ordner und Nachrichten funktionieren alle. Koppeln ist eine PortalGems-Funktion, verwende mit anderen Apps also Einmalcodes. Wechsle danach zurück zum PortalGems-Server, wenn deine anderen Geräte ihn nutzen.",
     "troubleTitle": "Wenn eine Übertragung nicht startet",
-    "troubleBody": "Prüfe, ob PortalGems auf beiden Geräten geöffnet ist und beide online sind. Ein großer Ordner wird vor dem Senden gepackt: Tippe auf dem anderen Gerät erst auf Empfangen, wenn das sendende meldet, dass es bereit ist. Bei gekoppelten Geräten müssen beide Uhren richtig gehen - die Geräte finden einander darüber. Ein Einmalcode funktioniert nur einmal: Ist etwas schiefgegangen, starte das Senden neu, um einen frischen zu bekommen. Wenn Übertragungen mit einem gekoppelten Gerät immer wieder scheitern, obwohl PortalGems auf beiden geöffnet ist, entferne die Kopplung auf beiden Geräten und kopple sie erneut - PortalGems schlägt das nach einigen Versuchen vor."
+    "troubleBody": "Prüfe, ob PortalGems auf beiden Geräten geöffnet ist und beide online sind. Ein großer Ordner wird vor dem Senden gepackt: Tippe auf dem anderen Gerät erst auf Empfangen, wenn das sendende meldet, dass es bereit ist. Bei gekoppelten Geräten müssen beide Uhren richtig gehen - die Geräte finden einander darüber. Ein Einmalcode funktioniert nur einmal: Ist etwas schiefgegangen, starte das Senden neu, um einen frischen zu bekommen. Aktualisiere PortalGems auch auf beiden Geräten: Ab 1.5.0 wird ein gekoppeltes Gerät mit einer älteren Version nicht gefunden. Wenn Übertragungen mit einem gekoppelten Gerät immer wieder scheitern, obwohl PortalGems auf beiden geöffnet ist, entferne die Kopplung auf beiden Geräten und kopple sie erneut - PortalGems schlägt das nach einigen Versuchen vor."
   },
   "explain": {
     "title": "So funktioniert's",

@@ -113,7 +113,7 @@ cancel must cover more than the transfer phase):
   a dropped future (the apps abort the UniFFI future) and never unwinds. That
   matters beyond tidiness - a leftover partial would push the next transfer
   of that name to `name (1).ext`. `::reject()` unchanged.
-- `receive_file(...)` = request + auto-accept (used by pairing handshake).
+- `receive_file(...)` = request + auto-accept (the apps do not use it).
 - **Paired connections** (`src/paired.rs`), for rotating the pairing secret
   (`docs/PAIRING-ROTATION-DESIGN.md`, section 16).
   `paired_connect_send(code, server, hello, cancel) -> PairedSender`
@@ -322,11 +322,12 @@ Consumed by both apps as **npm `file:` symlinks** (see §5 build gotchas).
   then ALL five translations** - `vitest` fails if key sets or `{{placeholders}}`
   diverge (i18n.test.ts).
 - `pairing.ts` - THE protocol-critical file. Payload
-  `PGPAIR1:<b64url(json{v,name,secret})>` (32-byte secret); code derivation
-  `HMAC-SHA256(secret, "portalgems-code-v1:"+bucket)` → 8-digit nameplate +
-  2×10 hex; bucket = unixSeconds/300, receiver tries `[b, b−1, b+1]`.
-  Each bucket holds `PAIRED_CODE_ATTEMPTS` (3) codes: attempt 0 hashes the
-  label above unchanged, later attempts append `":"+attempt`. A sender only
+  `PGPAIR2:<b64url(json{v,name,secret,mt?})>` (32-byte secret); code derivation
+  `HMAC-SHA256(secret, "portalgems-code-v2:"+bucket+":"+attempt)` → 8-digit
+  nameplate + 2×10 hex; bucket = unixSeconds/300, receiver tries
+  `[b, b−1, b+1]`.
+  Each bucket holds `PAIRED_CODE_ATTEMPTS` (3) codes, one per attempt. A
+  sender only
   moves past attempt 0 after one of its own sends failed to finish, because
   that send may still hold its claim on the nameplate, and a second claim on
   it makes the receiver a third, which the server rejects (`crowded`). A
@@ -343,8 +344,7 @@ Consumed by both apps as **npm `file:` symlinks** (see §5 build gotchas).
   to pack went out on a code nobody looked for. Symbian always chose after
   building the archive.
   `candidateCodes()` is the receiver's side of that: every bucket × attempt,
-  likeliest first. Attempt 0 staying byte-identical is what lets an updated
-  device still meet one that knows nothing of attempts.
+  likeliest first.
   `native/wormhole-mini` has the same three codes (`wh_pair_derive_attempt`,
   `wh_pair_next_attempt`); the phone keeps its marker in memory only - see
   "Pairing" in `docs/SYMBIAN.md`.
@@ -357,24 +357,24 @@ Consumed by both apps as **npm `file:` symlinks** (see §5 build gotchas).
     worked, on the mappings the first one opened. `send_text` builds no relay
     hints and negotiates no transit, so the handshake is now one mailbox round
     trip and typically lands in under a second.
-  - **Which form to send is negotiated, so no version is locked out.** The
-    payload carries `hs: 'msg'` when the side that made it can read a message
-    (`wantsMessageHandshake`), and the sender obeys it: message to a peer
-    that asked for one, file to anything older. Receivers accept both.
-    `native/wormhole-mini` implements the same negotiation -
-    `wh_pair_payload.wants_message`, written by `wh_pair_encode` only when
-    set and read back by `wh_pair_decode` - so Symbian pairs without transit
-    against 1.4.0 and still sends a file to anything that did not ask.
-    The field is written only when set, so a payload without it encodes to
-    exactly the bytes earlier versions produced, and every parser - here and
-    `wh_pair_decode` in `native/wormhole-mini` - looks up the keys it knows
-    and ignores the rest. All four version combinations are exercised in
-    core's tests and were checked against a live mailbox.
+  - **There is no other form.** Up to 1.4 a device could ask for the
+    handshake as a message and got a file otherwise, for the sake of
+    versions before 1.4.0. The new codes ended that: such a version cannot
+    meet a newer one anyway. A file offered while pairing is turned down.
+  - **An invitation names its generation.** `PGPAIR1:` was used up to 1.4
+    and `PGPAIR2:` goes with the codes above, because two devices of
+    different generations would otherwise exchange the invitation and then
+    wait for each other until the timeout. `isOldPairingPayload` (in C
+    `WH_PAIR_OLD_INVITATION` from `wh_pair_decode`) recognises the old one
+    and the app says that the other device needs the update
+    (`pair.oldPayload`). An older app turns the new one down as not an
+    invitation. Whoever changes the codes again counts the prefix up too.
+    Parsers look up the keys they know and ignore the rest, so a field can
+    be added without that.
   - **Each side announces the longest text it can receive** as `mt` -
     in the payload (the displayer's) and in the handshake (the joiner's),
     `MAX_TEXT_BYTES` (2,000) here and 1,000 on Symbian (`WH_TEXT_MAX`) -
-    for a later chat feature. Written the same way as `hs`, and read back
-    with `readMaxText` (a positive whole number or nothing); in C
+    for chat. Written only when known, and read back with `readMaxText` (a positive whole number or nothing); in C
     `wh_pair_payload.max_text` and the `max_text` arguments of
     `wh_pair_handshake_encode` / `_decode` do the same, and `test_pair.c`
     encodes core's pinned payload with it byte for byte.
@@ -411,8 +411,9 @@ Consumed by both apps as **npm `file:` symlinks** (see §5 build gotchas).
   or the clocks disagree) rather than to a network problem; the joining
   side's own timeout says `pair.peerStoppedWaiting`. A frozen test vector pins the
   derivation - **changing it breaks pairing between app versions**, so it
-  changes only on purpose: once in the release that brings chat, and again
-  at 2.0.0 (`docs/MESSAGING-DESIGN-REVISION-3.md`, "Versions"). The
+  changes only on purpose: it did in 1.5.0 (PortalGems Mini 0.15.0), the
+  release that brought chat, and will again at 2.0.0
+  (`docs/MESSAGING-DESIGN-REVISION-3.md`, "Versions"). The
   literals are pinned in core's tests and in `native/wormhole-mini`'s
   `test_pair.c`, and were checked against an independent Python
   implementation; the old test compared `deriveCode` with itself and could
@@ -433,8 +434,8 @@ Consumed by both apps as **npm `file:` symlinks** (see §5 build gotchas).
     server.txt holds. **What arrives is cleaned too**: `parsePairingPayload`
     and `parseHandshake` pass the peer's name through `receivedDeviceName`
     (a blank one becomes `UNNAMED_DEVICE`), and `wh_pair_decode` and
-    `wh_pair_handshake_decode` do the same, because a peer on an older build
-    or with a hand-edited file can send anything, and the list keeps it.
+    `wh_pair_handshake_decode` do the same, because a peer with a
+    hand-edited file can send anything, and the list keeps it.
     Renaming later reaches nobody: the peer keeps the name it learned, and
     renames its own end.
   - **Pairing the same device again.** Every pairing makes a new secret, and
@@ -517,7 +518,6 @@ Consumed by both apps as **npm `file:` symlinks** (see §5 build gotchas).
   `baseFingerprint` for the handshake's version record. On the stored
   record: `nextSecret(met, rotationValue)` (HMAC-SHA256(met,
   "portalgems-rotate-v1" + value), pinned against Python), `helloFor`,
-  `rotationAgreed` (the peer sent a hello and either side wants one),
   `withHandshakeStored` / `withCompletionStored` (changes for
   `deviceStore.update`), `peerBaseFor` (sender: the receiver's secret from
   its fingerprint, or stop), `senderFingerprintMatches` (receiver: the
@@ -536,13 +536,12 @@ Consumed by both apps as **npm `file:` symlinks** (see §5 build gotchas).
   a job, `takeTurnIfFree` gives the turn at once or not at all, for a
   chat), `pairedDeviceNow` (the record read fresh inside the turn),
   `transferHello`, `beginPairedSend` / `beginPairedReceive` (after the
-  connect: store the handshake if the two rotate, clear the missed
-  counter; throw `PAIRED_OUT_OF_STEP` / `PAIRED_WRONG_FINGERPRINT` when the
-  exchange must stop), `finishPairedExchange` (the completion and
+  connect: store the handshake, clear the missed counter; throw
+  `PAIRED_OUT_OF_STEP` / `PAIRED_WRONG_FINGERPRINT` when the exchange must
+  stop, which a peer without a rotation record is too), `finishPairedExchange` (the completion and
   `lastUsedAt` in one write), `recordPairedMiss` /
   `shouldSuggestPairingAgain` (from `PAIR_AGAIN_AFTER_MISSES`, 3, misses in
-  a row), and for pairing `pairingHello`, `pairingSecret` (the next secret
-  when both rotate, else the pairing secret) and `newPairing` (the record,
+  a row), and for pairing `pairingHello`, `pairingSecret` (the next secret) and `newPairing` (the record,
   with role and the peer's ceiling). Both apps run it: the desktop in
   `renderer/pairing.ts`, Android in `app-mobile/src/pairing.ts`.
 - `chatrotation.ts` - when a chat message rotates the secret, and when it
@@ -581,16 +580,17 @@ Consumed by both apps as **npm `file:` symlinks** (see §5 build gotchas).
   `errors.outOfStep`, which says to pair again; a decline (the engine's
   "transfer rejected") is `errors.declinedBySender`.
 
-Tests: `cd packages/core && npm test` (vitest, 244 tests).
+Tests: `cd packages/core && npm test` (vitest, about 400 tests).
 
 ### Which versions work together
 
 - One-time codes work between all versions, and with other wormhole clients.
 - Paired devices need the same code derivation, and nothing else: whatever
   comes after the two have met is agreed in the handshake, where an older
-  version passes over what it does not know. Every release so far has the
-  same derivation. When it changes, both devices need the update; pairings
-  stay valid.
+  version passes over what it does not know. When the derivation changes,
+  both devices need the update; pairings stay valid. It has changed once, in
+  1.5.0 and PortalGems Mini 0.15.0: those and later versions meet each other,
+  and so do the earlier ones among themselves.
 - Going back to an older version is not supported. A pairing it breaks is
   made again.
 
@@ -843,8 +843,7 @@ alternatives that were turned down are in `docs/MULTI-FILE-DESIGN.md`):
   instead of the requested one (see the temp-path guard below). A chosen
   folder that cannot be created - deleted, or on a drive no longer mounted -
   also falls back to Downloads rather than failing an already-completed
-  transfer. `pg:statTarget` powers the pre-accept same-name warning;
-  `pg:accept` (explicit dir, pairing handshake) is unchanged.
+  transfer. `pg:statTarget` powers the pre-accept same-name warning.
 - User guide: `Guide` (desktop) and `GuideScreen` (mobile) render the
   `guide.*` strings as titled cards, the same shape as the explainer. The
   section list is per app because two entries are platform-specific: `share`
@@ -1132,7 +1131,8 @@ found and what was done, so the reasoning is not lost:
   accepted into the system temp directory under a fixed name. It now lives
   in `userData/handshake` (0700), and `pg:writeTemp`, `pg:readText`,
   `pg:deleteFile` and `pg:accept` are confined to that directory instead of
-  taking any path the renderer names.
+  taking any path the renderer names. (All of it went in 1.5.0, with the
+  handshake as a file.)
 - **Desktop: the smoke harness and `PG_ADDON_PATH` worked in packaged
   builds.** `PG_SMOKE_RECEIVE=<code>` made the installed app receive and
   accept a transfer by itself, and `PG_ADDON_PATH` made it load a native
@@ -1147,7 +1147,8 @@ found and what was done, so the reasoning is not lost:
   It is the one transfer accepted without asking, and nothing limited it:
   whoever held the pairing secret could have any file, or a folder, written
   unprompted. `isHandshakeOffer` in core refuses folders and anything over
-  `PAIRING_HANDSHAKE_MAX_BYTES` (4096).
+  `PAIRING_HANDSHAKE_MAX_BYTES` (4096). (Since 1.5.0 no file is taken at
+  all while pairing: the handshake is always a message.)
 - **Engine: names from the network are made storable on Windows**
   (`windows_safe_name`, applied under `cfg!(windows)` only): a `:` would
   name a hidden NTFS stream inside another file, a trailing dot changes the

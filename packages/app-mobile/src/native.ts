@@ -81,7 +81,6 @@ export interface SavedToDir {
 interface PortalGemsNativeSpec {
   appVersion: string;
   incomingDir: string;
-  outgoingDir: string;
   deviceName: string;
   locale: string;
   getSetting(key: string): Promise<string | null>;
@@ -114,8 +113,6 @@ interface PortalGemsNativeSpec {
   getPairedDevices(): Promise<string>;
   setPairedDevices(json: string): Promise<void>;
   scanQr(): Promise<string | null>;
-  writeTextFile(dir: string, name: string, content: string): Promise<string>;
-  readTextFile(path: string): Promise<string>;
   deleteFile(path: string): Promise<void>;
   listStaged(path: string): Promise<StagedItem[]>;
   removeStaged(path: string): Promise<void>;
@@ -134,7 +131,6 @@ const native = NativeModules.PortalGemsNative as PortalGemsNativeSpec;
 
 export const appVersion: string = native.appVersion;
 export const incomingDir: string = native.incomingDir;
-export const outgoingDir: string = native.outgoingDir;
 export const deviceName: string = native.deviceName;
 export const deviceLocale: string = native.locale;
 export const getSetting = (key: string) => native.getSetting(key);
@@ -147,9 +143,6 @@ export const consumePendingShare = () => native.consumePendingShare();
 export const getPairedDevicesJson = () => native.getPairedDevices();
 export const setPairedDevicesJson = (json: string) => native.setPairedDevices(json);
 export const scanQr = () => native.scanQr();
-export const writeTextFile = (dir: string, name: string, content: string) =>
-  native.writeTextFile(dir, name, content);
-export const readTextFile = (path: string) => native.readTextFile(path);
 export const deleteFile = (path: string) => native.deleteFile(path);
 export const clearStaging = () => native.clearStaging();
 export const listStaged = (path: string) => native.listStaged(path);

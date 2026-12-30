@@ -28,7 +28,8 @@ The design's order of work (its section 14):
 | 9. The Android chat | Built on `messaging` |
 | 10. The explanation, the guide, `PRIVACY.md`, the README | Built on `messaging` |
 | 11. The load test, the database in memory | Done on the PortalGems server, 2026-12-30 |
-| 12. New transfer codes, in all three apps at once | **Next**; in the same release as chat |
+| 12. New transfer codes, in all three apps at once | Built on `messaging`, 2026-12-30 |
+| The release: 1.5.0, PortalGems Mini 0.15.0 | **Next** |
 
 Branch `messaging` has master up to 1.4.11.
 
@@ -134,7 +135,12 @@ Also known now:
 | System map, build gotchas, feature recipes | `docs/ARCHITECTURE.md` |
 
 A pairing made before 1.4.8 has no `role` and cannot chat; the app asks for
-the devices to be paired again.
+the devices to be paired again. Its transfers go on working.
+
+The transfer codes are pinned in `packages/core/src/__tests__/pairing.test.ts`
+and `native/wormhole-mini/tests/test_pair.c`, both checked against Python.
+Changing them again (2.0.0) means changing both, the prefix of the invitation,
+and releasing all three apps together.
 
 ## 5. Working on it
 
@@ -159,8 +165,8 @@ the devices to be paired again.
   development status. Each user-visible feature goes into the in-app guide,
   in all six languages.
 
-Before release: a lawyer in Bosnia and Herzegovina is consulted (design,
-section 12). Worth arranging early. For the lawyer to check: `TERMS.md`, and
+A lawyer in Bosnia and Herzegovina is consulted (design, section 12). The
+release does not wait for it (decided on 2026-12-30). For the lawyer to check: `TERMS.md`, and
 `docs/CHAT-SAFETY.md`, which has the risks and why content cannot be
 inspected. Both are drafts until then. Questions to bring:
 
@@ -179,5 +185,7 @@ address for it, and the release does not wait for it (`docs/BACKLOG.md`).
 
 > Read docs/MESSAGING-HANDOFF.md, then docs/MESSAGING-DESIGN-REVISION-3.md
 > (on branch messaging). We are building chat, one step and one commit at a
-> time. Next is step 12 of the design's section 14, the new transfer codes in
-> all three apps at once: agree it with me first.
+> time. All steps of the design's section 14 are done. Next is the release,
+> 1.5.0 with PortalGems Mini 0.15.0: version numbers and release notes, which
+> tell people to update all their devices. After it comes chat for Symbian, on
+> its own branch: agree it with me first.

@@ -10,7 +10,6 @@ import {
   nameplateOf,
   nextSecret,
   peerBaseFor,
-  rotationAgreed,
   senderFingerprintMatches,
   withCompletionStored,
   withHandshakeStored,
@@ -43,17 +42,6 @@ describe('nextSecret', () => {
 describe('the hello', () => {
   it('names the secret the device sends on', () => {
     expect(helloFor(device('a'), true)).toEqual({ wants: true, base: baseFingerprint(S0) });
-  });
-
-  it('rotates when the peer knows rotation and either side asks', () => {
-    const yes = { wants: true, base: 'x' };
-    const no = { wants: false, base: 'x' };
-    expect(rotationAgreed(yes, yes)).toBe(true);
-    expect(rotationAgreed(yes, no)).toBe(true);
-    expect(rotationAgreed(no, yes)).toBe(true);
-    expect(rotationAgreed(no, no)).toBe(false);
-    expect(rotationAgreed(yes, null)).toBe(false);
-    expect(rotationAgreed(yes, undefined)).toBe(false);
   });
 });
 

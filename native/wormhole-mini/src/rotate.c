@@ -141,11 +141,6 @@ void wh_rot_hello_for(const unsigned char base[LEN], int wants, wh_rot_hello *ou
     wh_rot_fingerprint(base, out->base);
 }
 
-int wh_rot_agreed(const wh_rot_hello *ours, const wh_rot_meeting *meeting)
-{
-    return meeting->peer_has_hello && (ours->wants || meeting->peer.wants);
-}
-
 void wh_rot_value(const unsigned char session_key[LEN], unsigned char out[LEN])
 {
     wh_derive_key_str(session_key, "portalgems-rotate-value-v1", out);
@@ -164,14 +159,12 @@ void wh_rot_next_secret(const unsigned char met[LEN], const unsigned char value[
 
 int wh_rot_begin_send(wh_rot_slots *s, const wh_rot_meeting *meeting, wh_rot_exchange *x)
 {
-    wh_rot_hello ours;
     unsigned char peer_base[LEN];
     wh_rot_slots after;
 
     x->rotates = 0;
-    wh_rot_transfer_hello(s, &ours);
-    if (!wh_rot_agreed(&ours, meeting)) return WH_ROT_OK;
-    if (wh_rot_secret_for_fingerprint(s, meeting->peer.base, peer_base) != 0) {
+    if (!meeting->peer_has_hello ||
+        wh_rot_secret_for_fingerprint(s, meeting->peer.base, peer_base) != 0) {
         return WH_ROT_OUT_OF_STEP;
     }
     copy32(x->met, s->base);
@@ -188,13 +181,10 @@ int wh_rot_begin_send(wh_rot_slots *s, const wh_rot_meeting *meeting, wh_rot_exc
 int wh_rot_begin_receive(wh_rot_slots *s, const unsigned char met[LEN],
                          const wh_rot_meeting *meeting, wh_rot_exchange *x)
 {
-    wh_rot_hello ours;
     wh_rot_slots after;
 
     x->rotates = 0;
-    wh_rot_transfer_hello(s, &ours);
-    if (!wh_rot_agreed(&ours, meeting)) return WH_ROT_OK;
-    if (!wh_rot_sender_matches(met, meeting->peer.base)) return WH_ROT_WRONG_FP;
+    if (!meeting->peer_has_hello || !wh_rot_sender_matches(met, meeting->peer.base)) return WH_ROT_WRONG_FP;
     copy32(x->met, met);
     wh_rot_next_secret(x->met, meeting->value, x->next);
     after = *s;
@@ -215,13 +205,9 @@ int wh_rot_finish(wh_rot_slots *s, const wh_rot_exchange *x)
 int wh_rot_pairing_secret(const unsigned char initial[LEN], const wh_rot_meeting *meeting,
                           unsigned char out[LEN])
 {
-    wh_rot_hello ours;
-    wh_rot_hello_for(initial, 1, &ours);
-    if (!wh_rot_agreed(&ours, meeting)) {
-        copy32(out, initial);
-        return WH_ROT_OK;
+    if (!meeting->peer_has_hello || !wh_rot_sender_matches(initial, meeting->peer.base)) {
+        return WH_ROT_WRONG_FP;
     }
-    if (!same_str(meeting->peer.base, ours.base)) return WH_ROT_WRONG_FP;
     wh_rot_next_secret(initial, meeting->value, out);
     return WH_ROT_OK;
 }

@@ -235,8 +235,7 @@ file or one folder at a time.
   stops working after the next transfers. The flip side: a device whose app
   data is restored from a backup older than its last transfer is out of step
   with the other and must be paired again (the app suggests it after a few
-  tries that find nothing). Pairings with older versions of PortalGems keep
-  their secret.
+  tries that find nothing).
 - **Chat messages** pass through the mailbox server encrypted, each under a
   key from a handshake of its own, and never touch a transit connection. A
   message leaves your device only after the other device has proved that it
@@ -272,11 +271,10 @@ devices effortless - with no server involved:
    them. Either way the same thing crosses - a device name and a random
    256-bit secret - and both devices store it locally (Keystore/keychain). A
    typed code carries the secret through an encrypted wormhole rather than
-   across the room on a screen, and it works once. Between two devices on 1.4.0 or
-   newer, pairing asks nothing of your network beyond the meeting point they
-   have both already reached - they never have to connect to each other
-   directly - so it works the first time, even between a laptop and a phone
-   that have never met.
+   across the room on a screen, and it works once. Pairing asks nothing of
+   your network beyond the meeting point both devices have already reached -
+   they never have to connect to each other directly - so it works the first
+   time, even between a laptop and a phone that have never met.
 2. **Name things how you like.** Each device has a name it gives out when
    pairing - the computer's hostname, the phone's own name - and you can
    change it in Settings. You can also rename any device you have paired
@@ -295,6 +293,12 @@ devices effortless - with no server involved:
 4. **Both apps must be open.** There is no background service and no push
    server. If the other device isn't listening, the transfer times out with a
    clear message.
+
+**Keep all your devices up to date.** Paired devices find each other from
+version 1.5.0 on (PortalGems Mini: 0.15.0), and a device on an older version
+does not find them until it is updated. You do not have to pair anything
+again: once both are updated, the pairing works as before. One-time codes work
+between all versions.
 
 Paired devices can be removed at any time. Losing a phone? Remove it on the
 other device and the stored secret becomes useless.

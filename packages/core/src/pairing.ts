@@ -69,29 +69,16 @@ export interface PairedDevice {
 
 export interface PairingPayload {
   t: 'portalgems-pair';
-  v: 1;
+  v: 2;
   /** device name of the side that generated (displays) the payload */
   name: string;
   /** shared 32-byte secret, base64url */
   secret: string;
   /**
-   * How this device can be sent the handshake that closes the pairing.
-   *
-   * `'msg'` means it reads a wormhole message, which needs no connection
-   * between the two devices; absent means it only knows the original file
-   * form, which does. The payload crosses before the handshake, so the side
-   * that sends the handshake knows which to use - which is what lets 1.4.0
-   * pair with an older build, and with Symbian, in both directions.
-   *
-   * Everything that parses this payload looks up the keys it knows and
-   * ignores the rest, here and in `native/wormhole-mini`, so adding the
-   * field left every existing version able to read it.
-   */
-  hs?: 'msg';
-  /**
    * The longest text, in bytes, the device that made the payload can
-   * receive (`MAX_TEXT_BYTES`). Absent from payloads made before it was
-   * announced; like `hs`, a reader that does not know it ignores it.
+   * receive (`MAX_TEXT_BYTES`). Everything that parses a payload looks up
+   * the keys it knows and ignores the rest, here and in
+   * `native/wormhole-mini`, so another one can be added the same way.
    */
   mt?: number;
 }
@@ -184,26 +171,6 @@ export function pollPauseMs(elapsedMs: number): number {
 /** Where both apps keep their in-flight send markers. */
 export const SEND_ATTEMPTS_KEY = 'pg-paired-send-attempts';
 
-/** File name used for the one-shot pairing handshake transfer. */
-export const PAIRING_HANDSHAKE_FILE = 'pg-pair-handshake.json';
-
-/**
- * The largest file a displayer takes as a pairing handshake.
- *
- * A handshake is `{"v":1,"name":"..."}` with a name of at most
- * `DEVICE_NAME_MAX_BYTES`, so a hundred bytes or so. It is the one transfer
- * that is accepted without asking, which makes its size the thing to check:
- * without a limit, whoever holds the pairing secret - the device being
- * paired, or someone who guessed a pairing code - could have any file, or a
- * folder, written to disk unprompted.
- */
-export const PAIRING_HANDSHAKE_MAX_BYTES = 4096;
-
-/** Whether an offer can be a file handshake: one small file, never a folder. */
-export function isHandshakeOffer(fileSize: number, isFolder: boolean): boolean {
-  return !isFolder && Number.isFinite(fileSize) && fileSize >= 0 && fileSize <= PAIRING_HANDSHAKE_MAX_BYTES;
-}
-
 const B64URL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 
 // Hermes has no TextDecoder (and older versions no TextEncoder), so we carry
@@ -290,54 +257,56 @@ export function fromBase64Url(s: string): Uint8Array {
 export function createPairingPayload(myDeviceName: string): PairingPayload {
   return {
     t: 'portalgems-pair',
-    v: 1,
+    v: 2,
     name: myDeviceName,
     secret: toBase64Url(randomBytes(32)),
-    hs: 'msg',
     mt: MAX_TEXT_BYTES,
   };
 }
 
 /**
- * Whether the device that made this payload can be handed the handshake as a
- * message. False for anything that predates it, which must be sent a file.
+ * What an encoded payload starts with. It changes together with the codes
+ * derived from the secret (`deriveCode`): two devices that derive different
+ * ones would only wait for each other, so a version with other codes must not
+ * accept the payload in the first place. `PGPAIR1:` was used up to 1.4.
  */
-export function wantsMessageHandshake(payload: PairingPayload): boolean {
-  return payload.hs === 'msg';
+const PAYLOAD_PREFIX = 'PGPAIR2:';
+const OLD_PAYLOAD = /^PGPAIR1:/;
+
+/**
+ * Whether this is a pairing payload made by a version from before the codes
+ * changed, so that the screen can say which device needs the update.
+ */
+export function isOldPairingPayload(raw: string): boolean {
+  return OLD_PAYLOAD.test(raw.trim());
 }
 
 /** Compact string form: shown in QR codes and usable via copy/paste. */
 export function encodePairingPayload(p: PairingPayload): string {
-  // `hs` and `mt` are written only when set, so a payload without them
-  // encodes to exactly the bytes every earlier version produced.
   const json = JSON.stringify({
     v: p.v,
     name: p.name,
     secret: p.secret,
-    ...(p.hs ? { hs: p.hs } : {}),
     ...(p.mt !== undefined ? { mt: p.mt } : {}),
   });
-  return `PGPAIR1:${toBase64Url(utf8Encode(json))}`;
+  return `${PAYLOAD_PREFIX}${toBase64Url(utf8Encode(json))}`;
 }
 
 export function parsePairingPayload(raw: string): PairingPayload | null {
-  const match = raw.trim().match(/^PGPAIR1:([A-Za-z0-9\-_]+)$/);
-  if (!match) return null;
+  const text = raw.trim();
+  if (!text.startsWith(PAYLOAD_PREFIX)) return null;
   try {
-    const json = JSON.parse(utf8Decode(fromBase64Url(match[1])));
-    if (json?.v !== 1 || typeof json.name !== 'string' || typeof json.secret !== 'string') {
+    const json = JSON.parse(utf8Decode(fromBase64Url(text.slice(PAYLOAD_PREFIX.length))));
+    if (json?.v !== 2 || typeof json.name !== 'string' || typeof json.secret !== 'string') {
       return null;
     }
     if (fromBase64Url(json.secret).length !== 32) return null;
     const payload: PairingPayload = {
       t: 'portalgems-pair',
-      v: 1,
+      v: 2,
       name: receivedDeviceName(json.name),
       secret: json.secret,
     };
-    // Unknown values are treated as absent: a future form this build cannot
-    // send must not stop it pairing the way it knows.
-    if (json.hs === 'msg') payload.hs = 'msg';
     const mt = readMaxText(json.mt);
     if (mt !== undefined) payload.mt = mt;
     return payload;
@@ -366,12 +335,8 @@ export function candidateBuckets(nowMs: number = Date.now()): number[] {
  * which the engine gives up on after 10 s of silence (`SILENCE_LIMIT` in
  * native/wormhole-core/src/paired.rs).
  *
- * The pairing handshake uses these too. Its secret is one-shot, so it has no
- * stale claims to route around, but it has the same need to move on: once the
- * two sides have met, the nameplate is released, and a handshake that then
- * fails - transit not coming up, most often, the first time two devices meet -
- * cannot be retried on the code it failed on. The sender moves to the next
- * attempt and the receiver is already looking there.
+ * The device that shows a pairing invitation looks for the other one's
+ * handshake on these too.
  */
 export function candidateCodes(secretB64: string, nowMs: number = Date.now()): string[] {
   const codes: string[] = [];
@@ -478,21 +443,17 @@ export function withSendFinished(attempts: SendAttempts, deviceId: string): Send
  * the public mailbox server is negligible) and 80 bits of hex password.
  *
  * `attempt` picks between the codes a bucket holds (see
- * `PAIRED_CODE_ATTEMPTS`). Attempt 0 hashes exactly what every release has
- * hashed, so a device that knows nothing of attempts still meets an updated
- * one on the code both of them derive first.
+ * `PAIRED_CODE_ATTEMPTS`).
+ *
+ * The label is what decides which versions can meet. It changed from v1 to v2
+ * in 1.5.0, and changes again at 2.0.0
+ * (docs/MESSAGING-DESIGN-REVISION-3.md, "Versions"): here, in
+ * `native/wormhole-mini` and in the payload's prefix at once, and never by
+ * the way.
  */
 export function deriveCode(secretB64: string, bucket: number, attempt = 0): string {
   const key = fromBase64Url(secretB64);
-  const mac = hmac(
-    sha256,
-    key,
-    utf8Encode(
-      attempt === 0
-        ? `portalgems-code-v1:${bucket}`
-        : `portalgems-code-v1:${bucket}:${attempt}`
-    )
-  );
+  const mac = hmac(sha256, key, utf8Encode(`portalgems-code-v2:${bucket}:${attempt}`));
   const u32 = ((mac[0] << 24) | (mac[1] << 16) | (mac[2] << 8) | mac[3]) >>> 0;
   const nameplate = String(10_000_000 + (u32 % 90_000_000));
   const hex = Array.from(mac.slice(4, 14))
@@ -638,7 +599,7 @@ export function newDeviceId(): string {
   return toBase64Url(randomBytes(9));
 }
 
-/** Contents of the handshake file the scanner sends back to the displayer. */
+/** The message the joining device sends back to the one that showed the code. */
 export interface HandshakeMessage {
   v: 1;
   name: string;
@@ -689,17 +650,20 @@ const WORMHOLE_CODE_RE = /^\d+(-[a-zA-Z0-9]+)+$/;
 
 export type PairingInput =
   | { kind: 'code'; code: string }
-  | { kind: 'payload'; payload: PairingPayload };
+  | { kind: 'payload'; payload: PairingPayload }
+  /** Made by a version from before the codes changed (`isOldPairingPayload`). */
+  | { kind: 'old-payload' };
 
 /**
  * What the user typed or pasted into the pairing field: a wormhole code to
- * receive an invitation over, or a pasted `PGPAIR1:` payload. One field takes
+ * receive an invitation over, or a pasted `PGPAIR2:` payload. One field takes
  * both so the screen does not have to explain the difference.
  */
 export function classifyPairingInput(raw: string): PairingInput | null {
   const s = raw.trim();
   const payload = parsePairingPayload(s);
   if (payload) return { kind: 'payload', payload };
+  if (isOldPairingPayload(s)) return { kind: 'old-payload' };
   if (WORMHOLE_CODE_RE.test(s)) return { kind: 'code', code: s };
   return null;
 }

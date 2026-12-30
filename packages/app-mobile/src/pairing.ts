@@ -12,8 +12,8 @@ import {
   deriveCode,
   deviceSlots,
   encodeHandshake,
+  isOldPairingPayload,
   finishPairedExchange,
-  isTransitFailure,
   lookSecrets,
   nameplateOf,
   newPairing,
@@ -22,10 +22,7 @@ import {
   pairingSecret,
   pairingTurns,
   parseHandshake,
-  isHandshakeOffer,
   PAIRED_WRONG_FINGERPRINT,
-  PAIRING_HANDSHAKE_FILE,
-  PAIRED_CODE_ATTEMPTS,
   PAIRING_TIMED_OUT,
   pollPauseMs,
   PAIRED_RECEIVE_TIMEOUT_MS,
@@ -33,7 +30,6 @@ import {
   recordPairedMiss,
   sanitizeDeviceName,
   transferHello,
-  wantsMessageHandshake,
   deviceStore,
   earlierPairingNamedLike,
   withEarlierReplaced,
@@ -52,13 +48,8 @@ import {
   type PairedSendConnectionLike,
 } from 'wormhole-rn';
 import {
-  deleteFile,
   getPairedDevicesJson,
-  incomingDir,
-  outgoingDir,
-  readTextFile,
   setPairedDevicesJson,
-  writeTextFile,
 } from './native';
 import { currentServer } from './server';
 
@@ -114,6 +105,8 @@ export async function removeDevice(id: string): Promise<void> {
 
 /** The code carried something other than a pairing invitation. */
 export class NotAnInvitationError extends Error {}
+/** The invitation is from a version whose codes this one does not derive. */
+export class OldInvitationError extends Error {}
 
 /**
  * Joining side of pairing over a code: receive the invitation the other
@@ -132,15 +125,11 @@ export async function receivePairingInvitation(
     throw new NotAnInvitationError();
   }
   const payload = parsePairingPayload(text);
-  if (!payload) throw new NotAnInvitationError();
+  if (!payload) {
+    throw isOldPairingPayload(text) ? new OldInvitationError() : new NotAnInvitationError();
+  }
   return payload;
 }
-
-const quietListener = {
-  onCode: () => {},
-  onTransit: () => {},
-  onProgress: () => {},
-};
 
 // ---------------------------------------------------------------------------
 // Paired transfers (docs/PAIRING-ROTATION-DESIGN.md, section 16; the steps
@@ -158,9 +147,9 @@ export const turns = pairingTurns();
 export const rotatedAt = new Map<string, number>();
 
 /** The exchange is complete: store that, and note when it rotated. */
-async function finishExchange(deviceId: string, rotation: Rotation | null): Promise<void> {
+async function finishExchange(deviceId: string, rotation: Rotation): Promise<void> {
   await finishPairedExchange(devices, deviceId, rotation);
-  if (rotation) rotatedAt.set(deviceId, Date.now());
+  rotatedAt.set(deviceId, Date.now());
 }
 
 /**
@@ -212,8 +201,8 @@ export interface PairedSendSteps {
 
 /**
  * A paired send: in the pairing's turn, connect on a code from the secret as
- * stored now, store the handshake if the two rotate, deliver, and store the
- * completion. `signal` cancels it, waiting for its turn included.
+ * stored now, store the handshake, deliver, and store the completion. `signal`
+ * cancels it, waiting for its turn included.
  */
 export async function sendPaired(
   deviceId: string,
@@ -376,81 +365,45 @@ export async function receivePaired(deviceId: string, signal: AbortSignal): Prom
 // Pairing
 
 /**
- * Scanner side of the handshake: send our device name over the derived code.
- * On success the displayer has stored us; we store them (payload.name).
+ * Scanner/paster side: send our device name over the derived code.
  *
- * The name travels as a wormhole *message* where the other side can read one
- * (`payload.hs`). A file needs transit - a connection the two devices open to
- * each other - and the first time two devices meet that is exactly what tends
- * to fail, which used to strand both sides of a pairing. A message rides
- * inside the offer itself, so pairing asks nothing of the network beyond
- * reaching the mailbox, which both devices have already done by this point.
- * A peer that predates the message form is still sent a file.
+ * The name travels as a wormhole *message*, inside the offer itself, so
+ * pairing asks nothing of the network beyond reaching the mailbox, which both
+ * devices have already done by this point. A file would need transit - a
+ * connection the two open to each other - and that is what tends to fail the
+ * first time two devices meet.
  *
- * The connection is a paired one, so the pairing is the first rotation: if
- * the other side rotates too, the secret stored is the next one, and the
- * pairing secret is spent (`pairingSecret`).
+ * The connection is a paired one, so the pairing is the first rotation: the
+ * secret stored is the next one, and the pairing secret is spent
+ * (`pairingSecret`).
  */
 export async function completePairingAsScanner(
   payload: PairingPayload,
   myName: string,
   signal: AbortSignal
 ): Promise<PairedDevice> {
-  const server = await currentServer();
-  const handshake = encodeHandshake(myName);
-  // Only send a message to a device that said it can read one. Anything
-  // older - and Symbian - still wants the file, and sending what the peer
-  // understands is what keeps pairing across versions working.
-  const asMessage = wantsMessageHandshake(payload);
-  const path = asMessage
-    ? null
-    : await writeTextFile(outgoingDir, PAIRING_HANDSHAKE_FILE, handshake);
+  const connection = await pairedConnectSend(
+    deriveCode(payload.secret, currentBucket()),
+    await currentServer(),
+    pairingHello(payload.secret),
+    { signal }
+  );
+  let secret;
   try {
-    let lastError: unknown = null;
-    for (let attempt = 0; attempt < PAIRED_CODE_ATTEMPTS; attempt += 1) {
-      if (signal.aborted) break;
-      try {
-        const code = deriveCode(payload.secret, currentBucket(), attempt);
-        const connection = await pairedConnectSend(
-          code,
-          server,
-          pairingHello(payload.secret),
-          { signal }
-        );
-        let secret;
-        try {
-          secret = pairingSecret(payload.secret, connection.handshake());
-        } catch (e) {
-          await connection.close().catch(() => undefined);
-          throw e;
-        }
-        if (path === null) {
-          await connection.sendText(handshake, { signal });
-        } else {
-          await connection.sendFile(path, quietListener, { signal });
-        }
-        return await addDevice(
-          newPairing({ name: payload.name, secret, role: 'second', peerMaxText: payload.mt })
-        );
-      } catch (e) {
-        lastError = e;
-        // A message needs no transit, so this should not happen for that
-        // reason any more - but a file still can, and then the code it
-        // failed on is spent (the nameplate goes the moment the two sides
-        // meet), so the next one is where the other side is looking.
-        if (!isTransitFailure(e)) throw e;
-      }
-    }
-    throw lastError ?? new Error('pairing cancelled');
-  } finally {
-    if (path !== null) deleteFile(path).catch(() => undefined);
+    secret = pairingSecret(payload.secret, connection.handshake());
+  } catch (e) {
+    await connection.close().catch(() => undefined);
+    throw e;
   }
+  await connection.sendText(encodeHandshake(myName), { signal });
+  return addDevice(
+    newPairing({ name: payload.name, secret, role: 'second', peerMaxText: payload.mt })
+  );
 }
 
 /**
  * Displayer side: poll the derived codes until the scanner's handshake
- * arrives, and store the pairing - with the next secret, if the peer rotates
- * too.
+ * arrives, and store the pairing, with the next secret.
  */
 export async function waitForPairingAsDisplayer(
   payload: PairingPayload,
@@ -494,35 +447,13 @@ export async function waitForPairingAsDisplayer(
         realError = e;
         continue;
       }
-      // A handshake sent as a message is already here - the engine
-      // acknowledged it as it was read, so there is nothing to accept.
+      // Nothing to accept: the engine acknowledged the message as it was read.
       const sent = incoming.text();
-      if (sent !== undefined) {
-        const message = parseHandshake(sent);
-        if (message) return await stored(message.name, secret, message.mt);
-        realError = new Error('malformed handshake');
-        continue;
-      }
-      try {
-        // A peer on 1.3.x, or Symbian, still sends the handshake as a file;
-        // take it the old way so pairing with one keeps working. This is the
-        // one transfer taken without asking, so it has to look like a
-        // handshake first: one small file.
-        if (!isHandshakeOffer(Number(incoming.fileSize()), incoming.folderOffer() != null)) {
-          incoming.reject().catch(() => undefined);
-          realError = new Error('malformed handshake');
-          continue;
-        }
-        const saved = await incoming.accept(incomingDir, quietListener, { signal });
-        const message = parseHandshake(await readTextFile(saved));
-        deleteFile(saved).catch(() => undefined);
-        if (message) return await stored(message.name, secret, message.mt);
-        realError = new Error('malformed handshake');
-      } catch (e) {
-        // The peer was here and the file handshake failed - transit, most
-        // likely. It moves on to its next code, which this loop covers.
-        realError = e;
-      }
+      const message = sent !== undefined ? parseHandshake(sent) : null;
+      if (message) return await stored(message.name, secret, message.mt);
+      // A file offered here is not a handshake, and is not taken.
+      if (sent === undefined) incoming.reject().catch(() => undefined);
+      realError = new Error('malformed handshake');
     }
     if (signal.aborted) break;
     await pause(started);

@@ -16,7 +16,6 @@
  * - Store what wh_rot_begin_send / wh_rot_begin_receive leave in the slots
  *   before the payload moves (sender) or before acknowledging (receiver),
  *   and what wh_rot_finish leaves once the transfer has completed.
- * - Store nothing for an exchange that does not rotate.
  *
  * Nothing here touches storage or the network. */
 #ifndef WH_ROTATE_H
@@ -55,14 +54,14 @@ typedef struct {
 /* What both sides learn once the key exchange and the version records are
  * done: the engine's PairedHandshake. */
 typedef struct {
-    int peer_has_hello;               /* zero: the peer does not know rotation */
+    int peer_has_hello;               /* zero: it said nothing; not a device in step */
     wh_rot_hello peer;
     unsigned char value[WH_ROT_SECRET_LEN];   /* the rotation value */
 } wh_rot_meeting;
 
-/* A rotating exchange in progress: core's Rotation. */
+/* An exchange in progress: core's Rotation. */
 typedef struct {
-    int rotates;
+    int rotates;                      /* zero until a begin function succeeds */
     unsigned char met[WH_ROT_SECRET_LEN];
     unsigned char next[WH_ROT_SECRET_LEN];
 } wh_rot_exchange;
@@ -117,9 +116,6 @@ int wh_rot_sender_matches(const unsigned char met[WH_ROT_SECRET_LEN], const char
 void wh_rot_hello_for(const unsigned char base[WH_ROT_SECRET_LEN], int wants,
                       wh_rot_hello *out);
 
-/* rotationAgreed: the peer sent a hello, and at least one side asked. */
-int wh_rot_agreed(const wh_rot_hello *ours, const wh_rot_meeting *meeting);
-
 /* The rotation value: HKDF-SHA256 of the session key (the wormhole key the
  * PAKE gave), no salt, info "portalgems-rotate-value-v1", 32 bytes. Both
  * sides derive it; nobody else can. */
@@ -136,17 +132,18 @@ void wh_rot_next_secret(const unsigned char met[WH_ROT_SECRET_LEN],
 /* Return codes of the two begin functions. */
 #define WH_ROT_OK            0
 /* PAIRED_OUT_OF_STEP: the receiver named a secret this device does not
- * hold. Stop the exchange - closing it with WH_ROT_CLOSED_REASON - and
+ * hold, or none. Stop the exchange - closing it with WH_ROT_CLOSED_REASON - and
  * store nothing. */
 #define WH_ROT_OUT_OF_STEP  -1
-/* PAIRED_WRONG_FINGERPRINT: the sender is not on the secret the two met on.
+/* PAIRED_WRONG_FINGERPRINT: the sender is not on the secret the two met on,
+ * or did not say.
  * The same. */
 #define WH_ROT_WRONG_FP     -2
 
 /* Sender, once the paired connection is open on a code from the slots'
- * base: beginPairedSend. If the two rotate, the slots now hold the
- * handshake - store them before sending - and `x` the exchange to finish.
- * If not, `x->rotates` is zero and the slots are unchanged. */
+ * base: beginPairedSend. The slots now hold the handshake - store them before
+ * sending - and `x` the exchange to finish. On failure both are unchanged but
+ * for `x->rotates`, which is zero. */
 int wh_rot_begin_send(wh_rot_slots *s, const wh_rot_meeting *meeting,
                       wh_rot_exchange *x);
 
@@ -157,15 +154,14 @@ int wh_rot_begin_receive(wh_rot_slots *s,
                          const unsigned char met[WH_ROT_SECRET_LEN],
                          const wh_rot_meeting *meeting, wh_rot_exchange *x);
 
-/* Either side, once the transfer has completed: the completion to store, if
- * the exchange rotated. Returns 1 if the slots changed. */
+/* Either side, once the transfer has completed: the completion to store.
+ * Returns 1 if the slots changed. */
 int wh_rot_finish(wh_rot_slots *s, const wh_rot_exchange *x);
 
 /* pairingSecret: the secret a new pairing is stored with, from the exchange
- * that completed it, in `out`. The pairing secret itself if the other side
- * does not rotate; the next secret if both do, so a photo of the pairing
- * code is spent. Returns WH_ROT_OK, or WH_ROT_WRONG_FP if the other side's
- * fingerprint does not name `initial`. */
+ * that completed it, in `out`: the next one, so a photo of the pairing code
+ * is spent. Returns WH_ROT_OK, or WH_ROT_WRONG_FP if the other side's
+ * fingerprint does not name `initial`, or there is none. */
 int wh_rot_pairing_secret(const unsigned char initial[WH_ROT_SECRET_LEN],
                           const wh_rot_meeting *meeting,
                           unsigned char out[WH_ROT_SECRET_LEN]);

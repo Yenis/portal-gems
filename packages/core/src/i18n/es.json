@@ -90,6 +90,7 @@
     "copied": "¡Copiado!",
     "waiting": "Esperando a que el otro dispositivo termine el emparejamiento…",
     "invalidPayload": "Eso no es un código de emparejamiento válido de PortalGems.",
+    "oldPayload": "Este código de emparejamiento viene de una versión anterior de PortalGems. Actualiza PortalGems en el otro dispositivo y vuelve a empezar allí.",
     "success": "¡Emparejado con {{name}}!",
     "failed": "El emparejamiento falló: {{message}}",
     "codeButton": "Emparejar con un código",
@@ -136,7 +137,7 @@
     "notOpen": "Parece que {{name}} no tiene PortalGems abierto. Pide que abran la aplicación e inténtalo de nuevo.",
     "receiveWaiting": "Buscando una transferencia de {{name}}…",
     "nothingFound": "No llegó nada de {{name}}. Asegúrate de que hayan pulsado Enviar e inténtalo de nuevo.",
-    "pairAgainHint": "¿Sigue sin llegar nada tras varios intentos? Si PortalGems está abierto en {{name}}, puede que los dos dispositivos se hayan perdido la pista - por ejemplo, después de restaurar uno de ellos desde una copia de seguridad. Quita el emparejamiento en ambos y vuelve a emparejarlos."
+    "pairAgainHint": "¿Sigue sin llegar nada tras varios intentos? Primero comprueba que ambos dispositivos están actualizados: PortalGems 1.5.0 o posterior, o PortalGems Mini 0.15.0 en un Nokia. Un dispositivo emparejado con una versión anterior ya no se encuentra. Si PortalGems está abierto en {{name}}, puede que los dos dispositivos se hayan perdido la pista - por ejemplo, después de restaurar uno de ellos desde una copia de seguridad. Quita el emparejamiento en ambos y vuelve a emparejarlos."
   },
   "settings": {
     "title": "Ajustes",
@@ -245,7 +246,7 @@
     "wormholeTitle": "Usar con otras apps de magic-wormhole",
     "wormholeBody": "PortalGems habla el protocolo estándar de magic-wormhole, así que funciona con el programa de terminal wormhole y con otras apps de magic-wormhole. Estas usan el servidor público, así que primero cambia a Servidor público en Ajustes > Servidor de conexión. Luego envía como siempre y ejecuta wormhole receive en el ordenador con el código que aparece aquí, o ejecuta allí wormhole send y escribe su código en Recibir un archivo. Funcionan archivos, carpetas y mensajes. El emparejamiento es una función de PortalGems, así que con otras apps usa códigos de un solo uso. Después vuelve al servidor de PortalGems si tus otros dispositivos lo usan.",
     "troubleTitle": "Si una transferencia no empieza",
-    "troubleBody": "Comprueba que PortalGems está abierto en ambos dispositivos y que los dos tienen conexión. Una carpeta grande se empaqueta antes de enviarse: pulsa Recibir en el otro dispositivo cuando el que envía diga que está listo. Entre dispositivos emparejados, asegúrate de que ambos relojes marcan la hora correcta: los dispositivos la usan para encontrarse. Un código de un solo uso funciona una única vez: si algo salió mal, vuelve a iniciar el envío para obtener uno nuevo. Si las transferencias con un dispositivo emparejado fallan una y otra vez aunque PortalGems esté abierto en ambos, quita el emparejamiento en los dos dispositivos y vuelve a emparejarlos: PortalGems lo sugiere tras unos cuantos intentos."
+    "troubleBody": "Comprueba que PortalGems está abierto en ambos dispositivos y que los dos tienen conexión. Una carpeta grande se empaqueta antes de enviarse: pulsa Recibir en el otro dispositivo cuando el que envía diga que está listo. Entre dispositivos emparejados, asegúrate de que ambos relojes marcan la hora correcta: los dispositivos la usan para encontrarse. Un código de un solo uso funciona una única vez: si algo salió mal, vuelve a iniciar el envío para obtener uno nuevo. Actualiza también PortalGems en ambos: desde la 1.5.0, un dispositivo emparejado con una versión anterior no se encuentra. Si las transferencias con un dispositivo emparejado fallan una y otra vez aunque PortalGems esté abierto en ambos, quita el emparejamiento en los dos dispositivos y vuelve a emparejarlos: PortalGems lo sugiere tras unos cuantos intentos."
   },
   "explain": {
     "title": "Cómo funciona",

@@ -90,6 +90,7 @@
     "copied": "Kopirano!",
     "waiting": "Čekam da drugi uređaj završi uparivanje…",
     "invalidPayload": "Ovo nije važeći PortalGems kod za uparivanje.",
+    "oldPayload": "Ovaj kod za uparivanje dolazi iz starije verzije PortalGemsa. Ažuriraj PortalGems na drugom uređaju, pa tamo počni ispočetka.",
     "success": "Upareno s {{name}}!",
     "failed": "Uparivanje nije uspjelo: {{message}}",
     "codeButton": "Upari pomoću koda",
@@ -136,7 +137,7 @@
     "notOpen": "Izgleda da {{name}} nema otvoren PortalGems. Zamoli da se aplikacija otvori pa pokušaj ponovo.",
     "receiveWaiting": "Tražim prijenos od {{name}}…",
     "nothingFound": "Ništa nije stiglo od {{name}}. Provjeri da li je tamo pritisnuto Pošalji, pa pokušaj ponovo.",
-    "pairAgainHint": "I dalje ništa nakon nekoliko pokušaja? Ako je PortalGems otvoren na {{name}}, dva uređaja su se možda izgubila - na primjer nakon što je jedan vraćen iz sigurnosne kopije. Ukloni uparivanje na oba i upari ih ponovo."
+    "pairAgainHint": "I dalje ništa nakon nekoliko pokušaja? Prvo provjeri da su oba uređaja ažurirana: PortalGems 1.5.0 ili noviji, odnosno PortalGems Mini 0.15.0 na Nokiji. Upareni uređaj sa starijom verzijom se više ne pronalazi. Ako je PortalGems otvoren na {{name}}, dva uređaja su se možda izgubila - na primjer nakon što je jedan vraćen iz sigurnosne kopije. Ukloni uparivanje na oba i upari ih ponovo."
   },
   "settings": {
     "title": "Postavke",
@@ -245,7 +246,7 @@
     "wormholeTitle": "Korištenje s drugim magic-wormhole aplikacijama",
     "wormholeBody": "PortalGems koristi standardni magic-wormhole protokol, pa radi s terminalskim programom wormhole i drugim magic-wormhole aplikacijama. One koriste javni server, zato prvo odaberi Javni server u Postavke > Server za povezivanje. Zatim šalji kao i obično i na računaru pokreni wormhole receive s kodom prikazanim ovdje - ili tamo pokreni wormhole send i upiši njegov kod pod Primi datoteku. Rade datoteke, folderi i poruke. Uparivanje je funkcija PortalGemsa, pa s drugim aplikacijama koristi jednokratne kodove. Poslije se vrati na PortalGems server ako ga koriste tvoji drugi uređaji.",
     "troubleTitle": "Ako prijenos ne počne",
-    "troubleBody": "Provjeri da je PortalGems otvoren na oba uređaja i da su oba na mreži. Veliki folder se prvo spakuje: dodirni Primi na drugom uređaju kada uređaj koji šalje javi da je spreman. Kod uparenih uređaja provjeri da oba sata pokazuju tačno vrijeme - uređaji se pomoću njega pronalaze. Jednokratni kod vrijedi samo jednom: ako nešto pođe po zlu, pokreni slanje ponovo da dobiješ novi. Ako prijenosi s uparenim uređajem stalno ne uspijevaju iako je PortalGems otvoren na oba, ukloni uparivanje na oba uređaja i upari ih ponovo - PortalGems to predloži nakon nekoliko pokušaja."
+    "troubleBody": "Provjeri da je PortalGems otvoren na oba uređaja i da su oba na mreži. Veliki folder se prvo spakuje: dodirni Primi na drugom uređaju kada uređaj koji šalje javi da je spreman. Kod uparenih uređaja provjeri da oba sata pokazuju tačno vrijeme - uređaji se pomoću njega pronalaze. Jednokratni kod vrijedi samo jednom: ako nešto pođe po zlu, pokreni slanje ponovo da dobiješ novi. Ažuriraj PortalGems na oba uređaja: od verzije 1.5.0 upareni uređaj sa starijom verzijom se ne pronalazi. Ako prijenosi s uparenim uređajem stalno ne uspijevaju iako je PortalGems otvoren na oba, ukloni uparivanje na oba uređaja i upari ih ponovo - PortalGems to predloži nakon nekoliko pokušaja."
   },
   "explain": {
     "title": "Kako radi",
