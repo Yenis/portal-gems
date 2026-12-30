@@ -18,7 +18,13 @@ extern "C" {
 #include "../../../native/wormhole-mini/src/pair.h"
 #include "../../../native/wormhole-mini/src/paired.h"
 #include "../../../native/wormhole-mini/src/base64.h"
+#include "../../../native/wormhole-mini/src/chat.h"
 }
+
+/* In the platform layer, port/symbian.cpp. */
+TInt WhminiWakeInit();
+void WhminiWakeArm();
+void WhminiWakeDisarm();
 
 static const char *const KAppId = "lothar.com/wormhole/text-or-file-xfer";
 
@@ -33,10 +39,13 @@ _LIT(KStageZip, "E:\\PortalGems\\.stage.zip");
  * is a rename and costs nothing however large the items are. */
 _LIT(KStageDir, "E:\\PortalGems\\.stage\\");
 
-/* About 100 KB of buffers, static because Symbian gives a thread 8 KB of
+/* About 150 KB of buffers, static because Symbian gives a thread 8 KB of
  * stack and the protocol needs far more than that in one place. */
 static wh_mailbox_bufs gMailboxBufs;
 static wh_xfer_bufs gXferBufs;
+/* A chat's second connection, and its state. */
+static wh_mailbox_bufs gChatBufs;
+static wh_chat gChat;
 /* Another ~100 KB of statics for folder work. Static because an 8 KB
  * Symbian thread stack cannot hold any of it, and because the core
  * allocates nothing after startup by design. */
@@ -159,6 +168,22 @@ TInt WhminiInferServerChoice(const TWhminiSettings& aSettings)
     return EWhminiServerCustom;
 }
 
+/* isPublicServer in packages/core/src/servers.ts: the domain and anything
+ * under it, whatever the case, and with or without a dot at the end. */
+TBool WhminiIsPublicServer(const TWhminiSettings& aSettings)
+{
+    TPtrC8 host((const TUint8*)aSettings.iMailboxHost);
+    _LIT8(KDomain, "magic-wormhole.io");
+    TInt before;
+
+    if (host.Length() > 0 && host[host.Length() - 1] == '.') {
+        host.Set(host.Left(host.Length() - 1));
+    }
+    before = host.Length() - KDomain().Length();
+    if (before < 0 || host.Mid(before).CompareF(KDomain) != 0) return EFalse;
+    return before == 0 || host[before - 1] == '.';
+}
+
 const char* WhminiServerChoiceName(TInt aChoice)
 {
     if (aChoice == EWhminiServerPublic) return "public";
@@ -177,6 +202,7 @@ void WhminiDefaultSettings(TWhminiSettings& aSettings)
     aSettings.iRelayPort = 4001;
     aSettings.iServerChoice = EWhminiServerCustom;
     aSettings.iDirect = 0;
+    aSettings.iChat = 0;
     /* Honest rather than specific: the app runs on any FP2 phone, and the
      * name is one menu item away from being whatever the owner prefers. */
     CopyCStr(aSettings.iDeviceName, sizeof(aSettings.iDeviceName), "Symbian phone");
@@ -196,6 +222,7 @@ static void ApplySetting(TWhminiSettings& aS, const char* aKey, const char* aVal
     }
     else if (SameStr(aKey, "relay_port")) aS.iRelayPort = ParseUint(aValue, 4001);
     else if (SameStr(aKey, "direct")) aS.iDirect = (TInt)ParseUint(aValue, 0);
+    else if (SameStr(aKey, "chat")) aS.iChat = (TInt)ParseUint(aValue, 0);
     else if (SameStr(aKey, "server_choice")) {
         if (SameStr(aValue, "public")) aS.iServerChoice = EWhminiServerPublic;
         else if (SameStr(aValue, "portalgems")) aS.iServerChoice = EWhminiServerPortalGems;
@@ -285,6 +312,8 @@ void WhminiSaveSettings(TWhminiSettings& aSettings)
     out.AppendNum((TInt)aSettings.iRelayPort);
     out.Append(_L8("\ndirect="));
     out.AppendNum(aSettings.iDirect);
+    out.Append(_L8("\nchat="));
+    out.AppendNum(aSettings.iChat);
     out.Append(_L8("\ndevice_name="));
     out.Append(TPtrC8((const TUint8*)aSettings.iDeviceName));
     out.Append(_L8("\nserver_choice="));
@@ -300,7 +329,7 @@ void WhminiSaveSettings(TWhminiSettings& aSettings)
 
 /* pairs.txt, one pairing per line, tab-separated:
  *
- *   <base> <name> <label> <candidate> <old> <role> <ceiling> <misses>
+ *   <base> <name> <label> <candidate> <old> <role> <ceiling> <misses> <id>
  *
  * Secrets in base64url, empty fields for what a pairing does not have. The
  * first three are what every version has written - a line from before
@@ -330,10 +359,26 @@ static TInt PrivateFile(RFs& aFs, TFileName& aPath, const TDesC& aName)
  * was before the store would write the old secret back. It also guards the
  * buffers below, which both threads use. */
 static RMutex gPairsLock;
+/* The same for a conversation, which the worker adds to while the UI draws
+ * it. Never taken together with the other. */
+static RMutex gChatLock;
 
 TInt WhminiPairsInit()
 {
-    return gPairsLock.CreateLocal();
+    TInt err = gPairsLock.CreateLocal();
+    if (err == KErrNone) err = gChatLock.CreateLocal();
+    if (err == KErrNone) err = WhminiWakeInit();
+    return err;
+}
+
+void WhminiChatLock()
+{
+    gChatLock.Wait();
+}
+
+void WhminiChatUnlock()
+{
+    gChatLock.Signal();
 }
 
 static TBuf8<8192> gPairsIo;   /* not on the stack: a worker thread may have 8 KB */
@@ -420,6 +465,8 @@ static void LoadLocked()
         p.iMaxText = ReadNumber(number);
         ReadField(gPairsIo, i, number, sizeof(number));
         p.iMisses = (TInt)ReadNumber(number);
+        ReadField(gPairsIo, i, number, sizeof(number));
+        p.iId = ReadNumber(number);
 
         if (ReadSecret(base, p.iSlots.base) && p.iName[0]) {
             p.iSlots.has_candidate = ReadSecret(cand, p.iSlots.candidate);
@@ -471,6 +518,8 @@ static TInt SaveLocked()
         if (p.iMaxText) gPairsIo.AppendNum(p.iMaxText);
         gPairsIo.Append('\t');
         if (p.iMisses) gPairsIo.AppendNum(p.iMisses);
+        gPairsIo.Append('\t');
+        if (p.iId) gPairsIo.AppendNum(p.iId);
         gPairsIo.Append('\n');
     }
 
@@ -540,6 +589,14 @@ static void CopyClean(char* aDst, TInt aCap, const char* aSrc)
     aDst[i] = '\0';
 }
 
+/* Nine digits at most, which is what ReadNumber takes. */
+static TUint NewId()
+{
+    TUint n = 0;
+    wh_net_random((unsigned char*)&n, sizeof(n));
+    return n % 900000000 + 1;
+}
+
 /* A new pairing goes in at the top. */
 TInt WhminiAddPair(const char* aName, const unsigned char aSecret[32],
                    const char* aRole, TUint aMaxText)
@@ -557,6 +614,7 @@ TInt WhminiAddPair(const char* aName, const unsigned char aSecret[32],
     Mem::Copy(gPairs[0].iSlots.base, aSecret, 32);
     CopyClean(gPairs[0].iRole, sizeof(gPairs[0].iRole), aRole);
     gPairs[0].iMaxText = aMaxText;
+    gPairs[0].iId = NewId();
     gPairCount++;
     err = SaveLocked();
     gPairsLock.Signal();
@@ -628,6 +686,39 @@ TInt WhminiNotePairMiss(const unsigned char aKey[32])
     }
     gPairsLock.Signal();
     return result;
+}
+
+TBool WhminiCanChat(const TWhminiPair& aPair)
+{
+    return aPair.iRole[0] != '\0' && aPair.iMaxText != 0;
+}
+
+TInt WhminiPairWithId(TInt aIndex, TWhminiPair& aPair)
+{
+    TInt err = KErrNone;
+    gPairsLock.Wait();
+    LoadLocked();
+    if (aIndex < 0 || aIndex >= gPairCount) {
+        err = KErrNotFound;
+    } else {
+        if (gPairs[aIndex].iId == 0) {
+            gPairs[aIndex].iId = NewId();
+            err = SaveLocked();
+        }
+        aPair = gPairs[aIndex];
+    }
+    gPairsLock.Signal();
+    return err;
+}
+
+/* A chat finds its pairing by its number. Called with the lock held. */
+static TInt FindIdLocked(TUint aId)
+{
+    TInt i;
+    for (i = 0; i < gPairCount; i++) {
+        if (gPairs[i].iId == aId) return i;
+    }
+    return -1;
 }
 
 /* Rename a pairing locally. An empty label clears the rename, and the device
@@ -2161,6 +2252,125 @@ static void RunPairJoinJob(TJob* aJob)
     Finish(aJob, EJobDone, "Paired");
 }
 
+/* --- chat --------------------------------------------------------------- *
+ *
+ * src/chat.c in native/wormhole-mini does all of it; this gives it the
+ * pairing's secrets and the conversation. */
+
+static TWhminiRoom* RoomOf(void* aCtx)
+{
+    return (TWhminiRoom*)aCtx;
+}
+
+extern "C" int WhminiChatLoad(void* aCtx, wh_rot_slots* aSlots)
+{
+    TInt at;
+    gPairsLock.Wait();
+    LoadLocked();
+    at = FindIdLocked(RoomOf(aCtx)->iId);
+    if (at >= 0) *aSlots = gPairs[at].iSlots;
+    gPairsLock.Signal();
+    return at >= 0 ? 0 : -1;
+}
+
+extern "C" int WhminiChatStore(void* aCtx, const wh_rot_slots* aSlots)
+{
+    TInt at, err = KErrNotFound;
+    gPairsLock.Wait();
+    LoadLocked();
+    at = FindIdLocked(RoomOf(aCtx)->iId);
+    if (at >= 0) {
+        gPairs[at].iSlots = *aSlots;
+        gPairs[at].iMisses = 0;
+        /* Not moved to the top of the list, which would record when two
+         * people talked. */
+        err = SaveLocked();
+    }
+    gPairsLock.Signal();
+    return err == KErrNone ? 0 : -1;
+}
+
+extern "C" int WhminiChatNext(void* aCtx, wh_chat_entry* aOut)
+{
+    int have;
+    WhminiChatLock();
+    have = wh_chatlog_next(&RoomOf(aCtx)->iLog, aOut);
+    WhminiChatUnlock();
+    return have;
+}
+
+extern "C" int WhminiChatSending(void* aCtx, const char* aId)
+{
+    int sending;
+    WhminiChatLock();
+    sending = wh_chatlog_sending(&RoomOf(aCtx)->iLog, aId);
+    WhminiChatUnlock();
+    return sending;
+}
+
+extern "C" void WhminiChatSent(void* aCtx, const char* aId)
+{
+    WhminiChatLock();
+    wh_chatlog_sent(&RoomOf(aCtx)->iLog, aId, wh_net_unix_time());
+    WhminiChatUnlock();
+}
+
+extern "C" void WhminiChatFailed(void* aCtx, const char* aId, int aFailure)
+{
+    WhminiChatLock();
+    wh_chatlog_failed(&RoomOf(aCtx)->iLog, aId, aFailure);
+    WhminiChatUnlock();
+}
+
+extern "C" int WhminiChatReceived(void* aCtx, const char* aId, const char* aText)
+{
+    TWhminiRoom* room = RoomOf(aCtx);
+    int rc;
+    WhminiChatLock();
+    rc = wh_chatlog_received(&room->iLog, aId, aText, wh_net_unix_time());
+    WhminiChatUnlock();
+    if (rc == 1) room->iArrived++;
+    return rc;
+}
+
+extern "C" void WhminiChatTrouble(void* aCtx, int aOn)
+{
+    RoomOf(aCtx)->iTrouble = aOn;
+}
+
+extern "C" void WhminiChatStep(void* aCtx, int aLost)
+{
+    RoomOf(aCtx)->iOutOfStep = aLost;
+}
+
+extern "C" int WhminiChatOpen(void* aCtx)
+{
+    return RoomOf(aCtx)->iOpen;
+}
+
+static const wh_chat_hooks KChatHooks = {
+    0,
+    WhminiChatLoad, WhminiChatStore,
+    WhminiChatNext, WhminiChatSending, WhminiChatSent, WhminiChatFailed, WhminiChatReceived,
+    WhminiChatTrouble, WhminiChatStep,
+    WhminiChatOpen
+};
+
+static void RunChatJob(TJob* aJob)
+{
+    wh_chat_hooks hooks = KChatHooks;
+    wh_paired_server server;
+
+    hooks.ctx = aJob->iRoom;
+    ServerOf(server);
+    aJob->iState = EJobChatting;
+    WhminiWakeArm();
+    wh_chat_run(&gChat, &server, aJob->iRoom->iFirst, &aJob->iRoom->iMemory, &hooks,
+                &gMailboxBufs, &gChatBufs);
+    WhminiWakeDisarm();
+    Finish(aJob, EJobDone, "");
+}
+
 TInt WhminiWorker(TAny* aPtr)
 {
     TJob* job = (TJob*)aPtr;
@@ -2176,7 +2386,8 @@ TInt WhminiWorker(TAny* aPtr)
               job->iKind == EJobKindReceive    ? RunJob(job) :
               job->iKind == EJobKindSendText   ? RunSendTextJob(job) :
               job->iKind == EJobKindPairHost   ? RunPairHostJob(job) :
-              job->iKind == EJobKindPairJoin   ? RunPairJoinJob(job)
+              job->iKind == EJobKindPairJoin   ? RunPairJoinJob(job) :
+              job->iKind == EJobKindChat       ? RunChatJob(job)
                                                : RunSendJob(job));
         if (err != KErrNone && job->iState != EJobFailed) {
             Finish(job, EJobFailed, "Unexpected error");

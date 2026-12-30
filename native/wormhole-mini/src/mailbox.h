@@ -22,13 +22,18 @@ extern "C" {
  * generous. */
 #define WH_PHASE_MAX 2048
 
+/* Longest message taken from the server. */
+#define WH_MESSAGE_MAX 32768
+
 /* Every buffer the mailbox layer needs, in one block the caller declares
  * statically. Nothing here goes on the stack: Symbian gives a thread 8 KB by
  * default, and a single phase message with its hex encoding is most of that.
- * Roughly 35 KB in total. */
+ * Roughly 85 KB in total, most of it for the server's list of nameplates:
+ * every chat and transfer waiting there is on it, a chat at 28 bytes, so this
+ * is room for some 1,100 of them. */
 typedef struct {
-    unsigned char rx[8192];      /* websocket receive */
-    char msg[8192];              /* one inbound message */
+    unsigned char rx[WH_MESSAGE_MAX];   /* websocket receive */
+    char msg[WH_MESSAGE_MAX];    /* one inbound message */
     char out[8192];              /* one outbound message */
     unsigned char work[2 * (WH_PHASE_MAX + 32)];
     unsigned char wire[WH_PHASE_MAX + WH_NONCE_LEN + WH_TAG_LEN];
@@ -53,6 +58,9 @@ typedef struct {
 
     /* Set when the server sends an error message; useful for diagnostics. */
     int server_error;
+
+    /* How long to try for a connection, in milliseconds. */
+    unsigned long connect_ms;
 } wh_mailbox;
 
 /* Wire up the buffers before anything else. */
@@ -113,8 +121,39 @@ int wh_mailbox_send_phase(wh_mailbox *m, const char *plaintext,
  * Returns the plaintext length, or -1. */
 long wh_mailbox_recv_phase(wh_mailbox *m, char *out, unsigned long cap);
 
-/* Close the mailbox with a mood, then drop the connection. */
-void wh_mailbox_close(wh_mailbox *m, const char *mood);
+/* Close the mailbox with a mood, then drop the connection. Returns 0 if the
+ * server confirmed it, which says that all we sent has reached it too. */
+int wh_mailbox_close(wh_mailbox *m, const char *mood);
+
+/* --- the same, without waiting -----------------------------------------
+ *
+ * For a chat, which has two connections going at once (src/chat.h). Each
+ * wait above is one of these in a loop: the `_take` functions look at what
+ * has arrived so far, and return WH_MAILBOX_NOT_YET if that is not enough.
+ * wh_ws_wait then waits for more, on both. */
+#define WH_MAILBOX_NOT_YET (-10)
+
+/* wh_mailbox_pake: post our message; take theirs. */
+int wh_mailbox_pake_send(wh_mailbox *m, const char *appid, const char *code);
+int wh_mailbox_pake_take(wh_mailbox *m);
+
+/* wh_mailbox_version_paired: the same. */
+int wh_mailbox_version_send(wh_mailbox *m, const wh_rot_hello *ours);
+int wh_mailbox_version_take(wh_mailbox *m, wh_rot_meeting *meeting);
+
+/* wh_mailbox_recv_phase. */
+long wh_mailbox_take_phase(wh_mailbox *m, char *out, unsigned long cap);
+
+/* The server's list: ask for it, then have `each` called with every
+ * nameplate on it. A list cut off partway ends there. Returns 0. */
+int wh_mailbox_list_send(wh_mailbox *m);
+int wh_mailbox_list_take(wh_mailbox *m,
+                         void (*each)(void *ctx, const char *nameplate, unsigned long len),
+                         void *ctx);
+
+/* On a connection nothing is expected on: answer the server's pings. Returns
+ * 0, or -1 if the connection has ended. */
+int wh_mailbox_idle(wh_mailbox *m);
 
 #ifdef __cplusplus
 }

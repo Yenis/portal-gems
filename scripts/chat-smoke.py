@@ -13,8 +13,15 @@ about three.
 It opens windows on $DISPLAY; under Xvfb they stay out of the way. With
 PG_RENDEZVOUS_URL set it uses that server, and leaves out the case in which the
 server goes away.
+
+With --mini a, or --mini b, that side of each pair is the C client PortalGems
+Mini is made of (make cli in native/wormhole-mini) instead of a desktop app.
+Side a shows the pairing code.
 """
 
+import base64
+import hashlib
+import hmac
 import os
 import re
 import shutil
@@ -28,6 +35,8 @@ import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP = os.path.join(ROOT, 'packages', 'app-desktop')
+MINI = os.path.join(ROOT, 'native/wormhole-mini/build/wh-mini')
+MINI_SIDE = {'a': 0, 'b': 1}.get(sys.argv[2]) if sys.argv[1:2] == ['--mini'] else None
 MAILBOX = os.path.join(ROOT, 'native/wormhole-core/target/debug/examples/dev_mailbox')
 # Between two polls while nothing happens, and room for the rest: joining a
 # slot is some ten round trips, which a slow network makes many seconds.
@@ -78,6 +87,31 @@ class App:
         self.process.wait()
 
 
+class Mini(App):
+    """The C client, which prints the same lines in a chat."""
+
+    def __init__(self, profile, url, *args):
+        host, port = re.match(r'ws://([^:/]+):(\d+)', url).groups()
+        self.process = subprocess.Popen(
+            [MINI, '--host', host, '--port', port, '--pairs', profile + '.txt', '--name', 'Mini', *args],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            text=True, start_new_session=True)
+        self.lines = []
+        threading.Thread(target=self.read, daemon=True).start()
+
+
+def mini_secrets(profile):
+    """What the desktop's PAIR-SLOTS says, from the C client's own file."""
+    with open(profile + '.txt') as f:
+        fields = f.readline().rstrip('\n').split('\t')
+    prints = []
+    for secret in (fields[0], fields[3], fields[4]):
+        key = base64.urlsafe_b64decode(secret + '=')
+        mac = hmac.new(key, b'portalgems-base-v1', hashlib.sha256).hexdigest()
+        prints.append(mac[:16] if secret else '-')
+    return ','.join(prints)
+
+
 class Pair:
     def __init__(self, name, folder, url):
         self.name, self.url = name, url
@@ -92,16 +126,24 @@ class Pair:
         self.apps.append(app)
         return app
 
+    def mini(self, side, *args):
+        app = Mini(self.profiles[side], self.url, *args)
+        self.apps.append(app)
+        return app
+
     def pair(self):
-        host = self.app(0, PG_SMOKE_PAIR_HOST='1')
+        host = (self.mini(0, 'pair-host') if MINI_SIDE == 0
+                else self.app(0, PG_SMOKE_PAIR_HOST='1'))
         code = host.wait('^PAIR-CODE:', 60).split(':', 1)[1]
-        join = self.app(1, PG_SMOKE_PAIR_JOIN=code)
+        join = (self.mini(1, 'pair-join', '--code', code) if MINI_SIDE == 1
+                else self.app(1, PG_SMOKE_PAIR_JOIN=code))
         for app in (host, join):
-            app.wait('^SMOKE:PAIRED-OK', 90)
+            app.wait('^SMOKE:PAIRED-OK|^PAIRED-WITH', 90)
             app.process.wait(20)
 
     def chat(self, side):
-        app = self.app(side, PG_SMOKE_CHAT='1')
+        app = (self.mini(side, 'chat') if MINI_SIDE == side
+               else self.app(side, PG_SMOKE_CHAT='1'))
         app.wait('^READY', 30)
         return app
 
@@ -109,6 +151,9 @@ class Pair:
         """The fingerprints of the secrets each side holds."""
         out = []
         for side in (0, 1):
+            if MINI_SIDE == side:
+                out.append(mini_secrets(self.profiles[side]))
+                continue
             app = self.app(side, PG_SMOKE_DUMP_PAIRCODE='1')
             out.append(app.wait('^PAIR-SLOTS:', 30).split(':')[2])
             app.process.wait(20)
@@ -179,7 +224,8 @@ def talking(pair):
         app.say('/quit')
         app.process.wait(20)
     asked = [any(line.startswith('ASKED:Close') for line in app.lines) for app in (a, b)]
-    if asked != [True, False]:
+    # The C client has no window to ask in.
+    if asked != [MINI_SIDE != 0, False]:
         raise Failed(f'asked before closing: {asked}')
     pair.ok('closing asks where there is something to lose, and only there')
     after = pair.secrets()
@@ -197,7 +243,9 @@ def waiting(pair, mailbox):
     took = time.time() - started
     if not 115 < took < 125:
         raise Failed(f'gave up after {took:.0f} s')
-    a.wait(rf'^FAILED:(?!{failed[0]})\w+:unanswered', 2)
+    if MINI_SIDE != 0:
+        # The C client says it of the one that was on its way.
+        a.wait(rf'^FAILED:(?!{failed[0]})\w+:unanswered', 2)
     pair.ok(f'nobody there: it fails after {took:.0f} s, and the queue with it')
 
     # Closing gives the slot back, which only the server's database shows.

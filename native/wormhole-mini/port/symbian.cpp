@@ -4,9 +4,9 @@
  * this file is portable C and is already tested on the host and on 32-bit
  * ARM; this is the only part that is Symbian-specific.
  *
- * Synchronous style: each operation is issued and then waited on with
- * User::WaitForRequest. That is the right shape for the headless console
- * build, and it matches the blocking interface the protocol code expects.
+ * Synchronous style: each operation is issued and then waited on (see
+ * WaitUntilDone). That matches the blocking interface the protocol code
+ * expects.
  * A GUI build must not call these from the UI thread - it would freeze the
  * display - so the application runs them in a worker thread (see
  * packages/app-symbian).
@@ -14,7 +14,7 @@
  * UNVERIFIED until the SDK build runs. */
 
 #include <e32base.h>
-#include <e32cons.h>
+#include <e32hal.h>       /* UserHal::TickPeriod */
 #include <es_sock.h>
 #include <in_sock.h>
 #include <random.h>       /* TRandom, from the platform crypto module */
@@ -42,6 +42,9 @@ static TBool gNetStarted = EFalse;
  * connection while Wi-Fi works perfectly for anything that asks. */
 static TBool gHaveConnection = EFalse;
 static wh_conn gConns[WH_MAX_CONN];
+
+/* The access point to start again on, 0 to ask. */
+static TUint32 gAgainIap = 0;
 
 static TInt gLastStage = WH_NET_STAGE_NONE;
 static TInt gLastError = KErrNone;
@@ -73,6 +76,55 @@ void WhminiCancelWorker(RThread& aWorker)
 {
     gCancelled = 1;
     if (gCancelPtr) aWorker.RequestComplete(gCancelPtr, KErrCancel);
+}
+
+/* Waking a wait early, for a chat: the user has typed something, or left.
+ * gWakePtr is non-null while gWakeReq waits to be completed. The lock is
+ * between the UI thread, which completes it, and the worker, which sets it
+ * up again. */
+static TRequestStatus gWakeReq;
+static TRequestStatus* gWakePtr = NULL;
+static RMutex gWakeLock;
+static TBool gHaveWakeLock = EFalse;
+
+/* From the UI thread, before the first worker starts. */
+TInt WhminiWakeInit()
+{
+    if (gHaveWakeLock) return KErrNone;
+    TInt err = gWakeLock.CreateLocal();
+    gHaveWakeLock = (err == KErrNone);
+    return err;
+}
+
+/* From the worker: from here on it can be woken, and has not been. Its own
+ * thread has to do this, because that is who the request belongs to. */
+void WhminiWakeArm()
+{
+    if (!gHaveWakeLock) return;
+    gWakeLock.Wait();
+    gWakeReq = KRequestPending;
+    gWakePtr = &gWakeReq;
+    gWakeLock.Signal();
+}
+
+/* From the worker, before it ends: nobody may complete it any more. */
+void WhminiWakeDisarm()
+{
+    if (!gHaveWakeLock) return;
+    gWakeLock.Wait();
+    gWakePtr = NULL;
+    gWakeLock.Signal();
+}
+
+/* From the UI thread. A second call before the worker has looked does
+ * nothing more, which is right: it has not looked yet. */
+void WhminiWakeWorker(RThread& aWorker)
+{
+    if (!gHaveWakeLock) return;
+    gWakeLock.Wait();
+    if (gWakePtr) aWorker.RequestComplete(gWakePtr, KErrNone);
+    gWakePtr = NULL;
+    gWakeLock.Signal();
 }
 
 static void Fail(TInt aStage, TInt aErr)
@@ -115,10 +167,28 @@ static TInt StartNetwork()
      * on its own. */
     err = gConnection.Open(gSocketServ);
     if (err == KErrNone) {
-        /* 1. Ask the user which access point to use. */
+        /* 1. Ask the user which access point to use - unless this is a
+         * chat starting its connection again (wh_net_restart), where the
+         * answer is known and a question every half minute is not wanted. */
         TCommDbConnPref pref;
-        pref.SetDialogPreference(ECommDbDialogPrefPrompt);
+        if (gAgainIap != 0) {
+            pref.SetIapId(gAgainIap);
+            pref.SetDialogPreference(ECommDbDialogPrefDoNotPrompt);
+        } else {
+            pref.SetDialogPreference(ECommDbDialogPrefPrompt);
+        }
         err = gConnection.Start(pref);
+
+        /* Not back yet. Nothing below is worth trying then: it could ask
+         * the user after all, or carry a chat that was begun on Wi-Fi over
+         * a mobile connection that costs money. The next attempt is as good
+         * as this one. */
+        if (err != KErrNone && gAgainIap != 0) {
+            Fail(WH_NET_STAGE_CONNSTART, err);
+            gConnection.Close();
+            gSocketServ.Close();
+            return err;
+        }
 
         /* 2. Whatever the phone considers the default. */
         if (err != KErrNone) err = gConnection.Start();
@@ -149,6 +219,25 @@ static TInt StartNetwork()
 #define WH_WAIT_TIMEOUT   1
 #define WH_WAIT_CANCELLED 2
 
+/* Wait until a request is done - at once, if it is already.
+ *
+ * Every wait in this file looks at the status first and only then waits, and
+ * that matters. User::WaitForRequest and User::WaitForNRequest always wait
+ * for one signal of the thread's request semaphore before they look, so
+ * calling one for a request whose signal an earlier wait has used up blocks
+ * until some other request happens to complete. That is what WaitBounded did
+ * to its own timer: once the deadline had passed, the thread went on waiting
+ * for the very operation it was meant to give up on, and no timeout in this
+ * file ever took effect.
+ *
+ * Looking first can leave a signal over, if the request completed before
+ * anyone waited. That is harmless: a loop like this one goes round once more,
+ * and the system's own waits count such signals and put them back. */
+static void WaitUntilDone(TRequestStatus& aStatus)
+{
+    while (aStatus == KRequestPending) User::WaitForAnyRequest();
+}
+
 /* Wait for one asynchronous request, with a deadline and always with the
  * cancel signal.
  *
@@ -166,27 +255,19 @@ static TInt WaitBounded(TRequestStatus& aStatus, TInt aTimeoutUs)
     TRequestStatus timerStatus;
     RTimer timer;
     TBool timed = (aTimeoutUs > 0 && timer.CreateLocal() == KErrNone);
-    TRequestStatus* waits[3];
-    TInt count = 0;
 
-    waits[count++] = &aStatus;
-    if (timed) {
-        timer.After(timerStatus, aTimeoutUs);
-        waits[count++] = &timerStatus;
-    }
-    if (gCancelPtr) waits[count++] = gCancelPtr;
+    if (timed) timer.After(timerStatus, aTimeoutUs);
 
-    if (count == 1) {
-        /* No timer and no cancel armed. Nothing can rescue this wait, but
-         * it is also the only case where waiting is all we can do. */
-        User::WaitForRequest(aStatus);
-    } else {
-        User::WaitForNRequest(waits, count);
+    /* The flag as well as the request: the request is completed once, and
+     * may have been before this wait began. */
+    while (aStatus == KRequestPending && !gCancelled &&
+           !(timed && timerStatus != KRequestPending)) {
+        User::WaitForAnyRequest();
     }
 
     if (timed) {
         timer.Cancel();
-        User::WaitForRequest(timerStatus);
+        WaitUntilDone(timerStatus);
         timer.Close();
     }
 
@@ -266,7 +347,7 @@ static TInt ResolveHost(const TDesC& aHost, TInetAddr& aAddr)
 
         if (outcome != WH_WAIT_DONE) {
             resolver.Cancel();
-            User::WaitForRequest(status);
+            WaitUntilDone(status);
             resolver.Close();
             Fail(WH_NET_STAGE_RESOLVE,
                  outcome == WH_WAIT_CANCELLED ? KErrCancel : KErrTimedOut);
@@ -332,7 +413,7 @@ extern "C" int wh_net_connect_timeout(wh_conn **out, const char *host,
 
         if (outcome != WH_WAIT_DONE) {
             sock.CancelConnect();
-            User::WaitForRequest(status);
+            WaitUntilDone(status);
             Fail(WH_NET_STAGE_CONNECT,
                  outcome == WH_WAIT_CANCELLED ? KErrCancel : KErrTimedOut);
             sock.Close();
@@ -382,11 +463,11 @@ extern "C" int wh_net_write(wh_conn *c, const unsigned char *buf, unsigned long 
     if (gCancelled) return -1;
 
     c->socket.Write(data, status);
-    outcome = WaitBounded(status, WH_READ_TIMEOUT_US);
+    outcome = WaitBounded(status, gReadTimeoutUs);
 
     if (outcome != WH_WAIT_DONE) {
         c->socket.CancelWrite();
-        User::WaitForRequest(status);
+        WaitUntilDone(status);
         if (outcome == WH_WAIT_TIMEOUT) Fail(WH_NET_STAGE_CONNECT, KErrTimedOut);
         return -1;
     }
@@ -412,7 +493,7 @@ extern "C" long wh_net_read(wh_conn *c, unsigned char *buf, unsigned long cap)
 
     if (outcome != WH_WAIT_DONE) {
         c->socket.CancelRecv();
-        User::WaitForRequest(status);
+        WaitUntilDone(status);
         if (outcome == WH_WAIT_TIMEOUT) Fail(WH_NET_STAGE_CONNECT, KErrTimedOut);
         return -1;
     }
@@ -420,6 +501,93 @@ extern "C" long wh_net_read(wh_conn *c, unsigned char *buf, unsigned long cap)
     if (status.Int() == KErrEof) return 0;      /* clean close */
     if (status.Int() != KErrNone) return -1;
     return (long)received();
+}
+
+extern "C" int wh_net_wait(wh_net_pending *p, int n, unsigned long ms)
+{
+    TRequestStatus status[WH_NET_WAIT_MAX];
+    TSockXfrLength received[WH_NET_WAIT_MAX];
+    TPtr8 first(NULL, 0);
+    TPtr8 second(NULL, 0);
+    TPtr8* data[WH_NET_WAIT_MAX];
+    TRequestStatus timerStatus;
+    RTimer timer;
+    TBool timed = EFalse;
+    TInt i;
+
+    data[0] = &first;
+    data[1] = &second;
+    for (i = 0; i < n; i++) p[i].got = 0;
+    if (gCancelled) return -1;
+
+    for (i = 0; i < n; i++) {
+        data[i]->Set(p[i].buf, 0, (TInt)p[i].cap);
+        p[i].conn->socket.RecvOneOrMore(*data[i], 0, status[i], received[i]);
+    }
+    if (ms > 0) {
+        /* Without a timer the wait would have no end, so then it is only a
+         * look, and a short sleep to keep the caller from spinning. */
+        timed = (timer.CreateLocal() == KErrNone);
+        if (timed) timer.After(timerStatus, (TInt)(ms * 1000));
+        else User::After(250000);
+
+        while (timed && timerStatus == KRequestPending && !gCancelled &&
+               !(gHaveWakeLock && gWakeReq != KRequestPending)) {
+            for (i = 0; i < n; i++) {
+                if (status[i] != KRequestPending) break;
+            }
+            if (i < n) break;
+            User::WaitForAnyRequest();
+        }
+    }
+
+    for (i = 0; i < n; i++) {
+        if (status[i] == KRequestPending) {
+            p[i].conn->socket.CancelRecv();
+            WaitUntilDone(status[i]);
+        }
+        /* Looked at after cancelling, not before: bytes that arrived just
+         * then complete the read all the same, and would be lost. */
+        TInt err = status[i].Int();
+        if (err == KErrNone) p[i].got = (long)received[i]();
+        else if (err != KErrCancel) p[i].got = -1;
+    }
+    if (timed) {
+        timer.Cancel();
+        WaitUntilDone(timerStatus);
+    }
+    if (ms > 0) timer.Close();
+    if (gHaveWakeLock && gWakeReq != KRequestPending) WhminiWakeArm();
+    return gCancelled ? -1 : 0;
+}
+
+/* From the system tick, which every S60 version has. Only the worker thread
+ * calls this, so the running total needs no lock; it adds up differences,
+ * since ticks times microseconds would not fit 32 bits for long. */
+extern "C" unsigned int wh_net_ms(void)
+{
+    static TInt period = 0;          /* microseconds a tick */
+    static TUint last = 0;
+    static TUint total = 0;
+    static TUint rest = 0;           /* microseconds not in `total` yet */
+    TUint now = User::TickCount();
+
+    if (period == 0) {
+        TTimeIntervalMicroSeconds32 p(0);
+        period = (UserHal::TickPeriod(p) == KErrNone && p.Int() > 0) ? p.Int() : 15625;
+        last = now;
+    }
+    /* A minute at a time, so that this cannot overflow either. */
+    TUint most = (TUint)(60000000 / period);
+    while (last != now) {
+        TUint step = now - last;
+        if (step > most) step = most;
+        rest += step * (TUint)period;
+        total += rest / 1000;
+        rest %= 1000;
+        last += step;
+    }
+    return total;
 }
 
 extern "C" void wh_net_close(wh_conn *c)
@@ -430,7 +598,7 @@ extern "C" void wh_net_close(wh_conn *c)
     }
 }
 
-extern "C" void wh_net_shutdown(void)
+static void CloseNetwork()
 {
     /* The socket server session and the RConnection are opened once and
      * shared, so nothing else closes them. Leaving them open would survive
@@ -450,6 +618,32 @@ extern "C" void wh_net_shutdown(void)
         gSocketServ.Close();
         gNetStarted = EFalse;
     }
+}
+
+extern "C" void wh_net_shutdown(void)
+{
+    CloseNetwork();
+    /* The next job asks for an access point, as every first one does. */
+    gAgainIap = 0;
+}
+
+extern "C" void wh_net_restart(void)
+{
+    _LIT(KIapId, "IAP\\Id");
+    TUint32 iap = 0;
+
+    for (TInt i = 0; i < WH_MAX_CONN; i++) {
+        if (gConns[i].used) return;
+    }
+    /* On the implicit connection there is nothing of ours to start again. */
+    if (!gNetStarted || !gHaveConnection) return;
+    if (gConnection.GetIntSetting(KIapId, iap) == KErrNone && iap != 0) gAgainIap = iap;
+    if (gAgainIap == 0) return;
+    /* A server that was reached, or that turned us away, says the network is
+     * fine; starting that again would only cost battery. */
+    if (gLastStage == WH_NET_STAGE_NONE ||
+        (gLastStage == WH_NET_STAGE_CONNECT && gLastError == KErrCouldNotConnect)) return;
+    CloseNetwork();
 }
 
 extern "C" void wh_net_set_read_timeout(unsigned long ms)

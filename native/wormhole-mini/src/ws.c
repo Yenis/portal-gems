@@ -31,18 +31,12 @@ static char lower(char c)
     return (c >= 'A' && c <= 'Z') ? (char)(c - 'A' + 'a') : c;
 }
 
-/* Ensure at least `n` bytes are buffered. */
-static long ws_need(wh_ws *ws, unsigned long n)
+/* Are at least `n` bytes buffered? 0 if so. */
+static long ws_have(const wh_ws *ws, unsigned long n)
 {
     if (n > ws->rx_cap) return WH_WS_ERROR;
-    while (ws->rx_len < n) {
-        long got = wh_net_read(ws->conn, ws->rx + ws->rx_len,
-                               ws->rx_cap - ws->rx_len);
-        if (got == 0) return WH_WS_CLOSED;
-        if (got < 0) return WH_WS_ERROR;
-        ws->rx_len += (unsigned long)got;
-    }
-    return 0;
+    if (ws->rx_len >= n) return 0;
+    return ws->gone ? WH_WS_CLOSED : WH_WS_NOT_YET;
 }
 
 static void ws_consume(wh_ws *ws, unsigned long n)
@@ -67,6 +61,7 @@ static int ws_send_frame(wh_ws *ws, int opcode, const unsigned char *payload,
     unsigned long hn = 0, off = 0;
     unsigned long i;
 
+    if (ws->gone) return WH_WS_ERROR;
     wh_net_random(mask, 4);
 
     hdr[hn++] = (unsigned char)(0x80 | opcode); /* FIN */
@@ -108,6 +103,13 @@ int wh_ws_send_text(wh_ws *ws, const char *text, unsigned long len)
 int wh_ws_connect(wh_ws *ws, const char *host, unsigned int port,
                   const char *path, unsigned char *rxbuf, unsigned long rxcap)
 {
+    return wh_ws_connect_timeout(ws, host, port, path, rxbuf, rxcap, 30000);
+}
+
+int wh_ws_connect_timeout(wh_ws *ws, const char *host, unsigned int port,
+                          const char *path, unsigned char *rxbuf,
+                          unsigned long rxcap, unsigned long timeout_ms)
+{
     static const char GUID[] = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
     unsigned char nonce[16];
     unsigned char accept_src[64];
@@ -122,8 +124,10 @@ int wh_ws_connect(wh_ws *ws, const char *host, unsigned int port,
     ws->rx = rxbuf;
     ws->rx_cap = rxcap;
     ws->rx_len = 0;
+    ws->part = 0;
+    ws->gone = 0;
 
-    if (wh_net_connect(&ws->conn, host, port) != 0) return WH_WS_ERROR;
+    if (wh_net_connect_timeout(&ws->conn, host, port, timeout_ms) != 0) return WH_WS_ERROR;
 
     wh_net_random(nonce, sizeof(nonce));
     if (wh_base64_encode(nonce, sizeof(nonce), key_b64, sizeof(key_b64)) < 0) {
@@ -237,16 +241,14 @@ int wh_ws_connect(wh_ws *ws, const char *host, unsigned int port,
     return (int)rc;
 }
 
-long wh_ws_recv_text(wh_ws *ws, char *out, unsigned long cap)
+long wh_ws_take_text(wh_ws *ws, char *out, unsigned long cap)
 {
-    unsigned long total = 0;
-
     for (;;) {
         unsigned long need, plen, hdr;
         int opcode, fin, masked;
         long rc;
 
-        rc = ws_need(ws, 2);
+        rc = ws_have(ws, 2);
         if (rc < 0) return rc;
 
         fin = (ws->rx[0] & 0x80) ? 1 : 0;
@@ -259,12 +261,12 @@ long wh_ws_recv_text(wh_ws *ws, char *out, unsigned long cap)
         if (masked) return WH_WS_ERROR;
 
         if (plen == 126) {
-            rc = ws_need(ws, 4);
+            rc = ws_have(ws, 4);
             if (rc < 0) return rc;
             plen = ((unsigned long)ws->rx[2] << 8) | (unsigned long)ws->rx[3];
             hdr = 4;
         } else if (plen == 127) {
-            rc = ws_need(ws, 10);
+            rc = ws_have(ws, 10);
             if (rc < 0) return rc;
             /* The mailbox never sends anything remotely this large; reject
              * rather than pretend to support 64-bit lengths on a phone. */
@@ -281,7 +283,7 @@ long wh_ws_recv_text(wh_ws *ws, char *out, unsigned long cap)
          * continuation was copied over whatever followed the caller's. */
         if (hdr > ws->rx_cap || plen > ws->rx_cap - hdr) return WH_WS_ERROR;
         need = hdr + plen;
-        rc = ws_need(ws, need);
+        rc = ws_have(ws, need);
         if (rc < 0) return rc;
 
         switch (opcode) {
@@ -302,12 +304,14 @@ long wh_ws_recv_text(wh_ws *ws, char *out, unsigned long cap)
         case OP_TEXT:
         case OP_CONT: {
             unsigned long i;
+            unsigned long total = ws->part;
             /* `total < cap` always holds here, so this cannot wrap; the
              * sum `total + plen` could. */
             if (total >= cap || plen >= cap - total) return WH_WS_ERROR;
             for (i = 0; i < plen; i++) out[total + i] = (char)ws->rx[hdr + i];
             total += plen;
             ws_consume(ws, need);
+            ws->part = fin ? 0 : total;
             if (fin) {
                 out[total] = '\0';
                 return (long)total;
@@ -318,6 +322,42 @@ long wh_ws_recv_text(wh_ws *ws, char *out, unsigned long cap)
             return WH_WS_ERROR;
         }
     }
+}
+
+long wh_ws_recv_text(wh_ws *ws, char *out, unsigned long cap)
+{
+    for (;;) {
+        long n = wh_ws_take_text(ws, out, cap);
+        if (n != WH_WS_NOT_YET) return n;
+        n = wh_net_read(ws->conn, ws->rx + ws->rx_len, ws->rx_cap - ws->rx_len);
+        if (n == 0) return WH_WS_CLOSED;
+        if (n < 0) return WH_WS_ERROR;
+        ws->rx_len += (unsigned long)n;
+    }
+}
+
+int wh_ws_wait(wh_ws *const *ws, int n, unsigned long ms)
+{
+    wh_net_pending p[WH_NET_WAIT_MAX];
+    wh_ws *of[WH_NET_WAIT_MAX];
+    int count = 0, i, rc;
+
+    for (i = 0; i < n && count < WH_NET_WAIT_MAX; i++) {
+        if (!ws[i] || !ws[i]->conn) continue;
+        /* Full, or over: there is something to deal with first. */
+        if (ws[i]->gone || ws[i]->rx_len >= ws[i]->rx_cap) return 0;
+        p[count].conn = ws[i]->conn;
+        p[count].buf = ws[i]->rx + ws[i]->rx_len;
+        p[count].cap = ws[i]->rx_cap - ws[i]->rx_len;
+        p[count].got = 0;
+        of[count++] = ws[i];
+    }
+    rc = wh_net_wait(p, count, ms);
+    for (i = 0; i < count; i++) {
+        if (p[i].got > 0) of[i]->rx_len += (unsigned long)p[i].got;
+        else if (p[i].got < 0) of[i]->gone = 1;
+    }
+    return rc;
 }
 
 void wh_ws_close(wh_ws *ws)

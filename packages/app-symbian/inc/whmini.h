@@ -15,6 +15,7 @@
 
 #include <e32base.h>
 
+#include "chat.h"
 #include "rotate.h"
 
 enum TJobState
@@ -28,6 +29,7 @@ enum TJobState
     EJobZipping,          /* building the archive before a folder send */
     EJobSending,
     EJobPairing,          /* invitation delivered; exchanging names */
+    EJobChatting,
     EJobDone,
     EJobFailed
     };
@@ -39,7 +41,8 @@ enum TJobKind
     EJobKindSendFolder,
     EJobKindSendText,
     EJobKindPairHost,     /* show a code and send the invitation through it */
-    EJobKindPairJoin      /* receive an invitation over a typed code */
+    EJobKindPairJoin,     /* receive an invitation over a typed code */
+    EJobKindChat          /* until the chat is closed; see TWhminiRoom */
     };
 
 /* Where a job has got to, for the screen. A transfer that stalls looks
@@ -84,6 +87,10 @@ public:
     TUint iMaxText;
     /* Paired transfers in a row that never met the other device. */
     TInt iMisses;
+    /* A number of the pairing's own, which stays the same while its secrets
+     * move on and its place in the list changes: what a conversation belongs
+     * to. 0 for a pairing from before chat, until it first needs one. */
+    TUint iId;
     };
 
 /* What to call a pairing on screen: the rename if there is one, else the
@@ -115,6 +122,41 @@ TInt WhminiFinishPair(const unsigned char aKey[32], const wh_rot_exchange& aExch
 /* A paired transfer that never met the other device. Returns the misses in a
  * row now, or a negative error. */
 TInt WhminiNotePairMiss(const unsigned char aKey[32]);
+
+/* --- chat -------------------------------------------------------------- */
+
+/* Whether the pairing has what a chat needs in its record. An old one does
+ * not: the two devices have to be paired again. */
+TBool WhminiCanChat(const TWhminiPair& aPair);
+
+/* Give pairing `aIndex` a number of its own if it has none, and fill
+ * `aPair`. */
+TInt WhminiPairWithId(TInt aIndex, TWhminiPair& aPair);
+
+/* A conversation with one paired device, for as long as the application runs:
+ * about 110 KB, on the heap, one for every device chatted with. iLog is used
+ * by both threads, under WhminiChatLock. The rest is written by one side
+ * only, a word at a time. */
+class TWhminiRoom
+    {
+public:
+    /* Set before the worker starts: */
+    TUint iId;                  /* TWhminiPair::iId */
+    TInt iFirst;                /* this phone showed the pairing code */
+    TUint iPeerMaxText;
+    char iPeerName[128];
+    /* By the UI, which then wakes the worker: */
+    volatile TInt iOpen;        /* zero: leave */
+    /* By the worker: */
+    volatile TInt iTrouble;     /* the server does not answer */
+    volatile TInt iOutOfStep;   /* the two have to be paired again */
+    volatile TUint iArrived;    /* counts new messages */
+    wh_chat_memory iMemory;     /* stays when the conversation is forgotten */
+    wh_chatlog iLog;
+    };
+
+void WhminiChatLock();
+void WhminiChatUnlock();
 
 /* Longest message, in UTF-16 characters as typed. The wire limit is
  * WH_TEXT_MAX bytes of UTF-8 for the whole offer, and a character outside
@@ -159,6 +201,8 @@ public:
     volatile TInt iPairAgain;
     /* Paired transfers: who, in. Pairing: who we paired with, out. */
     char iPeerName[128];
+    /* A chat: the conversation, in. */
+    TWhminiRoom* iRoom;
     /* out: one of TJobStep, updated as the worker goes. */
     volatile TInt iStep;
     };
@@ -207,7 +251,13 @@ public:
     char iDeviceName[64];
     /* One of TWhminiServerChoice - a label over the addresses above. */
     TInt iServerChoice;
+    /* Chat is off until it is switched on, once its limits have been read. */
+    TInt iChat;
     };
+
+/* Volunteers run the public server for file transfers, and a chat asks it far
+ * more often than one: not available there, whatever the setting says. */
+TBool WhminiIsPublicServer(const TWhminiSettings& aSettings);
 
 /* Point the settings at one of the presets. Custom leaves them alone. */
 void WhminiApplyServerChoice(TWhminiSettings& aSettings, TInt aChoice);

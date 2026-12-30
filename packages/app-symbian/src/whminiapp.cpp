@@ -20,6 +20,12 @@
 #include <aknlistquerydialog.h>
 #include <aknmessagequerydialog.h>
 #include <aknnotewrappers.h>
+#include <aknglobalnote.h>
+#include <akntitle.h>
+#include <akndef.h>
+#include <apgtask.h>
+#include <eikmenub.h>
+#include <eikbtgpc.h>
 #include <AknCommonDialogsDynMem.h>
 #include <utf.h>
 #include <avkon.hrh>
@@ -28,6 +34,7 @@
 
 #include "whmini.hrh"
 #include "whmini.h"
+#include "whminichat.h"
 
 extern "C" {
 #include "../../../native/wormhole-mini/src/net.h"
@@ -39,10 +46,21 @@ extern "C" {
  * protocol code checks, and completes a request in the worker so a blocked
  * read wakes up to notice. */
 void WhminiCancelWorker(RThread& aWorker);
+/* The same layer: a chat's worker looks at its conversation again. */
+void WhminiWakeWorker(RThread& aWorker);
 
 const TUid KUidWhminiApp = { 0xE1000001 };
 const TInt KPollInterval = 250000;   /* microseconds */
 const TInt KMaxLines = 7;
+const TInt KTicksPerSecond = 1000000 / KPollInterval;
+/* A chat that is closed gives back what it has claimed on the server, which
+ * is a round trip or two. After this long it is stopped. */
+const TInt KChatCloseTicks = 6 * KTicksPerSecond;
+/* CHAT_BACKGROUND_MS in packages/core/src/chatbackground.ts: how long a chat
+ * goes on in the background after its last message. */
+const TInt KChatBackgroundTicks = 60 * 60 * KTicksPerSecond;
+/* With no key pressed for this long, nobody is assumed to be looking. */
+const TInt KNotLookingSeconds = 20;
 /* Stack sizes to try, largest first.
  *
  * Zipping a folder recurses through the directory tree and each level holds
@@ -160,6 +178,32 @@ private:
     void StepLine(TDes& aOut);
     static TInt Tick(TAny* aSelf);
 
+    /* Chat. */
+    void HandleForegroundEventL(TBool aForeground);
+    void HandleResourceChangeL(TInt aType);
+    void StartChatL(TInt aIndex);
+    TWhminiRoom* RoomForL(const TWhminiPair& aPair);
+    TInt RunChat();
+    void ShowChatL();
+    void LeaveChatView();
+    void CloseChat();
+    void ChatTickL();
+    void ChatEndedL();
+    void WriteChatL();
+    void RetryChat();
+    void CancelChat();
+    void ForgetChatL();
+    void ToggleChatL();
+    TBool SwitchOnChatL();
+    TBool ChatIsBusyL();
+    TBool HoldsConversation() const;
+    void DropRooms();
+    void DropRoomOf(TUint aId);
+    void ShowTextL(const TDesC& aText);
+    TBool AskL(const TDesC& aQuestion);
+    void ExitL(TBool aAsk);
+    static TInt WriteChatCallBack(TAny* aSelf);
+
     CWhminiContainer* iContainer;
     CPeriodic* iTimer;
     RThread iWorker;
@@ -175,6 +219,17 @@ private:
     TWhminiPair iPairs[KMaxPairs];
     TInt iPairCount;
     TWhminiSettings iSettings;
+
+    /* Conversations, one for each device chatted with, for as long as the
+     * application runs. */
+    TWhminiRoom* iRooms[KMaxPairs];
+    CWhminiChatView* iChatView;   /* NULL unless a chat is on screen */
+    TWhminiRoom* iRoom;           /* the one it shows */
+    TBool iForeground;
+    TBool iChatPaused;            /* left alone for an hour in the background */
+    TInt iChatClosingTicks;       /* since it was closed, 0: it is not */
+    TInt iChatQuietTicks;         /* since the last message */
+    TUint iChatArrived;           /* TWhminiRoom::iArrived as last seen */
     };
 
 void CWhminiAppUi::ConstructL()
@@ -196,6 +251,7 @@ void CWhminiAppUi::ConstructL()
     iJob.iFileName[0] = '\0';
     iWorkerRunning = EFalse;
     iWorkerSeq = 0;
+    iForeground = ETrue;
 
     WhminiLoadSettings(iSettings);
     Refresh();
@@ -209,6 +265,13 @@ CWhminiAppUi::~CWhminiAppUi()
         delete iTimer;
         }
     if (iWorkerRunning) iWorker.Close();
+    if (iChatView)
+        {
+        RemoveFromStack(iChatView);
+        delete iChatView;
+        }
+    /* The rooms are left to the process, which ends here: a worker still
+     * running would be using one. */
     if (iContainer)
         {
         RemoveFromStack(iContainer);
@@ -224,15 +287,6 @@ static void CopyToJobName(char* aDst, TInt aCap, const char* aSrc)
     TInt i;
     for (i = 0; aSrc[i] && i < aCap - 1; i++) aDst[i] = aSrc[i];
     aDst[i] = '\0';
-    }
-
-/* UTF-8 from the wire or the pairings file, for the screen. A byte-wise
- * widening would split every accented character in a device name. */
-static void Utf8ToDes(const char* aUtf8, TDes& aOut)
-    {
-    TPtrC8 in((const TUint8*)aUtf8);
-    if (CnvUtfConverter::ConvertToUnicodeFromUtf8(aOut, in) < 0)
-        aOut.Copy(in.Left(aOut.MaxLength()));
     }
 
 _LIT(KStepInvitation,     "building invitation");
@@ -375,6 +429,9 @@ void CWhminiAppUi::Refresh()
             }
             break;
             }
+        case EJobChatting:
+            iContainer->SetLine(3, _L("Closing the chat..."));
+            break;
         case EJobPairing:
             {
             TBuf<64> clock;
@@ -536,6 +593,12 @@ TInt CWhminiAppUi::Tick(TAny* aSelf)
         self->iJob.iState = EJobFailed;
         }
 
+    if (self->iJob.iKind == EJobKindChat)
+        {
+        TRAP_IGNORE(self->ChatTickL());
+        return 0;
+        }
+
     self->Refresh();
 
     if (self->iJob.iState == EJobDone || self->iJob.iState == EJobFailed)
@@ -605,11 +668,24 @@ _LIT(KHelpText,
     "Message; the other side chooses Receive from you. To get something, "
     "use Receive from paired. PortalGems must be open on both. The device "
     "used last is listed first.\n\n"
+    "CHAT\n"
+    "Options > Chat with paired device. The first time, it says what chat does "
+    "and does not do, and asks to switch it on. Have the other person open the "
+    "chat too: messages arrive only while both of you have it open. Press the "
+    "centre key, or Options > Write a message. The first message can take half a minute; after that "
+    "they are quicker. If nobody picks a message up within two minutes, it "
+    "says so, and Options > Try again sends it once more.\n\n"
+    "You can use other applications meanwhile: the red key leaves the chat "
+    "open, and the phone says when a message arrives. After an hour without "
+    "one it stops until you come back. Nothing is saved: the conversation is "
+    "gone when PortalGems closes, and Options > Forget this conversation "
+    "clears it sooner. Chat works on the PortalGems server or your own, not "
+    "on the public one.\n\n"
     "RENAME, REMOVE\n"
     "Options > Rename paired device, Remove paired device. A rename is "
     "only seen on this phone.\n\n"
     "SETTINGS\n"
-    "Server, device name and direct connections.\n\n"
+    "Server, chat, device name and direct connections.\n\n"
     "SERVER\n"
     "The two devices meet on a server to set up a transfer; it never sees "
     "the file. Settings > Server: PortalGems server, Public server or "
@@ -670,14 +746,13 @@ void CWhminiAppUi::AskAboutEarlierPairingL()
     Utf8ToDes(WhminiPairLabel(iPairs[earlier]), name);
     prompt.Format(_L("Already paired with %S. Same device? Yes removes the old pairing."),
                   &name);
-    CAknQueryDialog* dlg = CAknQueryDialog::NewL();
-    dlg->SetPromptL(prompt);
-    if (!dlg->ExecuteLD(R_WHMINI_CONFIRM_QUERY)) return;
+    if (!AskL(prompt)) return;
 
     /* The engine works on its own copy of the list, so these labels are
      * still the ones just loaded. */
     if (iPairs[earlier].iLabel[0] && !iPairs[0].iLabel[0])
         WhminiRenamePair(0, iPairs[earlier].iLabel);
+    DropRoomOf(iPairs[earlier].iId);
     TInt err = WhminiRemovePair(earlier);
     iPairCount = WhminiLoadPairs(iPairs, KMaxPairs);
     if (err != KErrNone)
@@ -711,6 +786,9 @@ void CWhminiAppUi::OfferFirstStepL()
             StartPairedReceiveL(index);
             break;
         case 2:
+            StartChatL(index);
+            break;
+        case 3:
             RenamePairL(index);
             break;
         default:
@@ -869,6 +947,7 @@ void CWhminiAppUi::AskForServerL()
 
 TBool CWhminiAppUi::PrepareJobL()
     {
+    if (ChatIsBusyL()) return EFalse;
     if (iWorkerRunning)
         {
         CAknInformationNote* note = new (ELeave) CAknInformationNote(ETrue);
@@ -903,6 +982,7 @@ TBool CWhminiAppUi::PrepareJobL()
     iJob.iStep = EStepNone;
     iTicks = 0;
     iJob.iPeerName[0] = '\0';
+    iJob.iRoom = NULL;
     Mem::FillZ(iJob.iSecret, sizeof(iJob.iSecret));
     iJob.iPairAgain = EPairAgainNo;
     return ETrue;
@@ -1113,6 +1193,26 @@ void CWhminiAppUi::DynInitMenuPaneL(TInt aResourceId, CEikMenuPane* aMenuPane)
     else if (aResourceId == R_WHMINI_PAIRED_RECEIVE_MENU) base = EWhminiCmdPairedReceiveBase;
     else if (aResourceId == R_WHMINI_PAIRED_REMOVE_MENU) base = EWhminiCmdPairedRemoveBase;
     else if (aResourceId == R_WHMINI_PAIRED_RENAME_MENU) base = EWhminiCmdPairedRenameBase;
+    else if (aResourceId == R_WHMINI_PAIRED_CHAT_MENU) base = EWhminiCmdPairedChatBase;
+    else if (aResourceId == R_WHMINI_CHAT_MENU && iRoom)
+        {
+        /* Only what there is something to do for. */
+        TBool failed = EFalse, waiting = EFalse;
+        TInt i, count;
+        WhminiChatLock();
+        count = iRoom->iLog.count;
+        for (i = 0; i < count; i++)
+            {
+            TInt status = iRoom->iLog.e[i].status;
+            if (status == WH_CHAT_FAILED) failed = ETrue;
+            if (status == WH_CHAT_QUEUED || status == WH_CHAT_SENDING) waiting = ETrue;
+            }
+        WhminiChatUnlock();
+        aMenuPane->SetItemDimmed(EWhminiCmdChatRetry, !failed);
+        aMenuPane->SetItemDimmed(EWhminiCmdChatCancel, !waiting);
+        aMenuPane->SetItemDimmed(EWhminiCmdChatForget, count == 0);
+        return;
+        }
     else return;
 
     iPairCount = WhminiLoadPairs(iPairs, KMaxPairs);
@@ -1268,12 +1368,20 @@ void CWhminiAppUi::RemovePairL(TInt aIndex)
     if (aIndex < 0 || aIndex >= iPairCount) return;
 
     TBuf<40> name;
-    TBuf<96> prompt;
+    TBuf<128> prompt;
+    TBool talked = EFalse;
+    TInt i;
+    if (ChatIsBusyL()) return;
+    for (i = 0; i < KMaxPairs; i++)
+        {
+        if (iRooms[i] && iRooms[i]->iId == iPairs[aIndex].iId && iRooms[i]->iLog.count > 0)
+            talked = ETrue;
+        }
     Utf8ToDes(WhminiPairLabel(iPairs[aIndex]), name);
-    prompt.Format(_L("Remove %S? You can pair again later."), &name);
-    CAknQueryDialog* dlg = CAknQueryDialog::NewL();
-    dlg->SetPromptL(prompt);
-    if (!dlg->ExecuteLD(R_WHMINI_CONFIRM_QUERY)) return;
+    prompt.Format(talked ? _L("Remove %S? The conversation is forgotten too. You can pair again later.")
+                         : _L("Remove %S? You can pair again later."), &name);
+    if (!AskL(prompt)) return;
+    DropRoomOf(iPairs[aIndex].iId);
 
     TInt err = WhminiRemovePair(aIndex);
     if (err == KErrNone)
@@ -1377,9 +1485,38 @@ void CWhminiAppUi::HandleCommandL(TInt aCommand)
         case EWhminiCmdSetDeviceName:
             EditDeviceNameL();
             break;
+        case EWhminiCmdToggleChat:
+            ToggleChatL();
+            break;
+        case EWhminiCmdChatWrite:
+            WriteChatL();
+            break;
+        case EWhminiCmdChatRetry:
+            RetryChat();
+            break;
+        case EWhminiCmdChatCancel:
+            CancelChat();
+            break;
+        case EWhminiCmdChatForget:
+            ForgetChatL();
+            break;
+        case EAknSoftkeyBack:
+            CloseChat();
+            break;
         case EAknSoftkeyExit:
+            ExitL(ETrue);
+            break;
         case EEikCmdExit:
-            Exit();
+            /* The red key, if we are in front; the phone, short of memory or
+             * switching off, if not. The red key leaves a chat open. */
+            if (iForeground && iRoom)
+                {
+                TApaTask task(iEikonEnv->WsSession());
+                task.SetWgId(iCoeEnv->RootWin().Identifier());
+                task.SendToBackground();
+                break;
+                }
+            ExitL(iForeground);
             break;
         default:
             if (aCommand >= EWhminiCmdPairedSendBase &&
@@ -1394,8 +1531,489 @@ void CWhminiAppUi::HandleCommandL(TInt aCommand)
             else if (aCommand >= EWhminiCmdPairedRenameBase &&
                      aCommand < EWhminiCmdPairedRenameBase + KMaxPairs)
                 RenamePairL(aCommand - EWhminiCmdPairedRenameBase);
+            else if (aCommand >= EWhminiCmdPairedChatBase &&
+                     aCommand < EWhminiCmdPairedChatBase + KMaxPairs)
+                StartChatL(aCommand - EWhminiCmdPairedChatBase);
             break;
         }
+    }
+
+/* --- chat ----------------------------------------------------------------
+ *
+ * A chat is one long job: the worker runs it (RunChatJob in whminiengine.cpp)
+ * from when it is opened until it is closed, and what is said is kept in a
+ * TWhminiRoom that both threads use. So nothing else can be sent or received
+ * while a chat is open. It is on screen as long as it is open, but the
+ * application may be in the background. */
+
+void CWhminiAppUi::ShowTextL(const TDesC& aText)
+    {
+    HBufC* text = aText.AllocLC();
+    TPtr ptr = text->Des();
+    CAknMessageQueryDialog* dlg = CAknMessageQueryDialog::NewL(ptr);
+    dlg->ExecuteLD(R_WHMINI_MESSAGE_QUERY);
+    CleanupStack::PopAndDestroy(text);
+    }
+
+TBool CWhminiAppUi::AskL(const TDesC& aQuestion)
+    {
+    CAknQueryDialog* dlg = CAknQueryDialog::NewL();
+    CleanupStack::PushL(dlg);
+    dlg->SetPromptL(aQuestion);
+    CleanupStack::Pop(dlg);
+    return dlg->ExecuteLD(R_WHMINI_CONFIRM_QUERY) != 0;
+    }
+
+/* The words are the other apps', settings.chat and chat in
+ * packages/core/src/i18n/en.json, but for what is different here. */
+_LIT(KChatWarnings,
+    "Before you switch on chat\n\n"
+    "Both of you need the chat open. A message waits two minutes for the "
+    "other device, then tells you it was not delivered. Do not rely on it for "
+    "anything urgent.\n\n"
+    "Nothing is saved. The conversation is gone when PortalGems closes. The "
+    "phone can close an application when it runs out of memory, and the "
+    "conversation goes with it.\n\n"
+    "The other person can keep what you write. They can copy it or take a "
+    "photo of the screen.\n\n"
+    "Anyone who can use your unlocked phone can chat as you. If you lose a "
+    "device, remove its pairing on the other one.\n\n"
+    "The connection server cannot read your messages. It can see that two "
+    "internet addresses are in contact, and when.");
+
+_LIT(KChatPublicServer,
+    "Chat is not available on the public server. Volunteers run it for file "
+    "transfers, and we do not want to overload it. Choose the PortalGems "
+    "server or your own: Options > Settings > Server.");
+
+_LIT(KChatOldPairing,
+    "This pairing was made with an older version of PortalGems and cannot be "
+    "used to chat. Update PortalGems on both devices, remove the pairing on "
+    "both, and pair them again.");
+
+/* What it does and does not do comes first, once. */
+TBool CWhminiAppUi::SwitchOnChatL()
+    {
+    ShowTextL(KChatWarnings);
+    if (!AskL(_L("Switch on chat?"))) return EFalse;
+    iSettings.iChat = 1;
+    WhminiSaveSettings(iSettings);
+    return ETrue;
+    }
+
+void CWhminiAppUi::ToggleChatL()
+    {
+    if (ChatIsBusyL()) return;
+    if (iSettings.iChat)
+        {
+        if (HoldsConversation() &&
+            !AskL(_L("Switch off chat? Your conversations will be forgotten."))) return;
+        iSettings.iChat = 0;
+        WhminiSaveSettings(iSettings);
+        DropRooms();
+        CAknInformationNote* note = new (ELeave) CAknInformationNote(ETrue);
+        note->ExecuteLD(_L("Chat is off"));
+        return;
+        }
+    if (WhminiIsPublicServer(iSettings))
+        {
+        ShowTextL(KChatPublicServer);
+        return;
+        }
+    if (!SwitchOnChatL()) return;
+    CAknInformationNote* note = new (ELeave) CAknInformationNote(ETrue);
+    note->ExecuteLD(_L("Chat is on: Options > Chat with paired device"));
+    }
+
+/* A chat that was closed a moment ago still has its conversation in use. */
+TBool CWhminiAppUi::ChatIsBusyL()
+    {
+    if (!iWorkerRunning || iJob.iKind != EJobKindChat) return EFalse;
+    CAknInformationNote* note = new (ELeave) CAknInformationNote(ETrue);
+    note->ExecuteLD(_L("The chat is still closing. Try again in a moment."));
+    return ETrue;
+    }
+
+TBool CWhminiAppUi::HoldsConversation() const
+    {
+    for (TInt i = 0; i < KMaxPairs; i++)
+        if (iRooms[i] && iRooms[i]->iLog.count > 0) return ETrue;
+    return EFalse;
+    }
+
+/* Only with no chat running, which ChatIsBusyL has made sure of. */
+void CWhminiAppUi::DropRooms()
+    {
+    for (TInt i = 0; i < KMaxPairs; i++)
+        {
+        delete iRooms[i];
+        iRooms[i] = NULL;
+        }
+    }
+
+void CWhminiAppUi::DropRoomOf(TUint aId)
+    {
+    for (TInt i = 0; aId != 0 && i < KMaxPairs; i++)
+        {
+        if (!iRooms[i] || iRooms[i]->iId != aId) continue;
+        delete iRooms[i];
+        iRooms[i] = NULL;
+        }
+    }
+
+/* The conversation with this device, a new one if there is none. */
+TWhminiRoom* CWhminiAppUi::RoomForL(const TWhminiPair& aPair)
+    {
+    TWhminiRoom* room = NULL;
+    TInt i, empty = -1;
+    for (i = 0; i < KMaxPairs; i++)
+        {
+        if (!iRooms[i]) { if (empty < 0) empty = i; }
+        else if (iRooms[i]->iId == aPair.iId) room = iRooms[i];
+        }
+    if (!room)
+        {
+        /* As many as there can be pairings, and one that is removed takes
+         * its conversation along. */
+        User::LeaveIfError(empty);
+        room = new (ELeave) TWhminiRoom;
+        Mem::FillZ(room, sizeof(*room));
+        room->iId = aPair.iId;
+        iRooms[empty] = room;
+        }
+    room->iFirst = TPtrC8((const TUint8*)aPair.iRole) == _L8("first");
+    room->iPeerMaxText = aPair.iMaxText;
+    CopyToJobName(room->iPeerName, sizeof(room->iPeerName), WhminiPairLabel(aPair));
+    return room;
+    }
+
+void CWhminiAppUi::StartChatL(TInt aIndex)
+    {
+    if (!PrepareJobL()) return;
+    if (WhminiIsPublicServer(iSettings))
+        {
+        ShowTextL(KChatPublicServer);
+        return;
+        }
+    if (!iSettings.iChat && !SwitchOnChatL()) return;
+
+    TWhminiPair* pair = new (ELeave) TWhminiPair;
+    CleanupStack::PushL(pair);
+    User::LeaveIfError(WhminiPairWithId(aIndex, *pair));
+    if (!WhminiCanChat(*pair))
+        {
+        CleanupStack::PopAndDestroy(pair);
+        ShowTextL(KChatOldPairing);
+        return;
+        }
+    iRoom = RoomForL(*pair);
+    CleanupStack::PopAndDestroy(pair);
+
+    TInt err = RunChat();
+    if (err == KErrNone)
+        {
+        TRAP(err, ShowChatL());
+        if (err == KErrNone) return;
+        CloseChat();
+        }
+    iRoom = NULL;
+    TBuf<64> msg;
+    msg.Format(_L("Could not open the chat (%d)"), err);
+    CAknErrorNote* note = new (ELeave) CAknErrorNote(ETrue);
+    note->ExecuteLD(msg);
+    }
+
+/* Start the worker on iRoom. */
+TInt CWhminiAppUi::RunChat()
+    {
+    iRoom->iOpen = 1;
+    iRoom->iTrouble = 0;
+    iRoom->iOutOfStep = 0;
+    iChatArrived = iRoom->iArrived;
+    iChatQuietTicks = 0;
+    iChatClosingTicks = 0;
+    iChatPaused = EFalse;
+    iJob.iKind = EJobKindChat;
+    iJob.iRoom = iRoom;
+    iJob.iState = EJobChatting;
+    TInt err = StartWorker();
+    if (err != KErrNone) iJob.iState = EJobIdle;
+    return err;
+    }
+
+/* The conversation takes the place of the status screen, and its own menu
+ * and softkeys that of the application's. */
+void CWhminiAppUi::ShowChatL()
+    {
+    CWhminiChatView* view = new (ELeave) CWhminiChatView;
+    CleanupStack::PushL(view);
+    view->SetMopParent(this);
+    view->ConstructL(ClientRect(), iRoom, TCallBack(WriteChatCallBack, this));
+    AddToStackL(view);
+    CleanupStack::Pop(view);
+    iChatView = view;
+    iContainer->MakeVisible(EFalse);
+
+    iEikonEnv->AppUiFactory()->MenuBar()->SetMenuTitleResourceId(R_WHMINI_CHAT_MENUBAR);
+    Cba()->SetCommandSetL(R_AVKON_SOFTKEYS_OPTIONS_BACK);
+    Cba()->DrawDeferred();
+    /* Who it is, where S60 says such things. */
+    CAknTitlePane* title = (CAknTitlePane*)StatusPane()->ControlL(TUid::Uid(EEikStatusPaneUidTitle));
+    TBuf<40> name;
+    Utf8ToDes(iRoom->iPeerName, name);
+    title->SetTextL(name);
+    }
+
+static void ShowDefaultsL(CEikStatusPane* aPane, CEikButtonGroupContainer* aCba)
+    {
+    aCba->SetCommandSetL(R_AVKON_SOFTKEYS_OPTIONS_EXIT);
+    aCba->DrawDeferred();
+    ((CAknTitlePane*)aPane->ControlL(TUid::Uid(EEikStatusPaneUidTitle)))->SetTextToDefaultL();
+    }
+
+void CWhminiAppUi::LeaveChatView()
+    {
+    if (iChatView)
+        {
+        RemoveFromStack(iChatView);
+        delete iChatView;
+        iChatView = NULL;
+        iContainer->MakeVisible(ETrue);
+        iEikonEnv->AppUiFactory()->MenuBar()->SetMenuTitleResourceId(R_WHMINI_MENUBAR);
+        TRAP_IGNORE(ShowDefaultsL(StatusPane(), Cba()));
+        }
+    iRoom = NULL;
+    }
+
+/* Close the chat that is open. What was still to be sent is not, and the
+ * conversation stays. The worker needs a moment more; ChatTickL waits for
+ * it. */
+void CWhminiAppUi::CloseChat()
+    {
+    if (!iRoom) return;
+    WhminiChatLock();
+    wh_chatlog_stop(&iRoom->iLog);
+    WhminiChatUnlock();
+    iRoom->iOpen = 0;
+    iChatPaused = EFalse;
+    if (iWorkerRunning)
+        {
+        WhminiWakeWorker(iWorker);
+        iChatClosingTicks = 1;
+        }
+    LeaveChatView();
+    Refresh();
+    }
+
+/* Four times a second while a chat is open, and until its worker has ended. */
+void CWhminiAppUi::ChatTickL()
+    {
+    if (iJob.iState == EJobDone || iJob.iState == EJobFailed)
+        {
+        /* It says so just before it lets go of the network, and the next one
+         * may be started right away. */
+        if (iWorker.ExitType() != EExitPending) ChatEndedL();
+        return;
+        }
+    if (iChatClosingTicks > 0 && ++iChatClosingTicks == KChatCloseTicks)
+        WhminiCancelWorker(iWorker);
+    if (!iRoom || !iChatView) return;
+
+    /* Any change is a message, or something that happened to one. */
+    iChatQuietTicks++;
+    if (iChatView->UpdateL()) iChatQuietTicks = 0;
+
+    if (iChatArrived != iRoom->iArrived)
+        {
+        iChatArrived = iRoom->iArrived;
+        /* That there is one, not who from or what: anyone may be looking. */
+        if (!iForeground || User::InactivityTime().Int() >= KNotLookingSeconds)
+            {
+            CAknGlobalNote* note = CAknGlobalNote::NewLC();
+            note->ShowNoteL(EAknGlobalInformationNote, _L("PortalGems: new message"));
+            CleanupStack::PopAndDestroy(note);
+            }
+        }
+    if (!iForeground && !iChatPaused && iChatQuietTicks > KChatBackgroundTicks)
+        {
+        /* It asks the server every half minute, which costs battery. */
+        iChatPaused = ETrue;
+        WhminiChatLock();
+        wh_chatlog_stop(&iRoom->iLog);
+        WhminiChatUnlock();
+        iRoom->iOpen = 0;
+        iChatClosingTicks = 1;
+        WhminiWakeWorker(iWorker);
+        }
+    }
+
+/* The worker is through: the chat was closed, or left alone - or something
+ * went wrong, and then the status screen says what. */
+void CWhminiAppUi::ChatEndedL()
+    {
+    TBool failed = (iJob.iState == EJobFailed);
+
+    iTimer->Cancel();
+    iWorker.Close();
+    iWorkerRunning = EFalse;
+    iChatClosingTicks = 0;
+    if (iRoom && iChatPaused && !failed)
+        {
+        iJob.iState = EJobIdle;
+        if (iForeground) User::LeaveIfError(RunChat());
+        return;
+        }
+    if (iRoom) CloseChat();
+    if (!failed || iJob.iMessage[0] == '\0') iJob.iState = EJobIdle;
+    iJob.iKind = EJobKindReceive;
+    Refresh();
+    }
+
+void CWhminiAppUi::HandleForegroundEventL(TBool aForeground)
+    {
+    CAknAppUi::HandleForegroundEventL(aForeground);
+    iForeground = aForeground;
+    iChatQuietTicks = 0;
+    /* If its worker is still ending, ChatEndedL starts it again. */
+    if (aForeground && iRoom && iChatPaused && !iWorkerRunning)
+        User::LeaveIfError(RunChat());
+    }
+
+/* The screen was turned, or its layout changed. */
+void CWhminiAppUi::HandleResourceChangeL(TInt aType)
+    {
+    CAknAppUi::HandleResourceChangeL(aType);
+    if (aType != KEikDynamicLayoutVariantSwitch) return;
+    if (iContainer) iContainer->SetRect(ClientRect());
+    if (iChatView)
+        {
+        iChatView->SetRect(ClientRect());
+        iChatView->DrawDeferred();
+        }
+    }
+
+TInt CWhminiAppUi::WriteChatCallBack(TAny* aSelf)
+    {
+    TRAP_IGNORE(((CWhminiAppUi*)aSelf)->WriteChatL());
+    return 0;
+    }
+
+/* Write a message, in the editor every other message on this phone is
+ * written in. One that cannot be sent comes back to be shortened. */
+void CWhminiAppUi::WriteChatL()
+    {
+    HBufC* text = HBufC::NewLC(KMaxMessageChars);
+    HBufC8* utf8 = HBufC8::NewLC(3 * KMaxMessageChars + 1);
+    HBufC8* clean = HBufC8::NewLC(3 * KMaxMessageChars + 1);
+    TPtr typed = text->Des();
+
+    while (iRoom)
+        {
+        CAknTextQueryDialog* dlg = CAknTextQueryDialog::NewL(typed);
+        dlg->SetPredictiveTextInputPermitted(ETrue);
+        if (!dlg->ExecuteLD(R_WHMINI_TEXT_QUERY)) break;
+        /* The chat may have ended while that was on screen. */
+        if (!iRoom) break;
+
+        TPtr8 bytes = utf8->Des();
+        TInt rc = WH_CHAT_TYPED_TOO_LONG;
+        if (CnvUtfConverter::ConvertFromUnicodeToUtf8(bytes, typed) == 0)
+            {
+            rc = wh_chat_check_typed((const char*)bytes.PtrZ(), iRoom->iPeerMaxText,
+                                     (char*)clean->Des().Ptr(), 3 * KMaxMessageChars + 1);
+            }
+        if (rc == WH_CHAT_TYPED_EMPTY) break;
+        if (rc == WH_CHAT_TYPED_OK)
+            {
+            char id[WH_CHAT_ID_LEN + 1];
+            wh_chat_new_id(id);
+            WhminiChatLock();
+            rc = wh_chatlog_typed(&iRoom->iLog, id, (const char*)clean->Ptr(),
+                                  wh_net_unix_time());
+            WhminiChatUnlock();
+            if (rc == 0)
+                {
+                if (iWorkerRunning) WhminiWakeWorker(iWorker);
+                iChatView->UpdateL();
+                iChatView->ShowEnd();
+                break;
+                }
+            CAknInformationNote* full = new (ELeave) CAknInformationNote(ETrue);
+            full->ExecuteLD(_L("Too many messages are waiting"));
+            continue;
+            }
+        TBuf<40> name;
+        TBuf<128> msg;
+        Utf8ToDes(iRoom->iPeerName, name);
+        msg.Format(_L("This is too long for %S. Shorten it or send it in parts."), &name);
+        CAknInformationNote* note = new (ELeave) CAknInformationNote(ETrue);
+        note->ExecuteLD(msg);
+        }
+    CleanupStack::PopAndDestroy(3, text);
+    }
+
+/* Every message that failed, in the order they are in. */
+void CWhminiAppUi::RetryChat()
+    {
+    TInt i, left = 0;
+    if (!iRoom) return;
+    WhminiChatLock();
+    wh_chatlog& log = iRoom->iLog;
+    for (i = 0; i < log.count; i++) if (log.e[i].status == WH_CHAT_FAILED) left++;
+    while (left-- > 0)
+        {
+        /* Each goes to the end, so the first that is left is the next. */
+        char id[WH_CHAT_ID_LEN + 1];
+        for (i = 0; i < log.count && log.e[i].status != WH_CHAT_FAILED; i++) { }
+        if (i == log.count) break;
+        CopyToJobName(id, sizeof(id), log.e[i].id);
+        wh_chatlog_retry(&log, id, wh_net_unix_time());
+        }
+    WhminiChatUnlock();
+    if (iWorkerRunning) WhminiWakeWorker(iWorker);
+    if (iChatView) iChatView->ShowEnd();
+    }
+
+void CWhminiAppUi::CancelChat()
+    {
+    if (!iRoom) return;
+    WhminiChatLock();
+    wh_chatlog_stop(&iRoom->iLog);
+    WhminiChatUnlock();
+    if (iWorkerRunning) WhminiWakeWorker(iWorker);
+    }
+
+void CWhminiAppUi::ForgetChatL()
+    {
+    TBuf<40> name;
+    TBuf<128> prompt;
+    if (!iRoom) return;
+    Utf8ToDes(iRoom->iPeerName, name);
+    prompt.Format(_L("Forget this conversation? This clears only your side; %S keeps theirs."),
+                  &name);
+    if (!AskL(prompt) || !iRoom) return;
+    WhminiChatLock();
+    wh_chatlog_clear(&iRoom->iLog);
+    WhminiChatUnlock();
+    if (iWorkerRunning) WhminiWakeWorker(iWorker);
+    }
+
+/* `aAsk`: the user did this, so there is somebody to answer. */
+void CWhminiAppUi::ExitL(TBool aAsk)
+    {
+    if (aAsk && HoldsConversation() &&
+        !AskL(_L("Close PortalGems? Your conversations are not saved and will be forgotten.")))
+        return;
+    if (iWorkerRunning && iJob.iKind == EJobKindChat)
+        {
+        /* Give the server back what the chat has claimed, if that does not
+         * take long. */
+        TInt i;
+        if (iRoom) iRoom->iOpen = 0;
+        WhminiWakeWorker(iWorker);
+        for (i = 0; i < 15 && iWorker.ExitType() == EExitPending; i++) User::After(100000);
+        }
+    Exit();
     }
 
 /* --- boilerplate -------------------------------------------------------- */

@@ -143,12 +143,50 @@ int wh_net_write(wh_conn *c, const unsigned char *buf, unsigned long len)
 {
     unsigned long sent = 0;
     while (sent < len) {
-        ssize_t n = send(c->fd, buf + sent, (size_t)(len - sent), 0);
+        ssize_t n = send(c->fd, buf + sent, (size_t)(len - sent), MSG_NOSIGNAL);
         if (n <= 0) {
             if (n < 0 && errno == EINTR) continue;
             return -1;
         }
         sent += (unsigned long)n;
+    }
+    return 0;
+}
+
+unsigned int wh_net_ms(void)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (unsigned int)((unsigned long)t.tv_sec * 1000UL + (unsigned long)t.tv_nsec / 1000000UL);
+}
+
+/* What wakes a wait here: something to read on this descriptor, which the
+ * command-line chat points at its standard input. -1 for none. */
+int wh_posix_wake_fd = -1;
+
+int wh_net_wait(wh_net_pending *p, int n, unsigned long ms)
+{
+    struct pollfd fds[WH_NET_WAIT_MAX + 1];
+    int i, rc, count = n;
+
+    for (i = 0; i < n; i++) {
+        p[i].got = 0;
+        fds[i].fd = p[i].conn->fd;
+        fds[i].events = POLLIN;
+        fds[i].revents = 0;
+    }
+    if (wh_posix_wake_fd >= 0) {
+        fds[count].fd = wh_posix_wake_fd;
+        fds[count].events = POLLIN;
+        fds[count++].revents = 0;
+    }
+    rc = poll(fds, (nfds_t)count, (int)ms);
+    if (rc <= 0) return 0;               /* time is up, or a signal: look again */
+    for (i = 0; i < n; i++) {
+        ssize_t got;
+        if (!fds[i].revents) continue;
+        got = recv(p[i].conn->fd, p[i].buf, (size_t)p[i].cap, 0);
+        p[i].got = got > 0 ? (long)got : -1;
     }
     return 0;
 }
@@ -208,6 +246,11 @@ int wh_net_last_stage(void)
 long wh_net_last_error(void)
 {
     return 0;
+}
+
+void wh_net_restart(void)
+{
+    /* The host's sockets are not tied to a connection of our own. */
 }
 
 void wh_net_shutdown(void)

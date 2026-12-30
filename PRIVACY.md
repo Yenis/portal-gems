@@ -59,6 +59,9 @@ conversation is held in the app's memory and nowhere else:
   is open, and that a message has come if one has; it never says from whom, or
   what. If you have switched on Android's own notification history, Android
   notes those two notifications there.
+- On Symbian a chat goes on in the same way after the red key. When a message
+  comes meanwhile, the phone says so in a short note on the screen, without a
+  name or the text.
 
 Some things are beyond the app. The other person can copy what you write, or
 photograph it. A message you copy is on your clipboard, like anything else
@@ -144,7 +147,9 @@ encryption, because the phone cannot do modern TLS. Your files and
 messages are still encrypted end to end, exactly as on the other
 platforms. The difference is that someone watching the network between the
 phone and the server can see the meeting-slot number and the timing, which
-on the other platforms only the server sees.
+on the other platforms only the server sees. For a chat that means they can
+tell what the server can: that one is open, when messages pass, and roughly
+how long they are.
 
 ## Permissions (Android)
 

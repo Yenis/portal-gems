@@ -29,10 +29,11 @@ The design's order of work (its section 14):
 | 10. The explanation, the guide, `PRIVACY.md`, the README | Built on `messaging` |
 | 11. The load test, the database in memory | Done on the PortalGems server, 2026-12-30 |
 | 12. New transfer codes, in all three apps at once | Built on `messaging`, 2026-12-30 |
-| The release: 1.5.0, PortalGems Mini 0.15.0 | Prepared, 2026-12-30 |
-| Chat for Symbian, on its own branch | **Next** |
+| The release: 1.5.0, PortalGems Mini 0.15.0 | Released, 2026-12-30 |
+| Chat for Symbian, PortalGems Mini 0.15.0 | Built, 2026-12-30; not yet tried on a phone |
 
-Branch `messaging` has master up to 1.4.11.
+Branch `messaging` is merged into master. What is left to check is in
+`docs/BACKLOG.md`.
 
 ## 2. Settled before any code
 
@@ -186,5 +187,5 @@ address for it, and the release does not wait for it (`docs/BACKLOG.md`).
 
 > Read docs/MESSAGING-HANDOFF.md, then docs/MESSAGING-DESIGN-REVISION-3.md
 > (on branch messaging). We are building chat, one step and one commit at a
-> time. All steps of the design's section 14 are done and went into 1.5.0.
-> Next is chat for Symbian, on its own branch: agree it with me first.
+> time. All steps of the design's section 14 are done and went into 1.5.0,
+> chat for Symbian (docs/SYMBIAN.md, "Chat") included.

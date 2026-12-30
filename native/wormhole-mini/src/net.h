@@ -36,6 +36,32 @@ long wh_net_read(wh_conn *c, unsigned char *buf, unsigned long cap);
 
 void wh_net_close(wh_conn *c);
 
+/* Waiting on two connections at once, which is what a chat does: a message
+ * of ours waits to be picked up on one while the other asks for messages for
+ * us (src/chat.h). */
+#define WH_NET_WAIT_MAX 2
+typedef struct {
+    wh_conn *conn;
+    unsigned char *buf;      /* where arriving bytes go */
+    unsigned long cap;       /* at least 1 */
+    long got;                /* out: bytes, 0 for none yet, -1 once it is gone */
+} wh_net_pending;
+
+/* Wait until something arrives on any of them, one of them goes, `ms` pass
+ * (0: only look), or the wait is woken from outside - which is platform
+ * business, as cancelling is. `got` is set for every entry. Returns 0, or -1
+ * if the job was cancelled. */
+int wh_net_wait(wh_net_pending *p, int n, unsigned long ms);
+
+/* Milliseconds since some moment, going round after 49 days: for measuring
+ * how long things take, whatever is done to the clock meanwhile. */
+unsigned int wh_net_ms(void);
+
+/* The network this device was on may be gone: let go of it, so that the next
+ * connection starts afresh - on the same access point, without asking the
+ * user again. Only with no connection open. */
+void wh_net_restart(void);
+
 /* Release whatever the platform set up on first use. A no-op on the host;
  * on Symbian it closes the socket server session and the RConnection, which
  * are opened once and shared by the mailbox and transit sockets. Call it
@@ -51,8 +77,8 @@ void wh_net_random(unsigned char *buf, unsigned long len);
  * minutes apart derive codes that never meet. */
 unsigned long wh_net_unix_time(void);
 
-/* The longest a single read may wait, in milliseconds, for reads started after
- * the call; 0 restores the platform default. A paired receiver polling
+/* The longest a single read or write may wait, in milliseconds, for those
+ * started after the call; 0 restores the platform default. A paired receiver polling
  * candidate codes shortens it while it waits for a handshake, so a nameplate
  * still held by a sender that died costs seconds rather than minutes. */
 void wh_net_set_read_timeout(unsigned long ms);

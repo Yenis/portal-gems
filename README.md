@@ -13,7 +13,7 @@ built with Electron), and it interoperates with **any** magic-wormhole client,
 including the original `wormhole` CLI on a server or laptop.
 
 It also runs on **Symbian** - a Nokia E72 from 2010 sends and receives files
-and folders to and from a modern phone and laptop. As far as any public record
+and folders to and from a modern phone and laptop, and chats with them. As far as any public record
 shows, this is the first magic-wormhole client for the platform. See
 [PortalGems on Symbian](#portalgems-on-symbian) and
 [A first for the platform](#a-first-for-the-platform).
@@ -123,7 +123,7 @@ PortalGems takes a different approach, inherited from magic-wormhole:
 | 5 gem themes | Diamond, Sapphire, Emerald, Ruby, Amethyst - each in light & dark |
 | No accounts | No backend of ours, no cloud, everything stored locally |
 | Built-in explainer | The full "how it works & why it's safe" story, in-app |
-| Runs on Symbian | A separate 52 KB client for S60 3rd edition phones - files and folders, both directions |
+| Runs on Symbian | A separate client of about 90 KB for S60 3rd edition phones - files and folders in both directions, and chat |
 
 ## How it works
 
@@ -305,15 +305,16 @@ other device and the stored secret becomes useless.
 
 ## Chat between paired devices
 
-Two walkie-talkies, not a phone line. On Android and the desktop, two paired
-devices can write to each other - and that is all there is to it:
+Two walkie-talkies, not a phone line. On Android, the desktop and a
+[Nokia](#portalgems-on-symbian), two paired devices can write to each other -
+and that is all there is to it:
 
 - **It works while both of you have the chat open.** There is no inbox on a
   server holding messages for later. A message waits two minutes for the other
   device; if it does not turn up, the app says so and offers to try again.
 - **An open chat stays open.** Turn off the phone's screen or switch to another
-  app: messages still arrive, until an hour has passed without one. A
-  notification shows that the chat is open and closes it with one tap.
+  app: messages still arrive, until an hour has passed without one. On Android
+  a notification shows that the chat is open and closes it with one tap.
 - **Nothing is saved.** A conversation lives in the app's memory and is gone
   when the app closes. "Forget this conversation" clears it sooner. On
   Android, screenshots and the recent-apps preview are blocked in the chat.
@@ -348,10 +349,10 @@ been tried; earlier feature packs are not targeted by the package.
 
 It is a **separate implementation**, not a port. Nothing in the Rust engine
 can run on a 2010 ARMv5 phone with no modern toolchain, so the protocol was
-rewritten from the specification in about 5,000 lines of **C89** that assume
+rewritten from the specification in about 8,000 lines of **C89** that assume
 no standard library, allocate no memory after startup, and keep every buffer
 static. `native/wormhole-mini` is the client; `packages/app-symbian` is the
-Avkon UI around it. The installable package is **52 KB**.
+Avkon UI around it. The installable package is about **90 KB**.
 
 **What it does**
 
@@ -363,6 +364,9 @@ Avkon UI around it. The installable package is **52 KB**.
 - Enter a code on the keyboard, or generate one for the other side
 - Pair with another device over a one-time code, then send it a file, a
   folder or a message - or receive from it - with no code at all
+- [Chat](#chat-between-paired-devices) with a paired device, on Android, the
+  desktop or another Nokia. The red key leaves the chat open behind other
+  applications, and the phone says when a message arrives
 - Receive several files sent at once from the other apps: each lands in
   `E:\PortalGems` under its own name, and a name already taken is kept
   beside the existing file, never replaced
@@ -373,7 +377,7 @@ Avkon UI around it. The installable package is **52 KB**.
 **What it does not do**
 
 - No QR pairing (there is no camera API worth the name here, so it pairs
-  over a typed code instead), no themes, no translations, no chat
+  over a typed code instead), no themes, no translations
 - **It needs a cleartext server.** Symbian's TLS is TLS 1.0 with a 2009 root
   store and cannot reach a modern `wss://` mailbox, so the phone talks to a
   cleartext `ws://` listener instead. Options > Settings > Server offers the

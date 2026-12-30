@@ -49,6 +49,7 @@ Explicitly out of scope for v1, revisit later:
 - ~~Direct TCP transit~~ - **done**, outbound only. See "Direct transit".
 - ~~Text messages~~ - **done**. See "Text messages" below.
 - ~~Device pairing~~ - **done**, over a typed code. See "Pairing" below.
+- ~~Chat~~ - **done**, in 0.15.0. See "Chat" below.
 - Transfer protocol v2 / noise.
 - `wss://`, and any modern web API without a proxy on the VPS.
 
@@ -87,6 +88,8 @@ native/wormhole-mini/        portable C client core (new)
     mailbox.c/.h                 rendezvous state machine
     transit.c/.h                 relay handshake + record framing
     xfer.c/.h                    v1 offer/answer/receive
+    pair.c, paired.c, rotate.c   pairing, paired codes, rotation
+    chatlog.c, chat.c            a conversation, and what runs a chat
   port/
     posix.c                      sockets, files, randomness (dev + CI)
     symbian.cpp                  RSocket/RFile equivalents (phase S5)
@@ -719,6 +722,24 @@ gets anything but `WH_WAIT_DONE` cancels its own operation and collects the
 status. There is no path left through the platform layer that can block
 without either a deadline or a way out.
 
+**That was only half true until 0.15.0: Cancel worked, the deadline never
+did.** `User::WaitForRequest` and `User::WaitForNRequest` always take one
+signal from the thread's request semaphore before they look at a status. The
+helper waited on all three, saw that the timer had won, and then collected the
+timer with `User::WaitForRequest` - whose signal was already gone. So it slept
+until some other request completed, which was the very read it was giving up
+on. A hint that could not be reached, or a server that said nothing, was waited
+for until the user cancelled; this is probably also what "dialling those is
+where it sat" below was. Every wait in the file now looks at the status first
+and only then calls `User::WaitForAnyRequest`, in a loop (`WaitUntilDone`).
+A signal left over costs such a loop one extra turn and nothing else.
+
+It was found by building the real `port/symbian.cpp` on a computer against a
+small stand-in for the Symbian calls that counts signals as the phone's kernel
+does, and pointing it at a server that never answers. It is worth doing again
+for any change to that file: ThreadSanitizer and AddressSanitizer work on it
+too.
+
 ### Direct transit is opt-in on the phone
 
 The relay is proven on this hardware over both the local network and the
@@ -925,8 +946,9 @@ Things worth knowing:
   keeps every other application out of an app's private directory, which
   is the closest S60 3rd edition comes to a keystore. One line per pairing,
   tab-separated: `<base> <name> <label> <candidate> <old> <role> <ceiling>
-  <misses>`, secrets in base64url and empty fields for what a pairing does
-  not have. `base` is the secret the phone sends on, and rotation moves it
+  <misses> <id>`, secrets in base64url and empty fields for what a pairing does
+  not have. `id` is a random number a chat knows its pairing by, given when
+  it is first needed. `base` is the secret the phone sends on, and rotation moves it
   on. The first three fields are what every version wrote (the label since
   0.8.0), so a file from before rotation loads as pairings with only a
   base, and an older version still finds its three fields at the front.
@@ -954,6 +976,52 @@ Things worth knowing:
   side stores the next secret, its role and the other side's ceiling. The
   storage code was run on the host against a stand-in for the few Symbian
   classes it uses, files written by the CLI included.
+
+## Chat
+
+Since 0.15.0. The rules are those of `docs/MESSAGING-DESIGN-REVISION-3.md`,
+the same as on the other devices, and are written a second time in
+`src/chatlog.c` and `src/chat.c`. What is particular to this phone:
+
+- **One thread, two mailboxes.** The other apps send and receive at the same
+  time in two tasks. Here the worker runs two small state machines in turn
+  (`wh_chat_run`): one holds the mailbox with this phone's own waiting
+  message, the other asks the server and fetches. The rest of the client
+  blocks until an answer comes; for this, `mailbox.c`, `xfer.c` and `ws.c`
+  got calls that take an answer if there is one and say "not yet" otherwise.
+  The blocking ones are now built on those. Only connecting, claiming and
+  closing still block, for 10 seconds at most.
+- **`wh_net_wait`** sleeps until either connection has something, a time has
+  passed, or the UI wakes it (`WhminiWakeWorker`, for a message typed, a
+  cancel, or leaving). It works as the cancel does, with a request of its own
+  that can be used again.
+- **A chat is a job like a transfer**, so there is no transfer beside it. The
+  menu of an open chat has only what belongs to it. Leaving waits up to six
+  seconds for the claims to be given back and then cancels.
+- **Memory.** A second set of mailbox buffers (about 85 KB, static), and a
+  conversation (`TWhminiRoom`, on the heap) for each pairing that has been
+  chatted with. A conversation keeps 100 messages, the other apps 500. The UI
+  and the worker share it under a mutex of its own; it is never written to
+  the card or to the phone.
+- **Not looking.** With the application behind another one, or no key pressed
+  for 20 seconds, a message brings up a system note, "PortalGems: new message",
+  with no name and no text.
+- **The red key** sends the application to the background while a chat is open;
+  without one it closes it as before. After an hour there without a message the
+  chat stops, and starts again when the application comes back.
+- **Losing the network.** If the server can no longer be reached at all, the
+  connection is started again on the access point that was chosen when the
+  chat began (`wh_net_restart`), without asking and without falling back to
+  another one: a chat begun on Wi-Fi must not go on over mobile data.
+- **Off by default** (`chat=` in `server.txt`), switched on after the same
+  warnings as elsewhere, and not available on the public server.
+- **Not on the phone:** message bubbles, copying a message, and a draft that is
+  kept. Messages are drawn one under the other (`CWhminiChatView`), and written
+  in the same dialog as a text message.
+
+On the host, `wh-mini chat` is the same code with a keyboard, and
+`scripts/chat-smoke.py --mini a` (or `b`) plays the design's cases between it
+and the desktop app.
 
 ## The bug that cost the most
 

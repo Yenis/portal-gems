@@ -196,7 +196,7 @@ static char g_text[WH_TEXT_MAX + 1];
 
 /* Acknowledge a text offer. The reference receiver sends exactly this and
  * nothing else; the message is already delivered by the time it goes out. */
-static int send_message_ack(wh_mailbox *m)
+int wh_xfer_acknowledge_text(wh_mailbox *m)
 {
     static const char ACK[] = "{\"answer\":{\"message_ack\":\"ok\"}}";
     return wh_mailbox_send_phase(m, ACK, sizeof(ACK) - 1);
@@ -250,7 +250,7 @@ int wh_xfer_await_offer(wh_mailbox *m, const char *relay_host,
         /* Acknowledged here, not by the caller: the message has arrived, and
          * the sender is waiting on this to finish. There is nothing left for
          * anyone to accept or decline. */
-        if (send_message_ack(m) != 0) return -1;
+        if (wh_xfer_acknowledge_text(m) != 0) return -1;
         return 0;
     }
 
@@ -549,12 +549,10 @@ static int send_transit_hints(wh_mailbox *m, const char *relay_host,
     return wh_mailbox_send_phase(m, buf, wh_strlen(buf));
 }
 
-int wh_xfer_send_text(wh_mailbox *m, const char *text)
+int wh_xfer_offer_text(wh_mailbox *m, const char *text)
 {
-    char buf[2048];
-    wh_json_val v, inner;
+    char buf[WH_PHASE_MAX];
     wh_jw w;
-    long n;
     unsigned long len = 0;
 
     while (text[len]) len++;
@@ -573,20 +571,63 @@ int wh_xfer_send_text(wh_mailbox *m, const char *text)
      * reported as too long rather than sent truncated. */
     if (wh_jw_done(&w) != 0) return -4;
 
-    if (wh_mailbox_send_phase(m, buf, wh_strlen(buf)) != 0) return -1;
+    return wh_mailbox_send_phase(m, buf, wh_strlen(buf));
+}
 
-    /* A conforming peer answers with message_ack and nothing else, but a
-     * stricter client may volunteer a transit message first; skip it rather
-     * than call it a protocol violation, which is what the reference
-     * implementation's own loop does. */
+/* A conforming peer answers with message_ack and nothing else, but a
+ * stricter client may volunteer a transit message first; skip it rather
+ * than call it a protocol violation, which is what the reference
+ * implementation's own loop does. */
+static int read_text_answer(wh_mailbox *m, int wait)
+{
+    char buf[WH_PHASE_MAX];
+    wh_json_val v, inner;
+
     for (;;) {
-        n = wh_mailbox_recv_phase(m, buf, sizeof(buf));
+        long n = wait ? wh_mailbox_recv_phase(m, buf, sizeof(buf))
+                      : wh_mailbox_take_phase(m, buf, sizeof(buf));
+        if (n == WH_MAILBOX_NOT_YET) return WH_MAILBOX_NOT_YET;
         if (n < 0) return -1;
         if (wh_json_get(buf, (unsigned long)n, "transit", &v) == 0) continue;
         if (wh_json_get(buf, (unsigned long)n, "error", &v) == 0) return peer_error(&v, -2);
         if (wh_json_get(buf, (unsigned long)n, "answer", &v) != 0) return -1;
         if (wh_json_get(v.p, v.len, "message_ack", &inner) != 0) return -2;
         return 0;
+    }
+}
+
+int wh_xfer_take_text_answer(wh_mailbox *m)
+{
+    return read_text_answer(m, 0);
+}
+
+int wh_xfer_send_text(wh_mailbox *m, const char *text)
+{
+    int rc = wh_xfer_offer_text(m, text);
+    if (rc != 0) return rc;
+    return read_text_answer(m, 1);
+}
+
+long wh_xfer_take_text(wh_mailbox *m, char *out, unsigned long cap)
+{
+    char buf[WH_PHASE_MAX];
+    wh_json_val v, inner;
+
+    for (;;) {
+        long n = wh_mailbox_take_phase(m, buf, sizeof(buf));
+        if (n < 0) return n == WH_MAILBOX_NOT_YET ? n : -1;
+        if (wh_json_get(buf, (unsigned long)n, "error", &v) == 0) return peer_error(&v, -1);
+        if (wh_json_get(buf, (unsigned long)n, "transit", &v) == 0) continue;
+        if (wh_json_get(buf, (unsigned long)n, "offer", &v) != 0 ||
+            wh_json_get(v.p, v.len, "message", &inner) != 0) return -1;
+        n = wh_json_str(&inner, out, cap);
+        if (n < 0) return -1;
+        /* An escaped NUL would end the text early for everyone after us. */
+        {
+            long i;
+            for (i = 0; i < n; i++) if (out[i] == '\0') out[i] = '\x01';
+        }
+        return n;
     }
 }
 

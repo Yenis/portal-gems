@@ -48,6 +48,12 @@ RESOURCE MENU_PANE r_whmini_menu
             },
         MENU_ITEM
             {
+            command = EWhminiCmdPairedChat;
+            txt = "Chat with paired device";
+            cascade = r_whmini_paired_chat_menu;
+            },
+        MENU_ITEM
+            {
             command = EWhminiCmdPair;
             txt = "Pair a device";
             cascade = r_whmini_pair_menu;
@@ -76,6 +82,25 @@ RESOURCE MENU_PANE r_whmini_menu
         };
     }
 
+// While a chat is on screen, these take the place of the menu above.
+RESOURCE MENU_BAR r_whmini_chat_menubar
+    {
+    titles = { MENU_TITLE { menu_pane = r_whmini_chat_menu; txt = "Options"; } };
+    }
+
+RESOURCE MENU_PANE r_whmini_chat_menu
+    {
+    items =
+        {
+        MENU_ITEM { command = EWhminiCmdChatWrite;  txt = "Write a message"; },
+        MENU_ITEM { command = EWhminiCmdChatRetry;  txt = "Try again"; },
+        MENU_ITEM { command = EWhminiCmdChatCancel; txt = "Cancel sending"; },
+        MENU_ITEM { command = EWhminiCmdChatForget; txt = "Forget this conversation"; },
+        MENU_ITEM { command = EWhminiCmdHelp;       txt = "Help"; },
+        MENU_ITEM { command = EAknSoftkeyBack;      txt = "Close chat"; }
+        };
+    }
+
 // The relay is a separate server from the mailbox and does not have to live
 // on the same machine, so all four values are editable. Until now the relay
 // host was silently copied from the mailbox host, and the ports could only
@@ -95,6 +120,7 @@ RESOURCE MENU_PANE r_whmini_settings_menu
         MENU_ITEM { command = EWhminiCmdSetRelayHost;   txt = "Relay address"; },
         MENU_ITEM { command = EWhminiCmdSetRelayPort;   txt = "Relay port"; },
         MENU_ITEM { command = EWhminiCmdToggleDirect;   txt = "Direct connections"; },
+        MENU_ITEM { command = EWhminiCmdToggleChat;     txt = "Chat"; },
         MENU_ITEM { command = EWhminiCmdSetDeviceName;  txt = "Device name"; }
         };
     }
@@ -132,6 +158,11 @@ RESOURCE MENU_PANE r_whmini_paired_send_menu
     }
 
 RESOURCE MENU_PANE r_whmini_paired_receive_menu
+    {
+    items = { MENU_ITEM { command = EWhminiCmdNoDevices; txt = "No paired devices"; } };
+    }
+
+RESOURCE MENU_PANE r_whmini_paired_chat_menu
     {
     items = { MENU_ITEM { command = EWhminiCmdNoDevices; txt = "No paired devices"; } };
     }
@@ -279,6 +310,7 @@ RESOURCE ARRAY r_whmini_paired_next_items
         {
         LBUF { txt = "Send to it"; },
         LBUF { txt = "Receive from it"; },
+        LBUF { txt = "Chat with it"; },
         LBUF { txt = "Rename it"; }
         };
     }

@@ -532,7 +532,7 @@ Every step of the build ships with its tests. What is wanted in total:
 - The disclaimer shown when chat is switched on: `settings.chat` in the
   translations, with a link to the explanation.
 - The guide: `guide.chatTitle` and `guide.chatBody`. The Symbian help text
-  follows when Symbian gets chat.
+  has a section CHAT.
 - `PRIVACY.md` and the README have a section on chat each.
 - Every string goes into `en.json` first and then all five translations.
 
@@ -552,9 +552,8 @@ it must never have. Step one needs nothing removed.
 ## 13. Deferred, with where it is written down
 
 - Features beyond step one: first document, section 6.
-- Symbian: its own branch. Its client does one exchange at a time, so
-  sending and receiving at once needs a design of its own (revision 2,
-  section 7).
+- Symbian: built on 2026-12-30, after the others. How sending and receiving
+  at once works there is in `docs/SYMBIAN.md`, "Chat".
 - A custom server, as part of a possible premium product: revision 2,
   section 9.
 - Hiding the slot list, a verification string, stored history: first
@@ -594,7 +593,7 @@ tests:
     apps,** or a Nokia can no longer exchange files with a paired device.
     (Done.)
 
-Then chat for Symbian, on its own branch.
+Then chat for Symbian. (Done, in PortalGems Mini 0.15.0.)
 
 ## 15. Still to verify while building
 

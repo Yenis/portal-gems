@@ -817,7 +817,8 @@ alternatives that were turned down are in `docs/MULTI-FILE-DESIGN.md`):
   example prints. `scripts/chat-smoke.py` pairs two apps and plays the cases of
   the design: absent peer, retry, both at once, leaving, forgetting, closing,
   a crash, the server going away (three to four minutes; how to run it is at
-  its top).
+  its top). With `--mini a` or `--mini b` one side is the C client
+  PortalGems Mini is made of.
 - **Paired transfers** (`renderer/pairing.ts`, on core's `pairedexchange.ts`):
   `sendPaired` and `receivePaired` run every paired send and receive in the
   pairing's turn (one `pairingTurns()` for the window), on the addon's
@@ -1028,6 +1029,12 @@ version record carries the same hello (`wh_mailbox_version_paired`), and a
 paired receiver looks on every secret a pairing holds
 (`wh_paired_open_receiver`). `tests/test_rotate.c` plays core's named cases
 and pins the same vectors.
+
+So is chat: `src/chatlog.c` is the message and the conversation (`chat.ts`,
+`conversation.ts`), `src/chat.c` the codes, the pauses and what runs a chat
+(`chatcodes.ts`, `chatrotation.ts`, `chatexchange.ts`, `chats.ts`), and
+`tests/test_chat.c` pins core's vectors. A rule changed in core has to change
+there as well. See "Chat" in `docs/SYMBIAN.md`.
 
 If you are touching the protocol, read `docs/SYMBIAN.md` before assuming a
 change is confined to the Rust engine. Its tests run with no Symbian SDK

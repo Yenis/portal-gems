@@ -36,9 +36,16 @@ cargo run --manifest-path native/wormhole-mini/tools/genvectors/Cargo.toml \
 ```
 
 Pairing and rotation are pinned the same way, against the literals core's
-own tests pin: `tests/test_pair.c` (code derivation, payload, handshake)
-and `tests/test_rotate.c` (the rotation rules' named cases, the
-fingerprint, the rotation value and the next secret).
+own tests pin: `tests/test_pair.c` (code derivation, payload, handshake),
+`tests/test_rotate.c` (the rotation rules' named cases, the
+fingerprint, the rotation value and the next secret), and
+`tests/test_chat.c` (chat codes, the message, the conversation, when a
+message rotates, the pauses between polls).
+
+`wh-mini chat` is one end of a chat with the first pairing in the file:
+every line typed is a message, and `/leave`, `/open`, `/cancel`, `/retry`,
+`/forget` and `/quit` do what they say. `scripts/chat-smoke.py --mini a` (or
+`b`) puts it against the desktop app.
 
 ## Local test harness
 

@@ -179,6 +179,19 @@ typedef void (*wh_xfer_progress)(void *ctx, unsigned long done, unsigned long to
  * than one phase message can carry, WH_XFER_CLOSED as above. */
 int wh_xfer_send_text(wh_mailbox *m, const char *text);
 
+/* The same in two parts, neither of which waits, for a chat (src/chat.h):
+ * offer the text, then look for the answer - WH_MAILBOX_NOT_YET while there
+ * is none. */
+int wh_xfer_offer_text(wh_mailbox *m, const char *text);
+int wh_xfer_take_text_answer(wh_mailbox *m);
+
+/* And the receiving side of it: the text into `out`, its length returned,
+ * or WH_MAILBOX_NOT_YET, WH_XFER_CLOSED, or -1 for anything that is not a
+ * text that fits. It is not acknowledged; that is the caller's to do, or to
+ * refuse it with wh_xfer_reject. */
+long wh_xfer_take_text(wh_mailbox *m, char *out, unsigned long cap);
+int wh_xfer_acknowledge_text(wh_mailbox *m);
+
 /* Exchange transit messages and read the peer's offer. Returns 0, or
  * WH_XFER_CLOSED if the sender stopped instead of offering anything.
  *

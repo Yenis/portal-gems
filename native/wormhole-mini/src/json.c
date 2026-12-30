@@ -345,6 +345,9 @@ static void jw_quoted(wh_jw *w, const char *s)
         if (c == '"' || c == '\\') {
             jw_ch(w, '\\');
             jw_ch(w, (char)c);
+        } else if (c == '\n') {
+            /* Two bytes rather than six: messages are full of these. */
+            jw_raw_str(w, "\\n");
         } else if (c < 0x20) {
             static const char hexd[] = "0123456789abcdef";
             jw_raw_str(w, "\\u00");

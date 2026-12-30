@@ -24,7 +24,7 @@ on older versions are no longer found.
 
 ### Added
 
-- **Chat between paired devices**, on Android and the desktop. Two paired
+- **Chat between paired devices**, on Android, the desktop and Symbian. Two paired
   devices can write to each other while both have the chat open: text, up to
   400 characters a message. There are no accounts and there is no inbox on a
   server. A message waits two minutes for the other device, and if it is not
@@ -44,6 +44,10 @@ on older versions are no longer found.
     public magic-wormhole server, which volunteers run for file transfers.
   - Pairings made before 1.4.8 cannot chat until the two devices are paired
     again. Their transfers go on working.
+  - **On a Nokia** it is under Options > Chat with paired device. The red key
+    leaves the chat open in the background, and the phone says when a message
+    has come. It keeps the last 100 messages, and nothing else can be sent or
+    received while a chat is open.
 - **"How chat works"** explains what happens to a message and what chat does
   not protect against, and the user guide has a section on it.
 - **Terms of use**, in About and in `TERMS.md`.
@@ -55,10 +59,16 @@ on older versions are no longer found.
 - **The hint after several tries that found nothing** now says to update both
   devices first, before pairing them again.
 
+### Fixed
+
+- **Symbian: a connection that got no answer never gave up.** The time limits
+  on connecting, reading and writing did not take effect, so the phone could
+  wait until you cancelled. They now do. (PortalGems Mini 0.15.0)
+
 ### Good to know
 
-- **PortalGems Mini goes from 0.13.5 to 0.15.0.** It has the new codes, but
-  no chat.
+- **PortalGems Mini goes from 0.13.5 to 0.15.0.** Install it over the
+  old version; your pairings stay.
 
 [1.5.0]: https://github.com/Yenis/portal-gems/releases/tag/v1.5.0
 

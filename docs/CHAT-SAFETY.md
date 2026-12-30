@@ -29,7 +29,7 @@ can see in [PRIVACY.md](../PRIVACY.md).
 |---|---|---|
 | Someone sends illegal content | Text only in the chat; one recipient, who has paired with the sender; nothing can be published or passed to many | Two people who agree to it can exchange anything, as over any private channel, and files outside the chat. We would not know |
 | A stranger makes contact with a child or another vulnerable person | Strangers cannot find or write to anyone. Pairing takes a code that has to be passed on in some other way | Someone who has gained trust elsewhere can ask for a pairing. The app does not know anyone's age |
-| Harassment or threats | "Remove this device" is in the chat's own menu and ends contact at once. Writing again takes a new pairing, which the other person has to agree to | What was said is not saved, so there is no record unless the person makes one |
+| Harassment or threats | "Remove this device" is in the chat's own menu (on the Nokia, in the main menu) and ends contact at once. Writing again takes a new pairing, which the other person has to agree to | What was said is not saved, so there is no record unless the person makes one |
 | Fraud | No unknown senders, no links that open, no payments | Deceit between people who have paired |
 | Someone else uses the device or a copy of the pairing | The secret behind a pairing keeps changing, so a stolen copy stops working; a lost device can be removed on the other one | Whoever holds the unlocked device can write as its owner |
 | The server is misused, or taken over | It never holds a key, a name or a conversation | It could refuse to work, or note which addresses are in contact and when |
@@ -60,8 +60,8 @@ That would only change in one of two ways, and we do neither:
 
 - The limits above are part of the design: no strangers, no groups, nothing
   public, nothing stored.
-- Removing a device is a block. It is in the chat's own menu and takes effect
-  at once.
+- Removing a device is a block. It is in the chat's own menu (on the Nokia, in
+  the main menu) and takes effect at once.
 - Before chat is switched on, the app says what it does not protect against.
 - [TERMS.md](../TERMS.md) says what PortalGems must not be used for.
 - The code and the design are public and can be checked.

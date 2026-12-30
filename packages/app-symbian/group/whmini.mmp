@@ -35,7 +35,7 @@ SOURCE          sha256.c kdf.c box.c ed25519.c spake2.c
 SOURCE          sha1.c base64.c json.c ws.c mailbox.c transit.c xfer.c
 SOURCE          wordlist.c code.c
 SOURCE          crc32.c inflate.c zip.c zipw.c
-SOURCE          pair.c paired.c rotate.c
+SOURCE          pair.c paired.c rotate.c chatlog.c chat.c
 
 // The application icon, as a bitmap/mask pair. S60 3rd Edition prefers a
 // scalable MIF, but building one needs svgtbinencode.exe - a Windows binary -
@@ -71,6 +71,7 @@ SOURCEPATH      ../../../native/wormhole-mini/port
 SOURCE          symbian.cpp
 SOURCEPATH      ../src
 SOURCE          whminiapp.cpp
+SOURCE          whminichat.cpp
 SOURCE          whminiengine.cpp
 
 USERINCLUDE     ../inc
@@ -98,9 +99,11 @@ LIBRARY         eikcore.lib
 LIBRARY         eikcoctl.lib
 LIBRARY         eikdlg.lib
 LIBRARY         avkon.lib
+LIBRARY         aknnotify.lib       // CAknGlobalNote: a chat message arrived
 LIBRARY         bafl.lib
 LIBRARY         egul.lib
 LIBRARY         gdi.lib
+LIBRARY         apgrfx.lib          // TApaTask: into the background
 LIBRARY         ws32.lib
 LIBRARY         commondialogs.lib   // the native file browser
 LIBRARY         charconv.lib        // CnvUtfConverter, for messages that are not ASCII

@@ -15,6 +15,8 @@ static unsigned long wh_strlen(const char *s)
 void wh_mailbox_init(wh_mailbox *m, wh_mailbox_bufs *bufs)
 {
     m->b = bufs;
+    m->ws.conn = 0;
+    m->connect_ms = 30000;
     m->side[0] = '\0';
     m->their_side[0] = '\0';
     m->nameplate[0] = '\0';
@@ -31,13 +33,19 @@ static int send_out(wh_mailbox *m)
     return wh_ws_send_text(&m->ws, m->b->out, wh_strlen(m->b->out));
 }
 
+/* The functions below come in two kinds that differ only here: with `wait`
+ * they block until there is a message, without it they return
+ * WH_MAILBOX_NOT_YET once what has arrived is used up. */
+
 /* Read until a message of the wanted type arrives. `ack` and anything else
  * uninteresting is skipped. A server `error` aborts. */
-static long wait_type(wh_mailbox *m, const char *want)
+static long read_type(wh_mailbox *m, const char *want, int wait)
 {
     for (;;) {
         wh_json_val v;
-        long n = wh_ws_recv_text(&m->ws, m->b->msg, sizeof(m->b->msg));
+        long n = wait ? wh_ws_recv_text(&m->ws, m->b->msg, sizeof(m->b->msg))
+                      : wh_ws_take_text(&m->ws, m->b->msg, sizeof(m->b->msg));
+        if (!wait && n == WH_WS_NOT_YET) return WH_MAILBOX_NOT_YET;
         if (n < 0) return -1;
         if (wh_json_get(m->b->msg, (unsigned long)n, "type", &v) != 0) continue;
         if (wh_json_streq(&v, "error")) {
@@ -46,6 +54,11 @@ static long wait_type(wh_mailbox *m, const char *want)
         }
         if (wh_json_streq(&v, want)) return n;
     }
+}
+
+static long wait_type(wh_mailbox *m, const char *want)
+{
+    return read_type(m, want, 1);
 }
 
 int wh_mailbox_connect(wh_mailbox *m, const char *host, unsigned int port,
@@ -57,7 +70,8 @@ int wh_mailbox_connect(wh_mailbox *m, const char *host, unsigned int port,
     wh_net_random(b, sizeof(b));
     wh_hex(b, sizeof(b), m->side);
 
-    if (wh_ws_connect(&m->ws, host, port, path, m->b->rx, sizeof(m->b->rx)) != 0) return -1;
+    if (wh_ws_connect_timeout(&m->ws, host, port, path, m->b->rx, sizeof(m->b->rx),
+                              m->connect_ms) != 0) return -1;
     if (wait_type(m, "welcome") < 0) return -1;
 
     wh_jw_init(&w, m->b->out, sizeof(m->b->out));
@@ -111,56 +125,95 @@ int wh_mailbox_claim(wh_mailbox *m, const char *code)
     return claim_and_open(m);
 }
 
-/* Does a list entry's id equal the nameplate at the front of `code`? */
-static int id_is_nameplate_of(const wh_json_val *id, const char *code)
+/* Is this list entry the nameplate at the front of `code`? */
+static int is_nameplate_of(const char *nameplate, unsigned long len, const char *code)
 {
-    char want[32];
-    unsigned long i = 0;
-    while (code[i] && code[i] != '-' && i + 1 < sizeof(want)) {
-        want[i] = code[i];
-        i++;
+    unsigned long i;
+    for (i = 0; i < len; i++) {
+        if (code[i] == '\0' || code[i] == '-' || code[i] != nameplate[i]) return 0;
     }
-    want[i] = '\0';
-    return i > 0 && wh_json_streq(id, want);
+    return len > 0 && (code[len] == '\0' || code[len] == '-');
 }
 
-int wh_mailbox_nameplates_listed(wh_mailbox *m, const char *const *codes,
-                                 int count, unsigned char *listed)
+int wh_mailbox_list_send(wh_mailbox *m)
 {
     wh_jw w;
-    wh_json_val list, el, id;
-    wh_json_iter it;
-    long n;
-    int rc, i;
-
-    for (i = 0; i < count; i++) {
-        listed[i] = 0;
-        if (codes[i][0] == '\0' || codes[i][0] == '-') return -1;
-    }
-
     wh_jw_init(&w, m->b->out, sizeof(m->b->out));
     wh_jw_obj_open(&w);
     wh_jw_str(&w, "type", "list");
     wh_jw_obj_close(&w);
-    if (wh_jw_done(&w) != 0 || send_out(m) != 0) return -1;
+    if (wh_jw_done(&w) != 0) return -1;
+    return send_out(m);
+}
 
-    n = wait_type(m, "nameplates");
-    if (n < 0) return -1;
+static int read_list(wh_mailbox *m,
+                     void (*each)(void *ctx, const char *nameplate, unsigned long len),
+                     void *ctx, int wait)
+{
+    wh_json_val list, el, id;
+    wh_json_iter it;
+    int rc;
+    long n = read_type(m, "nameplates", wait);
+
+    if (n < 0) return (int)n;
     if (wh_json_get(m->b->msg, (unsigned long)n, "nameplates", &list) != 0) return -1;
     if (list.type != WH_JSON_ARRAY) return -1;
 
     rc = wh_json_array_first(&list, &it, &el);
     while (rc == 0) {
-        if (wh_json_get(el.p, el.len, "id", &id) == 0) {
-            for (i = 0; i < count; i++) {
-                if (!listed[i] && id_is_nameplate_of(&id, codes[i])) listed[i] = 1;
-            }
+        if (wh_json_get(el.p, el.len, "id", &id) == 0 && id.type == WH_JSON_STRING) {
+            each(ctx, id.p, id.len);
         }
         rc = wh_json_array_next(&list, &it, &el);
     }
     /* A list that turns malformed partway reads as "not there" past that
      * point, as it always has: the next pass asks again. */
     return 0;
+}
+
+int wh_mailbox_list_take(wh_mailbox *m,
+                         void (*each)(void *ctx, const char *nameplate, unsigned long len),
+                         void *ctx)
+{
+    return read_list(m, each, ctx, 0);
+}
+
+int wh_mailbox_idle(wh_mailbox *m)
+{
+    return read_type(m, "", 0) == WH_MAILBOX_NOT_YET ? 0 : -1;
+}
+
+/* The codes asked about, and which of them have turned up. */
+typedef struct {
+    const char *const *codes;
+    int count;
+    unsigned char *listed;
+} asked_codes;
+
+static void mark_listed(void *ctx, const char *nameplate, unsigned long len)
+{
+    asked_codes *a = (asked_codes *)ctx;
+    int i;
+    for (i = 0; i < a->count; i++) {
+        if (!a->listed[i] && is_nameplate_of(nameplate, len, a->codes[i])) a->listed[i] = 1;
+    }
+}
+
+int wh_mailbox_nameplates_listed(wh_mailbox *m, const char *const *codes,
+                                 int count, unsigned char *listed)
+{
+    asked_codes asked;
+    int i;
+
+    for (i = 0; i < count; i++) {
+        listed[i] = 0;
+        if (codes[i][0] == '\0' || codes[i][0] == '-') return -1;
+    }
+    asked.codes = codes;
+    asked.count = count;
+    asked.listed = listed;
+    if (wh_mailbox_list_send(m) != 0) return -1;
+    return read_list(m, mark_listed, &asked, 1);
 }
 
 int wh_mailbox_nameplate_listed(wh_mailbox *m, const char *code)
@@ -203,15 +256,15 @@ static int add_phase(wh_mailbox *m, const char *phase, const char *body_hex)
     return send_out(m);
 }
 
-/* Wait for a peer message in `phase`, returning its body as raw bytes.
- * Messages echoed back from our own side are ignored. */
-static long recv_phase_body(wh_mailbox *m, const char *phase,
-                            unsigned char *out, unsigned long cap)
+/* A peer message in `phase`: its body as raw bytes. Messages echoed back
+ * from our own side are ignored. */
+static long read_phase_body(wh_mailbox *m, const char *phase,
+                            unsigned char *out, unsigned long cap, int wait)
 {
     for (;;) {
         wh_json_val v;
-        long n = wait_type(m, "message");
-        if (n < 0) return -1;
+        long n = read_type(m, "message", wait);
+        if (n < 0) return n;
 
         if (wh_json_get(m->b->msg, (unsigned long)n, "side", &v) != 0) continue;
         if (wh_json_streq(&v, m->side)) continue;  /* our own, echoed back */
@@ -228,16 +281,14 @@ static long recv_phase_body(wh_mailbox *m, const char *phase,
     }
 }
 
-int wh_mailbox_pake(wh_mailbox *m, const char *appid, const char *code)
+int wh_mailbox_pake_send(wh_mailbox *m, const char *appid, const char *code)
 {
     unsigned char entropy[64];
     unsigned char msg1[WH_SPAKE2_MSG_LEN];
-    unsigned char theirs[WH_SPAKE2_MSG_LEN];
     unsigned char body[256];
     char hex1[WH_SPAKE2_MSG_LEN * 2 + 1];
     char body_hex[512];
     wh_jw w;
-    long n;
 
     wh_net_random(entropy, sizeof(entropy));
     wh_spake2_start(&m->pake, code, appid, entropy, msg1);
@@ -251,9 +302,16 @@ int wh_mailbox_pake(wh_mailbox *m, const char *appid, const char *code)
     if (wh_jw_done(&w) != 0) return -1;
 
     wh_hex(body, wh_strlen((const char *)body), body_hex);
-    if (add_phase(m, "pake", body_hex) != 0) return -1;
+    return add_phase(m, "pake", body_hex);
+}
 
-    n = recv_phase_body(m, "pake", body, sizeof(body) - 1);
+static int read_pake(wh_mailbox *m, int wait)
+{
+    unsigned char theirs[WH_SPAKE2_MSG_LEN];
+    unsigned char body[256];
+    long n = read_phase_body(m, "pake", body, sizeof(body) - 1, wait);
+
+    if (n == WH_MAILBOX_NOT_YET) return WH_MAILBOX_NOT_YET;
     if (n <= 0) return -1;
     body[n] = '\0';
 
@@ -271,6 +329,17 @@ int wh_mailbox_pake(wh_mailbox *m, const char *appid, const char *code)
     if (wh_spake2_finish(&m->pake, theirs, m->key) != 0) return -1;
     m->have_key = 1;
     return 0;
+}
+
+int wh_mailbox_pake_take(wh_mailbox *m)
+{
+    return read_pake(m, 0);
+}
+
+int wh_mailbox_pake(wh_mailbox *m, const char *appid, const char *code)
+{
+    if (wh_mailbox_pake_send(m, appid, code) != 0) return -1;
+    return read_pake(m, 1);
 }
 
 /* Encrypt `plaintext` under the phase key for our side and post it. */
@@ -296,15 +365,16 @@ static int send_encrypted(wh_mailbox *m, const char *phase,
 }
 
 /* Receive and decrypt a phase message from the peer. */
-static long recv_encrypted(wh_mailbox *m, const char *phase,
-                           char *out, unsigned long cap)
+static long read_encrypted(wh_mailbox *m, const char *phase,
+                           char *out, unsigned long cap, int wait)
 {
     unsigned char pkey[32];
     unsigned long plen = 0;
     long n;
     int rc;
 
-    n = recv_phase_body(m, phase, m->b->wire, sizeof(m->b->wire));
+    n = read_phase_body(m, phase, m->b->wire, sizeof(m->b->wire), wait);
+    if (n == WH_MAILBOX_NOT_YET) return n;
     if (n < 0) return -1;
 
     wh_derive_phase_key(m->their_side, m->key, phase, pkey);
@@ -347,8 +417,7 @@ static int read_peer_hello(const char *plain, unsigned long n, wh_rot_hello *out
     return is_fingerprint(out->base);
 }
 
-int wh_mailbox_version_paired(wh_mailbox *m, const wh_rot_hello *ours,
-                              wh_rot_meeting *meeting)
+int wh_mailbox_version_send(wh_mailbox *m, const wh_rot_hello *ours)
 {
     /* What the engine advertises (transfer.rs::AppVersion::new): protocol
      * v1 only, no transfer-v2. A paired connection adds the rotation field
@@ -356,10 +425,8 @@ int wh_mailbox_version_paired(wh_mailbox *m, const wh_rot_hello *ours,
     static const char VERSIONS[] =
         "{\"abilities\":[],\"app_versions\":{\"abilities\":[\"transfer-v1\"]}}";
     char mine[192];
-    char plain[512];
     const char *body = VERSIONS;
     unsigned long len = sizeof(VERSIONS) - 1;
-    long n;
 
     if (ours) {
         static const char HEAD[] =
@@ -378,10 +445,15 @@ int wh_mailbox_version_paired(wh_mailbox *m, const wh_rot_hello *ours,
         len = at;
     }
 
-    if (send_encrypted(m, "version", body, len) != 0) return -1;
+    return send_encrypted(m, "version", body, len);
+}
 
-    n = recv_encrypted(m, "version", plain, sizeof(plain));
-    if (n == -2) return -2;
+static int read_version(wh_mailbox *m, wh_rot_meeting *meeting, int wait)
+{
+    char plain[512];
+    long n = read_encrypted(m, "version", plain, sizeof(plain), wait);
+
+    if (n == -2 || n == WH_MAILBOX_NOT_YET) return (int)n;
     if (n < 0) return -1;
 
     if (meeting) {
@@ -389,6 +461,18 @@ int wh_mailbox_version_paired(wh_mailbox *m, const wh_rot_hello *ours,
         wh_rot_value(m->key, meeting->value);
     }
     return 0;
+}
+
+int wh_mailbox_version_take(wh_mailbox *m, wh_rot_meeting *meeting)
+{
+    return read_version(m, meeting, 0);
+}
+
+int wh_mailbox_version_paired(wh_mailbox *m, const wh_rot_hello *ours,
+                              wh_rot_meeting *meeting)
+{
+    if (wh_mailbox_version_send(m, ours) != 0) return -1;
+    return read_version(m, meeting, 1);
 }
 
 int wh_mailbox_version(wh_mailbox *m)
@@ -416,7 +500,7 @@ int wh_mailbox_send_phase(wh_mailbox *m, const char *plaintext,
     return send_encrypted(m, phase, plaintext, len);
 }
 
-long wh_mailbox_recv_phase(wh_mailbox *m, char *out, unsigned long cap)
+static long read_phase(wh_mailbox *m, char *out, unsigned long cap, int wait)
 {
     /* Numeric phases arrive in order from a given peer; the engine tracks
      * them by counting. We do the same, using a separate counter from the
@@ -441,12 +525,26 @@ long wh_mailbox_recv_phase(wh_mailbox *m, char *out, unsigned long cap)
         for (i = 0; i < d; i++) phase[i] = tmp[d - 1 - i];
         phase[d] = '\0';
     }
-    m->rx_phase++;
-    return recv_encrypted(m, phase, out, cap);
+    {
+        long n = read_encrypted(m, phase, out, cap, wait);
+        if (n != WH_MAILBOX_NOT_YET) m->rx_phase++;
+        return n;
+    }
 }
 
-void wh_mailbox_close(wh_mailbox *m, const char *mood)
+long wh_mailbox_recv_phase(wh_mailbox *m, char *out, unsigned long cap)
 {
+    return read_phase(m, out, cap, 1);
+}
+
+long wh_mailbox_take_phase(wh_mailbox *m, char *out, unsigned long cap)
+{
+    return read_phase(m, out, cap, 0);
+}
+
+int wh_mailbox_close(wh_mailbox *m, const char *mood)
+{
+    int confirmed = 0;
     wh_jw w;
 
     if (m->nameplate[0]) {
@@ -473,9 +571,10 @@ void wh_mailbox_close(wh_mailbox *m, const char *mood)
              * dropped before the close is processed, and the peer sits
              * waiting for a channel that never ends - which looks, from the
              * other side, exactly like a transfer that did not finish. */
-            wait_type(m, "closed");
+            confirmed = wait_type(m, "closed") >= 0;
         }
     }
 
     wh_ws_close(&m->ws);
+    return confirmed ? 0 : -1;
 }

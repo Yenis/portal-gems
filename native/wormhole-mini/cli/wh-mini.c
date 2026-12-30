@@ -16,6 +16,8 @@
  *     The whole thing: handshake, offer, and the file itself.
  *   wh-mini [...] send --file PATH [--relay-host H] [--relay-port P]
  *     Allocate a code, print it, and send the file once a peer arrives.
+ *   wh-mini [...] chat [--pairs FILE] [--device N]
+ *     Chat with a paired device over standard input and output; see cmd_chat.
  *
  * --code may be given more than once, in which case receive runs each
  * transfer in turn WITHOUT restarting. That is what the phone does - the
@@ -32,6 +34,7 @@
 #include <dirent.h>
 #include <unistd.h>
 #include <errno.h>
+#include <poll.h>
 
 #include "../src/net.h"
 #include "../src/ws.h"
@@ -44,6 +47,7 @@
 #include "../src/zipw.h"
 #include "../src/pair.h"
 #include "../src/paired.h"
+#include "../src/chat.h"
 #include "../src/base64.h"
 
 #define APPID "lothar.com/wormhole/text-or-file-xfer"
@@ -1421,6 +1425,203 @@ static int cmd_paired_receive(const wh_paired_server *srv, const char *relay_hos
     return 0;
 }
 
+/* ---- Chat ----------------------------------------------------------------
+ *
+ * A chat over standard input and output, in the words of the desktop's
+ * PG_SMOKE_CHAT, so that scripts/chat-smoke.py can put either at each end:
+ * every line typed is a message, but for /cancel, /retry, /forget, /leave,
+ * /open and /quit. */
+
+extern int wh_posix_wake_fd;
+
+static wh_chat g_chat;
+static wh_chat_memory g_chat_memory;
+static wh_chatlog g_chatlog;
+static wh_mailbox_bufs g_chat_bufs[2];
+
+static struct {
+    const char *pairsfile;
+    int device;
+    int open, quit;
+    char line[4096];
+    int len;
+} g_ui;
+
+static void chat_print(const char *what, const char *id, const char *text)
+{
+    printf("%s:%s:", what, id);
+    for (; *text; text++) {
+        if (*text == '\n') fputs("\\n", stdout);
+        else putchar(*text);
+    }
+    putchar('\n');
+}
+
+static int chat_load(void *ctx, wh_rot_slots *slots)
+{
+    (void)ctx;
+    if (g_ui.device >= pairs_load(g_ui.pairsfile)) return -1;
+    *slots = g_pairs[g_ui.device].slots;
+    return 0;
+}
+
+static int chat_store(void *ctx, const wh_rot_slots *slots)
+{
+    (void)ctx;
+    printf("STORED\n");
+    return pairs_store_slots(g_ui.pairsfile, g_ui.device, slots);
+}
+
+static int chat_next(void *ctx, wh_chat_entry *out)
+{
+    (void)ctx;
+    if (!wh_chatlog_next(&g_chatlog, out)) return 0;
+    chat_print("SENDING", out->id, out->text);
+    return 1;
+}
+
+static int chat_sending(void *ctx, const char *id)
+{
+    (void)ctx;
+    return wh_chatlog_sending(&g_chatlog, id);
+}
+
+static void chat_sent(void *ctx, const char *id)
+{
+    (void)ctx;
+    wh_chatlog_sent(&g_chatlog, id, wh_net_unix_time());
+    printf("SENT:%s\n", id);
+}
+
+static void chat_failed(void *ctx, const char *id, int failure)
+{
+    static const char *const WHY[] = { "", "unanswered", "cancelled", "out-of-step", "error" };
+    (void)ctx;
+    if (!wh_chatlog_sending(&g_chatlog, id)) return;
+    wh_chatlog_failed(&g_chatlog, id, failure);
+    printf("FAILED:%s:%s\n", id, WHY[failure]);
+}
+
+static int chat_received(void *ctx, const char *id, const char *text)
+{
+    int rc = wh_chatlog_received(&g_chatlog, id, text, wh_net_unix_time());
+    (void)ctx;
+    if (rc == 1) chat_print("RECEIVED", id, text);
+    else if (rc == 0) printf("REPEAT:%s\n", id);
+    return rc;
+}
+
+static void chat_trouble(void *ctx, int on)
+{
+    (void)ctx;
+    printf("NOTICE:server-trouble:%s\n", on ? "true" : "false");
+}
+
+static void chat_step(void *ctx, int on)
+{
+    (void)ctx;
+    printf("NOTICE:out-of-step:%s\n", on ? "true" : "false");
+}
+
+static void chat_line(char *line)
+{
+    static char text[2 * WH_TEXT_MAX];
+    char id[WH_CHAT_ID_LEN + 1];
+    int i, rc;
+
+    if (strcmp(line, "/quit") == 0) { g_ui.quit = 1; g_ui.open = 0; }
+    else if (strcmp(line, "/leave") == 0) g_ui.open = 0;
+    else if (strcmp(line, "/open") == 0) g_ui.open = 1;
+    else if (strcmp(line, "/forget") == 0) { wh_chatlog_clear(&g_chatlog); printf("FORGOTTEN\n"); }
+    else if (strcmp(line, "/cancel") == 0) {
+        for (i = g_chatlog.count - 1; i >= 0; i--) {
+            if (g_chatlog.e[i].status != WH_CHAT_QUEUED &&
+                g_chatlog.e[i].status != WH_CHAT_SENDING) continue;
+            strcpy(id, g_chatlog.e[i].id);
+            wh_chatlog_cancel(&g_chatlog, id);
+            printf("FAILED:%s:cancelled\n", id);
+            break;
+        }
+    } else if (strcmp(line, "/retry") == 0) {
+        for (i = g_chatlog.count - 1; i >= 0; i--) {
+            if (g_chatlog.e[i].status != WH_CHAT_FAILED) continue;
+            strcpy(id, g_chatlog.e[i].id);
+            wh_chatlog_retry(&g_chatlog, id, wh_net_unix_time());
+            break;
+        }
+    } else {
+        rc = wh_chat_check_typed(line, g_pairs[g_ui.device].max_text, text, sizeof(text));
+        if (rc != 0) { printf("REFUSED:%d\n", rc); return; }
+        wh_chat_new_id(id);
+        wh_chatlog_typed(&g_chatlog, id, text, wh_net_unix_time());
+    }
+}
+
+/* Take what has been typed, without waiting for more. */
+static int chat_open(void *ctx)
+{
+    struct pollfd in;
+    (void)ctx;
+    in.fd = 0;
+    in.events = POLLIN;
+    while (!g_ui.quit && wh_posix_wake_fd >= 0 && poll(&in, 1, 0) > 0) {
+        char c;
+        if (read(0, &c, 1) != 1) { g_ui.quit = 1; g_ui.open = 0; wh_posix_wake_fd = -1; break; }
+        if (c != '\n') {
+            if (g_ui.len + 1 < (int)sizeof(g_ui.line)) g_ui.line[g_ui.len++] = c;
+            continue;
+        }
+        g_ui.line[g_ui.len] = '\0';
+        g_ui.len = 0;
+        chat_line(g_ui.line);
+        if (!g_ui.open) break;
+    }
+    return g_ui.open;
+}
+
+static int cmd_chat(const wh_paired_server *srv, const char *pairsfile, int device)
+{
+    wh_chat_hooks hooks;
+
+    if (device < 0 || device >= pairs_load(pairsfile) || !g_pairs[device].role[0] ||
+        !g_pairs[device].max_text) {
+        fprintf(stderr, "no pairing number %d that can chat\n", device);
+        return 1;
+    }
+    memset(&hooks, 0, sizeof(hooks));
+    hooks.load = chat_load;
+    hooks.store = chat_store;
+    hooks.next = chat_next;
+    hooks.sending = chat_sending;
+    hooks.sent = chat_sent;
+    hooks.failed = chat_failed;
+    hooks.received = chat_received;
+    hooks.server_trouble = chat_trouble;
+    hooks.out_of_step = chat_step;
+    hooks.open = chat_open;
+
+    g_ui.pairsfile = pairsfile;
+    g_ui.device = device;
+    g_ui.open = 1;
+    wh_posix_wake_fd = 0;
+    printf("READY\n");
+    while (!g_ui.quit) {
+        if (g_ui.open) {
+            wh_chat_run(&g_chat, srv, strcmp(g_pairs[device].role, "first") == 0,
+                        &g_chat_memory, &hooks, &g_chat_bufs[0], &g_chat_bufs[1]);
+            wh_chatlog_stop(&g_chatlog);
+            printf("LEFT\n");
+        } else {
+            struct pollfd in;
+            in.fd = 0;
+            in.events = POLLIN;
+            poll(&in, 1, -1);
+            chat_open(0);
+        }
+    }
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     const char *host = "127.0.0.1";
@@ -1489,6 +1690,7 @@ int main(int argc, char **argv)
         if (!code) { fprintf(stderr, "pair-join needs --code\n"); return 2; }
         return cmd_pair_join(&srv, relay_host, relay_port, code, myname, pairsfile);
     }
+    if (strcmp(cmd, "chat") == 0) return cmd_chat(&srv, pairsfile, device);
     if (strcmp(cmd, "paired-send") == 0) {
         if (!filepath && !text) {
             fprintf(stderr, "paired-send needs --file PATH or --text MESSAGE\n");
