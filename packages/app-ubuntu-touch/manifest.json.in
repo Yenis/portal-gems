@@ -1,0 +1,16 @@
+{
+    "name": "@PG_PACKAGE@",
+    "title": "@PG_TITLE@",
+    "version": "@PROJECT_VERSION@",
+    "description": "Send files from device to device - private, direct, no accounts.",
+    "framework": "@CLICK_FRAMEWORK@",
+    "architecture": "@CLICK_ARCH@",
+    "maintainer": "Yenis <yenis92@live.com>",
+    "hooks": {
+        "portal-gems": {
+            "apparmor": "portal-gems.apparmor",
+            "desktop": "portal-gems.desktop",
+            "content-hub": "portal-gems.content-hub.json"
+        }
+    }
+}

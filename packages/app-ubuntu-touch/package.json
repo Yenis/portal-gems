@@ -1,0 +1,13 @@
+{
+  "name": "portalgems-ubuntu-touch",
+  "version": "1.0.0",
+  "private": true,
+  "description": "PortalGems for Ubuntu Touch: builds the shared logic for Qt's JavaScript engine",
+  "license": "GPL-3.0-or-later",
+  "scripts": {
+    "build": "node js/build.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}

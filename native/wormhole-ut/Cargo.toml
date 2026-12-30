@@ -1,0 +1,18 @@
+[package]
+name = "wormhole-ut"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+description = "PortalGems Ubuntu Touch engine: a C interface over wormhole-core, for the Qt app"
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+wormhole-core = { path = "../wormhole-core" }
+serde_json = "1"
+futures-lite = "2"
+async-channel = "2"
+
+[profile.release]
+strip = "debuginfo"

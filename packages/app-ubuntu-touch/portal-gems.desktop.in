@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=@PG_TITLE@
+Comment=Send files from device to device
+Exec=portal-gems
+Icon=assets/icon.png
+Terminal=false
+Type=Application
+Categories=Network;FileTransfer;
+X-Ubuntu-Touch=true

@@ -1,0 +1,9 @@
+clickable_minimum_required: '8.9.0'
+
+builder: cmake
+framework: ubuntu-touch-24.04-1.x
+# The engine and the shared code are beside this package, and the container
+# sees only what is under this folder.
+root_dir: ../..
+build_dir: ${ROOT}/packages/app-ubuntu-touch/build/${ARCH_TRIPLET}/app
+src_dir: ${ROOT}/packages/app-ubuntu-touch

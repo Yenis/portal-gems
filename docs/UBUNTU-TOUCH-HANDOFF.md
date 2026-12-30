@@ -58,26 +58,29 @@ The engine lacks these, and the bundle has to bring them:
 | `AbortController`, `AbortSignal` | `chats.ts`, and its engine calls | A small class; the trial's was ten lines |
 | `TextEncoder`, `queueMicrotask` | Not needed by these files | |
 
-QML's global object is frozen, so stand-ins cannot be assigned to it. esbuild's
-`inject` does it: a file that exports `BigInt`, `globalThis`,
-`AbortController` and so on, which the bundle then uses by name. The `BigInt`
-line, as an esbuild plugin that fails if the library changes:
+QML's global object is frozen, so stand-ins cannot be assigned to it; esbuild
+puts them in place of the names (`inject`).
 
-```js
-b.onLoad({ filter: /@noble\/hashes\/_md\.js$/ }, (a) => {
-  const s = fs.readFileSync(a.path, 'utf8');
-  const t = s.replace(
-    /view\.setBigUint64\(([^,]+), *BigInt\(([^)]*)\), *(\w+)\)/,
-    '(view.setUint32($1, Math.floor(($2) / 4294967296), $3),' +
-    ' view.setUint32(($1) + 4, ($2) >>> 0, $3))');
-  if (s === t) throw new Error('@noble/hashes changed');
-  return { contents: t };
-});
-```
+**This is built now**: `packages/app-ubuntu-touch/js`. `node js/build.mjs`
+makes the bundle, `--tests` a second one with core's own test files, which run
+in Qt's engine under a small stand-in for vitest (`js/test/vitest.js`). Loading
+the files, as above, had shown little. Running the tests found, and the bundle
+or core now avoids **[device]**:
 
-(It keeps the order for big-endian lengths, which SHA-256 uses, and only
-those.) Core's own test vectors should run against the finished bundle inside
-`qmlscene`, as a test of the package: a wrong hash means codes that never meet.
+| In Qt 5.15.13 | What it broke | What is done |
+|---|---|---|
+| An arrow function that contains another can lose its `this` and get the object it is called on | Every message typed in a chat | The bundle has no arrow functions. The rule holds for QML files too: `var self = this` |
+| The built-in prototypes are frozen, so `error.name = ...` or `list.push = ...` on an object of one's own throws | Leaving a chat, any cancel | `Object.defineProperty` |
+| `flatMap`, `flat`, `at`, `Object.fromEntries`, `finally`, `matchAll`, `replaceAll`, `trimEnd`, `Intl` are missing, and `\p{L}` in patterns | Every paired receive (`codesToLookFor`) | Reworded in core |
+| `Array.from(text)` gives an emoji in two halves; `[...text]` and `for of` do not | The length of a chat message, a device name cut short | Reworded in core |
+| `sort` does not keep equal items in order | Nothing: core gives every item a place | Do the same in new code |
+| No `URL` | Checking a server's address | A stand-in, read by `QUrl` |
+| A method that declares a variable of its own name is refused | The i18next library, not used here | |
+
+It is slow at hashing: 300 HMACs took 515 ms on the phone, and Qt's own
+(`QMessageAuthenticationCode`) 8 ms for the same bytes. An open chat needs up
+to 2,160 of them at once. `Host::hmacSha256` is there; the bundle should use it
+in place of `@noble/hashes`.
 
 ## 4. The proposed shape
 
@@ -108,8 +111,7 @@ native/wormhole-ut  Rust: a C interface over wormhole-core
 ## 5. What is known to be awkward
 
 - **The app is frozen a few seconds after it leaves the foreground**
-  **[device]**, or when the screen locks. A transfer or a chat would stop. The
-  way out is the list `com.canonical.qtmir lifecycle-exempt-appids`; GemPlayer
+  **[device]**, or when the screen locks. The way to keep it running is the list `com.canonical.qtmir lifecycle-exempt-appids`; GemPlayer
   puts itself on it when the user allows it
   (`qml/platform/BackgroundRunning.qml`). A confined app cannot write that
   setting: its policy denies it the settings database **[source]**.
@@ -182,3 +184,23 @@ One step and one commit at a time; Yenis runs git and tests between steps.
 
 `scripts/chat-smoke.py --mini` shows how another client is run against the
 desktop app, and is the pattern for testing this one.
+
+## 8. What the trial app showed
+
+On the Pixel 3a with 24.04-1.7, on 2026-12-30, over Wi-Fi and the PortalGems
+server, against `wormhole-core`'s examples on a laptop **[device]**:
+
+| Question | Answer |
+|---|---|
+| Does the engine work? | Yes. 20 MB each way and a folder each way, byte for byte the same, at 1.5 to 2 MB/s, connected directly |
+| Core's tests in the phone's engine | All pass but the two `*-model` files, which were not run there. Eight more are left out: they test texts, with patterns Qt does not have or the i18next library |
+| A transfer while the app is away | Frozen for 20 s and for 119 s, it went on when the app came back, and the file was right. The other side waited |
+| A code while the app is away | Frozen for 59 s with the code shown, and the receiver came in the meantime: the transfer started on coming back |
+| With "Keep running" on | Never frozen; it went on in the background |
+| Reading folders, saving to Downloads | Yes |
+
+So a frozen app is a pause and not a failure, for minutes at least. How long
+the other side waits in the end was not looked for.
+
+Not seen yet, since they need a hand on the phone: the locked screen, and a
+file shared from Gallery.
