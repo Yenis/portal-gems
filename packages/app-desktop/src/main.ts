@@ -131,30 +131,6 @@ function writePairs(json: string): void {
   }
 }
 
-// ---- The pairing handshake's working directory ----
-
-// The handshake that finishes a pairing with an older peer is a small file,
-// written here before it is sent and received here before it is read. It
-// used to live in the system temp directory under a fixed name, which on a
-// shared machine is a place other accounts can read and can plant a link
-// in. This directory is inside the profile and private to the user, and the
-// three handlers that touch files on the renderer's say-so - write, read,
-// delete - are confined to it, as is `pg:accept`. The renderer is trusted
-// code, but none of them has a reason to reach anywhere else.
-function handshakeDir(): string {
-  const dir = path.join(app.getPath('userData'), 'handshake');
-  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-  return dir;
-}
-
-/** `p` if it is a file directly inside the handshake directory; throws otherwise. */
-function insideHandshakeDir(p: string): string {
-  const dir = path.resolve(handshakeDir());
-  const target = path.resolve(String(p));
-  if (path.dirname(target) !== dir) throw new Error('path outside the handshake directory');
-  return target;
-}
-
 const forward = (id: number) => (ev: NativeTransferEvent) => {
   win?.webContents.send('pg:event', { id, ...ev });
 };
@@ -359,19 +335,74 @@ ipcMain.handle('pg:pairedRequest', async (_e, id: number) => {
 
 ipcMain.handle('pg:pairedClose', (_e, id: number) => engine.pairedClose(id));
 
+// A chat message: read, then acknowledged or refused once the renderer has
+// looked at it.
+ipcMain.handle('pg:pairedReadText', (_e, id: number) => engine.pairedReadText(id));
+ipcMain.handle('pg:pairedAcknowledge', (_e, id: number) => engine.pairedAcknowledge(id));
+ipcMain.handle('pg:pairedRefuse', (_e, id: number) => engine.pairedRefuse(id));
+
+// The poll of an open chat.
+ipcMain.handle('pg:pollOpen', (_e, id: number, server?: ServerConfig) =>
+  engine.pollOpen(id, server ?? {})
+);
+ipcMain.handle('pg:pollList', (_e, id: number) => engine.pollList(id));
+ipcMain.handle('pg:pollClose', (_e, id: number) => engine.pollClose(id));
+
+// Chromium slows the timers of a window nobody sees down to one a minute. A
+// chat has to go on looking for messages there.
+ipcMain.handle('pg:keepRunning', (_e, on: boolean) =>
+  win?.webContents.setBackgroundThrottling(!on)
+);
+
+// What to ask before the window closes, in the app's language; null while
+// closing it loses nothing.
+interface ClosingWords {
+  title: string;
+  body: string;
+  close: string;
+  cancel: string;
+}
+let closingWords: ClosingWords | null = null;
+ipcMain.handle('pg:askBeforeClosing', (_e, words: ClosingWords | null) => {
+  closingWords = words;
+});
+
+/** Conversations live in this window and nowhere else, so closing it asks. */
+function askBeforeClosing(window: BrowserWindow): void {
+  let asking = false;
+  window.on('close', (event) => {
+    if (!closingWords) return;
+    event.preventDefault();
+    if (asking) return;
+    asking = true;
+    const { title, body, close, cancel } = closingWords;
+    dialog
+      .showMessageBox(window, {
+        type: 'question',
+        title: 'PortalGems',
+        message: title,
+        detail: body,
+        buttons: [close, cancel],
+        defaultId: 1,
+        cancelId: 1,
+        noLink: true,
+      })
+      .then(({ response }) => {
+        asking = false;
+        if (response !== 0) return;
+        // A message still waiting holds a slot on the server, which is given
+        // back in the background: a process that ends at once would leave it.
+        window.webContents.send('pg:closing');
+        window.hide();
+        setTimeout(() => window.destroy(), 1000);
+      })
+      .catch(() => window.destroy());
+  });
+}
+
 ipcMain.handle('pg:listNameplates', (_e, server?: ServerConfig) =>
   engine.listNameplates(server ?? {})
 );
-
-// Plain accept, with no confirmation: only the pairing handshake uses it,
-// so it writes into the handshake directory and nowhere else.
-ipcMain.handle('pg:accept', async (_e, id: number, destDir: string) => {
-  const dir = handshakeDir();
-  if (path.resolve(String(destDir)) !== path.resolve(dir)) {
-    throw new Error('path outside the handshake directory');
-  }
-  return engine.acceptReceive(id, dir, forward(id));
-});
 
 // Accept a user-visible download. The transfer lands in a per-transfer
 // staging dir first, so the destination - including a file the user agreed
@@ -468,20 +499,8 @@ ipcMain.handle('pg:statTarget', async (_e, dir: string | null, fileName: string)
 
 ipcMain.handle('pg:deviceName', () => os.hostname());
 ipcMain.handle('pg:version', () => app.getVersion());
-ipcMain.handle('pg:tempDir', () => handshakeDir());
 ipcMain.handle('pg:pairs:get', () => readPairs());
 ipcMain.handle('pg:pairs:set', (_e, json: string) => writePairs(json));
-ipcMain.handle('pg:writeTemp', async (_e, name: string, content: string) => {
-  const file = path.join(handshakeDir(), safeFileName(String(name)));
-  await fs.promises.writeFile(file, content, { encoding: 'utf8', mode: 0o600 });
-  return file;
-});
-ipcMain.handle('pg:readText', async (_e, p: string) =>
-  fs.promises.readFile(insideHandshakeDir(p), 'utf8')
-);
-ipcMain.handle('pg:deleteFile', async (_e, p: string) =>
-  fs.promises.unlink(insideHandshakeDir(p)).catch(() => undefined)
-);
 
 ipcMain.handle('pg:reject', (_e, id: number) => {
   looseReceives.delete(id);
@@ -544,6 +563,7 @@ app.whenReady().then(async () => {
   // the app navigates or opens a window, so anything that tries - a dropped
   // link, text that somehow became markup - is refused here.
   win.webContents.on('will-navigate', (event) => event.preventDefault());
+  askBeforeClosing(win);
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   await win.loadFile(path.join(__dirname, '..', 'src', 'renderer', 'index.html'));
 
@@ -651,6 +671,13 @@ app.whenReady().then(async () => {
       app.exit(1);
     });
   }
+  // One end of a chat with the first paired device, driven by lines on stdin.
+  if (process.env.PG_SMOKE_CHAT) {
+    runSmokeChat().catch((e) => {
+      console.log(`SMOKE:ERROR:${e}`);
+      app.exit(1);
+    });
+  }
   // Send a folder on a fixed code (PG_SMOKE_CODE), bypassing the picker
   // dialog (showOpenDialog cannot be scripted).
   if (process.env.PG_SMOKE_SEND_FOLDER) {
@@ -738,7 +765,7 @@ async function runSmokePairShow() {
   await smokeWaitFor('Copy pairing code', 10000);
   await smokeClick('Copy pairing code');
   await new Promise((r) => setTimeout(r, 300));
-  console.log(`PAIR-PAYLOAD:${clipboard.readText()}`);
+  console.log(`PAIR-PAYLOAD:${await clipboard.readText()}`);
   await smokeWaitFor('Paired with', 120000);
   console.log('SMOKE:PAIRED-OK');
   app.exit(0);
@@ -922,6 +949,95 @@ async function runSmokePairedText(message: string) {
   await smokeSendOutcome();
   console.log('SMOKE:PAIRED-TEXT-OK');
   app.exit(0);
+}
+
+/* One end of a chat with the first paired device, through its screen. Every
+ * line on stdin is typed and sent; `/cancel` and `/retry` press the button of
+ * the last message that has one, `/leave` goes back, `/open` comes again,
+ * `/forget` forgets, and `/quit` closes the window and answers the question
+ * that asks with "Close". It prints what native/wormhole-core/examples/chat.rs
+ * prints, so one script can drive either: READY, SENDING:<id>:<text>,
+ * SENT:<id>, FAILED:<id>:<why>, RECEIVED:<id>:<text> - and
+ * NOTICE:<what>:<true|false> for what the chat says at its top. */
+async function runSmokeChat() {
+  await smokeWaitFor('PortalGems', 10000);
+  await smokeExec(`localStorage.setItem('pg-chat', '1')`);
+  const open = async () => {
+    await smokeWaitForDevices();
+    await smokeOpenFirstDevice();
+    await smokeClick('Chat');
+    await smokeWaitFor('Messages arrive only while', 5000);
+  };
+  // The question before closing, answered with its first button.
+  (dialog as unknown as { showMessageBox: unknown }).showMessageBox = async (
+    _w: unknown,
+    { message }: { message: string }
+  ) => {
+    console.log(`ASKED:${message}`);
+    return { response: 0 };
+  };
+  const pressLast = (label: string) =>
+    smokeExec(`[...document.querySelectorAll('[data-message] button')]
+      .filter((b) => b.textContent === ${JSON.stringify(label)}).at(-1)?.click() ?? 'missing'`);
+  const run = async (line: string) => {
+    if (line === '/open') await open();
+    else if (line === '/leave') {
+      await smokeExec(`document.querySelector('button[aria-label="Back"]').click()`);
+    } else if (line === '/cancel') await pressLast('Cancel');
+    else if (line === '/retry') await pressLast('Try again');
+    else if (line === '/forget') {
+      await smokeExec(`document.querySelector('button[aria-label="More"]').click()`);
+      await smokeClick('Forget this conversation');
+      await smokeClick('Forget');
+      await smokeWaitFor('No messages yet.', 5000);
+      console.log('FORGOTTEN');
+    } else if (line === '/quit') win!.close();
+    else {
+      await smokeExec(`(() => {
+        const el = document.querySelector('textarea');
+        const setter = Object.getOwnPropertyDescriptor(
+          window.HTMLTextAreaElement.prototype, 'value').set;
+        setter.call(el, ${JSON.stringify(line)});
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      })()`);
+    }
+  };
+  await open();
+  console.log('READY');
+  let doing: Promise<unknown> = Promise.resolve();
+  let rest = '';
+  process.stdin.setEncoding('utf8').on('data', (chunk) => {
+    const lines = (rest + chunk).split('\n');
+    rest = lines.pop() ?? '';
+    for (const line of lines) {
+      doing = doing.then(() => run(line)).catch((e) => console.log(`SMOKE:ERROR:${e}`));
+    }
+  });
+  const said = new Map<string, string>();
+  const say = (key: string, line: string) => {
+    if (said.get(key) === line) return;
+    said.set(key, line);
+    console.log(line.replace(/\n/g, '\\n'));
+  };
+  const notices = ['server-trouble', 'out-of-step'];
+  for (const what of notices) said.set(what, `NOTICE:${what}:false`);
+  while (win && !win.isDestroyed()) {
+    const shown = await smokeExec<{ messages: string[][]; notices: string[] }>(`({
+      messages: [...document.querySelectorAll('[data-message]')].map((m) =>
+        [m.dataset.message, m.dataset.state, m.querySelector('[data-text]').textContent]),
+      notices: [...document.querySelectorAll('[data-notice]')].map((n) => n.dataset.notice),
+    })`).catch(() => null);
+    if (!shown) return;
+    for (const [id, state, text] of shown.messages) {
+      const [status, failure] = state.split(':');
+      if (status === 'received' || status === 'sending') say(id, `${status.toUpperCase()}:${id}:${text}`);
+      else if (status === 'sent') say(id, `SENT:${id}`);
+      else if (status === 'failed') say(id, `FAILED:${id}:${failure}`);
+    }
+    for (const what of notices) say(what, `NOTICE:${what}:${shown.notices.includes(what)}`);
+    await new Promise((r) => setTimeout(r, 100));
+  }
 }
 
 async function runSmokePickDefault(seedDir: string, fakeFile: string) {

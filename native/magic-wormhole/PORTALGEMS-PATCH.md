@@ -277,6 +277,45 @@ for that. Android cancels by dropping the future and was not affected.
 
 Tested in the engine: `a_receive_cancelled_by_signal_is_an_error_and_leaves_nothing`.
 
+## The tenth patch: listing nameplates more than once
+
+`src/core.rs` gains a public `NameplateLister`, exported from `src/lib.rs`:
+`connect`, `list` as often as wanted, `limit_silence`, `close`.
+`list_nameplates` (the sixth patch) is now one use of it. Nothing else
+changes.
+
+A chat asks the server every 10 to 30 seconds for as long as it is on
+screen, and a new connection each time would cost a phone more than the
+question does.
+
+A `list` whose future is dropped leaves its answer on the way, and the next
+`list` would read that as its own, one behind from then on. The type says so
+and does not guard against it; the engine does
+(`native/wormhole-core/src/poll.rs`).
+
+Tested in the engine, in `native/wormhole-core/src/poll.rs`.
+
+## The eleventh patch: a text handed over before it is acknowledged
+
+`src/transfer/v1.rs` gains `request_message`, exported from
+`src/transfer.rs`, and what it returns, `MessageRequest`, with `message`,
+`acknowledge` and `refuse(reason)`. `request` is unchanged.
+
+`request` acknowledges a text as soon as it has read it, so the sender shows
+it as delivered whatever the app then makes of it. A chat has to look at a
+message first, and sometimes store something, and only then say so.
+
+- Anything else than a text - a file or a folder starts with a transit
+  message - ends in `UnsupportedOffer` on both sides, without transit being
+  built.
+- `acknowledge` returns once the server has confirmed the message, like every
+  send in this crate. If it fails or is cancelled before that, the sender may
+  have been told or not. Cancelled after it, only the goodbye is cut short.
+- `refuse` sends the protocol's error message, as a rejected file does.
+
+Tested in the engine, in `native/wormhole-core/src/paired.rs`, from
+`a_message_is_acknowledged_when_the_app_says_so_and_not_before` on.
+
 ## Upgrading
 
 To move to a newer upstream release: re-vendor the new version and re-apply

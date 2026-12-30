@@ -12,7 +12,7 @@
 //! async methods on class instances.
 
 use std::collections::HashMap;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use napi::bindgen_prelude::*;
 use napi::threadsafe_function::{ErrorStrategy, ThreadsafeFunction, ThreadsafeFunctionCallMode};
@@ -20,7 +20,9 @@ use napi_derive::napi;
 use once_cell::sync::Lazy;
 use tokio::sync::oneshot;
 
-use wormhole_core::{PairedReceiver, PairedSender, PendingReceive, StagedArchive};
+use wormhole_core::{
+    NameplatePoll, PairedReceiver, PairedSender, PendingReceive, PendingText, StagedArchive,
+};
 
 static CANCELS: Lazy<Mutex<HashMap<u32, oneshot::Sender<()>>>> =
     Lazy::new(|| Mutex::new(HashMap::new()));
@@ -36,6 +38,16 @@ static STAGED: Lazy<Mutex<HashMap<u32, StagedArchive>>> =
 static PAIRED_SENDERS: Lazy<Mutex<HashMap<u32, PairedSender>>> =
     Lazy::new(|| Mutex::new(HashMap::new()));
 static PAIRED_RECEIVERS: Lazy<Mutex<HashMap<u32, PairedReceiver>>> =
+    Lazy::new(|| Mutex::new(HashMap::new()));
+
+/// Chat messages that arrived and were not answered yet, parked by
+/// `paired_read_text` under the same id.
+static PENDING_TEXTS: Lazy<Mutex<HashMap<u32, PendingText>>> =
+    Lazy::new(|| Mutex::new(HashMap::new()));
+
+/// The polls of open chats, by an id of their own, from `poll_open` to
+/// `poll_close`. They are apart from the transfers' ids.
+static POLLS: Lazy<Mutex<HashMap<u32, Arc<NameplatePoll>>>> =
     Lazy::new(|| Mutex::new(HashMap::new()));
 
 /// One transfer event; `event` is "code" | "transit" | "progress" |
@@ -173,8 +185,9 @@ fn clear_cancel(id: u32) {
 
 /// Cancel the transfer registered under `id` (prepare, send, request or
 /// accept phase). An archive prepared and not yet sent is discarded, and so
-/// is a paired connection waiting between handshake and payload - which
-/// leaves its other side to time out; `paired_close` tells it at once.
+/// is a paired connection waiting between handshake and payload, or a chat
+/// message not answered yet - which leaves the other side to time out;
+/// `paired_close` and `paired_refuse` tell it at once.
 #[napi]
 pub fn cancel_transfer(id: u32) {
     if let Some(tx) = CANCELS.lock().unwrap().remove(&id) {
@@ -183,6 +196,7 @@ pub fn cancel_transfer(id: u32) {
     STAGED.lock().unwrap().remove(&id);
     PAIRED_SENDERS.lock().unwrap().remove(&id);
     PAIRED_RECEIVERS.lock().unwrap().remove(&id);
+    PENDING_TEXTS.lock().unwrap().remove(&id);
 }
 
 #[napi]
@@ -597,6 +611,46 @@ pub async fn paired_request(id: u32) -> Result<FileOffer> {
     park_offer(id, result.map_err(to_napi_err)?)
 }
 
+/// Read a chat message on the paired connection parked under `id` without
+/// acknowledging it, and park it under the same id until `paired_acknowledge`
+/// or `paired_refuse`. A file or a folder is refused here, and nothing parked.
+#[napi]
+pub async fn paired_read_text(id: u32) -> Result<String> {
+    let receiver = PAIRED_RECEIVERS
+        .lock()
+        .unwrap()
+        .remove(&id)
+        .ok_or_else(|| no_paired("receive"))?;
+    let cancel = cancel_future(id);
+    let result = receiver.read_text(cancel).await;
+    clear_cancel(id);
+    let pending = result.map_err(to_napi_err)?;
+    let text = pending.text().to_owned();
+    PENDING_TEXTS.lock().unwrap().insert(id, pending);
+    Ok(text)
+}
+
+fn take_text(id: u32) -> Result<PendingText> {
+    let text = PENDING_TEXTS.lock().unwrap().remove(&id);
+    text.ok_or_else(|| Error::from_reason("no unanswered message under this id"))
+}
+
+/// Tell the sender of the message parked under `id` that it was delivered.
+#[napi]
+pub async fn paired_acknowledge(id: u32) -> Result<()> {
+    let text = take_text(id)?;
+    let cancel = cancel_future(id);
+    let result = text.acknowledge(cancel).await;
+    clear_cancel(id);
+    result.map_err(to_napi_err)
+}
+
+/// Tell the sender of the message parked under `id` that it was not taken.
+#[napi]
+pub async fn paired_refuse(id: u32) -> Result<()> {
+    take_text(id)?.refuse().await.map_err(to_napi_err)
+}
+
 /// End the paired connection parked under `id` without a transfer, telling
 /// the other side. Nothing parked there is not an error.
 #[napi]
@@ -616,6 +670,55 @@ pub async fn paired_close(id: u32) -> Result<()> {
 #[napi]
 pub async fn list_nameplates(server: ServerConfig) -> Result<Vec<String>> {
     wormhole_core::list_nameplates(&server.into()).await.map_err(to_napi_err)
+}
+
+/// Forget the poll under `id`, if it is still this one: a caller may have
+/// closed it and opened another under the same id meanwhile.
+fn forget_poll(id: u32, poll: &Arc<NameplatePoll>) {
+    let mut polls = POLLS.lock().unwrap();
+    if polls.get(&id).is_some_and(|p| Arc::ptr_eq(p, poll)) {
+        polls.remove(&id);
+    }
+}
+
+/// Connect to the server for a poll and keep it under `id`: `poll_list` as
+/// often as wanted, then `poll_close`, which also ends this call while it is
+/// still connecting. A poll already under `id` is closed.
+///
+/// Not an `async fn`: the body of one starts on another thread, some time
+/// after the call has returned, and a `poll_close` right behind it would find
+/// nothing to close and leave the connection open.
+#[napi(ts_return_type = "Promise<void>")]
+pub fn poll_open(env: Env, id: u32, server: ServerConfig) -> Result<Object> {
+    let poll = Arc::new(NameplatePoll::new());
+    if let Some(earlier) = POLLS.lock().unwrap().insert(id, poll.clone()) {
+        earlier.close();
+    }
+    env.spawn_future(async move {
+        let result = poll.open(&server.into()).await;
+        if result.is_err() {
+            forget_poll(id, &poll);
+        }
+        result.map_err(to_napi_err)
+    })
+}
+
+/// The nameplates claimed right now. Once this has failed the poll is over:
+/// open a new one.
+#[napi]
+pub async fn poll_list(id: u32) -> Result<Vec<String>> {
+    let poll = POLLS.lock().unwrap().get(&id).cloned();
+    let poll = poll.ok_or_else(|| to_napi_err(wormhole_core::Error::PollNotOpen))?;
+    poll.list().await.map_err(to_napi_err)
+}
+
+/// Close the poll under `id`, whatever it is doing. None there is not an
+/// error.
+#[napi]
+pub fn poll_close(id: u32) {
+    if let Some(poll) = POLLS.lock().unwrap().remove(&id) {
+        poll.close();
+    }
 }
 
 #[napi]

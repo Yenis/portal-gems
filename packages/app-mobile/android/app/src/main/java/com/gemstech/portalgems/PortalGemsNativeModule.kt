@@ -9,10 +9,16 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.provider.Settings
+import android.view.WindowManager
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.webkit.MimeTypeMap
+import android.widget.EditText
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.documentfile.provider.DocumentFile
@@ -25,17 +31,21 @@ import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.bridge.ReadableArray
+import com.facebook.react.bridge.UiThreadUtil
 import com.facebook.react.bridge.WritableNativeArray
 import com.facebook.react.bridge.WritableNativeMap
 import com.facebook.react.modules.core.DeviceEventManagerModule
+import com.facebook.react.uimanager.UIManagerHelper
 import com.google.zxing.integration.android.IntentIntegrator
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * App-side helpers the Rust engine cannot provide:
  *  - SAF: copy a content:// URI into app storage so Rust gets a real path
  *  - MediaStore: publish a received file into the public Downloads collection
- *  - Foreground service control for the duration of a transfer
+ *  - Foreground service control for the duration of a transfer, and for a chat
+ *    while the app is not on screen
  */
 class PortalGemsNativeModule(reactContext: ReactApplicationContext) :
   ReactContextBaseJavaModule(reactContext) {
@@ -49,6 +59,8 @@ class PortalGemsNativeModule(reactContext: ReactApplicationContext) :
     private const val FIRST_FINISHED_ID = 5000
     // How far the packing of an outgoing folder or bundle has got.
     private const val PACK_PROGRESS_EVENT = "pgPackProgress"
+    // A chat was closed from its notification, or with the whole app.
+    private const val CHAT_CLOSED_EVENT = "pgChatClosed"
   }
 
   /**
@@ -162,7 +174,6 @@ class PortalGemsNativeModule(reactContext: ReactApplicationContext) :
     return mapOf(
       "appVersion" to appVersion,
       "incomingDir" to stagingDir("incoming").absolutePath,
-      "outgoingDir" to stagingDir("outgoing").absolutePath,
       "deviceName" to deviceName,
       "locale" to java.util.Locale.getDefault().language,
     )
@@ -183,6 +194,111 @@ class PortalGemsNativeModule(reactContext: ReactApplicationContext) :
   fun setSetting(key: String, value: String, promise: Promise) {
     settingsPrefs.edit().putString(key, value).apply()
     promise.resolve(null)
+  }
+
+  // ---- The screen of a chat ----
+
+  /** No screenshots, no screen recording, no preview among the recent apps. */
+  @ReactMethod
+  fun setScreenPrivate(on: Boolean, promise: Promise) =
+    setScreenFlag(WindowManager.LayoutParams.FLAG_SECURE, on, promise)
+
+  /**
+   * Ask the keyboard to learn nothing from the text field `tag`, which has the
+   * focus. React Native has no property for it. The keyboard is told again if
+   * it had already started on the field without knowing.
+   */
+  @ReactMethod
+  fun keepFromKeyboard(tag: Double, promise: Promise) {
+    UiThreadUtil.runOnUiThread {
+      try {
+        val view = UIManagerHelper.getUIManagerForReactTag(reactApplicationContext, tag.toInt())
+          ?.resolveView(tag.toInt())
+        val flag = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+        if (view is EditText && view.imeOptions and flag == 0) {
+          view.imeOptions = view.imeOptions or flag
+          reactApplicationContext.getSystemService(InputMethodManager::class.java)
+            ?.restartInput(view)
+        }
+        promise.resolve(null)
+      } catch (e: Exception) {
+        promise.reject("keyboard_failed", e.message, e)
+      }
+    }
+  }
+
+  private fun setScreenFlag(flag: Int, on: Boolean, promise: Promise) {
+    UiThreadUtil.runOnUiThread {
+      MainActivity.setScreenFlag(reactApplicationContext.currentActivity, flag, on)
+      promise.resolve(null)
+    }
+  }
+
+  // ---- A chat while the app is not on screen ----
+
+  @ReactMethod
+  fun startChatService(open: String, close: String, promise: Promise) {
+    try {
+      ChatService.start(reactApplicationContext, open, close)
+      promise.resolve(null)
+    } catch (e: Exception) {
+      promise.reject("service_start_failed", e.message, e)
+    }
+  }
+
+  @ReactMethod
+  fun chatMessageArrived(text: String, promise: Promise) {
+    ChatService.arrived(reactApplicationContext, text)
+    promise.resolve(null)
+  }
+
+  @ReactMethod
+  fun stopChatService(unread: Boolean, promise: Promise) {
+    ChatService.stop(reactApplicationContext, unread)
+    promise.resolve(null)
+  }
+
+  @ReactMethod
+  fun chatSeen(promise: Promise) {
+    ChatService.seen(reactApplicationContext)
+    promise.resolve(null)
+  }
+
+  override fun initialize() {
+    super.initialize()
+    ChatService.onClosed = { appClosed ->
+      reactApplicationContext
+        .getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
+        .emit(CHAT_CLOSED_EVENT, appClosed)
+    }
+  }
+
+  override fun invalidate() {
+    ChatService.onClosed = null
+    waits.values.forEach { it() }
+    super.invalidate()
+  }
+
+  // React Native stops setTimeout while the app is not on screen, so a chat
+  // measures its time here. Each wait ends with true once it is over, or with
+  // false when it was called off.
+  private val waits = ConcurrentHashMap<Int, () -> Unit>()
+  private val waiting = Handler(Looper.getMainLooper())
+
+  @ReactMethod
+  fun startWait(id: Double, ms: Double, promise: Promise) {
+    val key = id.toInt()
+    val over = Runnable { if (waits.remove(key) != null) promise.resolve(true) }
+    waits[key] = {
+      waiting.removeCallbacks(over)
+      if (waits.remove(key) != null) promise.resolve(false)
+    }
+    waiting.postDelayed(over, ms.toLong())
+  }
+
+  @ReactMethod
+  fun endWait(id: Double) {
+    waits[id.toInt()]?.invoke()
   }
 
   // ---- Pairing secret storage (Android Keystore-backed) ----
@@ -249,26 +365,6 @@ class PortalGemsNativeModule(reactContext: ReactApplicationContext) :
   }
 
   // ---- Small file helpers for the pairing handshake ----
-
-  @ReactMethod
-  fun writeTextFile(dir: String, name: String, content: String, promise: Promise) {
-    try {
-      val file = File(dir, name)
-      file.writeText(content)
-      promise.resolve(file.absolutePath)
-    } catch (e: Exception) {
-      promise.reject("write_text_failed", e.message, e)
-    }
-  }
-
-  @ReactMethod
-  fun readTextFile(path: String, promise: Promise) {
-    try {
-      promise.resolve(File(path).readText())
-    } catch (e: Exception) {
-      promise.reject("read_text_failed", e.message, e)
-    }
-  }
 
   @ReactMethod
   fun deleteFile(path: String, promise: Promise) {

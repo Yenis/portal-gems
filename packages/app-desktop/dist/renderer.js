@@ -1330,7 +1330,7 @@
           return dispatcher;
         }
         "undefined" !== typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ && "function" === typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart && __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart(Error());
-        var React6 = require_react(), Internals = {
+        var React7 = require_react(), Internals = {
           d: {
             f: noop2,
             r: function() {
@@ -1348,7 +1348,7 @@
           },
           p: 0,
           findDOMNode: null
-        }, REACT_PORTAL_TYPE = Symbol.for("react.portal"), ReactSharedInternals = React6.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
+        }, REACT_PORTAL_TYPE = Symbol.for("react.portal"), ReactSharedInternals = React7.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
         "function" === typeof Map && null != Map.prototype && "function" === typeof Map.prototype.forEach && "function" === typeof Set && null != Set.prototype && "function" === typeof Set.prototype.clear && "function" === typeof Set.prototype.forEach || console.error(
           "React depends on Map and Set built-in types. Make sure that you load a polyfill in older browsers. https://reactjs.org/link/react-polyfills"
         );
@@ -2883,7 +2883,7 @@
           "number" === type && getActiveElement(node.ownerDocument) === node || node.defaultValue === "" + value || (node.defaultValue = "" + value);
         }
         function validateOptionProps(element, props) {
-          null == props.value && ("object" === typeof props.children && null !== props.children ? React6.Children.forEach(props.children, function(child) {
+          null == props.value && ("object" === typeof props.children && null !== props.children ? React7.Children.forEach(props.children, function(child) {
             null == child || "string" === typeof child || "number" === typeof child || "bigint" === typeof child || didWarnInvalidChild || (didWarnInvalidChild = true, console.error(
               "Cannot infer the option value of complex children. Pass a `value` prop or use a plain string as children to <option>."
             ));
@@ -4337,17 +4337,17 @@
             value
           ]);
         }
-        function addObjectDiffToProperties(prev, next, properties, indent) {
+        function addObjectDiffToProperties(prev, next2, properties, indent) {
           var isDeeplyEqual = true;
           for (key in prev)
-            key in next || (properties.push([
+            key in next2 || (properties.push([
               REMOVED + "\xA0\xA0".repeat(indent) + key,
               "\u2026"
             ]), isDeeplyEqual = false);
-          for (var _key in next)
+          for (var _key in next2)
             if (_key in prev) {
               var key = prev[_key];
-              var nextValue = next[_key];
+              var nextValue = next2[_key];
               if (key !== nextValue) {
                 if (0 === indent && "children" === _key)
                   isDeeplyEqual = "\xA0\xA0".repeat(indent) + _key, properties.push(
@@ -11067,23 +11067,23 @@
                   }
                   var length = 0, start = -1, end = -1, indexWithinAnchor = 0, indexWithinFocus = 0, node = root2, parentNode = null;
                   b: for (; ; ) {
-                    for (var next; ; ) {
+                    for (var next2; ; ) {
                       node !== JSCompiler_temp || 0 !== anchorOffset && 3 !== node.nodeType || (start = length + anchorOffset);
                       node !== focusNode || 0 !== selection && 3 !== node.nodeType || (end = length + selection);
                       3 === node.nodeType && (length += node.nodeValue.length);
-                      if (null === (next = node.firstChild)) break;
+                      if (null === (next2 = node.firstChild)) break;
                       parentNode = node;
-                      node = next;
+                      node = next2;
                     }
                     for (; ; ) {
                       if (node === root2) break b;
                       parentNode === JSCompiler_temp && ++indexWithinAnchor === anchorOffset && (start = length);
                       parentNode === focusNode && ++indexWithinFocus === selection && (end = length);
-                      if (null !== (next = node.nextSibling)) break;
+                      if (null !== (next2 = node.nextSibling)) break;
                       node = parentNode;
                       parentNode = node.parentNode;
                     }
-                    node = next;
+                    node = next2;
                   }
                   JSCompiler_temp = -1 === start || -1 === end ? null : { start, end };
                 } else JSCompiler_temp = null;
@@ -13834,9 +13834,9 @@
           null === current2 ? completeUnitOfWork(unitOfWork) : workInProgress = current2;
         }
         function replaySuspendedUnitOfWork(unitOfWork) {
-          var next = runWithFiberInDEV(unitOfWork, replayBeginWork, unitOfWork);
+          var next2 = runWithFiberInDEV(unitOfWork, replayBeginWork, unitOfWork);
           unitOfWork.memoizedProps = unitOfWork.pendingProps;
-          null === next ? completeUnitOfWork(unitOfWork) : workInProgress = next;
+          null === next2 ? completeUnitOfWork(unitOfWork) : workInProgress = next2;
         }
         function replayBeginWork(unitOfWork) {
           var current2 = unitOfWork.alternate, isProfilingMode = (unitOfWork.mode & ProfileMode) !== NoMode;
@@ -13948,26 +13948,26 @@
         }
         function unwindUnitOfWork(unitOfWork, skipSiblings) {
           do {
-            var next = unwindWork(unitOfWork.alternate, unitOfWork);
-            if (null !== next) {
-              next.flags &= 32767;
-              workInProgress = next;
+            var next2 = unwindWork(unitOfWork.alternate, unitOfWork);
+            if (null !== next2) {
+              next2.flags &= 32767;
+              workInProgress = next2;
               return;
             }
             if ((unitOfWork.mode & ProfileMode) !== NoMode) {
               stopProfilerTimerIfRunningAndRecordIncompleteDuration(unitOfWork);
-              next = unitOfWork.actualDuration;
+              next2 = unitOfWork.actualDuration;
               for (var child = unitOfWork.child; null !== child; )
-                next += child.actualDuration, child = child.sibling;
-              unitOfWork.actualDuration = next;
+                next2 += child.actualDuration, child = child.sibling;
+              unitOfWork.actualDuration = next2;
             }
-            next = unitOfWork.return;
-            null !== next && (next.flags |= 32768, next.subtreeFlags = 0, next.deletions = null);
+            next2 = unitOfWork.return;
+            null !== next2 && (next2.flags |= 32768, next2.subtreeFlags = 0, next2.deletions = null);
             if (!skipSiblings && (unitOfWork = unitOfWork.sibling, null !== unitOfWork)) {
               workInProgress = unitOfWork;
               return;
             }
-            workInProgress = unitOfWork = next;
+            workInProgress = unitOfWork = next2;
           } while (null !== unitOfWork);
           workInProgressRootExitStatus = RootSuspendedAtTheShell;
           workInProgress = null;
@@ -14686,12 +14686,12 @@
           var syncTransitionLanes = 0;
           0 !== currentEventTransitionLane && shouldAttemptEagerTransition() && (syncTransitionLanes = currentEventTransitionLane);
           for (var currentTime = now$1(), prev = null, root2 = firstScheduledRoot; null !== root2; ) {
-            var next = root2.next, nextLanes = scheduleTaskForRootDuringMicrotask(root2, currentTime);
+            var next2 = root2.next, nextLanes = scheduleTaskForRootDuringMicrotask(root2, currentTime);
             if (0 === nextLanes)
-              root2.next = null, null === prev ? firstScheduledRoot = next : prev.next = next, null === next && (lastScheduledRoot = prev);
+              root2.next = null, null === prev ? firstScheduledRoot = next2 : prev.next = next2, null === next2 && (lastScheduledRoot = prev);
             else if (prev = root2, 0 !== syncTransitionLanes || 0 !== (nextLanes & 3))
               mightHavePendingSyncWork = true;
-            root2 = next;
+            root2 = next2;
           }
           pendingEffectsStatus !== NO_PENDING_EFFECTS && pendingEffectsStatus !== PENDING_PASSIVE_PHASE || flushSyncWorkAcrossRoots_impl(syncTransitionLanes, false);
           0 !== currentEventTransitionLane && (currentEventTransitionLane = 0);
@@ -18515,14 +18515,14 @@
           ));
         }
         "undefined" !== typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ && "function" === typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart && __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart(Error());
-        var Scheduler = require_scheduler(), React6 = require_react(), ReactDOM = require_react_dom(), assign = Object.assign, REACT_LEGACY_ELEMENT_TYPE = Symbol.for("react.element"), REACT_ELEMENT_TYPE = Symbol.for("react.transitional.element"), REACT_PORTAL_TYPE = Symbol.for("react.portal"), REACT_FRAGMENT_TYPE = Symbol.for("react.fragment"), REACT_STRICT_MODE_TYPE = Symbol.for("react.strict_mode"), REACT_PROFILER_TYPE = Symbol.for("react.profiler"), REACT_CONSUMER_TYPE = Symbol.for("react.consumer"), REACT_CONTEXT_TYPE = Symbol.for("react.context"), REACT_FORWARD_REF_TYPE = Symbol.for("react.forward_ref"), REACT_SUSPENSE_TYPE = Symbol.for("react.suspense"), REACT_SUSPENSE_LIST_TYPE = Symbol.for("react.suspense_list"), REACT_MEMO_TYPE = Symbol.for("react.memo"), REACT_LAZY_TYPE = Symbol.for("react.lazy");
+        var Scheduler = require_scheduler(), React7 = require_react(), ReactDOM = require_react_dom(), assign = Object.assign, REACT_LEGACY_ELEMENT_TYPE = Symbol.for("react.element"), REACT_ELEMENT_TYPE = Symbol.for("react.transitional.element"), REACT_PORTAL_TYPE = Symbol.for("react.portal"), REACT_FRAGMENT_TYPE = Symbol.for("react.fragment"), REACT_STRICT_MODE_TYPE = Symbol.for("react.strict_mode"), REACT_PROFILER_TYPE = Symbol.for("react.profiler"), REACT_CONSUMER_TYPE = Symbol.for("react.consumer"), REACT_CONTEXT_TYPE = Symbol.for("react.context"), REACT_FORWARD_REF_TYPE = Symbol.for("react.forward_ref"), REACT_SUSPENSE_TYPE = Symbol.for("react.suspense"), REACT_SUSPENSE_LIST_TYPE = Symbol.for("react.suspense_list"), REACT_MEMO_TYPE = Symbol.for("react.memo"), REACT_LAZY_TYPE = Symbol.for("react.lazy");
         Symbol.for("react.scope");
         var REACT_ACTIVITY_TYPE = Symbol.for("react.activity");
         Symbol.for("react.legacy_hidden");
         Symbol.for("react.tracing_marker");
         var REACT_MEMO_CACHE_SENTINEL = Symbol.for("react.memo_cache_sentinel");
         Symbol.for("react.view_transition");
-        var MAYBE_ITERATOR_SYMBOL = Symbol.iterator, REACT_CLIENT_REFERENCE = Symbol.for("react.client.reference"), isArrayImpl = Array.isArray, ReactSharedInternals = React6.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, ReactDOMSharedInternals = ReactDOM.__DOM_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, NotPending = Object.freeze({
+        var MAYBE_ITERATOR_SYMBOL = Symbol.iterator, REACT_CLIENT_REFERENCE = Symbol.for("react.client.reference"), isArrayImpl = Array.isArray, ReactSharedInternals = React7.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, ReactDOMSharedInternals = ReactDOM.__DOM_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, NotPending = Object.freeze({
           pending: false,
           data: null,
           method: null,
@@ -21310,7 +21310,7 @@
           }
         };
         (function() {
-          var isomorphicReactPackageVersion = React6.version;
+          var isomorphicReactPackageVersion = React7.version;
           if ("19.2.7" !== isomorphicReactPackageVersion)
             throw Error(
               'Incompatible React versions: The "react" and "react-dom" packages must have the exact same version. Instead got:\n  - react:      ' + (isomorphicReactPackageVersion + "\n  - react-dom:  19.2.7\nLearn more: https://react.dev/warnings/version-mismatch")
@@ -21481,7 +21481,7 @@
           return x === y && (0 !== x || 1 / x === 1 / y) || x !== x && y !== y;
         }
         function useSyncExternalStore$2(subscribe, getSnapshot) {
-          didWarnOld18Alpha || void 0 === React6.startTransition || (didWarnOld18Alpha = true, console.error(
+          didWarnOld18Alpha || void 0 === React7.startTransition || (didWarnOld18Alpha = true, console.error(
             "You are using an outdated, pre-release alpha of React 18 that does not support useSyncExternalStore. The use-sync-external-store shim will not work correctly. Upgrade to a newer pre-release."
           ));
           var value = getSnapshot();
@@ -21491,11 +21491,11 @@
               "The result of getSnapshot should be cached to avoid an infinite loop"
             ), didWarnUncachedGetSnapshot = true);
           }
-          cachedValue = useState4({
+          cachedValue = useState5({
             inst: { value, getSnapshot }
           });
           var inst = cachedValue[0].inst, forceUpdate = cachedValue[1];
-          useLayoutEffect2(
+          useLayoutEffect3(
             function() {
               inst.value = value;
               inst.getSnapshot = getSnapshot;
@@ -21503,7 +21503,7 @@
             },
             [subscribe, value, getSnapshot]
           );
-          useEffect4(
+          useEffect5(
             function() {
               checkIfSnapshotChanged(inst) && forceUpdate({ inst });
               return subscribe(function() {
@@ -21529,8 +21529,8 @@
           return getSnapshot();
         }
         "undefined" !== typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ && "function" === typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart && __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart(Error());
-        var React6 = require_react(), objectIs = "function" === typeof Object.is ? Object.is : is, useState4 = React6.useState, useEffect4 = React6.useEffect, useLayoutEffect2 = React6.useLayoutEffect, useDebugValue = React6.useDebugValue, didWarnOld18Alpha = false, didWarnUncachedGetSnapshot = false, shim = "undefined" === typeof window || "undefined" === typeof window.document || "undefined" === typeof window.document.createElement ? useSyncExternalStore$1 : useSyncExternalStore$2;
-        exports.useSyncExternalStore = void 0 !== React6.useSyncExternalStore ? React6.useSyncExternalStore : shim;
+        var React7 = require_react(), objectIs = "function" === typeof Object.is ? Object.is : is, useState5 = React7.useState, useEffect5 = React7.useEffect, useLayoutEffect3 = React7.useLayoutEffect, useDebugValue = React7.useDebugValue, didWarnOld18Alpha = false, didWarnUncachedGetSnapshot = false, shim = "undefined" === typeof window || "undefined" === typeof window.document || "undefined" === typeof window.document.createElement ? useSyncExternalStore$1 : useSyncExternalStore$2;
+        exports.useSyncExternalStore = void 0 !== React7.useSyncExternalStore ? React7.useSyncExternalStore : shim;
         "undefined" !== typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ && "function" === typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStop && __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStop(Error());
       })();
     }
@@ -23368,16 +23368,16 @@
   // node_modules/qrcode/lib/renderer/utils.js
   var require_utils2 = __commonJS({
     "node_modules/qrcode/lib/renderer/utils.js"(exports) {
-      function hex2rgba(hex) {
-        if (typeof hex === "number") {
-          hex = hex.toString();
+      function hex2rgba(hex2) {
+        if (typeof hex2 === "number") {
+          hex2 = hex2.toString();
         }
-        if (typeof hex !== "string") {
+        if (typeof hex2 !== "string") {
           throw new Error("Color should be defined as hex string");
         }
-        let hexCode = hex.slice().replace("#", "").split("");
+        let hexCode = hex2.slice().replace("#", "").split("");
         if (hexCode.length < 3 || hexCode.length === 5 || hexCode.length > 8) {
-          throw new Error("Invalid hex color: " + hex);
+          throw new Error("Invalid hex color: " + hex2);
         }
         if (hexCode.length === 3 || hexCode.length === 4) {
           hexCode = Array.prototype.concat.apply([], hexCode.map(function(c) {
@@ -23627,7 +23627,7 @@
   });
 
   // src/renderer/index.tsx
-  var import_react15 = __toESM(require_react());
+  var import_react16 = __toESM(require_react());
   var import_client = __toESM(require_client());
 
   // ../core/src/tokens.ts
@@ -24219,11 +24219,6 @@
     return elapsedMs < PAIRED_POLL_FAST_FOR_MS ? PAIRED_POLL_PAUSE_MS : PAIRED_POLL_SLOW_PAUSE_MS;
   }
   var SEND_ATTEMPTS_KEY = "pg-paired-send-attempts";
-  var PAIRING_HANDSHAKE_FILE = "pg-pair-handshake.json";
-  var PAIRING_HANDSHAKE_MAX_BYTES = 4096;
-  function isHandshakeOffer(fileSize, isFolder) {
-    return !isFolder && Number.isFinite(fileSize) && fileSize >= 0 && fileSize <= PAIRING_HANDSHAKE_MAX_BYTES;
-  }
   var B64URL = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
   function utf8Encode(s) {
     const out = [];
@@ -24299,42 +24294,41 @@
   function createPairingPayload(myDeviceName2) {
     return {
       t: "portalgems-pair",
-      v: 1,
+      v: 2,
       name: myDeviceName2,
       secret: toBase64Url(randomBytes(32)),
-      hs: "msg",
       mt: MAX_TEXT_BYTES
     };
   }
-  function wantsMessageHandshake(payload) {
-    return payload.hs === "msg";
+  var PAYLOAD_PREFIX = "PGPAIR2:";
+  var OLD_PAYLOAD = /^PGPAIR1:/;
+  function isOldPairingPayload(raw) {
+    return OLD_PAYLOAD.test(raw.trim());
   }
   function encodePairingPayload(p) {
     const json = JSON.stringify({
       v: p.v,
       name: p.name,
       secret: p.secret,
-      ...p.hs ? { hs: p.hs } : {},
       ...p.mt !== void 0 ? { mt: p.mt } : {}
     });
-    return `PGPAIR1:${toBase64Url(utf8Encode(json))}`;
+    return `${PAYLOAD_PREFIX}${toBase64Url(utf8Encode(json))}`;
   }
   function parsePairingPayload(raw) {
-    const match = raw.trim().match(/^PGPAIR1:([A-Za-z0-9\-_]+)$/);
-    if (!match) return null;
+    const text = raw.trim();
+    if (!text.startsWith(PAYLOAD_PREFIX)) return null;
     try {
-      const json = JSON.parse(utf8Decode(fromBase64Url(match[1])));
-      if (json?.v !== 1 || typeof json.name !== "string" || typeof json.secret !== "string") {
+      const json = JSON.parse(utf8Decode(fromBase64Url(text.slice(PAYLOAD_PREFIX.length))));
+      if (json?.v !== 2 || typeof json.name !== "string" || typeof json.secret !== "string") {
         return null;
       }
       if (fromBase64Url(json.secret).length !== 32) return null;
       const payload = {
         t: "portalgems-pair",
-        v: 1,
+        v: 2,
         name: receivedDeviceName(json.name),
         secret: json.secret
       };
-      if (json.hs === "msg") payload.hs = "msg";
       const mt = readMaxText(json.mt);
       if (mt !== void 0) payload.mt = mt;
       return payload;
@@ -24396,17 +24390,11 @@
   }
   function deriveCode(secretB64, bucket, attempt = 0) {
     const key = fromBase64Url(secretB64);
-    const mac = hmac(
-      sha256,
-      key,
-      utf8Encode(
-        attempt === 0 ? `portalgems-code-v1:${bucket}` : `portalgems-code-v1:${bucket}:${attempt}`
-      )
-    );
-    const u32 = (mac[0] << 24 | mac[1] << 16 | mac[2] << 8 | mac[3]) >>> 0;
-    const nameplate = String(1e7 + u32 % 9e7);
-    const hex = Array.from(mac.slice(4, 14)).map((b) => b.toString(16).padStart(2, "0")).join("");
-    return `${nameplate}-${hex.slice(0, 10)}-${hex.slice(10, 20)}`;
+    const mac = hmac(sha256, key, utf8Encode(`portalgems-code-v2:${bucket}:${attempt}`));
+    const u322 = (mac[0] << 24 | mac[1] << 16 | mac[2] << 8 | mac[3]) >>> 0;
+    const nameplate = String(1e7 + u322 % 9e7);
+    const hex2 = Array.from(mac.slice(4, 14)).map((b) => b.toString(16).padStart(2, "0")).join("");
+    return `${nameplate}-${hex2.slice(0, 10)}-${hex2.slice(10, 20)}`;
   }
   var DEVICE_NAME_MAX_BYTES = 60;
   function sanitizeDeviceName(raw) {
@@ -24445,8 +24433,8 @@
     return devices2.map((d) => d.id === id ? { ...d, lastUsedAt: nowMs } : d);
   }
   function sortByRecent(devices2) {
-    const when = (d) => d.lastUsedAt ?? d.addedAt ?? 0;
-    return devices2.map((device, index) => ({ device, index })).sort((a, b) => when(b.device) - when(a.device) || a.index - b.index).map(({ device }) => device);
+    const when2 = (d) => d.lastUsedAt ?? d.addedAt ?? 0;
+    return devices2.map((device, index) => ({ device, index })).sort((a, b) => when2(b.device) - when2(a.device) || a.index - b.index).map(({ device }) => device);
   }
   function newDeviceId() {
     return toBase64Url(randomBytes(9));
@@ -24473,6 +24461,7 @@
     const s = raw.trim();
     const payload = parsePairingPayload(s);
     if (payload) return { kind: "payload", payload };
+    if (isOldPairingPayload(s)) return { kind: "old-payload" };
     if (WORMHOLE_CODE_RE.test(s)) return { kind: "code", code: s };
     return null;
   }
@@ -24494,8 +24483,8 @@
       load: () => inTurn(async () => sortByRecent(parseDeviceList(await storage.read()))).catch(
         () => []
       ),
-      update: (change) => inTurn(async () => {
-        const after = change(parseDeviceList(await storage.read()));
+      update: (change2) => inTurn(async () => {
+        const after = change2(parseDeviceList(await storage.read()));
         await storage.write(JSON.stringify(after));
         return after;
       })
@@ -24525,9 +24514,9 @@
     }
     return facts.peerBase === facts.met ? { base: facts.met, candidate: facts.next } : { base: facts.met, candidate: facts.next, old: facts.peerBase };
   }
-  function afterCompletion(slots, met, next) {
-    if (slots.base !== met || slots.candidate !== next) return slots;
-    return { base: next, old: met };
+  function afterCompletion(slots, met, next2) {
+    if (slots.base !== met || slots.candidate !== next2) return slots;
+    return { base: next2, old: met };
   }
   var FINGERPRINT_LABEL = utf8Encode("portalgems-base-v1");
   function baseFingerprint(secretB64) {
@@ -24539,9 +24528,6 @@
   }
   function helloFor(device, wants) {
     return { wants, base: baseFingerprint(device.secret) };
-  }
-  function rotationAgreed(ours, peer) {
-    return peer != null && (ours.wants || peer.wants);
   }
   var ROTATE_LABEL = utf8Encode("portalgems-rotate-v1");
   function nextSecret(met, rotationValue) {
@@ -24566,9 +24552,9 @@
   function withHandshakeStored(devices2, id, facts) {
     return devices2.map((d) => d.id === id ? withSlots(d, afterHandshake(deviceSlots(d), facts)) : d);
   }
-  function withCompletionStored(devices2, id, met, next) {
+  function withCompletionStored(devices2, id, met, next2) {
     return devices2.map(
-      (d) => d.id === id ? withSlots(d, afterCompletion(deviceSlots(d), met, next)) : d
+      (d) => d.id === id ? withSlots(d, afterCompletion(deviceSlots(d), met, next2)) : d
     );
   }
   function peerBaseFor(device, fingerprint) {
@@ -24592,20 +24578,27 @@
   var PAIR_AGAIN_AFTER_MISSES = 3;
   function pairingTurns() {
     const tails = /* @__PURE__ */ new Map();
-    const takeTurn = (deviceId) => {
-      const before = tails.get(deviceId) ?? Promise.resolve();
-      let release;
+    const join = (deviceId) => {
+      const before = tails.get(deviceId);
+      let done;
       const mine = new Promise((resolve) => {
-        release = resolve;
+        done = resolve;
       });
       tails.set(deviceId, mine);
-      mine.then(() => {
+      const release = () => {
         if (tails.get(deviceId) === mine) tails.delete(deviceId);
-      });
-      return before.then(() => release);
+        done();
+      };
+      return { before, release };
+    };
+    const takeTurn = async (deviceId) => {
+      const { before, release } = join(deviceId);
+      await before;
+      return release;
     };
     return {
       takeTurn,
+      takeTurnIfFree: (deviceId) => tails.has(deviceId) ? null : join(deviceId).release,
       async inTurn(deviceId, job) {
         const release = await takeTurn(deviceId);
         try {
@@ -24632,37 +24625,29 @@
     });
   }
   async function beginPairedSend(store, device, handshake) {
-    const peer = handshake.peer;
-    if (!rotationAgreed(transferHello(device), peer)) {
-      if (device.missedInARow !== void 0) await store.update((l) => withMet(l, device.id));
-      return null;
-    }
-    const peerBase = peerBaseFor(device, peer.base);
+    const { peer } = handshake;
+    const peerBase = peer ? peerBaseFor(device, peer.base) : void 0;
     if (peerBase === void 0) throw new Error(PAIRED_OUT_OF_STEP);
     const met = device.secret;
-    const next = nextSecret(met, handshake.rotationValue);
+    const next2 = nextSecret(met, handshake.rotationValue);
     await store.update(
-      (l) => withMet(withHandshakeStored(l, device.id, { role: "send", met, next, peerBase }), device.id)
+      (l) => withMet(withHandshakeStored(l, device.id, { role: "send", met, next: next2, peerBase }), device.id)
     );
-    return { met, next };
+    return { met, next: next2 };
   }
   async function beginPairedReceive(store, device, met, handshake) {
-    const peer = handshake.peer;
-    if (!rotationAgreed(transferHello(device), peer)) {
-      if (device.missedInARow !== void 0) await store.update((l) => withMet(l, device.id));
-      return null;
-    }
-    if (!senderFingerprintMatches(met, peer.base)) throw new Error(PAIRED_WRONG_FINGERPRINT);
-    const next = nextSecret(met, handshake.rotationValue);
+    const { peer } = handshake;
+    if (!peer || !senderFingerprintMatches(met, peer.base)) throw new Error(PAIRED_WRONG_FINGERPRINT);
+    const next2 = nextSecret(met, handshake.rotationValue);
     await store.update(
-      (l) => withMet(withHandshakeStored(l, device.id, { role: "receive", met, next }), device.id)
+      (l) => withMet(withHandshakeStored(l, device.id, { role: "receive", met, next: next2 }), device.id)
     );
-    return { met, next };
+    return { met, next: next2 };
   }
   async function finishPairedExchange(store, deviceId, rotation, nowMs = Date.now()) {
     await store.update(
       (l) => withDeviceUsed(
-        rotation ? withCompletionStored(l, deviceId, rotation.met, rotation.next) : l,
+        withCompletionStored(l, deviceId, rotation.met, rotation.next),
         deviceId,
         nowMs
       )
@@ -24678,9 +24663,7 @@
     return (device?.missedInARow ?? 0) >= PAIR_AGAIN_AFTER_MISSES;
   }
   function pairingSecret(initial, handshake) {
-    const ours = { wants: true, base: baseFingerprint(initial) };
-    if (!rotationAgreed(ours, handshake.peer)) return initial;
-    if (handshake.peer.base !== ours.base) throw new Error(PAIRED_WRONG_FINGERPRINT);
+    if (handshake.peer?.base !== baseFingerprint(initial)) throw new Error(PAIRED_WRONG_FINGERPRINT);
     return nextSecret(initial, handshake.rotationValue);
   }
   function pairingHello(initial) {
@@ -24696,6 +24679,881 @@
       addedAt: fields.nowMs ?? Date.now()
     };
   }
+
+  // ../core/src/chatrotation.ts
+  var CHAT_ROTATION_INTERVAL_MS = 24 * 60 * 60 * 1e3;
+  function chatRotationDue(lastRotatedMs, nowMs) {
+    if (lastRotatedMs === void 0 || lastRotatedMs > nowMs) return true;
+    return nowMs - lastRotatedMs >= CHAT_ROTATION_INTERVAL_MS;
+  }
+  function sameSlots(a, b) {
+    return a.base === b.base && a.candidate === b.candidate && a.old === b.old;
+  }
+  function chatSendStep(facts) {
+    const unchanged = sameSlots(facts.claimed, facts.now);
+    if (facts.peerBase === void 0) return unchanged ? "out-of-step" : "plain";
+    return facts.wants && facts.receiverCan && facts.hasTurn && unchanged ? "rotate" : "plain";
+  }
+  function chatReceiveStep(saidItCan, marked) {
+    if (!marked) return "plain";
+    return saidItCan ? "rotate" : "refuse";
+  }
+
+  // ../core/src/chatcodes.ts
+  var CHAT_WAIT_MS = 2 * 6e4;
+  var CHAT_CLOCK_TOLERANCE_S = 5 * 60;
+  var CHAT_SLOT_DIGITS = 16;
+  function otherRole(role) {
+    return role === "first" ? "second" : "first";
+  }
+  function u32(bytes, at) {
+    return (bytes[at] << 24 | bytes[at + 1] << 16 | bytes[at + 2] << 8 | bytes[at + 3]) >>> 0;
+  }
+  var hex = (bytes) => Array.from(bytes).map((b) => b.toString(16).padStart(2, "0")).join("");
+  function chatMac(key, sender, second) {
+    return hmac(sha256, key, utf8Encode(`portalgems-chat-v1:${sender}:${second}`));
+  }
+  function slotOf(mac) {
+    const high = 1e7 + u32(mac, 0) % 9e7;
+    const low = u32(mac, 4) % 1e8;
+    return `${high}${String(low).padStart(8, "0")}`;
+  }
+  function deriveChatCode(secretB64, sender, second) {
+    const mac = chatMac(fromBase64Url(secretB64), sender, second);
+    const password = hex(mac.slice(8, 18));
+    return `${slotOf(mac)}-${password.slice(0, 10)}-${password.slice(10)}`;
+  }
+  function chatSlots(listed) {
+    return listed.filter((slot) => slot.length === CHAT_SLOT_DIGITS);
+  }
+  var ChatCodes = class {
+    /** `sender` is the other device's role. */
+    constructor(sender) {
+      this.sender = sender;
+    }
+    known = /* @__PURE__ */ new Map();
+    /** Slots already joined, with their second. */
+    tried = /* @__PURE__ */ new Map();
+    /**
+     * Bring the codes up to date with the secrets held now and the time, doing
+     * at most `most` derivations. False while some are missing: call it again,
+     * after letting the screen have a turn.
+     */
+    update(secrets, nowMs, most = Infinity) {
+      const now = Math.floor(nowMs / 1e3);
+      const from = now - CHAT_WAIT_MS / 1e3 - CHAT_CLOCK_TOLERANCE_S;
+      const to = now + CHAT_CLOCK_TOLERANCE_S;
+      for (const [slot, second] of this.tried) {
+        if (second < from || second > to) this.tried.delete(slot);
+      }
+      for (const secret of this.known.keys()) {
+        if (!secrets.includes(secret)) this.known.delete(secret);
+      }
+      let left = most;
+      for (const secret of secrets) {
+        let known = this.known.get(secret);
+        if (!known || known.to < from || known.from > to) {
+          known = { slots: /* @__PURE__ */ new Map(), from: now, to: now - 1 };
+          this.known.set(secret, known);
+        }
+        for (; known.from < from; known.from += 1) known.slots.delete(known.from);
+        for (; known.to > to; known.to -= 1) known.slots.delete(known.to);
+        const key = fromBase64Url(secret);
+        const add = (second) => {
+          known.slots.set(second, slotOf(chatMac(key, this.sender, second)));
+          left -= 1;
+        };
+        for (; known.from > from; known.from -= 1) {
+          if (left <= 0) return false;
+          add(known.from - 1);
+        }
+        for (; known.to < to; known.to += 1) {
+          if (left <= 0) return false;
+          add(known.to + 1);
+        }
+      }
+      return true;
+    }
+    /**
+     * The newest message among the `listed` slots, or null. Only that one can
+     * be alive: the other device has one message on its way at a time, so
+     * anything older is what a crash left behind.
+     */
+    newest(listed) {
+      const claimed = new Set(chatSlots(listed).filter((slot) => !this.tried.has(slot)));
+      if (claimed.size === 0) return null;
+      let found = null;
+      for (const [met, { slots }] of this.known) {
+        for (const [second, slot] of slots) {
+          if (claimed.has(slot) && (!found || second > found.second)) found = { met, slot, second };
+        }
+      }
+      return found && { ...found, code: deriveChatCode(found.met, this.sender, found.second) };
+    }
+    /**
+     * Do not find this one again. For every slot that was joined, whatever came
+     * of it: two devices have been on it, and the server lets no third join.
+     */
+    markTried(found) {
+      this.tried.set(found.slot, found.second);
+    }
+  };
+  function nextChatSecond(last, nowMs) {
+    const second = Math.floor(nowMs / 1e3);
+    if (last === void 0 || second > last || last - second >= CHAT_CLOCK_TOLERANCE_S) {
+      return { second, waitMs: 0 };
+    }
+    return { second: last + 1, waitMs: second === last ? 1e3 - nowMs % 1e3 : 1e3 };
+  }
+
+  // ../core/src/servers.ts
+  var PORTALGEMS_RENDEZVOUS_URL = "wss://be-my-guest.io/v1";
+  var PORTALGEMS_TRANSIT_URL = "tcp://be-my-guest.io:4001";
+  var isPortalgemsConfigured = () => !/\bexample\b/.test(PORTALGEMS_RENDEZVOUS_URL);
+  var DEFAULT_SERVER_SETTINGS = { choice: "portalgems" };
+  var SERVER_CHOICES = [
+    "public",
+    "portalgems",
+    "custom"
+  ];
+  function availableServerChoices() {
+    return SERVER_CHOICES.filter(
+      (c) => c !== "portalgems" || isPortalgemsConfigured()
+    );
+  }
+  function resolveServer(s) {
+    switch (s.choice) {
+      case "public":
+        return {};
+      case "portalgems":
+        return {
+          rendezvousUrl: PORTALGEMS_RENDEZVOUS_URL,
+          transitUrl: PORTALGEMS_TRANSIT_URL
+        };
+      case "custom":
+        return {
+          rendezvousUrl: s.customRendezvousUrl?.trim() || void 0,
+          transitUrl: s.customTransitUrl?.trim() || void 0
+        };
+    }
+  }
+  var PUBLIC_SERVER_DOMAIN = "magic-wormhole.io";
+  function isPublicServer(s) {
+    const { rendezvousUrl } = resolveServer(s);
+    if (!rendezvousUrl) return true;
+    const authority = /^[a-z][a-z0-9+.-]*:\/\/([^/?#]*)/i.exec(rendezvousUrl)?.[1] ?? "";
+    const host = authority.slice(authority.lastIndexOf("@") + 1).replace(/:\d*$/, "").replace(/\.$/, "").toLowerCase();
+    return host === PUBLIC_SERVER_DOMAIN || host.endsWith(`.${PUBLIC_SERVER_DOMAIN}`);
+  }
+  function parseServerSettings(json) {
+    if (!json) return { ...DEFAULT_SERVER_SETTINGS };
+    try {
+      const v = JSON.parse(json);
+      const choice = v.choice === "public" || v.choice === "custom" || v.choice === "portalgems" ? v.choice : DEFAULT_SERVER_SETTINGS.choice;
+      return {
+        choice,
+        customRendezvousUrl: typeof v.customRendezvousUrl === "string" ? v.customRendezvousUrl : void 0,
+        customTransitUrl: typeof v.customTransitUrl === "string" ? v.customTransitUrl : void 0
+      };
+    } catch {
+      return { ...DEFAULT_SERVER_SETTINGS };
+    }
+  }
+  function serializeServerSettings(s) {
+    return JSON.stringify(s);
+  }
+  function isValidRendezvousUrl(url) {
+    const u = url.trim();
+    if (!/^wss?:\/\//i.test(u)) return false;
+    try {
+      new URL(u);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  function isValidTransitUrl(url) {
+    const u = url.trim();
+    if (!/^tcp:\/\//i.test(u)) return false;
+    try {
+      const parsed = new URL(u);
+      return parsed.hostname.length > 0 && parsed.port.length > 0;
+    } catch {
+      return false;
+    }
+  }
+  function isCustomServerUsable(s) {
+    const r = s.customRendezvousUrl?.trim();
+    const t2 = s.customTransitUrl?.trim();
+    if (!r && !t2) return false;
+    if (r && !isValidRendezvousUrl(r)) return false;
+    if (t2 && !isValidTransitUrl(t2)) return false;
+    return true;
+  }
+
+  // ../core/src/chat.ts
+  function chatState(enabled, server) {
+    if (isPublicServer(server)) return "public-server";
+    return enabled ? "on" : "off";
+  }
+  var CHAT_WARNINGS = ["open", "saved", "keep", "device", "server"];
+  var CHAT_EXPLAINED = [
+    "open",
+    "way",
+    "account",
+    "server",
+    "kept",
+    "which",
+    "limits"
+  ];
+  function canChat(device) {
+    return device.role !== void 0 && device.peerMaxText !== void 0;
+  }
+  var CHAT_MAX_CHARS = 400;
+  var MESSAGE = /^PGCHAT1:([0-9a-f]{16}):([rn]):/;
+  function newMessageId() {
+    return Array.from(randomBytes(8)).map((b) => b.toString(16).padStart(2, "0")).join("");
+  }
+  function cleanChatText(raw) {
+    let out = "";
+    for (const ch of raw.replace(/\r\n?|[\u0085\u2028\u2029]/g, "\n")) {
+      const cp = ch.codePointAt(0);
+      if (ch === "	") out += " ";
+      else if (cp >= 55296 && cp <= 57343) out += "\uFFFD";
+      else if (ch !== "\n" && (cp < 32 || cp >= 127 && cp <= 159)) continue;
+      else if (cp >= 8234 && cp <= 8238 || cp >= 8294 && cp <= 8297) continue;
+      else out += ch;
+    }
+    return out;
+  }
+  function chatLength(text) {
+    return Array.from(text).length;
+  }
+  function encodeChatMessage({ id, rotates, text }) {
+    return `PGCHAT1:${id}:${rotates ? "r" : "n"}:${text}`;
+  }
+  function parseChatMessage(raw) {
+    if (raw.length > MAX_TEXT_BYTES || utf8Encode(raw).length > MAX_TEXT_BYTES) return null;
+    const match = MESSAGE.exec(raw);
+    if (!match) return null;
+    const text = cleanChatText(raw.slice(match[0].length));
+    if (text.trim() === "") return null;
+    return { id: match[1], rotates: match[2] === "r", text };
+  }
+  function checkTyped(raw, device) {
+    const text = cleanChatText(raw).trim();
+    if (text === "") return { ok: false, reason: "empty" };
+    if (chatLength(text) > CHAT_MAX_CHARS) return { ok: false, reason: "characters" };
+    const whole = encodeChatMessage({ id: "0".repeat(16), rotates: false, text });
+    if (utf8Encode(whole).length > device.peerMaxText) return { ok: false, reason: "bytes" };
+    return { ok: true, text };
+  }
+  var CHAT_POLL_ACTIVE_MS = 1e4;
+  var CHAT_POLL_IDLE_MS = 3e4;
+  var CHAT_ACTIVE_FOR_MS = 6e4;
+  var CHAT_BURST_PAUSES_MS = [0, 1e3, 2e3];
+  var CHAT_POLL_SLOW_MS = 3e3;
+  var CHAT_POLL_MAX_MS = 6e4;
+  function nextEasing(easing, replyMs) {
+    if (replyMs !== null && replyMs <= CHAT_POLL_SLOW_MS) return 1;
+    return Math.min(easing * 2, CHAT_POLL_MAX_MS / CHAT_POLL_ACTIVE_MS);
+  }
+  function chatPollPauseMs(easing, lastMessageMs, nowMs) {
+    const active = lastMessageMs !== void 0 && Math.abs(nowMs - lastMessageMs) < CHAT_ACTIVE_FOR_MS;
+    const normal = active ? CHAT_POLL_ACTIVE_MS : CHAT_POLL_IDLE_MS;
+    return Math.min(normal * easing, CHAT_POLL_MAX_MS);
+  }
+
+  // ../core/src/conversation.ts
+  var CHAT_KEEPS = 500;
+  var REMEMBERED_IDS = 2e3;
+  var EMPTY_CONVERSATION = {
+    entries: [],
+    droppedOlder: false,
+    receivedIds: []
+  };
+  var onItsWay = (e2) => e2.from === "me" && (e2.status === "queued" || e2.status === "sending");
+  function trimmed(c) {
+    let over = c.entries.length - CHAT_KEEPS;
+    if (over <= 0) return c;
+    const entries = c.entries.filter((e2) => {
+      if (over <= 0 || onItsWay(e2)) return true;
+      over -= 1;
+      return false;
+    });
+    return entries.length === c.entries.length ? c : { ...c, entries, droppedOlder: true };
+  }
+  function change(c, which, to) {
+    let changed = false;
+    const entries = c.entries.map((e2) => {
+      if (e2.from !== "me" || !which(e2)) return e2;
+      changed = true;
+      return to(e2);
+    });
+    return changed ? { ...c, entries } : c;
+  }
+  var failed = (failure) => (e2) => ({ ...e2, status: "failed", failure });
+  function withTyped(c, id, text, nowMs) {
+    return trimmed({
+      ...c,
+      entries: [...c.entries, { from: "me", id, text, atMs: nowMs, status: "queued" }]
+    });
+  }
+  function nextToSend(c) {
+    let next2 = null;
+    for (const e2 of c.entries) {
+      if (e2.from !== "me") continue;
+      if (e2.status === "sending") return null;
+      if (e2.status === "queued" && !next2) next2 = e2;
+    }
+    return next2;
+  }
+  function withSending(c, id) {
+    return change(c, (e2) => e2.id === id && e2.status === "queued", (e2) => ({ ...e2, status: "sending" }));
+  }
+  function withSent(c, id, nowMs) {
+    return trimmed(
+      change(
+        c,
+        (e2) => e2.id === id && e2.status !== "sent",
+        ({ failure: _failure, ...e2 }) => ({ ...e2, status: "sent", atMs: nowMs })
+      )
+    );
+  }
+  function withFailed(c, id, failure) {
+    if (!c.entries.some((e2) => e2.from === "me" && e2.id === id && e2.status === "sending")) return c;
+    return trimmed(change(c, onItsWay, failed(failure)));
+  }
+  function withCancelled(c, id) {
+    const sending = withFailed(c, id, "cancelled");
+    if (sending !== c) return sending;
+    return trimmed(change(c, (e2) => e2.id === id && e2.status === "queued", failed("cancelled")));
+  }
+  function withSendingStopped(c) {
+    return trimmed(change(c, onItsWay, failed("cancelled")));
+  }
+  function withRetried(c, id, nowMs) {
+    const entry = c.entries.find((e2) => e2.from === "me" && e2.id === id && e2.status === "failed");
+    if (!entry) return c;
+    const { failure: _failure, ...rest } = entry;
+    return {
+      ...c,
+      entries: [...c.entries.filter((e2) => e2 !== entry), { ...rest, status: "queued", atMs: nowMs }]
+    };
+  }
+  function withReceived(c, id, text, nowMs) {
+    if (c.receivedIds.includes(id)) return c;
+    return trimmed({
+      ...c,
+      entries: [...c.entries, { from: "them", id, text, atMs: nowMs }],
+      receivedIds: [...c.receivedIds, id].slice(-REMEMBERED_IDS)
+    });
+  }
+
+  // ../core/src/chatexchange.ts
+  async function noteMet(store, device) {
+    if (device.missedInARow !== void 0) await store.update((l) => withMet(l, device.id));
+  }
+  async function beginChatSend(store, claimed, handshake, { due, hasTurn }) {
+    const { peer } = handshake;
+    if (!peer) throw new Error(PAIRED_WRONG_FINGERPRINT);
+    const now = await pairedDeviceNow(store, claimed.id);
+    const peerBase = peerBaseFor(now, peer.base);
+    const step = chatSendStep({
+      wants: due,
+      receiverCan: peer.wants,
+      hasTurn,
+      claimed: deviceSlots(claimed),
+      now: deviceSlots(now),
+      peerBase
+    });
+    if (step === "out-of-step") throw new Error(PAIRED_OUT_OF_STEP);
+    if (step === "plain") {
+      await noteMet(store, now);
+      return null;
+    }
+    const met = now.secret;
+    const next2 = nextSecret(met, handshake.rotationValue);
+    await store.update(
+      (l) => withMet(withHandshakeStored(l, now.id, { role: "send", met, next: next2, peerBase }), now.id)
+    );
+    return { met, next: next2 };
+  }
+  function chatSenderWants(met, handshake) {
+    const { peer } = handshake;
+    if (!peer || !senderFingerprintMatches(met, peer.base)) throw new Error(PAIRED_WRONG_FINGERPRINT);
+    return peer.wants;
+  }
+  async function takeChatMessage(store, deviceId, met, handshake, hasTurn, raw) {
+    const message = parseChatMessage(raw);
+    if (!message) return null;
+    const step = chatReceiveStep(hasTurn, message.rotates);
+    if (step === "refuse") return null;
+    const device = await pairedDeviceNow(store, deviceId);
+    if (step === "plain") {
+      await noteMet(store, device);
+      return { message, rotation: null };
+    }
+    const next2 = nextSecret(met, handshake.rotationValue);
+    await store.update(
+      (l) => withMet(withHandshakeStored(l, deviceId, { role: "receive", met, next: next2 }), deviceId)
+    );
+    return { message, rotation: { met, next: next2 } };
+  }
+  async function finishChatRotation(store, deviceId, rotation) {
+    if (!rotation) return;
+    await store.update((l) => withCompletionStored(l, deviceId, rotation.met, rotation.next));
+  }
+  function chatCodeIsSpent(claimed, now) {
+    return !lookSecrets(deviceSlots(now)).includes(claimed.secret);
+  }
+
+  // ../core/src/errors.ts
+  var rawMessage = (error) => String(error?.message ?? error ?? "");
+  var SERVER_UNREACHABLE_RE = /rendezvous|connection refused|could not connect to the rendezvous/i;
+  var CONNECT_TIMEOUT_RE = /no answer from the connection server in time/i;
+  var CROWDED_RE = /this code already has two devices on it/i;
+  var CLOSED_RE = /the paired connection was closed/i;
+  var isOutOfStep = (raw) => raw.includes(PAIRED_OUT_OF_STEP) || raw.includes(PAIRED_WRONG_FINGERPRINT) || CLOSED_RE.test(raw);
+  function isOutOfStepError(error) {
+    return isOutOfStep(rawMessage(error));
+  }
+  var DECLINED_RE = /transfer was rejected|rejected the transfer|TransferRejected|transfer rejected/i;
+  function isServerUnreachableError(error) {
+    const raw = rawMessage(error);
+    return SERVER_UNREACHABLE_RE.test(raw) || CONNECT_TIMEOUT_RE.test(raw);
+  }
+  var TRANSIT_RE = /transit/i;
+  function isTransitFailure(error) {
+    return TRANSIT_RE.test(rawMessage(error));
+  }
+  function friendlyError(t2, error) {
+    const raw = rawMessage(error);
+    if (/nameplate is unclaimed/i.test(raw)) return t2("errors.wrongCode");
+    if (CROWDED_RE.test(raw)) return t2("errors.codeUnusable");
+    if (/invalid server url/i.test(raw)) return t2("errors.invalidServerUrl");
+    if (isOutOfStep(raw)) return t2("errors.outOfStep");
+    if (DECLINED_RE.test(raw)) return t2("errors.declinedBySender");
+    if (CONNECT_TIMEOUT_RE.test(raw)) return t2("errors.connectTimeout");
+    if (isServerUnreachableError(raw)) return t2("errors.serverUnreachable");
+    if (isTransitFailure(raw)) return t2("errors.transit");
+    if (raw === PAIRING_TIMED_OUT) return t2("pair.timedOut");
+    if (/peer|reset by peer|connection was lost|closed the connection/i.test(raw))
+      return t2("errors.peerGone");
+    if (/websocket|dns|network|timed? ?out|unreachable|io error/i.test(raw))
+      return t2("errors.network");
+    return t2("errors.transferFailed", { message: raw });
+  }
+
+  // ../core/src/chats.ts
+  var CHAT_ANSWER_MS = 3e4;
+  var CODES_AT_ONCE = 25;
+  var EMPTY_VIEW = {
+    conversation: EMPTY_CONVERSATION,
+    draft: "",
+    serverTrouble: false,
+    outOfStep: false
+  };
+  var afterTimeout = (ms, run) => {
+    const timer = setTimeout(run, ms);
+    return () => clearTimeout(timer);
+  };
+  var Unanswered = class extends Error {
+  };
+  var Chats = class {
+    constructor(options) {
+      this.options = options;
+      this.after = options.after ?? afterTimeout;
+    }
+    rooms = /* @__PURE__ */ new Map();
+    session = null;
+    listeners = /* @__PURE__ */ new Set();
+    // These two outlive a conversation that is forgotten: a second must not be
+    // used for two messages, and a slot that was joined not be joined again.
+    lastSecond = /* @__PURE__ */ new Map();
+    codes = /* @__PURE__ */ new Map();
+    after;
+    /** What to show for a device. The same object until something changes. */
+    view(deviceId) {
+      return this.rooms.get(deviceId)?.view ?? EMPTY_VIEW;
+    }
+    /** `listener` runs after every change to any view. Returns how to stop. */
+    subscribe(listener) {
+      this.listeners.add(listener);
+      return () => this.listeners.delete(listener);
+    }
+    /**
+     * The chat with `device` is on screen: look for messages, until it is left.
+     * One chat is open at a time; another one still open is left first.
+     */
+    open(device) {
+      this.leave();
+      let room = this.rooms.get(device.id);
+      if (room) room.device = device;
+      else this.rooms.set(device.id, room = { device, view: EMPTY_VIEW });
+      const session = {
+        room,
+        left: new AbortController(),
+        askNow: () => void 0,
+        delivery: null
+      };
+      this.session = session;
+      void this.receiveAll(session);
+      const isOpen = () => this.session === session;
+      return {
+        say: (typed) => {
+          const checked = checkTyped(typed, device);
+          if (checked.ok && isOpen()) {
+            this.change(room, (c) => withTyped(c, newMessageId(), checked.text, Date.now()), { draft: "" });
+            void this.sendAll(session);
+          }
+          return checked;
+        },
+        cancel: (messageId) => {
+          if (!isOpen()) return;
+          this.change(room, (c) => withCancelled(c, messageId));
+          if (session.delivery?.messageId === messageId) session.delivery.stopped.abort();
+        },
+        retry: (messageId) => {
+          if (!isOpen()) return;
+          this.change(room, (c) => withRetried(c, messageId, Date.now()));
+          void this.sendAll(session);
+        },
+        leave: () => {
+          if (isOpen()) this.leave();
+        }
+      };
+    }
+    /** Leave the chat that is open, if any: nothing is sent or received now. */
+    leave() {
+      const { session } = this;
+      if (!session) return;
+      this.session = null;
+      session.left.abort();
+      session.delivery?.stopped.abort();
+      this.change(session.room, withSendingStopped, { serverTrouble: false });
+    }
+    /** Keep what was typed and not sent, for when the chat is opened again. */
+    setDraft(deviceId, draft) {
+      const room = this.rooms.get(deviceId);
+      if (room) this.change(room, (c) => c, { draft });
+    }
+    /**
+     * Forget the conversation with a device. If it is on screen, it stays
+     * there, empty, and goes on.
+     */
+    forget(deviceId) {
+      const room = this.rooms.get(deviceId);
+      if (!room) return;
+      const { session } = this;
+      if (session?.room === room) {
+        session.delivery?.stopped.abort();
+        this.change(room, () => EMPTY_CONVERSATION, { draft: "" });
+      } else {
+        this.rooms.delete(deviceId);
+        this.changed();
+      }
+    }
+    /** The pairing was removed. If its chat is on screen, that is over. */
+    remove(deviceId) {
+      if (this.session?.room.device.id === deviceId) this.leave();
+      this.codes.delete(deviceId);
+      this.lastSecond.delete(deviceId);
+      if (this.rooms.delete(deviceId)) this.changed();
+    }
+    /** Forget everything: chat was switched off. */
+    forgetAll() {
+      this.leave();
+      this.rooms.clear();
+      this.changed();
+    }
+    /** Whether closing the app would lose anything. */
+    holdsAnything() {
+      return [...this.rooms.values()].some(
+        ({ view }) => view.conversation.entries.length > 0 || view.draft.trim() !== ""
+      );
+    }
+    // -------------------------------------------------------------------------
+    changed() {
+      for (const listener of [...this.listeners]) listener();
+    }
+    change(room, conversation, rest = {}) {
+      const before = room.view;
+      const after = { ...before, ...rest, conversation: conversation(before.conversation) };
+      const same = Object.keys(after).every((k) => after[k] === before[k]);
+      if (same) return;
+      room.view = after;
+      if (this.rooms.get(room.device.id) === room) this.changed();
+    }
+    // --- Sending
+    /** Send what is queued, one after the other, until nothing is. */
+    async sendAll(session) {
+      const { room } = session;
+      for (; ; ) {
+        if (session.delivery || session.left.signal.aborted) return;
+        const next2 = nextToSend(room.view.conversation);
+        if (!next2) return;
+        const stopped = new AbortController();
+        session.delivery = { messageId: next2.id, stopped, checkCode: () => void 0 };
+        this.change(room, (c) => withSending(c, next2.id));
+        try {
+          await this.deliver(room, session.delivery, next2.text);
+          room.lastMessageMs = Date.now();
+          this.change(room, (c) => withSent(c, next2.id, Date.now()), { outOfStep: false });
+          session.askNow();
+        } catch (e2) {
+          if (!stopped.signal.aborted) {
+            const outOfStep = isOutOfStepError(e2);
+            const failure = outOfStep ? "out-of-step" : e2 instanceof Unanswered ? "unanswered" : "error";
+            this.change(room, (c) => withFailed(c, next2.id, failure), outOfStep ? { outOfStep } : {});
+          }
+        } finally {
+          session.delivery = null;
+        }
+      }
+    }
+    /** Returns once the other device has it. */
+    async deliver(room, delivery, text) {
+      const deadline = Date.now() + CHAT_WAIT_MS;
+      while (!await this.tryCode(room, delivery, text, deadline)) ;
+    }
+    /** On one code. False if it has to go out again on a new one. */
+    async tryCode(room, delivery, text, deadline) {
+      const { store, turns: turns2, rotatedAt: rotatedAt2, engine: engine2 } = this.options;
+      const { id, role } = room.device;
+      const stopped = delivery.stopped.signal;
+      const { second, waitMs } = nextChatSecond(this.lastSecond.get(id), Date.now());
+      this.lastSecond.set(id, second);
+      if (waitMs > 0) await sleep(this.after, waitMs, stopped);
+      const claimed = await pairedDeviceNow(store, id);
+      const due = chatRotationDue(rotatedAt2.get(id), Date.now());
+      const waiting = linked(stopped);
+      const wait = { over: false, codeSpent: false };
+      const callOff = this.after(Math.max(0, deadline - Date.now()), () => {
+        wait.over = true;
+        waiting.abort();
+      });
+      delivery.checkCode = (now) => {
+        if (!chatCodeIsSpent(claimed, now)) return;
+        wait.codeSpent = true;
+        waiting.abort();
+      };
+      let connection;
+      try {
+        const code = deriveChatCode(claimed.secret, role, second);
+        connection = await engine2.send(code, helloFor(claimed, due), waiting.signal);
+      } catch (e2) {
+        if (stopped.aborted) throw e2;
+        if (wait.over) throw new Unanswered();
+        if (wait.codeSpent) return false;
+        throw e2;
+      } finally {
+        callOff();
+        delivery.checkCode = () => void 0;
+        waiting.done();
+      }
+      const release = due ? turns2.takeTurnIfFree(id) : null;
+      try {
+        let rotation;
+        try {
+          rotation = await beginChatSend(store, claimed, connection.handshake, {
+            due,
+            hasTurn: release !== null
+          });
+        } catch (e2) {
+          if (isOutOfStepError(e2)) connection.close().catch(() => void 0);
+          else connection.drop();
+          throw e2;
+        }
+        const message = encodeChatMessage({ id: delivery.messageId, rotates: rotation !== null, text });
+        await within(this.after, CHAT_ANSWER_MS, stopped, (signal) => connection.sendText(message, signal));
+        await this.finish(id, rotation);
+      } finally {
+        release?.();
+      }
+      return true;
+    }
+    /**
+     * The message is acknowledged, and nothing takes that back. If storing the
+     * completion fails, the pairing stands as after an acknowledgement that was
+     * lost, which the rotation is built for.
+     */
+    async finish(deviceId, rotation) {
+      if (!rotation) return;
+      try {
+        await finishChatRotation(this.options.store, deviceId, rotation);
+        this.options.rotatedAt.set(deviceId, Date.now());
+      } catch {
+      }
+    }
+    // --- Receiving
+    async receiveAll(session) {
+      const { room } = session;
+      const left = session.left.signal;
+      const pause2 = pauses(this.after, left);
+      session.askNow = pause2.skip;
+      let poll = null;
+      let easing = 1;
+      let burst = [];
+      const ask = async () => {
+        for (; ; ) {
+          const old = poll !== null;
+          let asked = Date.now();
+          try {
+            poll ??= await this.options.engine.openPoll(left);
+            asked = Date.now();
+            const listed = await poll.list();
+            return { listed, replyMs: Date.now() - asked };
+          } catch {
+            poll?.close();
+            poll = null;
+            if (!old || left.aborted || Date.now() - asked > CHAT_POLL_SLOW_MS) return null;
+          }
+        }
+      };
+      const closePoll = () => poll?.close();
+      left.addEventListener("abort", closePoll);
+      while (!left.aborted) {
+        const reply = await ask();
+        if (left.aborted) break;
+        easing = nextEasing(easing, reply?.replyMs ?? null);
+        this.change(room, (c) => c, { serverTrouble: reply === null });
+        let received = false;
+        try {
+          const found = reply && await this.find(room, reply.listed, left);
+          if (found) received = await this.receive(room, found, left);
+          const { delivery } = session;
+          if (delivery) {
+            delivery.checkCode(await pairedDeviceNow(this.options.store, room.device.id));
+          }
+        } catch (e2) {
+          if (isOutOfStepError(e2) && !left.aborted) this.change(room, (c) => c, { outOfStep: true });
+        }
+        if (received) burst = easing === 1 ? CHAT_BURST_PAUSES_MS : [0];
+        const [soon, ...later] = burst;
+        burst = later;
+        await pause2.wait(soon ?? chatPollPauseMs(easing, room.lastMessageMs, Date.now()));
+      }
+      left.removeEventListener("abort", closePoll);
+      closePoll();
+    }
+    async find(room, listed, left) {
+      if (chatSlots(listed).length === 0) return null;
+      const { id, role } = room.device;
+      let codes = this.codes.get(id);
+      if (!codes) this.codes.set(id, codes = new ChatCodes(otherRole(role)));
+      const secrets = lookSecrets(deviceSlots(await pairedDeviceNow(this.options.store, id)));
+      while (!codes.update(secrets, Date.now(), CODES_AT_ONCE)) {
+        await sleep(this.after, 0, left);
+        if (left.aborted) return null;
+      }
+      return codes.newest(listed);
+    }
+    /** True once a message has arrived; false for one that was refused. */
+    async receive(room, found, left) {
+      const { store, turns: turns2, engine: engine2 } = this.options;
+      const { id } = room.device;
+      let release = turns2.takeTurnIfFree(id);
+      try {
+        const device = await pairedDeviceNow(store, id);
+        if (left.aborted || !lookSecrets(deviceSlots(device)).includes(found.met)) return false;
+        this.codes.get(id)?.markTried(found);
+        const connection = await engine2.receive(found.code, helloFor(device, release !== null), left);
+        const { handshake } = connection;
+        try {
+          if (!chatSenderWants(found.met, handshake)) {
+            release?.();
+            release = null;
+          }
+        } catch (e2) {
+          connection.close().catch(() => void 0);
+          throw e2;
+        }
+        const arrived = await connection.readText(left);
+        let taken;
+        try {
+          taken = await takeChatMessage(store, id, found.met, handshake, release !== null, arrived.text);
+        } catch (e2) {
+          arrived.refuse().catch(() => void 0);
+          throw e2;
+        }
+        if (!taken || this.rooms.get(id) !== room) {
+          arrived.refuse().catch(() => void 0);
+          return false;
+        }
+        const { message, rotation } = taken;
+        room.lastMessageMs = Date.now();
+        this.change(room, (c) => withReceived(c, message.id, message.text, Date.now()), {
+          outOfStep: false
+        });
+        try {
+          await within(this.after, CHAT_ANSWER_MS, null, (signal) => arrived.acknowledge(signal));
+        } catch {
+          return true;
+        }
+        await this.finish(id, rotation);
+        return true;
+      } finally {
+        release?.();
+      }
+    }
+  };
+  function linked(parent) {
+    const control = new AbortController();
+    const abort = () => control.abort();
+    if (parent?.aborted) abort();
+    parent?.addEventListener("abort", abort);
+    return {
+      signal: control.signal,
+      abort,
+      done: () => parent?.removeEventListener("abort", abort)
+    };
+  }
+  async function within(after, ms, parent, work) {
+    const limit = linked(parent);
+    const callOff = after(ms, limit.abort);
+    try {
+      return await work(limit.signal);
+    } finally {
+      callOff();
+      limit.done();
+    }
+  }
+  function sleep(after, ms, signal) {
+    return new Promise((resolve) => {
+      if (signal.aborted) return resolve();
+      const finish = () => {
+        callOff();
+        signal.removeEventListener("abort", finish);
+        resolve();
+      };
+      const callOff = after(ms, finish);
+      signal.addEventListener("abort", finish);
+    });
+  }
+  function pauses(after, signal) {
+    let skipped = false;
+    let end = null;
+    return {
+      skip: () => {
+        skipped = true;
+        end?.();
+      },
+      async wait(ms) {
+        if (!skipped) {
+          const pausing = linked(signal);
+          end = pausing.abort;
+          await sleep(after, ms, pausing.signal);
+          end = null;
+          pausing.done();
+        }
+        skipped = false;
+      }
+    };
+  }
+
+  // ../core/src/chatbackground.ts
+  var CHAT_BACKGROUND_MS = 60 * 6e4;
 
   // ../core/src/licenses.json
   var licenses_default = { desktop: [
@@ -25701,83 +26559,6 @@
     return folder ? bundleText(t2, "savedIn", saved, { folder }) : bundleText(t2, "saved", saved);
   }
 
-  // ../core/src/servers.ts
-  var PORTALGEMS_RENDEZVOUS_URL = "wss://be-my-guest.io/v1";
-  var PORTALGEMS_TRANSIT_URL = "tcp://be-my-guest.io:4001";
-  var isPortalgemsConfigured = () => !/\bexample\b/.test(PORTALGEMS_RENDEZVOUS_URL);
-  var DEFAULT_SERVER_SETTINGS = { choice: "portalgems" };
-  var SERVER_CHOICES = [
-    "public",
-    "portalgems",
-    "custom"
-  ];
-  function availableServerChoices() {
-    return SERVER_CHOICES.filter(
-      (c) => c !== "portalgems" || isPortalgemsConfigured()
-    );
-  }
-  function resolveServer(s) {
-    switch (s.choice) {
-      case "public":
-        return {};
-      case "portalgems":
-        return {
-          rendezvousUrl: PORTALGEMS_RENDEZVOUS_URL,
-          transitUrl: PORTALGEMS_TRANSIT_URL
-        };
-      case "custom":
-        return {
-          rendezvousUrl: s.customRendezvousUrl?.trim() || void 0,
-          transitUrl: s.customTransitUrl?.trim() || void 0
-        };
-    }
-  }
-  function parseServerSettings(json) {
-    if (!json) return { ...DEFAULT_SERVER_SETTINGS };
-    try {
-      const v = JSON.parse(json);
-      const choice = v.choice === "public" || v.choice === "custom" || v.choice === "portalgems" ? v.choice : DEFAULT_SERVER_SETTINGS.choice;
-      return {
-        choice,
-        customRendezvousUrl: typeof v.customRendezvousUrl === "string" ? v.customRendezvousUrl : void 0,
-        customTransitUrl: typeof v.customTransitUrl === "string" ? v.customTransitUrl : void 0
-      };
-    } catch {
-      return { ...DEFAULT_SERVER_SETTINGS };
-    }
-  }
-  function serializeServerSettings(s) {
-    return JSON.stringify(s);
-  }
-  function isValidRendezvousUrl(url) {
-    const u = url.trim();
-    if (!/^wss?:\/\//i.test(u)) return false;
-    try {
-      new URL(u);
-      return true;
-    } catch {
-      return false;
-    }
-  }
-  function isValidTransitUrl(url) {
-    const u = url.trim();
-    if (!/^tcp:\/\//i.test(u)) return false;
-    try {
-      const parsed = new URL(u);
-      return parsed.hostname.length > 0 && parsed.port.length > 0;
-    } catch {
-      return false;
-    }
-  }
-  function isCustomServerUsable(s) {
-    const r = s.customRendezvousUrl?.trim();
-    const t2 = s.customTransitUrl?.trim();
-    if (!r && !t2) return false;
-    if (r && !isValidRendezvousUrl(r)) return false;
-    if (t2 && !isValidTransitUrl(t2)) return false;
-    return true;
-  }
-
   // node_modules/i18next/dist/esm/i18next.js
   var isString = (obj) => typeof obj === "string";
   var defer = () => {
@@ -25949,23 +26730,23 @@
       if (!current || typeof current !== "object") {
         return void 0;
       }
-      let next;
+      let next2;
       let nextPath = "";
       for (let j = i; j < tokens.length; ++j) {
         if (j !== i) {
           nextPath += keySeparator;
         }
         nextPath += tokens[j];
-        next = current[nextPath];
-        if (next !== void 0) {
-          if (["string", "number", "boolean"].includes(typeof next) && j < tokens.length - 1) {
+        next2 = current[nextPath];
+        if (next2 !== void 0) {
+          if (["string", "number", "boolean"].includes(typeof next2) && j < tokens.length - 1) {
             continue;
           }
           i += j - i + 1;
           break;
         }
       }
-      current = next;
+      current = next2;
     }
     return current;
   };
@@ -27330,8 +28111,8 @@
       const resolver = (err, data) => {
         this.readingCalls--;
         if (this.waitingReads.length > 0) {
-          const next = this.waitingReads.shift();
-          this.read(next.lng, next.ns, next.fcName, next.tried, next.wait, next.callback);
+          const next2 = this.waitingReads.shift();
+          this.read(next2.lng, next2.ns, next2.fcName, next2.tried, next2.wait, next2.callback);
         }
         if (err && data && tried < this.maxRetries) {
           setTimeout(() => {
@@ -28406,7 +29187,7 @@
     "&alefsym;": "\u2135"
   };
   var entityPattern = new RegExp(Object.keys(commonEntities).map((entity) => entity.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"), "g");
-  var decodeHtmlEntities = (text) => text.replace(entityPattern, (match) => commonEntities[match]).replace(/&#(\d+);/g, (_, num) => String.fromCharCode(parseInt(num, 10))).replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+  var decodeHtmlEntities = (text) => text.replace(entityPattern, (match) => commonEntities[match]).replace(/&#(\d+);/g, (_, num) => String.fromCharCode(parseInt(num, 10))).replace(/&#x([0-9a-fA-F]+);/g, (_, hex2) => String.fromCharCode(parseInt(hex2, 16)));
 
   // node_modules/react-i18next/dist/es/IcuTransUtils/tokenizer.js
   var tokenize = (translation) => {
@@ -28911,6 +29692,7 @@
       copied: "Kopirano!",
       waiting: "\u010Cekam da drugi ure\u0111aj zavr\u0161i uparivanje\u2026",
       invalidPayload: "Ovo nije va\u017Ee\u0107i PortalGems kod za uparivanje.",
+      oldPayload: "Ovaj kod za uparivanje dolazi iz starije verzije PortalGemsa. A\u017Euriraj PortalGems na drugom ure\u0111aju, pa tamo po\u010Dni ispo\u010Detka.",
       success: "Upareno s {{name}}!",
       failed: "Uparivanje nije uspjelo: {{message}}",
       codeButton: "Upari pomo\u0107u koda",
@@ -28957,7 +29739,7 @@
       notOpen: "Izgleda da {{name}} nema otvoren PortalGems. Zamoli da se aplikacija otvori pa poku\u0161aj ponovo.",
       receiveWaiting: "Tra\u017Eim prijenos od {{name}}\u2026",
       nothingFound: "Ni\u0161ta nije stiglo od {{name}}. Provjeri da li je tamo pritisnuto Po\u0161alji, pa poku\u0161aj ponovo.",
-      pairAgainHint: "I dalje ni\u0161ta nakon nekoliko poku\u0161aja? Ako je PortalGems otvoren na {{name}}, dva ure\u0111aja su se mo\u017Eda izgubila - na primjer nakon \u0161to je jedan vra\u0107en iz sigurnosne kopije. Ukloni uparivanje na oba i upari ih ponovo."
+      pairAgainHint: "I dalje ni\u0161ta nakon nekoliko poku\u0161aja? Prvo provjeri da su oba ure\u0111aja a\u017Eurirana: PortalGems 1.5.0 ili noviji, odnosno PortalGems Mini 0.15.0 na Nokiji. Upareni ure\u0111aj sa starijom verzijom se vi\u0161e ne pronalazi. Ako je PortalGems otvoren na {{name}}, dva ure\u0111aja su se mo\u017Eda izgubila - na primjer nakon \u0161to je jedan vra\u0107en iz sigurnosne kopije. Ukloni uparivanje na oba i upari ih ponovo."
     },
     settings: {
       title: "Postavke",
@@ -28996,6 +29778,7 @@
       notifications: {
         title: "Obavijesti",
         hint: "Javi kada se prijenos zavr\u0161i ili ne uspije, i kada je folder spakovan i spreman za slanje, dok je PortalGems u pozadini.",
+        chatHint: "Tako\u0111er i kada stigne poruka u chatu. Obavje\u0161tenje ne ka\u017Ee ko je pisao ni \u0161ta.",
         on: "Uklju\u010Deno",
         off: "Isklju\u010Deno"
       },
@@ -29005,6 +29788,38 @@
         defaultLabel: "Zadano: {{name}}",
         placeholder: "Naziv za ovaj ure\u0111aj",
         reset: "Koristi zadano"
+      },
+      chat: {
+        title: "Chat",
+        hint: "Pi\u0161i uparenom ure\u0111aju dok oboje imate otvoren chat. Ni\u0161ta se ne \u010Duva.",
+        on: "Uklju\u010Deno",
+        off: "Isklju\u010Deno",
+        unavailable: "Nije dostupno",
+        publicServer: 'Chat nije dostupan na javnom serveru. Njega vode volonteri za prijenos datoteka i ne \u017Eelimo ga preopteretiti. Izaberi PortalGems server ili svoj vlastiti pod "Server za povezivanje".',
+        before: "Prije nego \u0161to uklju\u010Di\u0161 chat",
+        enable: "Uklju\u010Di chat",
+        warnings: {
+          open: {
+            title: "Oboje morate imati otvoren chat.",
+            body: "Poruka \u010Deka drugi ure\u0111aj dvije minute, a zatim ti javi da nije isporu\u010Dena. Ne oslanjaj se na chat za hitne stvari."
+          },
+          saved: {
+            title: "Ni\u0161ta se ne sprema.",
+            body: "Razgovor nestaje kada se aplikacija zatvori. Android mo\u017Ee bez pitanja zatvoriti aplikaciju u pozadini, a s njom nestaje i razgovor."
+          },
+          keep: {
+            title: "Druga osoba mo\u017Ee zadr\u017Eati ono \u0161to napi\u0161e\u0161.",
+            body: "Mo\u017Ee to kopirati ili fotografisati ekran."
+          },
+          device: {
+            title: "Svako ko mo\u017Ee koristiti tvoj otklju\u010Dan ure\u0111aj mo\u017Ee pisati u tvoje ime.",
+            body: "Ako izgubi\u0161 ure\u0111aj, ukloni njegovo uparivanje na drugom."
+          },
+          server: {
+            title: "Server za povezivanje ne mo\u017Ee \u010Ditati tvoje poruke.",
+            body: "Mo\u017Ee vidjeti da su dvije internet adrese u kontaktu, i kada."
+          }
+        }
       }
     },
     guide: {
@@ -29020,6 +29835,8 @@
       pairBody: "Upari novi ure\u0111aj povezuje dva ure\u0111aja jednom zauvijek, pa izme\u0111u njih vi\u0161e nikad ne kuca\u0161 kod. Prika\u017Ei QR kod na jednom i skeniraj ga drugim, ili koristi kod za uparivanje kad nema kamere. Odmah nakon uparivanja mo\u017Ee\u0161 ure\u0111aju dati svoje ime i isprobati prvi prijenos. Ako ponovo upari\u0161 isti ure\u0111aj, PortalGems nudi da ukloni ranije uparivanje, jer ono vi\u0161e ne radi.",
       devicesTitle: "Po\u0161alji na upareni ure\u0111aj",
       devicesBody: "Svaki upareni ure\u0111aj ima dugmad Po\u0161alji i Primi: jedno od vas dodirne Po\u0161alji, a drugo Primi pored imena po\u0161iljaoca. PortalGems mora biti otvoren na oba. Dodirni ime ure\u0111aja za vi\u0161e - po\u0161alji folder, po\u0161alji poruku, preimenuj ga ili ukloni. Ure\u0111aj koji si zadnji koristio je na vrhu.",
+      chatTitle: "Chat s uparenim ure\u0111ajem",
+      chatBody: 'Prvo uklju\u010Di Chat u Postavkama, na oba ure\u0111aja. Zatim dodirni ime ure\u0111aja na listi i izaberi Chat, a druga osoba neka uradi isto: poruke sti\u017Eu samo dok oboje imate otvoren chat. Prva mo\u017Ee trajati pola minute, a poslije ide br\u017Ee. Ako poruku niko ne preuzme u roku od dvije minute, to \u0107e pisati ispod nje, a "Poku\u0161aj ponovo" je \u0161alje jo\u0161 jednom. Na telefonu chat ostaje otvoren i kada se ekran ugasi ili pre\u0111e\u0161 u drugu aplikaciju, sve dok ne pro\u0111e sat vremena bez poruke. Obavje\u0161tenje pokazuje da je otvoren. Ni\u0161ta se ne sprema: razgovor nestaje kada se aplikacija zatvori, a mo\u017Ee\u0161 ga zaboraviti i ranije preko menija na vrhu chata. Chat radi na PortalGems serveru ili na tvom vlastitom, a ne na javnom.',
       shareTitle: "Dijeli iz drugih aplikacija",
       shareBody: "U galeriji ili upravitelju datoteka ozna\u010Di jednu ili vi\u0161e datoteka, odaberi Dijeli, pa PortalGems. Zatim ih mo\u017Ee\u0161 poslati na jedan od uparenih ure\u0111aja, ili bilo kome pomo\u0107u jednokratnog koda. Vi\u0161e datoteka podijeljenih zajedno ide kao jedan prijenos.",
       dropTitle: "Prevuci i pusti",
@@ -29031,7 +29848,7 @@
       wormholeTitle: "Kori\u0161tenje s drugim magic-wormhole aplikacijama",
       wormholeBody: "PortalGems koristi standardni magic-wormhole protokol, pa radi s terminalskim programom wormhole i drugim magic-wormhole aplikacijama. One koriste javni server, zato prvo odaberi Javni server u Postavke > Server za povezivanje. Zatim \u0161alji kao i obi\u010Dno i na ra\u010Dunaru pokreni wormhole receive s kodom prikazanim ovdje - ili tamo pokreni wormhole send i upi\u0161i njegov kod pod Primi datoteku. Rade datoteke, folderi i poruke. Uparivanje je funkcija PortalGemsa, pa s drugim aplikacijama koristi jednokratne kodove. Poslije se vrati na PortalGems server ako ga koriste tvoji drugi ure\u0111aji.",
       troubleTitle: "Ako prijenos ne po\u010Dne",
-      troubleBody: "Provjeri da je PortalGems otvoren na oba ure\u0111aja i da su oba na mre\u017Ei. Veliki folder se prvo spakuje: dodirni Primi na drugom ure\u0111aju kada ure\u0111aj koji \u0161alje javi da je spreman. Kod uparenih ure\u0111aja provjeri da oba sata pokazuju ta\u010Dno vrijeme - ure\u0111aji se pomo\u0107u njega pronalaze. Jednokratni kod vrijedi samo jednom: ako ne\u0161to po\u0111e po zlu, pokreni slanje ponovo da dobije\u0161 novi. Ako prijenosi s uparenim ure\u0111ajem stalno ne uspijevaju iako je PortalGems otvoren na oba, ukloni uparivanje na oba ure\u0111aja i upari ih ponovo - PortalGems to predlo\u017Ei nakon nekoliko poku\u0161aja."
+      troubleBody: "Provjeri da je PortalGems otvoren na oba ure\u0111aja i da su oba na mre\u017Ei. Veliki folder se prvo spakuje: dodirni Primi na drugom ure\u0111aju kada ure\u0111aj koji \u0161alje javi da je spreman. Kod uparenih ure\u0111aja provjeri da oba sata pokazuju ta\u010Dno vrijeme - ure\u0111aji se pomo\u0107u njega pronalaze. Jednokratni kod vrijedi samo jednom: ako ne\u0161to po\u0111e po zlu, pokreni slanje ponovo da dobije\u0161 novi. A\u017Euriraj PortalGems na oba ure\u0111aja: od verzije 1.5.0 upareni ure\u0111aj sa starijom verzijom se ne pronalazi. Ako prijenosi s uparenim ure\u0111ajem stalno ne uspijevaju iako je PortalGems otvoren na oba, ukloni uparivanje na oba ure\u0111aja i upari ih ponovo - PortalGems to predlo\u017Ei nakon nekoliko poku\u0161aja."
     },
     explain: {
       title: "Kako radi",
@@ -29050,6 +29867,24 @@
       limitsBody: "Ko god vidi tvoj ekran dok je kod ili QR za uparivanje prikazan, mo\u017Ee ga iskoristiti. Ko ima pun pristup tvom otklju\u010Danom ure\u0111aju, mo\u017Ee \u010Ditati \u0161ta je na njemu. A posmatra\u010D tvoje mre\u017Ee mo\u017Ee znati da si ne\u0161to prenio/la i otprilike koliko je bilo veliko - ali nikada \u0161ta je bilo.",
       choosingTitle: "Odabir servera",
       choosingBody: 'PortalGems treba mailbox server da spoji dva ure\u0111aja, a u Postavkama bira\u0161 koji. Javni server je onaj koji vodi zajednica (magic-wormhole) - radi s drugim wormhole aplikacijama, iako u rijetkim slu\u010Dajevima mo\u017Ee biti preoptere\u0107en ili nedostupan. PortalGems server vodimo mi i trudimo se da bude pouzdan i uvijek dostupan, zato je zadani izbor. \u201EPrilago\u0111eni" ti omogu\u0107ava da usmjeri\u0161 aplikaciju na bilo koji server, uklju\u010Duju\u0107i onaj koji sam hostuje\u0161 - pogledaj vodi\u010D za samostalno hostanje ako te zanima. \u0160ta god odabere\u0161, tvoje datoteke ostaju end-to-end \u0161ifrovane, a server uvijek vidi samo ne\u010Ditljive podatke.'
+    },
+    explainChat: {
+      title: "Kako radi chat",
+      intro: "U chatu dva uparena ure\u0111aja mogu pisati jedan drugom. Namjerno je jednostavan. Evo \u0161ta se de\u0161ava s porukom, a \u0161ta ne.",
+      openTitle: "Dva voki-tokija, a ne telefonska linija",
+      openBody: "Chat radi dok ga oboje imate otvorenog. Ne postoji sandu\u010De na nekom serveru koje \u010Duva poruke za kasnije. Ako drugi ure\u0111aj nije u chatu, tvoja poruka \u010Deka dvije minute, a zatim ti javi da nije isporu\u010Dena. Na telefonu chat ostaje otvoren i kada se ekran ugasi ili pre\u0111e\u0161 u drugu aplikaciju, sve dok ne pro\u0111e sat vremena bez poruke. Obavje\u0161tenje pokazuje da je otvoren.",
+      wayTitle: "Kako poruka stigne",
+      wayBody: "Kada upari\u0161 dva ure\u0111aja, oni dogovore tajnu koju znaju samo njih dva. Iz nje za svaku poruku oba izra\u010Dunaju isto mjesto susreta na serveru za povezivanje, a da ga nikome ne ka\u017Eu. Tvoj ure\u0111aj ode tamo i \u010Deka. Drugi provjerava svakih deset sekundi dok se dopisujete, a svakih trideset kada je mirno - zato prva poruka mo\u017Ee trajati pola minute. Kada se sretnu, dogovore potpuno novi klju\u010D, poruka pre\u0111e \u0161ifrirana tim klju\u010Dem, a klju\u010D se baci. Sljede\u0107a poruka po\u010Dinje ispo\u010Detka.",
+      accountTitle: "Za\u0161to nema naloga",
+      accountBody: "Nalog postoji da bi te neka firma mogla prona\u0107i i \u010Duvati tvoje poruke dok ne do\u0111e\u0161 online. PortalGems ne radi ni jedno ni drugo. Dva ure\u0111aja se pronalaze pomo\u0107u tajne iz uparivanja, a poruka se predaje samo dok oboje imate otvoren chat.",
+      serverTitle: "\u0160ta server vidi",
+      serverBody: "Server za povezivanje je mjesto susreta, a ne po\u0161ta. Vidi da su dvije internet adrese u kontaktu, kada, i otprilike koliko razmjenjuju. Poruku ne mo\u017Ee pro\u010Ditati i nema \u0161ta da \u010Duva: poruka koja je preuzeta pro\u0111e u trenu, a ona koja nije preuzeta nikada ne napusti tvoj ure\u0111aj.",
+      keptTitle: "Ni\u0161ta se ne \u010Duva",
+      keptBody: 'Razgovor postoji samo u memoriji aplikacije. Ne zapisuje se na tvoj ure\u0111aj niti se sprema igdje drugdje. I dalje je tu kada iza\u0111e\u0161 iz chata i vrati\u0161 se, a nestaje kada se aplikacija zatvori, kada izabere\u0161 "Zaboravi ovaj razgovor" ili kada isklju\u010Di\u0161 chat. Android mo\u017Ee bez pitanja zatvoriti aplikaciju u pozadini. \u0160ta \u0107e druga osoba uraditi s onim \u0161to pro\u010Dita, zavisi od nje.',
+      whichTitle: "Koji server",
+      whichBody: "Za chat ti treba PortalGems server ili tvoj vlastiti. Nije dostupan na javnom magic-wormhole serveru, koji vode volonteri za prijenos datoteka i koji ne treba nositi promet cijelih razgovora.",
+      limitsTitle: "Od \u010Dega ovo ne \u0161titi",
+      limitsBody: "Ko vidi tvoj ekran, mo\u017Ee \u010Ditati. Ko ima tvoj otklju\u010Dan ure\u0111aj, mo\u017Ee otvoriti chat u tvoje ime. Ko ima kopiju tajne iz uparivanja, mo\u017Ee se predstavljati kao jedan od ure\u0111aja dok je njih dva ne zamijene - ako izgubi\u0161 ure\u0111aj, ukloni njegovo uparivanje na drugom. Ko posmatra tvoju mre\u017Eu, mo\u017Ee vidjeti da je tvoj ure\u0111aj u kontaktu sa serverom za povezivanje, ali ne i \u0161ta se pi\u0161e. A neko drugi na tom serveru mogao bi omesti poruku, pa je mora\u0161 poslati ponovo, ali je ne mo\u017Ee pro\u010Ditati ni izmijeniti."
     },
     transfer: {
       sendVia: "Slanje preko: {{server}}",
@@ -29096,6 +29931,8 @@
       sourceBody: "Cijeli izvorni kod, licenca i stranica o privatnosti nalaze se na:",
       privacyTitle: "Privatnost",
       privacyBody: "Bez naloga, bez analitike, bez telemetrije. Tvoje datoteke i poruke \u0161ifriraju se na tvom ure\u0111aju i niko izme\u0111u ih ne mo\u017Ee pro\u010Ditati.",
+      termsTitle: "Uslovi kori\u0161tenja",
+      termsBody: "Ne koristi PortalGems ni za \u0161ta nezakonito. PortalGems server je besplatan i bez garancija: mo\u017Ee biti spor, ograni\u010Den ili uga\u0161en. Potpuni uslovi su u datoteci TERMS.md na gornjoj adresi, na engleskom.",
       componentsTitle: "Izgra\u0111eno na",
       componentsBody: "PortalGems je izgra\u0111en na radu drugih. Ove komponente su dio ove aplikacije, svaka pod svojom licencom. Puni tekstovi licenci nalaze se u THIRD-PARTY-LICENSES.txt na adresi iznad."
     },
@@ -29116,6 +29953,45 @@
       received: "Poruka primljena",
       copy: "Kopiraj poruku",
       copied: "Kopirano!"
+    },
+    chat: {
+      open: "Chat",
+      bothOpen: "Poruke sti\u017Eu samo dok oboje imate otvoren ovaj chat.",
+      empty: "Jo\u0161 nema poruka.",
+      dropped: "Starijih poruka vi\u0161e nema. Chat \u010Duva posljednjih {{max}}.",
+      placeholder: "Napi\u0161i poruku",
+      queued: "\u010Ceka poruku prije nje",
+      waiting: "\u010Ceka se {{name}}\u2026",
+      sent: "Poslano",
+      failed: {
+        unanswered: "Nije isporu\u010Deno. Ure\u0111aj {{name}} nije preuzeo poruku u roku od dvije minute.",
+        cancelled: "Otkazano",
+        outOfStep: "Nije isporu\u010Deno. Ova dva ure\u0111aja treba ponovo upariti.",
+        error: "Nije isporu\u010Deno. Provjeri vezu i poku\u0161aj ponovo."
+      },
+      tooLong: "Poruka mo\u017Ee imati najvi\u0161e {{max}} znakova.",
+      tooLongFor: "Ovo je predugo za ure\u0111aj {{name}}. Skrati poruku ili je po\u0161alji u dijelovima.",
+      serverTrouble: "Server za povezivanje ne odgovara. Dok ne odgovori, poruke ne mogu sti\u0107i; chat nastavlja poku\u0161avati.",
+      pairAgain: "Ova dva ure\u0111aja vi\u0161e ne prepoznaju me\u0111usobno uparivanje. Ukloni uparivanje na oba ure\u0111aja i upari ih ponovo.",
+      more: "Vi\u0161e",
+      forget: "Zaboravi ovaj razgovor",
+      forgetConfirm: "Zaboraviti ovaj razgovor? Bri\u0161e se samo na tvojoj strani; na ure\u0111aju {{name}} ostaje.",
+      forgetNow: "Zaboravi",
+      remove: "Ukloni ovaj ure\u0111aj",
+      removeConfirm: "Ukloniti ovaj ure\u0111aj? Zaboravlja se i razgovor. Mo\u017Ee\u0161 ga ponovo upariti kad god \u017Eeli\u0161.",
+      oldPairing: "Ovo uparivanje je napravljeno starijom verzijom PortalGemsa i ne mo\u017Ee se koristiti za chat. A\u017Euriraj PortalGems na oba ure\u0111aja, ukloni uparivanje na oba i upari ih ponovo.",
+      off: "Chat je isklju\u010Den. Mo\u017Ee\u0161 ga uklju\u010Diti u Postavkama.",
+      openSettings: "Otvori Postavke",
+      background: {
+        open: "Chat je otvoren",
+        close: "Zatvori",
+        arrived: "Nova poruka"
+      },
+      quit: {
+        title: "Zatvoriti PortalGems?",
+        body: "Tvoji razgovori nisu sa\u010Duvani i bit \u0107e zaboravljeni.",
+        close: "Zatvori"
+      }
     }
   };
 
@@ -29212,6 +30088,7 @@
       copied: "Kopiert!",
       waiting: "Warte, bis das andere Ger\xE4t die Kopplung abschlie\xDFt\u2026",
       invalidPayload: "Das ist kein g\xFCltiger PortalGems-Kopplungscode.",
+      oldPayload: "Dieser Kopplungscode stammt aus einer \xE4lteren Version von PortalGems. Aktualisiere PortalGems auf dem anderen Ger\xE4t und beginne dort von vorn.",
       success: "Mit {{name}} gekoppelt!",
       failed: "Kopplung fehlgeschlagen: {{message}}",
       codeButton: "Mit einem Code koppeln",
@@ -29258,7 +30135,7 @@
       notOpen: "{{name}} scheint PortalGems nicht ge\xF6ffnet zu haben. Bitte dort die App \xF6ffnen und erneut versuchen.",
       receiveWaiting: "Suche nach einer \xDCbertragung von {{name}}\u2026",
       nothingFound: "Von {{name}} ist nichts angekommen. Stelle sicher, dass dort auf Senden getippt wurde, und versuche es erneut.",
-      pairAgainHint: "Auch nach mehreren Versuchen nichts? Wenn PortalGems auf {{name}} ge\xF6ffnet ist, haben sich die beiden Ger\xE4te vielleicht aus den Augen verloren - zum Beispiel, nachdem eines aus einer Sicherung wiederhergestellt wurde. Entferne die Kopplung auf beiden und kopple sie erneut."
+      pairAgainHint: "Auch nach mehreren Versuchen nichts? Pr\xFCfe zuerst, ob beide Ger\xE4te aktuell sind: PortalGems 1.5.0 oder neuer, auf einem Nokia PortalGems Mini 0.15.0. Ein gekoppeltes Ger\xE4t mit einer \xE4lteren Version wird nicht mehr gefunden. Wenn PortalGems auf {{name}} ge\xF6ffnet ist, haben sich die beiden Ger\xE4te vielleicht aus den Augen verloren - zum Beispiel, nachdem eines aus einer Sicherung wiederhergestellt wurde. Entferne die Kopplung auf beiden und kopple sie erneut."
     },
     settings: {
       title: "Einstellungen",
@@ -29297,6 +30174,7 @@
       notifications: {
         title: "Benachrichtigungen",
         hint: "Melden, wenn eine \xDCbertragung fertig ist oder fehlschl\xE4gt und wenn ein Ordner gepackt und bereit zum Senden ist, w\xE4hrend PortalGems im Hintergrund ist.",
+        chatHint: "Auch, wenn eine Chat-Nachricht ankommt. Wer geschrieben hat und was, steht nicht in der Benachrichtigung.",
         on: "An",
         off: "Aus"
       },
@@ -29306,6 +30184,38 @@
         defaultLabel: "Standard: {{name}}",
         placeholder: "Name f\xFCr dieses Ger\xE4t",
         reset: "Standard verwenden"
+      },
+      chat: {
+        title: "Chat",
+        hint: "Schreibe mit einem gekoppelten Ger\xE4t, solange ihr beide den Chat ge\xF6ffnet habt. Nichts wird aufbewahrt.",
+        on: "An",
+        off: "Aus",
+        unavailable: "Nicht verf\xFCgbar",
+        publicServer: "Der Chat ist auf dem \xF6ffentlichen Server nicht verf\xFCgbar. Freiwillige betreiben ihn f\xFCr Datei\xFCbertragungen, und wir wollen ihn nicht \xFCberlasten. W\xE4hle unter \u201EVerbindungsserver\u201C den PortalGems-Server oder deinen eigenen.",
+        before: "Bevor du den Chat einschaltest",
+        enable: "Chat einschalten",
+        warnings: {
+          open: {
+            title: "Ihr m\xFCsst beide den Chat ge\xF6ffnet haben.",
+            body: "Eine Nachricht wartet zwei Minuten auf das andere Ger\xE4t, dann erf\xE4hrst du, dass sie nicht zugestellt wurde. Verlass dich nicht darauf, wenn etwas dringend ist."
+          },
+          saved: {
+            title: "Nichts wird gespeichert.",
+            body: "Die Unterhaltung ist weg, sobald die App geschlossen wird. Android kann eine App im Hintergrund ohne R\xFCckfrage schlie\xDFen, und die Unterhaltung verschwindet mit ihr."
+          },
+          keep: {
+            title: "Die andere Person kann behalten, was du schreibst.",
+            body: "Sie kann es kopieren oder den Bildschirm fotografieren."
+          },
+          device: {
+            title: "Wer dein entsperrtes Ger\xE4t benutzen kann, kann in deinem Namen chatten.",
+            body: "Wenn du ein Ger\xE4t verlierst, entferne seine Kopplung auf dem anderen."
+          },
+          server: {
+            title: "Der Verbindungsserver kann deine Nachrichten nicht lesen.",
+            body: "Er sieht, dass zwei Internetadressen in Kontakt stehen, und wann."
+          }
+        }
       }
     },
     guide: {
@@ -29321,6 +30231,8 @@
       pairBody: "Neues Ger\xE4t koppeln verbindet zwei Ger\xE4te einmalig, sodass du zwischen ihnen nie wieder einen Code eintippen musst. Zeige auf einem Ger\xE4t einen QR-Code und scanne ihn mit dem anderen, oder nutze einen Kopplungscode, wenn keine Kamera vorhanden ist. Direkt nach dem Koppeln kannst du dem Ger\xE4t einen eigenen Namen geben und eine erste \xDCbertragung ausprobieren. Koppelst du ein Ger\xE4t erneut, bietet PortalGems an, die fr\xFChere Kopplung zu entfernen, denn sie funktioniert nicht mehr.",
       devicesTitle: "An ein gekoppeltes Ger\xE4t senden",
       devicesBody: "Jedes gekoppelte Ger\xE4t hat die Schaltfl\xE4chen Senden und Empfangen: Einer tippt auf Senden, der andere auf Empfangen neben dem Namen des Absenders. PortalGems muss auf beiden ge\xF6ffnet sein. Tippe auf den Ger\xE4tenamen f\xFCr mehr - Ordner senden, Nachricht senden, umbenennen oder entfernen. Das zuletzt genutzte Ger\xE4t steht oben.",
+      chatTitle: "Mit einem gekoppelten Ger\xE4t chatten",
+      chatBody: "Schalte zuerst auf beiden Ger\xE4ten in den Einstellungen den Chat ein. Tippe dann in der Liste auf den Ger\xE4tenamen und w\xE4hle Chat; die andere Person macht dasselbe: Nachrichten kommen nur an, solange ihr beide den Chat ge\xF6ffnet habt. Die erste kann eine halbe Minute brauchen, danach geht es schneller. Holt niemand eine Nachricht innerhalb von zwei Minuten ab, steht das dabei, und \u201EErneut versuchen\u201C sendet sie noch einmal. Auf dem Handy bleibt der Chat offen, wenn der Bildschirm ausgeht oder du zu einer anderen App wechselst, bis eine Stunde lang keine Nachricht kommt. Eine Benachrichtigung zeigt, dass er offen ist. Nichts wird gespeichert: Die Unterhaltung ist weg, wenn die App geschlossen wird, und \xFCber das Men\xFC oben im Chat kannst du sie auch vorher vergessen lassen. Der Chat funktioniert auf dem PortalGems-Server oder deinem eigenen, nicht auf dem \xF6ffentlichen.",
       shareTitle: "Aus anderen Apps teilen",
       shareBody: "Markiere in der Galerie oder im Dateimanager eine oder mehrere Dateien, w\xE4hle Teilen und dann PortalGems. Du kannst sie an eines deiner gekoppelten Ger\xE4te senden oder mit einem Einmalcode an jeden. Mehrere zusammen geteilte Dateien gehen als eine \xDCbertragung.",
       dropTitle: "Ziehen und Ablegen",
@@ -29332,7 +30244,7 @@
       wormholeTitle: "Mit anderen magic-wormhole-Apps verwenden",
       wormholeBody: "PortalGems spricht das Standardprotokoll von magic-wormhole und funktioniert daher mit dem Terminalprogramm wormhole und anderen magic-wormhole-Apps. Diese nutzen den \xF6ffentlichen Server, wechsle also zuerst unter Einstellungen > Verbindungsserver zu \xD6ffentlicher Server. Sende dann wie gewohnt und f\xFChre am Computer wormhole receive mit dem hier angezeigten Code aus - oder f\xFChre dort wormhole send aus und gib dessen Code unter Datei empfangen ein. Dateien, Ordner und Nachrichten funktionieren alle. Koppeln ist eine PortalGems-Funktion, verwende mit anderen Apps also Einmalcodes. Wechsle danach zur\xFCck zum PortalGems-Server, wenn deine anderen Ger\xE4te ihn nutzen.",
       troubleTitle: "Wenn eine \xDCbertragung nicht startet",
-      troubleBody: "Pr\xFCfe, ob PortalGems auf beiden Ger\xE4ten ge\xF6ffnet ist und beide online sind. Ein gro\xDFer Ordner wird vor dem Senden gepackt: Tippe auf dem anderen Ger\xE4t erst auf Empfangen, wenn das sendende meldet, dass es bereit ist. Bei gekoppelten Ger\xE4ten m\xFCssen beide Uhren richtig gehen - die Ger\xE4te finden einander dar\xFCber. Ein Einmalcode funktioniert nur einmal: Ist etwas schiefgegangen, starte das Senden neu, um einen frischen zu bekommen. Wenn \xDCbertragungen mit einem gekoppelten Ger\xE4t immer wieder scheitern, obwohl PortalGems auf beiden ge\xF6ffnet ist, entferne die Kopplung auf beiden Ger\xE4ten und kopple sie erneut - PortalGems schl\xE4gt das nach einigen Versuchen vor."
+      troubleBody: "Pr\xFCfe, ob PortalGems auf beiden Ger\xE4ten ge\xF6ffnet ist und beide online sind. Ein gro\xDFer Ordner wird vor dem Senden gepackt: Tippe auf dem anderen Ger\xE4t erst auf Empfangen, wenn das sendende meldet, dass es bereit ist. Bei gekoppelten Ger\xE4ten m\xFCssen beide Uhren richtig gehen - die Ger\xE4te finden einander dar\xFCber. Ein Einmalcode funktioniert nur einmal: Ist etwas schiefgegangen, starte das Senden neu, um einen frischen zu bekommen. Aktualisiere PortalGems auch auf beiden Ger\xE4ten: Ab 1.5.0 wird ein gekoppeltes Ger\xE4t mit einer \xE4lteren Version nicht gefunden. Wenn \xDCbertragungen mit einem gekoppelten Ger\xE4t immer wieder scheitern, obwohl PortalGems auf beiden ge\xF6ffnet ist, entferne die Kopplung auf beiden Ger\xE4ten und kopple sie erneut - PortalGems schl\xE4gt das nach einigen Versuchen vor."
     },
     explain: {
       title: "So funktioniert's",
@@ -29351,6 +30263,24 @@
       limitsBody: "Wer deinen Bildschirm sehen kann, w\xE4hrend ein Code oder Kopplungs-QR angezeigt wird, kann ihn verwenden. Wer vollen Zugriff auf dein entsperrtes Ger\xE4t hat, kann lesen, was darauf gespeichert ist. Und ein Beobachter deines Netzwerks erkennt, dass du etwas \xFCbertragen hast und ungef\xE4hr wie gro\xDF es war - aber nie, was es war.",
       choosingTitle: "Server ausw\xE4hlen",
       choosingBody: 'PortalGems braucht einen Mailbox-Server, um zwei Ger\xE4te zusammenzubringen, und in den Einstellungen w\xE4hlst du, welchen. Der \xF6ffentliche Server ist der von der Community betriebene magic-wormhole-Server - er funktioniert mit anderen wormhole-Apps, kann aber in seltenen F\xE4llen \xFCberlastet oder nicht verf\xFCgbar sein. Der PortalGems-Server wird von uns betrieben, und wir bem\xFChen uns, ihn zuverl\xE4ssig und stets erreichbar zu halten - deshalb ist er die Standardwahl. Mit \u201EEigener" kannst du die App auf jeden beliebigen Server richten, auch auf einen selbst gehosteten - siehe die Anleitung zum Selbsthosten, falls dich das interessiert. Egal welchen du w\xE4hlst: deine Dateien bleiben Ende-zu-Ende verschl\xFCsselt, und der Server sieht immer nur unlesbare Daten.'
+    },
+    explainChat: {
+      title: "So funktioniert der Chat",
+      intro: "Im Chat k\xF6nnen sich zwei gekoppelte Ger\xE4te schreiben. Er ist bewusst einfach gehalten. Hier steht, was mit einer Nachricht geschieht und was nicht.",
+      openTitle: "Zwei Funkger\xE4te, keine Telefonleitung",
+      openBody: "Der Chat funktioniert, solange ihr ihn beide ge\xF6ffnet habt. Es gibt kein Postfach auf einem Server, das Nachrichten f\xFCr sp\xE4ter aufhebt. Ist das andere Ger\xE4t nicht im Chat, wartet deine Nachricht zwei Minuten, dann erf\xE4hrst du, dass sie nicht zugestellt wurde. Auf dem Handy bleibt der Chat offen, wenn der Bildschirm ausgeht oder du zu einer anderen App wechselst, bis eine Stunde lang keine Nachricht kommt. Eine Benachrichtigung zeigt, dass er offen ist.",
+      wayTitle: "Wie eine Nachricht ankommt",
+      wayBody: "Beim Koppeln einigen sich zwei Ger\xE4te auf ein Geheimnis, das nur sie kennen. Daraus berechnen beide f\xFCr jede Nachricht denselben Treffpunkt auf dem Verbindungsserver, ohne ihn jemandem mitzuteilen. Dein Ger\xE4t geht dorthin und wartet. Das andere schaut alle zehn Sekunden nach, solange ihr euch schreibt, und alle drei\xDFig, wenn es ruhig ist - die erste Nachricht kann also eine halbe Minute brauchen. Wenn sie sich treffen, vereinbaren sie einen ganz neuen Schl\xFCssel, die Nachricht wird damit verschl\xFCsselt \xFCbertragen, und der Schl\xFCssel wird weggeworfen. Die n\xE4chste Nachricht f\xE4ngt bei null an.",
+      accountTitle: "Warum es kein Konto gibt",
+      accountBody: "Ein Konto gibt es, damit eine Firma dich finden und deine Nachrichten aufheben kann, bis du online bist. PortalGems tut beides nicht. Die zwei Ger\xE4te finden sich \xFCber das Geheimnis aus der Kopplung, und eine Nachricht wird nur \xFCbergeben, solange ihr beide den Chat ge\xF6ffnet habt.",
+      serverTitle: "Was der Server sieht",
+      serverBody: "Der Verbindungsserver ist ein Treffpunkt, kein Postamt. Er sieht, dass zwei Internetadressen in Kontakt stehen, wann, und ungef\xE4hr, wie viel sie austauschen. Lesen kann er eine Nachricht nicht, und er hat nichts aufzubewahren: Eine Nachricht, die abgeholt wird, ist in einem Moment durch, und eine, die nicht abgeholt wird, verl\xE4sst dein Ger\xE4t nie.",
+      keptTitle: "Nichts wird aufbewahrt",
+      keptBody: "Die Unterhaltung liegt nur im Arbeitsspeicher der App. Sie wird weder auf deinem Ger\xE4t noch anderswo gespeichert. Sie ist noch da, wenn du den Chat verl\xE4sst und zur\xFCckkommst, und weg, wenn die App geschlossen wird, wenn du \u201EDiese Unterhaltung vergessen\u201C w\xE4hlst oder den Chat ausschaltest. Android kann eine App im Hintergrund ohne R\xFCckfrage schlie\xDFen. Was die andere Person mit dem macht, was sie liest, liegt bei ihr.",
+      whichTitle: "Welcher Server",
+      whichBody: "Der Chat braucht den PortalGems-Server oder deinen eigenen. Auf dem \xF6ffentlichen magic-wormhole-Server ist er nicht verf\xFCgbar: Den betreiben Freiwillige f\xFCr Datei\xFCbertragungen, und er soll nicht den Verkehr ganzer Unterhaltungen tragen.",
+      limitsTitle: "Wovor das nicht sch\xFCtzt",
+      limitsBody: "Wer deinen Bildschirm sieht, kann mitlesen. Wer dein entsperrtes Ger\xE4t hat, kann den Chat in deinem Namen \xF6ffnen. Wer eine Kopie des Kopplungsgeheimnisses hat, kann sich als eines der Ger\xE4te ausgeben, bis die beiden es ersetzt haben - wenn ein Ger\xE4t verloren geht, entferne seine Kopplung auf dem anderen. Wer dein Netzwerk beobachtet, kann erkennen, dass dein Ger\xE4t mit dem Verbindungsserver in Kontakt steht, aber nicht, was geschrieben wird. Und jemand anderes auf diesem Server k\xF6nnte eine Nachricht st\xF6ren, sodass du sie noch einmal senden musst, sie aber weder lesen noch ver\xE4ndern."
     },
     transfer: {
       sendVia: "Senden \xFCber: {{server}}",
@@ -29397,6 +30327,8 @@
       sourceBody: "Der vollst\xE4ndige Quellcode, die Lizenz und die Datenschutzseite stehen unter:",
       privacyTitle: "Datenschutz",
       privacyBody: "Keine Konten, keine Analyse, keine Telemetrie. Deine Dateien und Nachrichten werden auf deinem Ger\xE4t verschl\xFCsselt, und niemand dazwischen kann sie lesen.",
+      termsTitle: "Nutzungsbedingungen",
+      termsBody: "Nutze PortalGems nicht f\xFCr etwas Illegales. Der PortalGems-Server ist kostenlos und ohne Zusagen: Er kann langsam sein, eingeschr\xE4nkt oder abgeschaltet werden. Die vollst\xE4ndigen Bedingungen stehen auf Englisch in TERMS.md unter der Adresse oben.",
       componentsTitle: "Gebaut auf",
       componentsBody: "PortalGems baut auf der Arbeit anderer auf. Diese Komponenten sind Teil dieser App, jede unter ihrer eigenen Lizenz. Die vollst\xE4ndigen Lizenztexte stehen in THIRD-PARTY-LICENSES.txt unter der Adresse oben."
     },
@@ -29417,6 +30349,45 @@
       received: "Nachricht empfangen",
       copy: "Nachricht kopieren",
       copied: "Kopiert!"
+    },
+    chat: {
+      open: "Chat",
+      bothOpen: "Nachrichten kommen nur an, solange ihr beide diesen Chat ge\xF6ffnet habt.",
+      empty: "Noch keine Nachrichten.",
+      dropped: "\xC4ltere Nachrichten sind weg. Ein Chat beh\xE4lt die letzten {{max}}.",
+      placeholder: "Nachricht schreiben",
+      queued: "Wartet auf die Nachricht davor",
+      waiting: "Warten auf {{name}}\u2026",
+      sent: "Gesendet",
+      failed: {
+        unanswered: "Nicht zugestellt. {{name}} hat sie nicht innerhalb von zwei Minuten abgeholt.",
+        cancelled: "Abgebrochen",
+        outOfStep: "Nicht zugestellt. Die beiden Ger\xE4te m\xFCssen neu gekoppelt werden.",
+        error: "Nicht zugestellt. Pr\xFCfe deine Verbindung und versuche es erneut."
+      },
+      tooLong: "Eine Nachricht kann h\xF6chstens {{max}} Zeichen haben.",
+      tooLongFor: "Das ist zu lang f\xFCr {{name}}. K\xFCrze die Nachricht oder sende sie in Teilen.",
+      serverTrouble: "Der Verbindungsserver antwortet nicht. Bis dahin k\xF6nnen keine Nachrichten ankommen; der Chat versucht es weiter.",
+      pairAgain: "Diese beiden Ger\xE4te erkennen ihre Kopplung gegenseitig nicht mehr. Entferne die Kopplung auf beiden Ger\xE4ten und kopple sie erneut.",
+      more: "Mehr",
+      forget: "Diese Unterhaltung vergessen",
+      forgetConfirm: "Diese Unterhaltung vergessen? Das leert nur deine Seite; bei {{name}} bleibt sie erhalten.",
+      forgetNow: "Vergessen",
+      remove: "Dieses Ger\xE4t entfernen",
+      removeConfirm: "Dieses Ger\xE4t entfernen? Auch die Unterhaltung wird vergessen. Du kannst es sp\xE4ter wieder koppeln.",
+      oldPairing: "Diese Kopplung stammt aus einer \xE4lteren Version von PortalGems und eignet sich nicht zum Chatten. Aktualisiere PortalGems auf beiden Ger\xE4ten, entferne die Kopplung auf beiden und kopple sie erneut.",
+      off: "Der Chat ist ausgeschaltet. Du kannst ihn in den Einstellungen einschalten.",
+      openSettings: "Einstellungen \xF6ffnen",
+      background: {
+        open: "Chat ist ge\xF6ffnet",
+        close: "Schlie\xDFen",
+        arrived: "Neue Nachricht"
+      },
+      quit: {
+        title: "PortalGems schlie\xDFen?",
+        body: "Deine Unterhaltungen sind nicht gespeichert und werden vergessen.",
+        close: "Schlie\xDFen"
+      }
     }
   };
 
@@ -29513,6 +30484,7 @@
       copied: "Copied!",
       waiting: "Waiting for the other device to finish pairing\u2026",
       invalidPayload: "That is not a valid PortalGems pairing code.",
+      oldPayload: "This pairing code comes from an older version of PortalGems. Update PortalGems on the other device, then start again there.",
       success: "Paired with {{name}}!",
       failed: "Pairing failed: {{message}}",
       codeButton: "Pair using a code",
@@ -29559,7 +30531,7 @@
       notOpen: "{{name}} doesn't seem to have PortalGems open. Ask them to open it, then try again.",
       receiveWaiting: "Looking for a transfer from {{name}}\u2026",
       nothingFound: "Nothing arrived from {{name}}. Make sure they tapped Send, then try again.",
-      pairAgainHint: "Still nothing after several tries? If PortalGems is open on {{name}}, the two devices may have lost track of each other - for example after one of them was restored from a backup. Remove the pairing on both and pair them again."
+      pairAgainHint: "Still nothing after several tries? First make sure both devices are up to date: PortalGems 1.5.0 or newer, or PortalGems Mini 0.15.0 on a Nokia. A paired device on an older version is no longer found. If PortalGems is open on {{name}}, the two devices may have lost track of each other - for example after one of them was restored from a backup. Remove the pairing on both and pair them again."
     },
     transfer: {
       sendVia: "Sending via {{server}}",
@@ -29617,6 +30589,7 @@
       notifications: {
         title: "Notifications",
         hint: "Tell you when a transfer finishes or fails, and when a folder is packed and ready to send, while PortalGems is in the background.",
+        chatHint: "Also when a chat message arrives. The notification does not say who wrote or what.",
         on: "On",
         off: "Off"
       },
@@ -29626,6 +30599,38 @@
         defaultLabel: "Default: {{name}}",
         placeholder: "Name for this device",
         reset: "Use default"
+      },
+      chat: {
+        title: "Chat",
+        hint: "Write to a paired device while both of you have the chat open. Nothing is kept.",
+        on: "On",
+        off: "Off",
+        unavailable: "Not available",
+        publicServer: 'Chat is not available on the public server. Volunteers run it for file transfers, and we do not want to overload it. Choose the PortalGems server or your own under "Connection server".',
+        before: "Before you switch on chat",
+        enable: "Switch on chat",
+        warnings: {
+          open: {
+            title: "Both of you need the chat open.",
+            body: "A message waits two minutes for the other device, then tells you it was not delivered. Do not rely on it for anything urgent."
+          },
+          saved: {
+            title: "Nothing is saved.",
+            body: "The conversation is gone when the app closes. Android can close an app in the background without asking, and the conversation goes with it."
+          },
+          keep: {
+            title: "The other person can keep what you write.",
+            body: "They can copy it or take a photo of the screen."
+          },
+          device: {
+            title: "Anyone who can use your unlocked device can chat as you.",
+            body: "If you lose a device, remove its pairing on the other one."
+          },
+          server: {
+            title: "The connection server cannot read your messages.",
+            body: "It can see that two internet addresses are in contact, and when."
+          }
+        }
       }
     },
     guide: {
@@ -29641,6 +30646,8 @@
       pairBody: "Pair a new device links two devices once, so you never type a code between them again. Show a QR code on one and scan it with the other, or use a pairing code when there is no camera. Right after pairing you can give the device a name of your own and try a first transfer. Pairing a device again? PortalGems offers to remove the earlier pairing, which no longer works.",
       devicesTitle: "Send to a paired device",
       devicesBody: "Every paired device has Send and Receive buttons: one of you taps Send, the other taps Receive next to the sender's name. PortalGems must be open on both. Tap the device's name for more - send a folder, send a message, rename it or remove it. The device you used last is at the top.",
+      chatTitle: "Chat with a paired device",
+      chatBody: `First switch on Chat in Settings, on both devices. Then tap the device's name in the list and choose Chat, and have the other person do the same: messages arrive only while both of you have the chat open. The first one can take half a minute; after that they are quicker. If nobody picks a message up within two minutes, it says so, and "Try again" sends it once more. On a phone, the chat stays open when the screen goes off or you switch to another app, until an hour has passed without a message. A notification shows that it is open. Nothing is saved: the conversation is gone when the app closes, and the menu at the top of the chat can forget it sooner. Chat works on the PortalGems server or your own, not on the public one.`,
       shareTitle: "Share from other apps",
       shareBody: "In your gallery or file manager, select one or more files, choose Share and pick PortalGems. You can then send them to one of your paired devices, or to anyone with a one-time code. Several files shared together go as one transfer.",
       dropTitle: "Drag and drop",
@@ -29652,7 +30659,7 @@
       wormholeTitle: "Use with other magic-wormhole apps",
       wormholeBody: "PortalGems speaks the standard magic-wormhole protocol, so it works with the wormhole terminal program and other magic-wormhole apps. Those use the public server, so first switch to Public server in Settings > Connection server. Then send as usual and run wormhole receive on the computer with the code shown here - or run wormhole send there and type its code under Receive a file. Files, folders and messages all work. Pairing is a PortalGems feature, so use one-time codes with other apps. Switch back to the PortalGems server afterwards if your other devices use it.",
       troubleTitle: "If a transfer does not start",
-      troubleBody: "Check that PortalGems is open on both devices and that both are online. A large folder is packed before it goes: tap Receive on the other device once the sending one says it is ready. Between paired devices, make sure both clocks show the right time - the devices use it to find each other. A one-time code works only once: if something went wrong, start the send again to get a fresh one. If transfers with a paired device keep failing although PortalGems is open on both, remove the pairing on both devices and pair them again - PortalGems suggests this after a few tries."
+      troubleBody: "Check that PortalGems is open on both devices and that both are online. A large folder is packed before it goes: tap Receive on the other device once the sending one says it is ready. Between paired devices, make sure both clocks show the right time - the devices use it to find each other. A one-time code works only once: if something went wrong, start the send again to get a fresh one. Update PortalGems on both, too: from 1.5.0 on, a paired device on an older version is not found. If transfers with a paired device keep failing although PortalGems is open on both, remove the pairing on both devices and pair them again - PortalGems suggests this after a few tries."
     },
     explain: {
       title: "How it works",
@@ -29671,6 +30678,24 @@
       limitsBody: "Anyone who can see your screen while a code or pairing QR is visible can use it. Anyone with full access to your unlocked device can read what is stored on it. And an observer of your network can tell that you transferred something and roughly how large it was - but never what it was.",
       choosingTitle: "Choosing a server",
       choosingBody: "PortalGems needs a mailbox server to introduce two devices, and you pick which one in Settings. The Public server is the community-run magic-wormhole one - it works with other wormhole apps, though on rare occasions it can be overloaded or unavailable. The PortalGems server is run by us, and we work to keep it reliable and always running, which is why it is the default. Custom lets you point the app at any server, including one you host yourself - see the self-hosting guide if you are interested. Whichever you choose, your files stay end-to-end encrypted and the server only ever sees scrambled data."
+    },
+    explainChat: {
+      title: "How chat works",
+      intro: "Chat lets two paired devices write to each other. It is deliberately simple. Here is what happens to a message, and what does not.",
+      openTitle: "Two walkie-talkies, not a phone line",
+      openBody: "Chat works while both of you have it open. There is no inbox on a server somewhere holding messages for later. If the other device is not in the chat, your message waits for two minutes and then tells you it was not delivered. On a phone, the chat stays open when the screen goes off or you switch to another app, until an hour has passed without a message. A notification shows that it is open.",
+      wayTitle: "How a message gets there",
+      wayBody: "When you pair two devices, they agree on a secret that only those two know. For every message, both devices use it to work out the same meeting point on the connection server, without telling anyone. Your device goes there and waits. The other one looks in every ten seconds while you are writing to each other, and every thirty when it is quiet - so the first message can take half a minute. When they meet, they agree on a brand-new key, the message crosses under that key, and the key is thrown away. The next message starts from nothing.",
+      accountTitle: "Why there is no account",
+      accountBody: "An account exists so that a company can find you and hold your messages until you are online. PortalGems does neither. The two devices find each other with the secret from pairing, and a message is only handed over while both of you have the chat open.",
+      serverTitle: "What the server sees",
+      serverBody: "The connection server is a meeting place, not a post office. It sees that two internet addresses are in contact, when, and roughly how much they exchange. It cannot read a message, and it has nothing to keep: a message that is picked up passes through in a moment, and one that is not picked up never leaves your device.",
+      keptTitle: "Nothing is kept",
+      keptBody: `The conversation lives in the app's memory. It is not written to your device and not stored anywhere else. It is still there when you leave the chat and come back, and gone when the app closes, when you choose "Forget this conversation", or when you switch chat off. Android can close an app in the background without asking. What the other person does with what they read is up to them.`,
+      whichTitle: "Which server",
+      whichBody: "Chat needs the PortalGems server or your own. It is not available on the public magic-wormhole server, which is run by volunteers for file transfers and should not carry a conversation's worth of traffic.",
+      limitsTitle: "What this does not protect against",
+      limitsBody: "Someone who can see your screen can read it. Someone with your unlocked device can open the chat as you. A copy of the pairing secret lets its holder pretend to be one of the devices until the two have replaced it - if a device is lost, remove its pairing on the other. An observer of your network can tell that your device is in contact with the connection server, though not what is said. And someone else on that server could get in the way of a message, so that you have to send it again, but not read or change it."
     },
     errors: {
       title: "Something went wrong",
@@ -29698,6 +30723,8 @@
       sourceBody: "The complete source code, the license and the privacy page are at:",
       privacyTitle: "Privacy",
       privacyBody: "No accounts, no analytics, no telemetry. Your files and messages are encrypted on your device, and nobody in between can read them.",
+      termsTitle: "Terms of use",
+      termsBody: "Do not use PortalGems for anything illegal. The PortalGems server is free and comes with no promises: it can be slow, limited or switched off. The full terms are in TERMS.md at the address above.",
       componentsTitle: "Built on",
       componentsBody: "PortalGems is built on the work of others. These components are part of this app, each under its own license. The full license texts are in THIRD-PARTY-LICENSES.txt at the address above."
     },
@@ -29718,6 +30745,45 @@
       received: "Message received",
       copy: "Copy message",
       copied: "Copied!"
+    },
+    chat: {
+      open: "Chat",
+      bothOpen: "Messages arrive only while both of you have this chat open.",
+      empty: "No messages yet.",
+      dropped: "Older messages are gone. A chat keeps the last {{max}}.",
+      placeholder: "Write a message",
+      queued: "Waiting for the message before it",
+      waiting: "Waiting for {{name}}\u2026",
+      sent: "Sent",
+      failed: {
+        unanswered: "Not delivered. {{name}} did not pick it up within two minutes.",
+        cancelled: "Cancelled",
+        outOfStep: "Not delivered. The two devices have to be paired again.",
+        error: "Not delivered. Check your connection and try again."
+      },
+      tooLong: "A message can have at most {{max}} characters.",
+      tooLongFor: "This is too long for {{name}}. Shorten it or send it in parts.",
+      serverTrouble: "The connection server is not answering. Messages cannot arrive until it does; the chat keeps trying.",
+      pairAgain: "These two devices no longer recognize each other's pairing. Remove the pairing on both devices and pair them again.",
+      more: "More",
+      forget: "Forget this conversation",
+      forgetConfirm: "Forget this conversation? This clears only your side; {{name}} keeps theirs.",
+      forgetNow: "Forget",
+      remove: "Remove this device",
+      removeConfirm: "Unpair this device? The conversation is forgotten too. You can pair with it again later.",
+      oldPairing: "This pairing was made with an older version of PortalGems and cannot be used to chat. Update PortalGems on both devices, remove the pairing on both, and pair them again.",
+      off: "Chat is switched off. You can switch it on in Settings.",
+      openSettings: "Open Settings",
+      background: {
+        open: "Chat is open",
+        close: "Close",
+        arrived: "New message"
+      },
+      quit: {
+        title: "Close PortalGems?",
+        body: "Your conversations are not saved and will be forgotten.",
+        close: "Close"
+      }
     }
   };
 
@@ -29814,6 +30880,7 @@
       copied: "\xA1Copiado!",
       waiting: "Esperando a que el otro dispositivo termine el emparejamiento\u2026",
       invalidPayload: "Eso no es un c\xF3digo de emparejamiento v\xE1lido de PortalGems.",
+      oldPayload: "Este c\xF3digo de emparejamiento viene de una versi\xF3n anterior de PortalGems. Actualiza PortalGems en el otro dispositivo y vuelve a empezar all\xED.",
       success: "\xA1Emparejado con {{name}}!",
       failed: "El emparejamiento fall\xF3: {{message}}",
       codeButton: "Emparejar con un c\xF3digo",
@@ -29860,7 +30927,7 @@
       notOpen: "Parece que {{name}} no tiene PortalGems abierto. Pide que abran la aplicaci\xF3n e int\xE9ntalo de nuevo.",
       receiveWaiting: "Buscando una transferencia de {{name}}\u2026",
       nothingFound: "No lleg\xF3 nada de {{name}}. Aseg\xFArate de que hayan pulsado Enviar e int\xE9ntalo de nuevo.",
-      pairAgainHint: "\xBFSigue sin llegar nada tras varios intentos? Si PortalGems est\xE1 abierto en {{name}}, puede que los dos dispositivos se hayan perdido la pista - por ejemplo, despu\xE9s de restaurar uno de ellos desde una copia de seguridad. Quita el emparejamiento en ambos y vuelve a emparejarlos."
+      pairAgainHint: "\xBFSigue sin llegar nada tras varios intentos? Primero comprueba que ambos dispositivos est\xE1n actualizados: PortalGems 1.5.0 o posterior, o PortalGems Mini 0.15.0 en un Nokia. Un dispositivo emparejado con una versi\xF3n anterior ya no se encuentra. Si PortalGems est\xE1 abierto en {{name}}, puede que los dos dispositivos se hayan perdido la pista - por ejemplo, despu\xE9s de restaurar uno de ellos desde una copia de seguridad. Quita el emparejamiento en ambos y vuelve a emparejarlos."
     },
     settings: {
       title: "Ajustes",
@@ -29899,6 +30966,7 @@
       notifications: {
         title: "Notificaciones",
         hint: "Avisarte cuando una transferencia termina o falla, y cuando una carpeta est\xE1 empaquetada y lista para enviar, mientras PortalGems est\xE1 en segundo plano.",
+        chatHint: "Tambi\xE9n cuando llega un mensaje del chat. La notificaci\xF3n no dice qui\xE9n ha escrito ni qu\xE9.",
         on: "Activadas",
         off: "Desactivadas"
       },
@@ -29908,6 +30976,38 @@
         defaultLabel: "Predeterminado: {{name}}",
         placeholder: "Nombre de este dispositivo",
         reset: "Usar predeterminado"
+      },
+      chat: {
+        title: "Chat",
+        hint: "Escribe a un dispositivo emparejado mientras ambos teng\xE1is el chat abierto. No se conserva nada.",
+        on: "Activado",
+        off: "Desactivado",
+        unavailable: "No disponible",
+        publicServer: "El chat no est\xE1 disponible en el servidor p\xFAblico. Lo mantienen voluntarios para transferir archivos y no queremos sobrecargarlo. Elige el servidor de PortalGems o el tuyo en \xABServidor de conexi\xF3n\xBB.",
+        before: "Antes de activar el chat",
+        enable: "Activar el chat",
+        warnings: {
+          open: {
+            title: "Ambos necesit\xE1is tener el chat abierto.",
+            body: "Un mensaje espera al otro dispositivo durante dos minutos y luego te avisa de que no se entreg\xF3. No cuentes con \xE9l para nada urgente."
+          },
+          saved: {
+            title: "No se guarda nada.",
+            body: "La conversaci\xF3n desaparece al cerrarse la aplicaci\xF3n. Android puede cerrar una aplicaci\xF3n en segundo plano sin preguntar, y la conversaci\xF3n desaparece con ella."
+          },
+          keep: {
+            title: "La otra persona puede quedarse con lo que escribes.",
+            body: "Puede copiarlo o hacer una foto de la pantalla."
+          },
+          device: {
+            title: "Quien pueda usar tu dispositivo desbloqueado puede chatear en tu nombre.",
+            body: "Si pierdes un dispositivo, quita su emparejamiento en el otro."
+          },
+          server: {
+            title: "El servidor de conexi\xF3n no puede leer tus mensajes.",
+            body: "Puede ver que dos direcciones de internet est\xE1n en contacto, y cu\xE1ndo."
+          }
+        }
       }
     },
     guide: {
@@ -29923,6 +31023,8 @@
       pairBody: "Emparejar un dispositivo nuevo vincula dos dispositivos una sola vez, para no volver a escribir c\xF3digos entre ellos. Muestra un c\xF3digo QR en uno y escan\xE9alo con el otro, o usa un c\xF3digo de emparejamiento si no hay c\xE1mara. Justo despu\xE9s de emparejar puedes darle al dispositivo un nombre a tu gusto y probar una primera transferencia. \xBFVuelves a emparejar un dispositivo? PortalGems ofrece quitar el emparejamiento anterior, que ya no funciona.",
       devicesTitle: "Enviar a un dispositivo emparejado",
       devicesBody: "Cada dispositivo emparejado tiene los botones Enviar y Recibir: uno pulsa Enviar y el otro pulsa Recibir junto al nombre de quien env\xEDa. PortalGems debe estar abierto en ambos. Pulsa el nombre del dispositivo para ver m\xE1s: enviar una carpeta, enviar un mensaje, cambiarle el nombre o quitarlo. El \xFAltimo que usaste aparece arriba.",
+      chatTitle: "Chatear con un dispositivo emparejado",
+      chatBody: "Primero activa el chat en Ajustes, en ambos dispositivos. Luego pulsa el nombre del dispositivo en la lista y elige Chat, y que la otra persona haga lo mismo: los mensajes solo llegan mientras ambos teng\xE1is el chat abierto. El primero puede tardar medio minuto; despu\xE9s van m\xE1s r\xE1pido. Si nadie recoge un mensaje en dos minutos, te lo indica, y \xABReintentar\xBB lo env\xEDa otra vez. En un tel\xE9fono, el chat sigue abierto cuando la pantalla se apaga o cambias a otra aplicaci\xF3n, hasta que pasa una hora sin mensajes. Una notificaci\xF3n indica que est\xE1 abierto. No se guarda nada: la conversaci\xF3n desaparece cuando la aplicaci\xF3n se cierra, y el men\xFA de la parte superior del chat permite olvidarla antes. El chat funciona en el servidor de PortalGems o en el tuyo, no en el p\xFAblico.",
       shareTitle: "Compartir desde otras apps",
       shareBody: "En la galer\xEDa o el gestor de archivos, selecciona uno o varios archivos, elige Compartir y selecciona PortalGems. Despu\xE9s puedes enviarlos a uno de tus dispositivos emparejados, o a cualquiera con un c\xF3digo de un solo uso. Varios archivos compartidos juntos van en una sola transferencia.",
       dropTitle: "Arrastrar y soltar",
@@ -29934,7 +31036,7 @@
       wormholeTitle: "Usar con otras apps de magic-wormhole",
       wormholeBody: "PortalGems habla el protocolo est\xE1ndar de magic-wormhole, as\xED que funciona con el programa de terminal wormhole y con otras apps de magic-wormhole. Estas usan el servidor p\xFAblico, as\xED que primero cambia a Servidor p\xFAblico en Ajustes > Servidor de conexi\xF3n. Luego env\xEDa como siempre y ejecuta wormhole receive en el ordenador con el c\xF3digo que aparece aqu\xED, o ejecuta all\xED wormhole send y escribe su c\xF3digo en Recibir un archivo. Funcionan archivos, carpetas y mensajes. El emparejamiento es una funci\xF3n de PortalGems, as\xED que con otras apps usa c\xF3digos de un solo uso. Despu\xE9s vuelve al servidor de PortalGems si tus otros dispositivos lo usan.",
       troubleTitle: "Si una transferencia no empieza",
-      troubleBody: "Comprueba que PortalGems est\xE1 abierto en ambos dispositivos y que los dos tienen conexi\xF3n. Una carpeta grande se empaqueta antes de enviarse: pulsa Recibir en el otro dispositivo cuando el que env\xEDa diga que est\xE1 listo. Entre dispositivos emparejados, aseg\xFArate de que ambos relojes marcan la hora correcta: los dispositivos la usan para encontrarse. Un c\xF3digo de un solo uso funciona una \xFAnica vez: si algo sali\xF3 mal, vuelve a iniciar el env\xEDo para obtener uno nuevo. Si las transferencias con un dispositivo emparejado fallan una y otra vez aunque PortalGems est\xE9 abierto en ambos, quita el emparejamiento en los dos dispositivos y vuelve a emparejarlos: PortalGems lo sugiere tras unos cuantos intentos."
+      troubleBody: "Comprueba que PortalGems est\xE1 abierto en ambos dispositivos y que los dos tienen conexi\xF3n. Una carpeta grande se empaqueta antes de enviarse: pulsa Recibir en el otro dispositivo cuando el que env\xEDa diga que est\xE1 listo. Entre dispositivos emparejados, aseg\xFArate de que ambos relojes marcan la hora correcta: los dispositivos la usan para encontrarse. Un c\xF3digo de un solo uso funciona una \xFAnica vez: si algo sali\xF3 mal, vuelve a iniciar el env\xEDo para obtener uno nuevo. Actualiza tambi\xE9n PortalGems en ambos: desde la 1.5.0, un dispositivo emparejado con una versi\xF3n anterior no se encuentra. Si las transferencias con un dispositivo emparejado fallan una y otra vez aunque PortalGems est\xE9 abierto en ambos, quita el emparejamiento en los dos dispositivos y vuelve a emparejarlos: PortalGems lo sugiere tras unos cuantos intentos."
     },
     explain: {
       title: "C\xF3mo funciona",
@@ -29953,6 +31055,24 @@
       limitsBody: "Cualquiera que pueda ver tu pantalla mientras se muestra un c\xF3digo o un QR de emparejamiento puede usarlo. Cualquiera con acceso total a tu dispositivo desbloqueado puede leer lo que contiene. Y un observador de tu red puede saber que transferiste algo y su tama\xF1o aproximado - pero nunca qu\xE9 era.",
       choosingTitle: "Elegir un servidor",
       choosingBody: "PortalGems necesita un servidor de buz\xF3n para poner en contacto a dos dispositivos, y t\xFA eliges cu\xE1l en Ajustes. El servidor p\xFAblico es el de la comunidad de magic-wormhole: funciona con otras apps de wormhole, aunque en raras ocasiones puede estar saturado o no disponible. El servidor de PortalGems lo gestionamos nosotros y nos esforzamos por mantenerlo fiable y siempre en marcha; por eso es el predeterminado. \xABPersonalizado\xBB te permite apuntar la app a cualquier servidor, incluido uno que alojes t\xFA mismo; consulta la gu\xEDa de autoalojamiento si te interesa. Elijas lo que elijas, tus archivos siguen cifrados de extremo a extremo y el servidor solo ve datos ilegibles."
+    },
+    explainChat: {
+      title: "C\xF3mo funciona el chat",
+      intro: "El chat permite que dos dispositivos emparejados se escriban. Es sencillo a prop\xF3sito. Esto es lo que pasa con un mensaje, y lo que no.",
+      openTitle: "Dos walkie-talkies, no una l\xEDnea telef\xF3nica",
+      openBody: "El chat funciona mientras ambos lo teng\xE1is abierto. No hay ning\xFAn buz\xF3n en un servidor que guarde mensajes para m\xE1s tarde. Si el otro dispositivo no est\xE1 en el chat, tu mensaje espera dos minutos y luego te avisa de que no se entreg\xF3. En un tel\xE9fono, el chat sigue abierto cuando la pantalla se apaga o cambias a otra aplicaci\xF3n, hasta que pasa una hora sin mensajes. Una notificaci\xF3n indica que est\xE1 abierto.",
+      wayTitle: "C\xF3mo llega un mensaje",
+      wayBody: "Al emparejar dos dispositivos, acuerdan un secreto que solo ellos conocen. Para cada mensaje, ambos calculan con \xE9l el mismo punto de encuentro en el servidor de conexi\xF3n, sin dec\xEDrselo a nadie. Tu dispositivo va all\xED y espera. El otro se asoma cada diez segundos mientras os escrib\xEDs, y cada treinta cuando hay calma - por eso el primer mensaje puede tardar medio minuto. Cuando se encuentran, acuerdan una clave totalmente nueva, el mensaje pasa cifrado con ella y la clave se desecha. El siguiente mensaje empieza de cero.",
+      accountTitle: "Por qu\xE9 no hay cuenta",
+      accountBody: "Una cuenta existe para que una empresa pueda encontrarte y guardar tus mensajes hasta que te conectes. PortalGems no hace ninguna de las dos cosas. Los dos dispositivos se encuentran con el secreto del emparejamiento, y un mensaje solo se entrega mientras ambos teng\xE1is el chat abierto.",
+      serverTitle: "Qu\xE9 ve el servidor",
+      serverBody: "El servidor de conexi\xF3n es un lugar de encuentro, no una oficina de correos. Ve que dos direcciones de internet est\xE1n en contacto, cu\xE1ndo, y m\xE1s o menos cu\xE1nto intercambian. No puede leer un mensaje y no tiene nada que guardar: un mensaje recogido pasa en un instante, y uno que no se recoge nunca sale de tu dispositivo.",
+      keptTitle: "No se conserva nada",
+      keptBody: "La conversaci\xF3n vive solo en la memoria de la aplicaci\xF3n. No se escribe en tu dispositivo ni se guarda en ning\xFAn otro sitio. Sigue ah\xED si sales del chat y vuelves, y desaparece cuando la aplicaci\xF3n se cierra, cuando eliges \xABOlvidar esta conversaci\xF3n\xBB o cuando desactivas el chat. Android puede cerrar una aplicaci\xF3n en segundo plano sin preguntar. Lo que la otra persona haga con lo que lee depende de ella.",
+      whichTitle: "Qu\xE9 servidor",
+      whichBody: "El chat necesita el servidor de PortalGems o el tuyo propio. No est\xE1 disponible en el servidor p\xFAblico de magic-wormhole, que mantienen voluntarios para transferir archivos y que no deber\xEDa cargar con el tr\xE1fico de conversaciones enteras.",
+      limitsTitle: "Contra qu\xE9 no protege",
+      limitsBody: "Quien vea tu pantalla puede leerlo. Quien tenga tu dispositivo desbloqueado puede abrir el chat en tu nombre. Una copia del secreto de emparejamiento permite a quien la tenga hacerse pasar por uno de los dispositivos hasta que ambos lo hayan sustituido - si se pierde un dispositivo, quita su emparejamiento en el otro. Quien observe tu red puede ver que tu dispositivo est\xE1 en contacto con el servidor de conexi\xF3n, pero no lo que se dice. Y otra persona en ese servidor podr\xEDa estorbar un mensaje, de modo que tengas que enviarlo de nuevo, pero no leerlo ni cambiarlo."
     },
     transfer: {
       sendVia: "Enviando por: {{server}}",
@@ -29999,6 +31119,8 @@
       sourceBody: "El c\xF3digo fuente completo, la licencia y la p\xE1gina de privacidad est\xE1n en:",
       privacyTitle: "Privacidad",
       privacyBody: "Sin cuentas, sin anal\xEDticas, sin telemetr\xEDa. Tus archivos y mensajes se cifran en tu dispositivo, y nadie en medio puede leerlos.",
+      termsTitle: "Condiciones de uso",
+      termsBody: "No uses PortalGems para nada ilegal. El servidor de PortalGems es gratuito y no ofrece garant\xEDas: puede ir lento, limitarse o apagarse. Las condiciones completas est\xE1n en ingl\xE9s, en TERMS.md, en la direcci\xF3n de arriba.",
       componentsTitle: "Construido sobre",
       componentsBody: "PortalGems se apoya en el trabajo de otros. Estos componentes forman parte de esta aplicaci\xF3n, cada uno bajo su propia licencia. Los textos completos de las licencias est\xE1n en THIRD-PARTY-LICENSES.txt en la direcci\xF3n de arriba."
     },
@@ -30019,6 +31141,45 @@
       received: "Mensaje recibido",
       copy: "Copiar mensaje",
       copied: "\xA1Copiado!"
+    },
+    chat: {
+      open: "Chat",
+      bothOpen: "Los mensajes solo llegan mientras ambos teng\xE1is este chat abierto.",
+      empty: "A\xFAn no hay mensajes.",
+      dropped: "Los mensajes m\xE1s antiguos ya no est\xE1n. Un chat conserva los \xFAltimos {{max}}.",
+      placeholder: "Escribe un mensaje",
+      queued: "Esperando al mensaje anterior",
+      waiting: "Esperando a {{name}}\u2026",
+      sent: "Enviado",
+      failed: {
+        unanswered: "No entregado. {{name}} no lo recogi\xF3 en dos minutos.",
+        cancelled: "Cancelado",
+        outOfStep: "No entregado. Hay que volver a emparejar los dos dispositivos.",
+        error: "No entregado. Comprueba tu conexi\xF3n e int\xE9ntalo de nuevo."
+      },
+      tooLong: "Un mensaje puede tener {{max}} caracteres como m\xE1ximo.",
+      tooLongFor: "Es demasiado largo para {{name}}. Ac\xF3rtalo o env\xEDalo por partes.",
+      serverTrouble: "El servidor de conexi\xF3n no responde. Hasta que lo haga no pueden llegar mensajes; el chat sigue intent\xE1ndolo.",
+      pairAgain: "Estos dos dispositivos ya no reconocen su emparejamiento. Quita el emparejamiento en ambos dispositivos y vuelve a emparejarlos.",
+      more: "M\xE1s",
+      forget: "Olvidar esta conversaci\xF3n",
+      forgetConfirm: "\xBFOlvidar esta conversaci\xF3n? Solo se borra en tu lado; {{name}} conserva la suya.",
+      forgetNow: "Olvidar",
+      remove: "Quitar este dispositivo",
+      removeConfirm: "\xBFQuitar este dispositivo? Tambi\xE9n se olvida la conversaci\xF3n. Puedes volver a emparejarlo m\xE1s tarde.",
+      oldPairing: "Este emparejamiento se hizo con una versi\xF3n anterior de PortalGems y no sirve para chatear. Actualiza PortalGems en ambos dispositivos, quita el emparejamiento en los dos y vuelve a emparejarlos.",
+      off: "El chat est\xE1 desactivado. Puedes activarlo en Ajustes.",
+      openSettings: "Abrir Ajustes",
+      background: {
+        open: "El chat est\xE1 abierto",
+        close: "Cerrar",
+        arrived: "Mensaje nuevo"
+      },
+      quit: {
+        title: "\xBFCerrar PortalGems?",
+        body: "Tus conversaciones no se guardan y se olvidar\xE1n.",
+        close: "Cerrar"
+      }
     }
   };
 
@@ -30115,6 +31276,7 @@
       copied: "Copi\xE9 !",
       waiting: "En attente que l'autre appareil termine l'association\u2026",
       invalidPayload: "Ceci n'est pas un code d'association PortalGems valide.",
+      oldPayload: "Ce code d'association vient d'une ancienne version de PortalGems. Mettez PortalGems \xE0 jour sur l'autre appareil, puis recommencez sur cet autre appareil.",
       success: "Associ\xE9 \xE0 {{name}} !",
       failed: "\xC9chec de l'association : {{message}}",
       codeButton: "Associer avec un code",
@@ -30161,7 +31323,7 @@
       notOpen: "{{name}} ne semble pas avoir PortalGems ouvert. Demandez de l'ouvrir, puis r\xE9essayez.",
       receiveWaiting: "Recherche d'un transfert depuis {{name}}\u2026",
       nothingFound: "Rien n'est arriv\xE9 de {{name}}. V\xE9rifiez qu'Envoyer y a bien \xE9t\xE9 touch\xE9, puis r\xE9essayez.",
-      pairAgainHint: "Toujours rien apr\xE8s plusieurs essais ? Si PortalGems est ouvert sur {{name}}, les deux appareils se sont peut-\xEAtre perdus de vue - par exemple apr\xE8s la restauration de l'un d'eux depuis une sauvegarde. Retirez l'association sur les deux et associez-les \xE0 nouveau."
+      pairAgainHint: "Toujours rien apr\xE8s plusieurs essais ? V\xE9rifiez d'abord que les deux appareils sont \xE0 jour : PortalGems 1.5.0 ou plus r\xE9cent, ou PortalGems Mini 0.15.0 sur un Nokia. Un appareil associ\xE9 rest\xE9 sur une ancienne version n'est plus trouv\xE9. Si PortalGems est ouvert sur {{name}}, les deux appareils se sont peut-\xEAtre perdus de vue - par exemple apr\xE8s la restauration de l'un d'eux depuis une sauvegarde. Retirez l'association sur les deux et associez-les \xE0 nouveau."
     },
     settings: {
       title: "Param\xE8tres",
@@ -30200,6 +31362,7 @@
       notifications: {
         title: "Notifications",
         hint: "Vous pr\xE9venir quand un transfert se termine ou \xE9choue, et quand un dossier est pr\xEAt \xE0 envoyer, pendant que PortalGems est en arri\xE8re-plan.",
+        chatHint: "Aussi quand un message arrive dans le chat. La notification ne dit ni qui a \xE9crit, ni quoi.",
         on: "Activ\xE9es",
         off: "D\xE9sactiv\xE9es"
       },
@@ -30209,6 +31372,38 @@
         defaultLabel: "Par d\xE9faut : {{name}}",
         placeholder: "Nom de cet appareil",
         reset: "Valeur par d\xE9faut"
+      },
+      chat: {
+        title: "Chat",
+        hint: "\xC9crivez \xE0 un appareil associ\xE9 tant que vous avez tous les deux le chat ouvert. Rien n'est conserv\xE9.",
+        on: "Activ\xE9",
+        off: "D\xE9sactiv\xE9",
+        unavailable: "Non disponible",
+        publicServer: "Le chat n'est pas disponible sur le serveur public. Des b\xE9n\xE9voles le font fonctionner pour les transferts de fichiers, et nous ne voulons pas le surcharger. Choisissez le serveur PortalGems ou le v\xF4tre sous \xAB Serveur de connexion \xBB.",
+        before: "Avant d'activer le chat",
+        enable: "Activer le chat",
+        warnings: {
+          open: {
+            title: "Vous devez tous les deux avoir le chat ouvert.",
+            body: "Un message attend l'autre appareil pendant deux minutes, puis vous apprenez qu'il n'a pas \xE9t\xE9 remis. Ne comptez pas dessus en cas d'urgence."
+          },
+          saved: {
+            title: "Rien n'est enregistr\xE9.",
+            body: "La conversation dispara\xEEt quand l'application se ferme. Android peut fermer une application en arri\xE8re-plan sans demander, et la conversation dispara\xEEt avec elle."
+          },
+          keep: {
+            title: "L'autre personne peut garder ce que vous \xE9crivez.",
+            body: "Elle peut le copier ou photographier l'\xE9cran."
+          },
+          device: {
+            title: "Toute personne pouvant utiliser votre appareil d\xE9verrouill\xE9 peut \xE9crire \xE0 votre place.",
+            body: "Si vous perdez un appareil, retirez son association sur l'autre."
+          },
+          server: {
+            title: "Le serveur de connexion ne peut pas lire vos messages.",
+            body: "Il peut voir que deux adresses internet sont en contact, et quand."
+          }
+        }
       }
     },
     guide: {
@@ -30224,6 +31419,8 @@
       pairBody: "Associer un nouvel appareil relie deux appareils une fois pour toutes, pour ne plus jamais saisir de code entre eux. Affichez un code QR sur l'un et scannez-le avec l'autre, ou utilisez un code d'association s'il n'y a pas de cam\xE9ra. Juste apr\xE8s l'association, vous pouvez donner \xE0 l'appareil le nom de votre choix et essayer un premier transfert. Vous associez \xE0 nouveau un appareil ? PortalGems propose de supprimer l'association pr\xE9c\xE9dente, qui ne fonctionne plus.",
       devicesTitle: "Envoyer \xE0 un appareil associ\xE9",
       devicesBody: "Chaque appareil associ\xE9 a des boutons Envoyer et Recevoir : l'un appuie sur Envoyer, l'autre sur Recevoir \xE0 c\xF4t\xE9 du nom de l'exp\xE9diteur. PortalGems doit \xEAtre ouvert sur les deux. Appuyez sur le nom de l'appareil pour en voir plus - envoyer un dossier, envoyer un message, le renommer ou le retirer. Le dernier appareil utilis\xE9 est en haut.",
+      chatTitle: "Chatter avec un appareil associ\xE9",
+      chatBody: "Activez d'abord le chat dans les Param\xE8tres, sur les deux appareils. Appuyez ensuite sur le nom de l'appareil dans la liste et choisissez Chat, et demandez \xE0 l'autre personne de faire de m\xEAme : les messages n'arrivent que tant que vous avez tous les deux le chat ouvert. Le premier peut prendre une demi-minute, les suivants sont plus rapides. Si personne ne r\xE9cup\xE8re un message en deux minutes, c'est indiqu\xE9, et \xAB R\xE9essayer \xBB l'envoie une nouvelle fois. Sur un t\xE9l\xE9phone, le chat reste ouvert quand l'\xE9cran s'\xE9teint ou que vous passez \xE0 une autre application, jusqu'\xE0 ce qu'une heure se soit \xE9coul\xE9e sans message. Une notification indique qu'il est ouvert. Rien n'est enregistr\xE9 : la conversation dispara\xEEt quand l'application se ferme, et le menu en haut du chat permet de l'oublier plus t\xF4t. Le chat fonctionne sur le serveur PortalGems ou le v\xF4tre, pas sur le serveur public.",
       shareTitle: "Partager depuis d'autres applications",
       shareBody: "Dans votre galerie ou votre gestionnaire de fichiers, s\xE9lectionnez un ou plusieurs fichiers, choisissez Partager puis PortalGems. Vous pouvez alors les envoyer \xE0 l'un de vos appareils associ\xE9s, ou \xE0 n'importe qui avec un code \xE0 usage unique. Plusieurs fichiers partag\xE9s ensemble partent en un seul transfert.",
       dropTitle: "Glisser-d\xE9poser",
@@ -30235,7 +31432,7 @@
       wormholeTitle: "Utiliser avec d'autres applications magic-wormhole",
       wormholeBody: "PortalGems parle le protocole standard magic-wormhole et fonctionne donc avec le programme en ligne de commande wormhole et les autres applications magic-wormhole. Celles-ci utilisent le serveur public : passez d'abord \xE0 Serveur public dans Param\xE8tres > Serveur de connexion. Envoyez ensuite comme d'habitude et lancez wormhole receive sur l'ordinateur avec le code affich\xE9 ici - ou lancez-y wormhole send et saisissez son code sous Recevoir un fichier. Fichiers, dossiers et messages fonctionnent tous. L'association est une fonction de PortalGems : avec les autres applications, utilisez des codes \xE0 usage unique. Revenez ensuite au serveur PortalGems si vos autres appareils l'utilisent.",
       troubleTitle: "Si un transfert ne d\xE9marre pas",
-      troubleBody: "V\xE9rifiez que PortalGems est ouvert sur les deux appareils et que tous deux sont en ligne. Un grand dossier est pr\xE9par\xE9 avant l'envoi : appuyez sur Recevoir sur l'autre appareil quand celui qui envoie indique qu'il est pr\xEAt. Entre appareils associ\xE9s, assurez-vous que les deux horloges sont \xE0 l'heure - les appareils s'en servent pour se retrouver. Un code \xE0 usage unique ne fonctionne qu'une fois : en cas de probl\xE8me, relancez l'envoi pour en obtenir un nouveau. Si les transferts avec un appareil associ\xE9 \xE9chouent \xE0 chaque fois alors que PortalGems est ouvert sur les deux, retirez l'association sur les deux appareils et associez-les \xE0 nouveau - PortalGems le propose apr\xE8s quelques essais."
+      troubleBody: "V\xE9rifiez que PortalGems est ouvert sur les deux appareils et que tous deux sont en ligne. Un grand dossier est pr\xE9par\xE9 avant l'envoi : appuyez sur Recevoir sur l'autre appareil quand celui qui envoie indique qu'il est pr\xEAt. Entre appareils associ\xE9s, assurez-vous que les deux horloges sont \xE0 l'heure - les appareils s'en servent pour se retrouver. Un code \xE0 usage unique ne fonctionne qu'une fois : en cas de probl\xE8me, relancez l'envoi pour en obtenir un nouveau. Mettez aussi PortalGems \xE0 jour sur les deux : depuis la 1.5.0, un appareil associ\xE9 rest\xE9 sur une ancienne version n'est pas trouv\xE9. Si les transferts avec un appareil associ\xE9 \xE9chouent \xE0 chaque fois alors que PortalGems est ouvert sur les deux, retirez l'association sur les deux appareils et associez-les \xE0 nouveau - PortalGems le propose apr\xE8s quelques essais."
     },
     explain: {
       title: "Comment \xE7a marche",
@@ -30254,6 +31451,24 @@
       limitsBody: "Quiconque peut voir votre \xE9cran pendant qu'un code ou un QR d'association est affich\xE9 peut l'utiliser. Quiconque a un acc\xE8s complet \xE0 votre appareil d\xE9verrouill\xE9 peut lire ce qui s'y trouve. Et un observateur de votre r\xE9seau peut savoir que vous avez transf\xE9r\xE9 quelque chose et sa taille approximative - mais jamais ce que c'\xE9tait.",
       choosingTitle: "Choisir un serveur",
       choosingBody: "PortalGems a besoin d'un serveur de bo\xEEte aux lettres pour mettre deux appareils en relation, et vous choisissez lequel dans les Param\xE8tres. Le serveur public est celui de la communaut\xE9 magic-wormhole - il fonctionne avec les autres applis wormhole, m\xEAme s'il peut, en de rares occasions, \xEAtre surcharg\xE9 ou indisponible. Le serveur PortalGems est g\xE9r\xE9 par nous, et nous nous effor\xE7ons de le garder fiable et toujours en service - c'est pourquoi il est le choix par d\xE9faut. \xAB Personnalis\xE9 \xBB vous permet de pointer l'appli vers n'importe quel serveur, y compris un que vous h\xE9bergez vous-m\xEAme - voir le guide d'auto-h\xE9bergement si cela vous int\xE9resse. Quel que soit votre choix, vos fichiers restent chiffr\xE9s de bout en bout et le serveur ne voit jamais que des donn\xE9es brouill\xE9es."
+    },
+    explainChat: {
+      title: "Comment fonctionne le chat",
+      intro: "Le chat permet \xE0 deux appareils associ\xE9s de s'\xE9crire. Il est volontairement simple. Voici ce qui arrive \xE0 un message, et ce qui n'arrive pas.",
+      openTitle: "Deux talkies-walkies, pas une ligne t\xE9l\xE9phonique",
+      openBody: "Le chat fonctionne tant que vous l'avez tous les deux ouvert. Aucune bo\xEEte de r\xE9ception sur un serveur ne garde les messages pour plus tard. Si l'autre appareil n'est pas dans le chat, votre message attend deux minutes, puis vous apprenez qu'il n'a pas \xE9t\xE9 remis. Sur un t\xE9l\xE9phone, le chat reste ouvert quand l'\xE9cran s'\xE9teint ou que vous passez \xE0 une autre application, jusqu'\xE0 ce qu'une heure se soit \xE9coul\xE9e sans message. Une notification indique qu'il est ouvert.",
+      wayTitle: "Comment un message arrive",
+      wayBody: "Quand vous associez deux appareils, ils conviennent d'un secret qu'eux seuls connaissent. Pour chaque message, tous deux en d\xE9duisent le m\xEAme point de rencontre sur le serveur de connexion, sans le dire \xE0 personne. Votre appareil s'y rend et attend. L'autre vient voir toutes les dix secondes tant que vous vous \xE9crivez, et toutes les trente quand c'est calme - le premier message peut donc prendre une demi-minute. Quand ils se rencontrent, ils conviennent d'une cl\xE9 toute neuve, le message passe chiffr\xE9 avec cette cl\xE9, et la cl\xE9 est jet\xE9e. Le message suivant repart de z\xE9ro.",
+      accountTitle: "Pourquoi il n'y a pas de compte",
+      accountBody: "Un compte sert \xE0 ce qu'une entreprise puisse vous trouver et garder vos messages jusqu'\xE0 ce que vous soyez en ligne. PortalGems ne fait ni l'un ni l'autre. Les deux appareils se retrouvent gr\xE2ce au secret de l'association, et un message n'est remis que tant que vous avez tous les deux le chat ouvert.",
+      serverTitle: "Ce que voit le serveur",
+      serverBody: "Le serveur de connexion est un lieu de rencontre, pas un bureau de poste. Il voit que deux adresses internet sont en contact, quand, et \xE0 peu pr\xE8s combien elles \xE9changent. Il ne peut pas lire un message, et il n'a rien \xE0 garder : un message r\xE9cup\xE9r\xE9 passe en un instant, et un message qui ne l'est pas ne quitte jamais votre appareil.",
+      keptTitle: "Rien n'est conserv\xE9",
+      keptBody: "La conversation n'existe que dans la m\xE9moire de l'application. Elle n'est ni \xE9crite sur votre appareil ni enregistr\xE9e ailleurs. Elle est toujours l\xE0 quand vous quittez le chat et revenez, et dispara\xEEt quand l'application se ferme, quand vous choisissez \xAB Oublier cette conversation \xBB ou quand vous d\xE9sactivez le chat. Android peut fermer une application en arri\xE8re-plan sans demander. Ce que l'autre personne fait de ce qu'elle lit d\xE9pend d'elle.",
+      whichTitle: "Quel serveur",
+      whichBody: "Le chat a besoin du serveur PortalGems ou du v\xF4tre. Il n'est pas disponible sur le serveur public magic-wormhole, que des b\xE9n\xE9voles font fonctionner pour les transferts de fichiers et qui ne doit pas porter le trafic de conversations enti\xE8res.",
+      limitsTitle: "Ce contre quoi cela ne prot\xE8ge pas",
+      limitsBody: "Quelqu'un qui voit votre \xE9cran peut lire. Quelqu'un qui a votre appareil d\xE9verrouill\xE9 peut ouvrir le chat \xE0 votre place. Une copie du secret d'association permet \xE0 qui la d\xE9tient de se faire passer pour l'un des appareils jusqu'\xE0 ce que les deux l'aient remplac\xE9 - si un appareil est perdu, retirez son association sur l'autre. Quelqu'un qui observe votre r\xE9seau peut voir que votre appareil est en contact avec le serveur de connexion, mais pas ce qui est \xE9crit. Et quelqu'un d'autre sur ce serveur pourrait g\xEAner un message, que vous devriez alors renvoyer, mais ni le lire ni le modifier."
     },
     transfer: {
       sendVia: "Envoi via : {{server}}",
@@ -30300,6 +31515,8 @@
       sourceBody: "Le code source complet, la licence et la page de confidentialit\xE9 se trouvent \xE0 l'adresse :",
       privacyTitle: "Confidentialit\xE9",
       privacyBody: "Pas de compte, pas d'analyse, pas de t\xE9l\xE9m\xE9trie. Vos fichiers et messages sont chiffr\xE9s sur votre appareil, et personne entre les deux ne peut les lire.",
+      termsTitle: "Conditions d'utilisation",
+      termsBody: "N'utilisez pas PortalGems \xE0 des fins ill\xE9gales. Le serveur PortalGems est gratuit et sans garantie : il peut \xEAtre lent, limit\xE9 ou arr\xEAt\xE9. Les conditions compl\xE8tes, en anglais, sont dans TERMS.md \xE0 l'adresse ci-dessus.",
       componentsTitle: "Construit sur",
       componentsBody: "PortalGems s'appuie sur le travail d'autres personnes. Ces composants font partie de cette application, chacun sous sa propre licence. Les textes complets des licences se trouvent dans THIRD-PARTY-LICENSES.txt \xE0 l'adresse ci-dessus."
     },
@@ -30320,6 +31537,45 @@
       received: "Message re\xE7u",
       copy: "Copier le message",
       copied: "Copi\xE9 !"
+    },
+    chat: {
+      open: "Chat",
+      bothOpen: "Les messages n'arrivent que tant que vous avez tous les deux ce chat ouvert.",
+      empty: "Aucun message pour le moment.",
+      dropped: "Les messages plus anciens ont disparu. Un chat garde les {{max}} derniers.",
+      placeholder: "\xC9crire un message",
+      queued: "En attente du message pr\xE9c\xE9dent",
+      waiting: "En attente de {{name}}\u2026",
+      sent: "Envoy\xE9",
+      failed: {
+        unanswered: "Non remis. {{name}} ne l'a pas r\xE9cup\xE9r\xE9 en deux minutes.",
+        cancelled: "Annul\xE9",
+        outOfStep: "Non remis. Les deux appareils doivent \xEAtre associ\xE9s \xE0 nouveau.",
+        error: "Non remis. V\xE9rifiez votre connexion et r\xE9essayez."
+      },
+      tooLong: "Un message peut contenir au maximum {{max}} caract\xE8res.",
+      tooLongFor: "C'est trop long pour {{name}}. Raccourcissez-le ou envoyez-le en plusieurs parties.",
+      serverTrouble: "Le serveur de connexion ne r\xE9pond pas. D'ici l\xE0, aucun message ne peut arriver ; le chat continue d'essayer.",
+      pairAgain: "Ces deux appareils ne reconnaissent plus leur association. Retirez l'association sur les deux appareils et associez-les \xE0 nouveau.",
+      more: "Plus",
+      forget: "Oublier cette conversation",
+      forgetConfirm: "Oublier cette conversation ? Cela n'efface que votre c\xF4t\xE9 ; {{name}} garde le sien.",
+      forgetNow: "Oublier",
+      remove: "Retirer cet appareil",
+      removeConfirm: "Retirer cet appareil ? La conversation est oubli\xE9e elle aussi. Vous pourrez l'associer \xE0 nouveau plus tard.",
+      oldPairing: "Cette association a \xE9t\xE9 faite avec une ancienne version de PortalGems et ne permet pas de chatter. Mettez PortalGems \xE0 jour sur les deux appareils, retirez l'association sur les deux et associez-les \xE0 nouveau.",
+      off: "Le chat est d\xE9sactiv\xE9. Vous pouvez l'activer dans les Param\xE8tres.",
+      openSettings: "Ouvrir les Param\xE8tres",
+      background: {
+        open: "Le chat est ouvert",
+        close: "Fermer",
+        arrived: "Nouveau message"
+      },
+      quit: {
+        title: "Fermer PortalGems ?",
+        body: "Vos conversations ne sont pas enregistr\xE9es et seront oubli\xE9es.",
+        close: "Fermer"
+      }
     }
   };
 
@@ -30416,6 +31672,7 @@
       copied: "\u0421\u043A\u043E\u043F\u0438\u0440\u043E\u0432\u0430\u043D\u043E!",
       waiting: "\u041E\u0436\u0438\u0434\u0430\u043D\u0438\u0435, \u043F\u043E\u043A\u0430 \u0434\u0440\u0443\u0433\u043E\u0435 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E \u0437\u0430\u0432\u0435\u0440\u0448\u0438\u0442 \u0441\u0432\u044F\u0437\u044B\u0432\u0430\u043D\u0438\u0435\u2026",
       invalidPayload: "\u042D\u0442\u043E \u043D\u0435 \u043F\u043E\u0445\u043E\u0436\u0435 \u043D\u0430 \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u0442\u0435\u043B\u044C\u043D\u044B\u0439 \u043A\u043E\u0434 \u0441\u0432\u044F\u0437\u044B\u0432\u0430\u043D\u0438\u044F PortalGems.",
+      oldPayload: "\u042D\u0442\u043E\u0442 \u043A\u043E\u0434 \u0441\u0432\u044F\u0437\u044B\u0432\u0430\u043D\u0438\u044F \u0441\u043E\u0437\u0434\u0430\u043D \u0432 \u0441\u0442\u0430\u0440\u043E\u0439 \u0432\u0435\u0440\u0441\u0438\u0438 PortalGems. \u041E\u0431\u043D\u043E\u0432\u0438\u0442\u0435 PortalGems \u043D\u0430 \u0434\u0440\u0443\u0433\u043E\u043C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0435 \u0438 \u043D\u0430\u0447\u043D\u0438\u0442\u0435 \u0442\u0430\u043C \u0437\u0430\u043D\u043E\u0432\u043E.",
       success: "\u0421\u0432\u044F\u0437\u0430\u043D\u043E \u0441 {{name}}!",
       failed: "\u0421\u0432\u044F\u0437\u044B\u0432\u0430\u043D\u0438\u0435 \u043D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C: {{message}}",
       codeButton: "\u0421\u0432\u044F\u0437\u0430\u0442\u044C \u043F\u043E \u043A\u043E\u0434\u0443",
@@ -30462,7 +31719,7 @@
       notOpen: "\u041F\u043E\u0445\u043E\u0436\u0435, \u043D\u0430 {{name}} \u043D\u0435 \u043E\u0442\u043A\u0440\u044B\u0442 PortalGems. \u041F\u043E\u043F\u0440\u043E\u0441\u0438\u0442\u0435 \u043E\u0442\u043A\u0440\u044B\u0442\u044C \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435 \u0438 \u043F\u043E\u043F\u0440\u043E\u0431\u0443\u0439\u0442\u0435 \u0441\u043D\u043E\u0432\u0430.",
       receiveWaiting: "\u0418\u0449\u0443 \u043F\u0435\u0440\u0435\u0434\u0430\u0447\u0443 \u043E\u0442 {{name}}\u2026",
       nothingFound: "\u041E\u0442 {{name}} \u043D\u0438\u0447\u0435\u0433\u043E \u043D\u0435 \u043F\u0440\u0438\u0448\u043B\u043E. \u0423\u0431\u0435\u0434\u0438\u0442\u0435\u0441\u044C, \u0447\u0442\u043E \u0442\u0430\u043C \u043D\u0430\u0436\u0430\u043B\u0438 \xAB\u041E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C\xBB, \u0438 \u043F\u043E\u043F\u0440\u043E\u0431\u0443\u0439\u0442\u0435 \u0441\u043D\u043E\u0432\u0430.",
-      pairAgainHint: "\u041D\u0438\u0447\u0435\u0433\u043E \u0438 \u043F\u043E\u0441\u043B\u0435 \u043D\u0435\u0441\u043A\u043E\u043B\u044C\u043A\u0438\u0445 \u043F\u043E\u043F\u044B\u0442\u043E\u043A? \u0415\u0441\u043B\u0438 PortalGems \u043E\u0442\u043A\u0440\u044B\u0442 \u043D\u0430 {{name}}, \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u043C\u043E\u0433\u043B\u0438 \u043F\u043E\u0442\u0435\u0440\u044F\u0442\u044C \u0434\u0440\u0443\u0433 \u0434\u0440\u0443\u0433\u0430 - \u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440, \u043F\u043E\u0441\u043B\u0435 \u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u044F \u043E\u0434\u043D\u043E\u0433\u043E \u0438\u0437 \u043D\u0438\u0445 \u0438\u0437 \u0440\u0435\u0437\u0435\u0440\u0432\u043D\u043E\u0439 \u043A\u043E\u043F\u0438\u0438. \u0423\u0434\u0430\u043B\u0438\u0442\u0435 \u0441\u0432\u044F\u0437\u044C \u043D\u0430 \u043E\u0431\u043E\u0438\u0445 \u0438 \u0441\u0432\u044F\u0436\u0438\u0442\u0435 \u0438\u0445 \u0437\u0430\u043D\u043E\u0432\u043E."
+      pairAgainHint: "\u041D\u0438\u0447\u0435\u0433\u043E \u0438 \u043F\u043E\u0441\u043B\u0435 \u043D\u0435\u0441\u043A\u043E\u043B\u044C\u043A\u0438\u0445 \u043F\u043E\u043F\u044B\u0442\u043E\u043A? \u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u0443\u0431\u0435\u0434\u0438\u0442\u0435\u0441\u044C, \u0447\u0442\u043E \u043E\u0431\u0430 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u044B: PortalGems 1.5.0 \u0438\u043B\u0438 \u043D\u043E\u0432\u0435\u0435, \u0430 \u043D\u0430 Nokia - PortalGems Mini 0.15.0. \u0421\u0432\u044F\u0437\u0430\u043D\u043D\u043E\u0435 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E \u0441\u043E \u0441\u0442\u0430\u0440\u043E\u0439 \u0432\u0435\u0440\u0441\u0438\u0435\u0439 \u0431\u043E\u043B\u044C\u0448\u0435 \u043D\u0435 \u043D\u0430\u0445\u043E\u0434\u0438\u0442\u0441\u044F. \u0415\u0441\u043B\u0438 PortalGems \u043E\u0442\u043A\u0440\u044B\u0442 \u043D\u0430 {{name}}, \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u043C\u043E\u0433\u043B\u0438 \u043F\u043E\u0442\u0435\u0440\u044F\u0442\u044C \u0434\u0440\u0443\u0433 \u0434\u0440\u0443\u0433\u0430 - \u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440, \u043F\u043E\u0441\u043B\u0435 \u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u044F \u043E\u0434\u043D\u043E\u0433\u043E \u0438\u0437 \u043D\u0438\u0445 \u0438\u0437 \u0440\u0435\u0437\u0435\u0440\u0432\u043D\u043E\u0439 \u043A\u043E\u043F\u0438\u0438. \u0423\u0434\u0430\u043B\u0438\u0442\u0435 \u0441\u0432\u044F\u0437\u044C \u043D\u0430 \u043E\u0431\u043E\u0438\u0445 \u0438 \u0441\u0432\u044F\u0436\u0438\u0442\u0435 \u0438\u0445 \u0437\u0430\u043D\u043E\u0432\u043E."
     },
     settings: {
       title: "\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438",
@@ -30501,6 +31758,7 @@
       notifications: {
         title: "\u0423\u0432\u0435\u0434\u043E\u043C\u043B\u0435\u043D\u0438\u044F",
         hint: "\u0421\u043E\u043E\u0431\u0449\u0430\u0442\u044C, \u043A\u043E\u0433\u0434\u0430 \u043F\u0435\u0440\u0435\u0434\u0430\u0447\u0430 \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043D\u0430 \u0438\u043B\u0438 \u043D\u0435 \u0443\u0434\u0430\u043B\u0430\u0441\u044C, \u0430 \u0442\u0430\u043A\u0436\u0435 \u043A\u043E\u0433\u0434\u0430 \u043F\u0430\u043F\u043A\u0430 \u0443\u043F\u0430\u043A\u043E\u0432\u0430\u043D\u0430 \u0438 \u0433\u043E\u0442\u043E\u0432\u0430 \u043A \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u0435, \u043F\u043E\u043A\u0430 PortalGems \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u0432 \u0444\u043E\u043D\u0435.",
+        chatHint: "\u0410 \u0442\u0430\u043A\u0436\u0435 \u043A\u043E\u0433\u0434\u0430 \u043F\u0440\u0438\u0445\u043E\u0434\u0438\u0442 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u0432 \u0447\u0430\u0442\u0435. \u041A\u0442\u043E \u043D\u0430\u043F\u0438\u0441\u0430\u043B \u0438 \u0447\u0442\u043E, \u0432 \u0443\u0432\u0435\u0434\u043E\u043C\u043B\u0435\u043D\u0438\u0438 \u043D\u0435 \u0443\u043A\u0430\u0437\u0430\u043D\u043E.",
         on: "\u0412\u043A\u043B.",
         off: "\u0412\u044B\u043A\u043B."
       },
@@ -30510,6 +31768,38 @@
         defaultLabel: "\u041F\u043E \u0443\u043C\u043E\u043B\u0447\u0430\u043D\u0438\u044E: {{name}}",
         placeholder: "\u0418\u043C\u044F \u044D\u0442\u043E\u0433\u043E \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430",
         reset: "\u041F\u043E \u0443\u043C\u043E\u043B\u0447\u0430\u043D\u0438\u044E"
+      },
+      chat: {
+        title: "\u0427\u0430\u0442",
+        hint: "\u041F\u0435\u0440\u0435\u043F\u0438\u0441\u044B\u0432\u0430\u0439\u0442\u0435\u0441\u044C \u0441\u043E \u0441\u0432\u044F\u0437\u0430\u043D\u043D\u044B\u043C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E\u043C, \u043F\u043E\u043A\u0430 \u0447\u0430\u0442 \u043E\u0442\u043A\u0440\u044B\u0442 \u0443 \u0432\u0430\u0441 \u043E\u0431\u043E\u0438\u0445. \u041D\u0438\u0447\u0435\u0433\u043E \u043D\u0435 \u0441\u043E\u0445\u0440\u0430\u043D\u044F\u0435\u0442\u0441\u044F.",
+        on: "\u0412\u043A\u043B.",
+        off: "\u0412\u044B\u043A\u043B.",
+        unavailable: "\u041D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u043E",
+        publicServer: "\u041D\u0430 \u043F\u0443\u0431\u043B\u0438\u0447\u043D\u043E\u043C \u0441\u0435\u0440\u0432\u0435\u0440\u0435 \u0447\u0430\u0442 \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D. \u042D\u0442\u043E\u0442 \u0441\u0435\u0440\u0432\u0435\u0440 \u043F\u043E\u0434\u0434\u0435\u0440\u0436\u0438\u0432\u0430\u044E\u0442 \u0432\u043E\u043B\u043E\u043D\u0442\u0451\u0440\u044B \u0434\u043B\u044F \u043F\u0435\u0440\u0435\u0434\u0430\u0447\u0438 \u0444\u0430\u0439\u043B\u043E\u0432, \u0438 \u043C\u044B \u043D\u0435 \u0445\u043E\u0442\u0438\u043C \u0435\u0433\u043E \u043F\u0435\u0440\u0435\u0433\u0440\u0443\u0436\u0430\u0442\u044C. \u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u0441\u0435\u0440\u0432\u0435\u0440 PortalGems \u0438\u043B\u0438 \u0441\u0432\u043E\u0439 \u0432 \u0440\u0430\u0437\u0434\u0435\u043B\u0435 \xAB\u0421\u0435\u0440\u0432\u0435\u0440 \u0441\u043E\u0435\u0434\u0438\u043D\u0435\u043D\u0438\u044F\xBB.",
+        before: "\u041F\u0440\u0435\u0436\u0434\u0435 \u0447\u0435\u043C \u0432\u043A\u043B\u044E\u0447\u0438\u0442\u044C \u0447\u0430\u0442",
+        enable: "\u0412\u043A\u043B\u044E\u0447\u0438\u0442\u044C \u0447\u0430\u0442",
+        warnings: {
+          open: {
+            title: "\u0427\u0430\u0442 \u0434\u043E\u043B\u0436\u0435\u043D \u0431\u044B\u0442\u044C \u043E\u0442\u043A\u0440\u044B\u0442 \u0443 \u0432\u0430\u0441 \u043E\u0431\u043E\u0438\u0445.",
+            body: "\u0421\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u0436\u0434\u0451\u0442 \u0434\u0440\u0443\u0433\u043E\u0435 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E \u0434\u0432\u0435 \u043C\u0438\u043D\u0443\u0442\u044B, \u0430 \u0437\u0430\u0442\u0435\u043C \u0432\u044B \u0443\u0437\u043D\u0430\u0435\u0442\u0435, \u0447\u0442\u043E \u043E\u043D\u043E \u043D\u0435 \u0434\u043E\u0441\u0442\u0430\u0432\u043B\u0435\u043D\u043E. \u041D\u0435 \u043F\u043E\u043B\u0430\u0433\u0430\u0439\u0442\u0435\u0441\u044C \u043D\u0430 \u0447\u0430\u0442 \u0432 \u0441\u0440\u043E\u0447\u043D\u044B\u0445 \u0434\u0435\u043B\u0430\u0445."
+          },
+          saved: {
+            title: "\u041D\u0438\u0447\u0435\u0433\u043E \u043D\u0435 \u0441\u043E\u0445\u0440\u0430\u043D\u044F\u0435\u0442\u0441\u044F.",
+            body: "\u041F\u0435\u0440\u0435\u043F\u0438\u0441\u043A\u0430 \u0438\u0441\u0447\u0435\u0437\u0430\u0435\u0442, \u043A\u043E\u0433\u0434\u0430 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435 \u0437\u0430\u043A\u0440\u044B\u0432\u0430\u0435\u0442\u0441\u044F. Android \u043C\u043E\u0436\u0435\u0442 \u0431\u0435\u0437 \u043F\u0440\u0435\u0434\u0443\u043F\u0440\u0435\u0436\u0434\u0435\u043D\u0438\u044F \u0437\u0430\u043A\u0440\u044B\u0442\u044C \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435 \u0432 \u0444\u043E\u043D\u0435, \u0438 \u043F\u0435\u0440\u0435\u043F\u0438\u0441\u043A\u0430 \u0438\u0441\u0447\u0435\u0437\u043D\u0435\u0442 \u0432\u043C\u0435\u0441\u0442\u0435 \u0441 \u043D\u0438\u043C."
+          },
+          keep: {
+            title: "\u0421\u043E\u0431\u0435\u0441\u0435\u0434\u043D\u0438\u043A \u043C\u043E\u0436\u0435\u0442 \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u0442\u043E, \u0447\u0442\u043E \u0432\u044B \u043F\u0438\u0448\u0435\u0442\u0435.",
+            body: "\u041E\u043D \u043C\u043E\u0436\u0435\u0442 \u0441\u043A\u043E\u043F\u0438\u0440\u043E\u0432\u0430\u0442\u044C \u0442\u0435\u043A\u0441\u0442 \u0438\u043B\u0438 \u0441\u0444\u043E\u0442\u043E\u0433\u0440\u0430\u0444\u0438\u0440\u043E\u0432\u0430\u0442\u044C \u044D\u043A\u0440\u0430\u043D."
+          },
+          device: {
+            title: "\u041B\u044E\u0431\u043E\u0439, \u0443 \u043A\u043E\u0433\u043E \u0435\u0441\u0442\u044C \u0434\u043E\u0441\u0442\u0443\u043F \u043A \u0432\u0430\u0448\u0435\u043C\u0443 \u0440\u0430\u0437\u0431\u043B\u043E\u043A\u0438\u0440\u043E\u0432\u0430\u043D\u043D\u043E\u043C\u0443 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0443, \u043C\u043E\u0436\u0435\u0442 \u043F\u0438\u0441\u0430\u0442\u044C \u043E\u0442 \u0432\u0430\u0448\u0435\u0433\u043E \u0438\u043C\u0435\u043D\u0438.",
+            body: "\u0415\u0441\u043B\u0438 \u0432\u044B \u043F\u043E\u0442\u0435\u0440\u044F\u043B\u0438 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E, \u0443\u0434\u0430\u043B\u0438\u0442\u0435 \u0441\u0432\u044F\u0437\u044C \u0441 \u043D\u0438\u043C \u043D\u0430 \u0434\u0440\u0443\u0433\u043E\u043C."
+          },
+          server: {
+            title: "\u0421\u0435\u0440\u0432\u0435\u0440 \u0441\u043E\u0435\u0434\u0438\u043D\u0435\u043D\u0438\u044F \u043D\u0435 \u043C\u043E\u0436\u0435\u0442 \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u0432\u0430\u0448\u0438 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F.",
+            body: "\u041E\u043D \u0432\u0438\u0434\u0438\u0442, \u0447\u0442\u043E \u0434\u0432\u0430 \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442-\u0430\u0434\u0440\u0435\u0441\u0430 \u0441\u0432\u044F\u0437\u044B\u0432\u0430\u044E\u0442\u0441\u044F \u0434\u0440\u0443\u0433 \u0441 \u0434\u0440\u0443\u0433\u043E\u043C, \u0438 \u043A\u043E\u0433\u0434\u0430."
+          }
+        }
       }
     },
     guide: {
@@ -30525,6 +31815,8 @@
       pairBody: "\xAB\u0421\u0432\u044F\u0437\u0430\u0442\u044C \u043D\u043E\u0432\u043E\u0435 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E\xBB \u0441\u0432\u044F\u0437\u044B\u0432\u0430\u0435\u0442 \u0434\u0432\u0430 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u043E\u0434\u0438\u043D \u0440\u0430\u0437, \u0438 \u0431\u043E\u043B\u044C\u0448\u0435 \u0432\u0432\u043E\u0434\u0438\u0442\u044C \u043A\u043E\u0434\u044B \u043C\u0435\u0436\u0434\u0443 \u043D\u0438\u043C\u0438 \u043D\u0435 \u043D\u0443\u0436\u043D\u043E. \u041F\u043E\u043A\u0430\u0436\u0438\u0442\u0435 QR-\u043A\u043E\u0434 \u043D\u0430 \u043E\u0434\u043D\u043E\u043C \u0438 \u043E\u0442\u0441\u043A\u0430\u043D\u0438\u0440\u0443\u0439\u0442\u0435 \u0434\u0440\u0443\u0433\u0438\u043C, \u043B\u0438\u0431\u043E \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u0439\u0442\u0435 \u043A\u043E\u0434 \u0441\u0432\u044F\u0437\u044B\u0432\u0430\u043D\u0438\u044F, \u0435\u0441\u043B\u0438 \u043A\u0430\u043C\u0435\u0440\u044B \u043D\u0435\u0442. \u0421\u0440\u0430\u0437\u0443 \u043F\u043E\u0441\u043B\u0435 \u0441\u0432\u044F\u0437\u044B\u0432\u0430\u043D\u0438\u044F \u043C\u043E\u0436\u043D\u043E \u0434\u0430\u0442\u044C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0443 \u0441\u0432\u043E\u0451 \u0438\u043C\u044F \u0438 \u043F\u043E\u043F\u0440\u043E\u0431\u043E\u0432\u0430\u0442\u044C \u043F\u0435\u0440\u0432\u0443\u044E \u043F\u0435\u0440\u0435\u0434\u0430\u0447\u0443. \u0415\u0441\u043B\u0438 \u0441\u0432\u044F\u0437\u0430\u0442\u044C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E \u043F\u043E\u0432\u0442\u043E\u0440\u043D\u043E, PortalGems \u043F\u0440\u0435\u0434\u043B\u043E\u0436\u0438\u0442 \u0443\u0434\u0430\u043B\u0438\u0442\u044C \u043F\u0440\u0435\u0436\u043D\u044E\u044E \u0441\u0432\u044F\u0437\u044C, \u043A\u043E\u0442\u043E\u0440\u0430\u044F \u0431\u043E\u043B\u044C\u0448\u0435 \u043D\u0435 \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442.",
       devicesTitle: "\u041E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u043D\u0430 \u0441\u0432\u044F\u0437\u0430\u043D\u043D\u043E\u0435 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E",
       devicesBody: "\u0423 \u043A\u0430\u0436\u0434\u043E\u0433\u043E \u0441\u0432\u044F\u0437\u0430\u043D\u043D\u043E\u0433\u043E \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u0435\u0441\u0442\u044C \u043A\u043D\u043E\u043F\u043A\u0438 \xAB\u041E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C\xBB \u0438 \xAB\u041F\u043E\u043B\u0443\u0447\u0438\u0442\u044C\xBB: \u043E\u0434\u0438\u043D \u043D\u0430\u0436\u0438\u043C\u0430\u0435\u0442 \xAB\u041E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C\xBB, \u0434\u0440\u0443\u0433\u043E\u0439 - \xAB\u041F\u043E\u043B\u0443\u0447\u0438\u0442\u044C\xBB \u0440\u044F\u0434\u043E\u043C \u0441 \u0438\u043C\u0435\u043D\u0435\u043C \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u0435\u043B\u044F. PortalGems \u0434\u043E\u043B\u0436\u0435\u043D \u0431\u044B\u0442\u044C \u043E\u0442\u043A\u0440\u044B\u0442 \u043D\u0430 \u043E\u0431\u043E\u0438\u0445. \u041D\u0430\u0436\u043C\u0438\u0442\u0435 \u043D\u0430 \u0438\u043C\u044F \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430, \u0447\u0442\u043E\u0431\u044B \u0443\u0432\u0438\u0434\u0435\u0442\u044C \u0431\u043E\u043B\u044C\u0448\u0435: \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u043F\u0430\u043F\u043A\u0443, \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435, \u043F\u0435\u0440\u0435\u0438\u043C\u0435\u043D\u043E\u0432\u0430\u0442\u044C \u0438\u043B\u0438 \u0443\u0434\u0430\u043B\u0438\u0442\u044C. \u041F\u043E\u0441\u043B\u0435\u0434\u043D\u0435\u0435 \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u043D\u043D\u043E\u0435 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E \u0441\u0442\u043E\u0438\u0442 \u043F\u0435\u0440\u0432\u044B\u043C.",
+      chatTitle: "\u0427\u0430\u0442 \u0441\u043E \u0441\u0432\u044F\u0437\u0430\u043D\u043D\u044B\u043C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E\u043C",
+      chatBody: "\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u0432\u043A\u043B\u044E\u0447\u0438\u0442\u0435 \u0447\u0430\u0442 \u0432 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0430\u0445 \u043D\u0430 \u043E\u0431\u043E\u0438\u0445 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430\u0445. \u0417\u0430\u0442\u0435\u043C \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \u043D\u0430 \u0438\u043C\u044F \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u0432 \u0441\u043F\u0438\u0441\u043A\u0435 \u0438 \u0432\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \xAB\u0427\u0430\u0442\xBB, \u0438 \u043F\u0443\u0441\u0442\u044C \u0434\u0440\u0443\u0433\u043E\u0439 \u0447\u0435\u043B\u043E\u0432\u0435\u043A \u0441\u0434\u0435\u043B\u0430\u0435\u0442 \u0442\u043E \u0436\u0435 \u0441\u0430\u043C\u043E\u0435: \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F \u043F\u0440\u0438\u0445\u043E\u0434\u044F\u0442, \u0442\u043E\u043B\u044C\u043A\u043E \u043F\u043E\u043A\u0430 \u0447\u0430\u0442 \u043E\u0442\u043A\u0440\u044B\u0442 \u0443 \u0432\u0430\u0441 \u043E\u0431\u043E\u0438\u0445. \u041F\u0435\u0440\u0432\u043E\u0435 \u043C\u043E\u0436\u0435\u0442 \u0438\u0434\u0442\u0438 \u043F\u043E\u043B\u043C\u0438\u043D\u0443\u0442\u044B, \u0434\u0430\u043B\u044C\u0448\u0435 \u0431\u044B\u0441\u0442\u0440\u0435\u0435. \u0415\u0441\u043B\u0438 \u0437\u0430 \u0434\u0432\u0435 \u043C\u0438\u043D\u0443\u0442\u044B \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u043D\u0438\u043A\u0442\u043E \u043D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u043B, \u043F\u043E\u0434 \u043D\u0438\u043C \u0431\u0443\u0434\u0435\u0442 \u043E\u0431 \u044D\u0442\u043E\u043C \u043D\u0430\u043F\u0438\u0441\u0430\u043D\u043E, \u0430 \xAB\u041F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u044C\xBB \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442 \u0435\u0433\u043E \u0435\u0449\u0451 \u0440\u0430\u0437. \u041D\u0430 \u0442\u0435\u043B\u0435\u0444\u043E\u043D\u0435 \u0447\u0430\u0442 \u043E\u0441\u0442\u0430\u0451\u0442\u0441\u044F \u043E\u0442\u043A\u0440\u044B\u0442\u044B\u043C, \u043A\u043E\u0433\u0434\u0430 \u044D\u043A\u0440\u0430\u043D \u0433\u0430\u0441\u043D\u0435\u0442 \u0438\u043B\u0438 \u0432\u044B \u043F\u0435\u0440\u0435\u0445\u043E\u0434\u0438\u0442\u0435 \u0432 \u0434\u0440\u0443\u0433\u043E\u0435 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435, \u043F\u043E\u043A\u0430 \u043D\u0435 \u043F\u0440\u043E\u0439\u0434\u0451\u0442 \u0447\u0430\u0441 \u0431\u0435\u0437 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0439. \u041E \u0442\u043E\u043C, \u0447\u0442\u043E \u043E\u043D \u043E\u0442\u043A\u0440\u044B\u0442, \u043D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u0435\u0442 \u0443\u0432\u0435\u0434\u043E\u043C\u043B\u0435\u043D\u0438\u0435. \u041D\u0438\u0447\u0435\u0433\u043E \u043D\u0435 \u0441\u043E\u0445\u0440\u0430\u043D\u044F\u0435\u0442\u0441\u044F: \u043F\u0435\u0440\u0435\u043F\u0438\u0441\u043A\u0430 \u0438\u0441\u0447\u0435\u0437\u0430\u0435\u0442, \u043A\u043E\u0433\u0434\u0430 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435 \u0437\u0430\u043A\u0440\u044B\u0432\u0430\u0435\u0442\u0441\u044F, \u0430 \u0447\u0435\u0440\u0435\u0437 \u043C\u0435\u043D\u044E \u0432\u0432\u0435\u0440\u0445\u0443 \u0447\u0430\u0442\u0430 \u0435\u0451 \u043C\u043E\u0436\u043D\u043E \u0437\u0430\u0431\u044B\u0442\u044C \u0438 \u0440\u0430\u043D\u044C\u0448\u0435. \u0427\u0430\u0442 \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u043D\u0430 \u0441\u0435\u0440\u0432\u0435\u0440\u0435 PortalGems \u0438\u043B\u0438 \u043D\u0430 \u0432\u0430\u0448\u0435\u043C \u0441\u043E\u0431\u0441\u0442\u0432\u0435\u043D\u043D\u043E\u043C, \u043D\u043E \u043D\u0435 \u043D\u0430 \u043F\u0443\u0431\u043B\u0438\u0447\u043D\u043E\u043C.",
       shareTitle: "\u041F\u043E\u0434\u0435\u043B\u0438\u0442\u044C\u0441\u044F \u0438\u0437 \u0434\u0440\u0443\u0433\u0438\u0445 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0439",
       shareBody: "\u0412 \u0433\u0430\u043B\u0435\u0440\u0435\u0435 \u0438\u043B\u0438 \u0444\u0430\u0439\u043B\u043E\u0432\u043E\u043C \u043C\u0435\u043D\u0435\u0434\u0436\u0435\u0440\u0435 \u043E\u0442\u043C\u0435\u0442\u044C\u0442\u0435 \u043E\u0434\u0438\u043D \u0438\u043B\u0438 \u043D\u0435\u0441\u043A\u043E\u043B\u044C\u043A\u043E \u0444\u0430\u0439\u043B\u043E\u0432, \u0432\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \xAB\u041F\u043E\u0434\u0435\u043B\u0438\u0442\u044C\u0441\u044F\xBB, \u0437\u0430\u0442\u0435\u043C PortalGems. \u041F\u043E\u0441\u043B\u0435 \u044D\u0442\u043E\u0433\u043E \u0438\u0445 \u043C\u043E\u0436\u043D\u043E \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u043D\u0430 \u043E\u0434\u043D\u043E \u0438\u0437 \u0441\u0432\u044F\u0437\u0430\u043D\u043D\u044B\u0445 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432 \u0438\u043B\u0438 \u043A\u043E\u043C\u0443 \u0443\u0433\u043E\u0434\u043D\u043E \u043F\u043E \u043E\u0434\u043D\u043E\u0440\u0430\u0437\u043E\u0432\u043E\u043C\u0443 \u043A\u043E\u0434\u0443. \u041D\u0435\u0441\u043A\u043E\u043B\u044C\u043A\u043E \u0444\u0430\u0439\u043B\u043E\u0432, \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u043D\u044B\u0445 \u0432\u043C\u0435\u0441\u0442\u0435, \u0438\u0434\u0443\u0442 \u043E\u0434\u043D\u043E\u0439 \u043F\u0435\u0440\u0435\u0434\u0430\u0447\u0435\u0439.",
       dropTitle: "\u041F\u0435\u0440\u0435\u0442\u0430\u0441\u043A\u0438\u0432\u0430\u043D\u0438\u0435",
@@ -30536,7 +31828,7 @@
       wormholeTitle: "\u0420\u0430\u0431\u043E\u0442\u0430 \u0441 \u0434\u0440\u0443\u0433\u0438\u043C\u0438 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044F\u043C\u0438 magic-wormhole",
       wormholeBody: "PortalGems \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u0435\u0442 \u0441\u0442\u0430\u043D\u0434\u0430\u0440\u0442\u043D\u044B\u0439 \u043F\u0440\u043E\u0442\u043E\u043A\u043E\u043B magic-wormhole, \u043F\u043E\u044D\u0442\u043E\u043C\u0443 \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u0441 \u043A\u043E\u043D\u0441\u043E\u043B\u044C\u043D\u043E\u0439 \u043F\u0440\u043E\u0433\u0440\u0430\u043C\u043C\u043E\u0439 wormhole \u0438 \u0434\u0440\u0443\u0433\u0438\u043C\u0438 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044F\u043C\u0438 magic-wormhole. \u041E\u043D\u0438 \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u044E\u0442 \u043F\u0443\u0431\u043B\u0438\u0447\u043D\u044B\u0439 \u0441\u0435\u0440\u0432\u0435\u0440, \u043F\u043E\u044D\u0442\u043E\u043C\u0443 \u0441\u043D\u0430\u0447\u0430\u043B\u0430 \u0432\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u041F\u0443\u0431\u043B\u0438\u0447\u043D\u044B\u0439 \u0441\u0435\u0440\u0432\u0435\u0440 \u0432 \u0440\u0430\u0437\u0434\u0435\u043B\u0435 \u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 > \u0421\u0435\u0440\u0432\u0435\u0440 \u0441\u043E\u0435\u0434\u0438\u043D\u0435\u043D\u0438\u044F. \u0417\u0430\u0442\u0435\u043C \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u044F\u0439\u0442\u0435 \u043A\u0430\u043A \u043E\u0431\u044B\u0447\u043D\u043E \u0438 \u0437\u0430\u043F\u0443\u0441\u0442\u0438\u0442\u0435 \u043D\u0430 \u043A\u043E\u043C\u043F\u044C\u044E\u0442\u0435\u0440\u0435 wormhole receive \u0441 \u043A\u043E\u0434\u043E\u043C, \u043F\u043E\u043A\u0430\u0437\u0430\u043D\u043D\u044B\u043C \u0437\u0434\u0435\u0441\u044C, - \u0438\u043B\u0438 \u0437\u0430\u043F\u0443\u0441\u0442\u0438\u0442\u0435 \u0442\u0430\u043C wormhole send \u0438 \u0432\u0432\u0435\u0434\u0438\u0442\u0435 \u0435\u0433\u043E \u043A\u043E\u0434 \u0432 \u0440\u0430\u0437\u0434\u0435\u043B\u0435 \u041F\u043E\u043B\u0443\u0447\u0438\u0442\u044C \u0444\u0430\u0439\u043B. \u0420\u0430\u0431\u043E\u0442\u0430\u044E\u0442 \u0444\u0430\u0439\u043B\u044B, \u043F\u0430\u043F\u043A\u0438 \u0438 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F. \u0421\u0432\u044F\u0437\u044B\u0432\u0430\u043D\u0438\u0435 - \u0444\u0443\u043D\u043A\u0446\u0438\u044F PortalGems, \u043F\u043E\u044D\u0442\u043E\u043C\u0443 \u0441 \u0434\u0440\u0443\u0433\u0438\u043C\u0438 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044F\u043C\u0438 \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u0439\u0442\u0435 \u043E\u0434\u043D\u043E\u0440\u0430\u0437\u043E\u0432\u044B\u0435 \u043A\u043E\u0434\u044B. \u041F\u043E\u0441\u043B\u0435 \u044D\u0442\u043E\u0433\u043E \u0432\u0435\u0440\u043D\u0438\u0442\u0435\u0441\u044C \u043D\u0430 \u0441\u0435\u0440\u0432\u0435\u0440 PortalGems, \u0435\u0441\u043B\u0438 \u0438\u043C \u043F\u043E\u043B\u044C\u0437\u0443\u044E\u0442\u0441\u044F \u0434\u0440\u0443\u0433\u0438\u0435 \u0432\u0430\u0448\u0438 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430.",
       troubleTitle: "\u0415\u0441\u043B\u0438 \u043F\u0435\u0440\u0435\u0434\u0430\u0447\u0430 \u043D\u0435 \u043D\u0430\u0447\u0438\u043D\u0430\u0435\u0442\u0441\u044F",
-      troubleBody: "\u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435, \u0447\u0442\u043E PortalGems \u043E\u0442\u043A\u0440\u044B\u0442 \u043D\u0430 \u043E\u0431\u043E\u0438\u0445 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430\u0445 \u0438 \u043E\u0431\u0430 \u0432 \u0441\u0435\u0442\u0438. \u0411\u043E\u043B\u044C\u0448\u0430\u044F \u043F\u0430\u043F\u043A\u0430 \u0441\u043D\u0430\u0447\u0430\u043B\u0430 \u0443\u043F\u0430\u043A\u043E\u0432\u044B\u0432\u0430\u0435\u0442\u0441\u044F: \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \xAB\u041F\u043E\u043B\u0443\u0447\u0438\u0442\u044C\xBB \u043D\u0430 \u0434\u0440\u0443\u0433\u043E\u043C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0435, \u043A\u043E\u0433\u0434\u0430 \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u044F\u044E\u0449\u0435\u0435 \u0441\u043E\u043E\u0431\u0449\u0438\u0442, \u0447\u0442\u043E \u0433\u043E\u0442\u043E\u0432\u043E. \u0414\u043B\u044F \u0441\u0432\u044F\u0437\u0430\u043D\u043D\u044B\u0445 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432 \u0443\u0431\u0435\u0434\u0438\u0442\u0435\u0441\u044C, \u0447\u0442\u043E \u0447\u0430\u0441\u044B \u043D\u0430 \u043E\u0431\u043E\u0438\u0445 \u0438\u0434\u0443\u0442 \u0432\u0435\u0440\u043D\u043E - \u043F\u043E \u043D\u0438\u043C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u043D\u0430\u0445\u043E\u0434\u044F\u0442 \u0434\u0440\u0443\u0433 \u0434\u0440\u0443\u0433\u0430. \u041E\u0434\u043D\u043E\u0440\u0430\u0437\u043E\u0432\u044B\u0439 \u043A\u043E\u0434 \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u043E\u0434\u0438\u043D \u0440\u0430\u0437: \u0435\u0441\u043B\u0438 \u0447\u0442\u043E-\u0442\u043E \u043F\u043E\u0448\u043B\u043E \u043D\u0435 \u0442\u0430\u043A, \u043D\u0430\u0447\u043D\u0438\u0442\u0435 \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u0443 \u0437\u0430\u043D\u043E\u0432\u043E, \u0447\u0442\u043E\u0431\u044B \u043F\u043E\u043B\u0443\u0447\u0438\u0442\u044C \u043D\u043E\u0432\u044B\u0439. \u0415\u0441\u043B\u0438 \u043F\u0435\u0440\u0435\u0434\u0430\u0447\u0438 \u0441\u043E \u0441\u0432\u044F\u0437\u0430\u043D\u043D\u044B\u043C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E\u043C \u0440\u0430\u0437 \u0437\u0430 \u0440\u0430\u0437\u043E\u043C \u043D\u0435 \u0443\u0434\u0430\u044E\u0442\u0441\u044F, \u0445\u043E\u0442\u044F PortalGems \u043E\u0442\u043A\u0440\u044B\u0442 \u043D\u0430 \u043E\u0431\u043E\u0438\u0445, \u0443\u0434\u0430\u043B\u0438\u0442\u0435 \u0441\u0432\u044F\u0437\u044C \u043D\u0430 \u043E\u0431\u043E\u0438\u0445 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430\u0445 \u0438 \u0441\u0432\u044F\u0436\u0438\u0442\u0435 \u0438\u0445 \u0437\u0430\u043D\u043E\u0432\u043E - PortalGems \u043F\u0440\u0435\u0434\u043B\u043E\u0436\u0438\u0442 \u044D\u0442\u043E \u043F\u043E\u0441\u043B\u0435 \u043D\u0435\u0441\u043A\u043E\u043B\u044C\u043A\u0438\u0445 \u043F\u043E\u043F\u044B\u0442\u043E\u043A."
+      troubleBody: "\u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435, \u0447\u0442\u043E PortalGems \u043E\u0442\u043A\u0440\u044B\u0442 \u043D\u0430 \u043E\u0431\u043E\u0438\u0445 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430\u0445 \u0438 \u043E\u0431\u0430 \u0432 \u0441\u0435\u0442\u0438. \u0411\u043E\u043B\u044C\u0448\u0430\u044F \u043F\u0430\u043F\u043A\u0430 \u0441\u043D\u0430\u0447\u0430\u043B\u0430 \u0443\u043F\u0430\u043A\u043E\u0432\u044B\u0432\u0430\u0435\u0442\u0441\u044F: \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \xAB\u041F\u043E\u043B\u0443\u0447\u0438\u0442\u044C\xBB \u043D\u0430 \u0434\u0440\u0443\u0433\u043E\u043C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0435, \u043A\u043E\u0433\u0434\u0430 \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u044F\u044E\u0449\u0435\u0435 \u0441\u043E\u043E\u0431\u0449\u0438\u0442, \u0447\u0442\u043E \u0433\u043E\u0442\u043E\u0432\u043E. \u0414\u043B\u044F \u0441\u0432\u044F\u0437\u0430\u043D\u043D\u044B\u0445 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432 \u0443\u0431\u0435\u0434\u0438\u0442\u0435\u0441\u044C, \u0447\u0442\u043E \u0447\u0430\u0441\u044B \u043D\u0430 \u043E\u0431\u043E\u0438\u0445 \u0438\u0434\u0443\u0442 \u0432\u0435\u0440\u043D\u043E - \u043F\u043E \u043D\u0438\u043C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u043D\u0430\u0445\u043E\u0434\u044F\u0442 \u0434\u0440\u0443\u0433 \u0434\u0440\u0443\u0433\u0430. \u041E\u0434\u043D\u043E\u0440\u0430\u0437\u043E\u0432\u044B\u0439 \u043A\u043E\u0434 \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u043E\u0434\u0438\u043D \u0440\u0430\u0437: \u0435\u0441\u043B\u0438 \u0447\u0442\u043E-\u0442\u043E \u043F\u043E\u0448\u043B\u043E \u043D\u0435 \u0442\u0430\u043A, \u043D\u0430\u0447\u043D\u0438\u0442\u0435 \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u0443 \u0437\u0430\u043D\u043E\u0432\u043E, \u0447\u0442\u043E\u0431\u044B \u043F\u043E\u043B\u0443\u0447\u0438\u0442\u044C \u043D\u043E\u0432\u044B\u0439. \u041E\u0431\u043D\u043E\u0432\u0438\u0442\u0435 PortalGems \u043D\u0430 \u043E\u0431\u043E\u0438\u0445 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430\u0445: \u043D\u0430\u0447\u0438\u043D\u0430\u044F \u0441 1.5.0 \u0441\u0432\u044F\u0437\u0430\u043D\u043D\u043E\u0435 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E \u0441\u043E \u0441\u0442\u0430\u0440\u043E\u0439 \u0432\u0435\u0440\u0441\u0438\u0435\u0439 \u043D\u0435 \u043D\u0430\u0445\u043E\u0434\u0438\u0442\u0441\u044F. \u0415\u0441\u043B\u0438 \u043F\u0435\u0440\u0435\u0434\u0430\u0447\u0438 \u0441\u043E \u0441\u0432\u044F\u0437\u0430\u043D\u043D\u044B\u043C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E\u043C \u0440\u0430\u0437 \u0437\u0430 \u0440\u0430\u0437\u043E\u043C \u043D\u0435 \u0443\u0434\u0430\u044E\u0442\u0441\u044F, \u0445\u043E\u0442\u044F PortalGems \u043E\u0442\u043A\u0440\u044B\u0442 \u043D\u0430 \u043E\u0431\u043E\u0438\u0445, \u0443\u0434\u0430\u043B\u0438\u0442\u0435 \u0441\u0432\u044F\u0437\u044C \u043D\u0430 \u043E\u0431\u043E\u0438\u0445 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430\u0445 \u0438 \u0441\u0432\u044F\u0436\u0438\u0442\u0435 \u0438\u0445 \u0437\u0430\u043D\u043E\u0432\u043E - PortalGems \u043F\u0440\u0435\u0434\u043B\u043E\u0436\u0438\u0442 \u044D\u0442\u043E \u043F\u043E\u0441\u043B\u0435 \u043D\u0435\u0441\u043A\u043E\u043B\u044C\u043A\u0438\u0445 \u043F\u043E\u043F\u044B\u0442\u043E\u043A."
     },
     explain: {
       title: "\u041A\u0430\u043A \u044D\u0442\u043E \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442",
@@ -30555,6 +31847,24 @@
       limitsBody: "\u0422\u043E\u0442, \u043A\u0442\u043E \u0432\u0438\u0434\u0438\u0442 \u0432\u0430\u0448 \u044D\u043A\u0440\u0430\u043D, \u043F\u043E\u043A\u0430 \u043F\u043E\u043A\u0430\u0437\u0430\u043D \u043A\u043E\u0434 \u0438\u043B\u0438 QR \u0441\u0432\u044F\u0437\u044B\u0432\u0430\u043D\u0438\u044F, \u043C\u043E\u0436\u0435\u0442 \u0438\u043C \u0432\u043E\u0441\u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u044C\u0441\u044F. \u0422\u043E\u0442, \u0443 \u043A\u043E\u0433\u043E \u043F\u043E\u043B\u043D\u044B\u0439 \u0434\u043E\u0441\u0442\u0443\u043F \u043A \u0432\u0430\u0448\u0435\u043C\u0443 \u0440\u0430\u0437\u0431\u043B\u043E\u043A\u0438\u0440\u043E\u0432\u0430\u043D\u043D\u043E\u043C\u0443 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0443, \u043C\u043E\u0436\u0435\u0442 \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u0435\u0433\u043E \u0441\u043E\u0434\u0435\u0440\u0436\u0438\u043C\u043E\u0435. \u0410 \u043D\u0430\u0431\u043B\u044E\u0434\u0430\u0442\u0435\u043B\u044C \u0432\u0430\u0448\u0435\u0439 \u0441\u0435\u0442\u0438 \u043C\u043E\u0436\u0435\u0442 \u043F\u043E\u043D\u044F\u0442\u044C, \u0447\u0442\u043E \u0432\u044B \u0447\u0442\u043E-\u0442\u043E \u043F\u0435\u0440\u0435\u0434\u0430\u043B\u0438, \u0438 \u043F\u0440\u0438\u043C\u0435\u0440\u043D\u043E \u043A\u0430\u043A\u043E\u0433\u043E \u0440\u0430\u0437\u043C\u0435\u0440\u0430 - \u043D\u043E \u043D\u0438\u043A\u043E\u0433\u0434\u0430 \u043D\u0435 \u0443\u0437\u043D\u0430\u0435\u0442, \u0447\u0442\u043E \u0438\u043C\u0435\u043D\u043D\u043E.",
       choosingTitle: "\u0412\u044B\u0431\u043E\u0440 \u0441\u0435\u0440\u0432\u0435\u0440\u0430",
       choosingBody: "PortalGems \u043D\u0443\u0436\u0435\u043D \u043F\u043E\u0447\u0442\u043E\u0432\u044B\u0439 \u0441\u0435\u0440\u0432\u0435\u0440 (mailbox), \u0447\u0442\u043E\u0431\u044B \u0441\u0432\u0435\u0441\u0442\u0438 \u0434\u0432\u0430 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430, \u0438 \u0432\u044B \u0432\u044B\u0431\u0438\u0440\u0430\u0435\u0442\u0435 \u0435\u0433\u043E \u0432 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0430\u0445. \u041F\u0443\u0431\u043B\u0438\u0447\u043D\u044B\u0439 \u0441\u0435\u0440\u0432\u0435\u0440 - \u044D\u0442\u043E \u0441\u0435\u0440\u0432\u0435\u0440 \u0441\u043E\u043E\u0431\u0449\u0435\u0441\u0442\u0432\u0430 magic-wormhole: \u043E\u043D \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u0441 \u0434\u0440\u0443\u0433\u0438\u043C\u0438 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044F\u043C\u0438 wormhole, \u0445\u043E\u0442\u044F \u0432 \u0440\u0435\u0434\u043A\u0438\u0445 \u0441\u043B\u0443\u0447\u0430\u044F\u0445 \u043C\u043E\u0436\u0435\u0442 \u0431\u044B\u0442\u044C \u043F\u0435\u0440\u0435\u0433\u0440\u0443\u0436\u0435\u043D \u0438\u043B\u0438 \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D. \u0421\u0435\u0440\u0432\u0435\u0440 PortalGems \u043F\u043E\u0434\u0434\u0435\u0440\u0436\u0438\u0432\u0430\u0435\u0442\u0441\u044F \u043D\u0430\u043C\u0438, \u0438 \u043C\u044B \u0441\u0442\u0430\u0440\u0430\u0435\u043C\u0441\u044F, \u0447\u0442\u043E\u0431\u044B \u043E\u043D \u0431\u044B\u043B \u043D\u0430\u0434\u0451\u0436\u043D\u044B\u043C \u0438 \u0432\u0441\u0435\u0433\u0434\u0430 \u0440\u0430\u0431\u043E\u0442\u0430\u043B, \u043F\u043E\u044D\u0442\u043E\u043C\u0443 \u043E\u043D \u0432\u044B\u0431\u0440\u0430\u043D \u043F\u043E \u0443\u043C\u043E\u043B\u0447\u0430\u043D\u0438\u044E. \xAB\u0421\u0432\u043E\u0439\xBB \u043F\u043E\u0437\u0432\u043E\u043B\u044F\u0435\u0442 \u0443\u043A\u0430\u0437\u0430\u0442\u044C \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044E \u043B\u044E\u0431\u043E\u0439 \u0441\u0435\u0440\u0432\u0435\u0440, \u0432 \u0442\u043E\u043C \u0447\u0438\u0441\u043B\u0435 \u0440\u0430\u0437\u043C\u0435\u0449\u0451\u043D\u043D\u044B\u0439 \u0432\u0430\u043C\u0438 \u0441\u0430\u043C\u0438\u043C\u0438 - \u0441\u043C. \u0440\u0443\u043A\u043E\u0432\u043E\u0434\u0441\u0442\u0432\u043E \u043F\u043E \u0441\u0430\u043C\u043E\u0441\u0442\u043E\u044F\u0442\u0435\u043B\u044C\u043D\u043E\u043C\u0443 \u0445\u043E\u0441\u0442\u0438\u043D\u0433\u0443, \u0435\u0441\u043B\u0438 \u0438\u043D\u0442\u0435\u0440\u0435\u0441\u043D\u043E. \u0427\u0442\u043E \u0431\u044B \u0432\u044B \u043D\u0438 \u0432\u044B\u0431\u0440\u0430\u043B\u0438, \u0432\u0430\u0448\u0438 \u0444\u0430\u0439\u043B\u044B \u043E\u0441\u0442\u0430\u044E\u0442\u0441\u044F \u0437\u0430\u0448\u0438\u0444\u0440\u043E\u0432\u0430\u043D\u043D\u044B\u043C\u0438 \u0441\u043A\u0432\u043E\u0437\u043D\u044B\u043C \u043E\u0431\u0440\u0430\u0437\u043E\u043C, \u0430 \u0441\u0435\u0440\u0432\u0435\u0440 \u0432\u0441\u0435\u0433\u0434\u0430 \u0432\u0438\u0434\u0438\u0442 \u0442\u043E\u043B\u044C\u043A\u043E \u043D\u0435\u0447\u0438\u0442\u0430\u0435\u043C\u044B\u0435 \u0434\u0430\u043D\u043D\u044B\u0435."
+    },
+    explainChat: {
+      title: "\u041A\u0430\u043A \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u0447\u0430\u0442",
+      intro: "\u0412 \u0447\u0430\u0442\u0435 \u0434\u0432\u0430 \u0441\u0432\u044F\u0437\u0430\u043D\u043D\u044B\u0445 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u043C\u043E\u0433\u0443\u0442 \u043F\u0435\u0440\u0435\u043F\u0438\u0441\u044B\u0432\u0430\u0442\u044C\u0441\u044F \u0434\u0440\u0443\u0433 \u0441 \u0434\u0440\u0443\u0433\u043E\u043C. \u041E\u043D \u043D\u0430\u043C\u0435\u0440\u0435\u043D\u043D\u043E \u043F\u0440\u043E\u0441\u0442\u043E\u0439. \u0412\u043E\u0442 \u0447\u0442\u043E \u043F\u0440\u043E\u0438\u0441\u0445\u043E\u0434\u0438\u0442 \u0441 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435\u043C, \u0430 \u0447\u0442\u043E - \u043D\u0435\u0442.",
+      openTitle: "\u0414\u0432\u0435 \u0440\u0430\u0446\u0438\u0438, \u0430 \u043D\u0435 \u0442\u0435\u043B\u0435\u0444\u043E\u043D\u043D\u0430\u044F \u043B\u0438\u043D\u0438\u044F",
+      openBody: "\u0427\u0430\u0442 \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442, \u043F\u043E\u043A\u0430 \u043E\u043D \u043E\u0442\u043A\u0440\u044B\u0442 \u0443 \u0432\u0430\u0441 \u043E\u0431\u043E\u0438\u0445. \u041D\u0435\u0442 \u043D\u0438\u043A\u0430\u043A\u043E\u0433\u043E \u043F\u043E\u0447\u0442\u043E\u0432\u043E\u0433\u043E \u044F\u0449\u0438\u043A\u0430 \u043D\u0430 \u0441\u0435\u0440\u0432\u0435\u0440\u0435, \u043A\u043E\u0442\u043E\u0440\u044B\u0439 \u0445\u0440\u0430\u043D\u0438\u043B \u0431\u044B \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F \u043D\u0430 \u043F\u043E\u0442\u043E\u043C. \u0415\u0441\u043B\u0438 \u0434\u0440\u0443\u0433\u043E\u0433\u043E \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u0432 \u0447\u0430\u0442\u0435 \u043D\u0435\u0442, \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u0436\u0434\u0451\u0442 \u0434\u0432\u0435 \u043C\u0438\u043D\u0443\u0442\u044B, \u0430 \u0437\u0430\u0442\u0435\u043C \u0432\u044B \u0443\u0437\u043D\u0430\u0435\u0442\u0435, \u0447\u0442\u043E \u043E\u043D\u043E \u043D\u0435 \u0434\u043E\u0441\u0442\u0430\u0432\u043B\u0435\u043D\u043E. \u041D\u0430 \u0442\u0435\u043B\u0435\u0444\u043E\u043D\u0435 \u0447\u0430\u0442 \u043E\u0441\u0442\u0430\u0451\u0442\u0441\u044F \u043E\u0442\u043A\u0440\u044B\u0442\u044B\u043C, \u043A\u043E\u0433\u0434\u0430 \u044D\u043A\u0440\u0430\u043D \u0433\u0430\u0441\u043D\u0435\u0442 \u0438\u043B\u0438 \u0432\u044B \u043F\u0435\u0440\u0435\u0445\u043E\u0434\u0438\u0442\u0435 \u0432 \u0434\u0440\u0443\u0433\u043E\u0435 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435, \u043F\u043E\u043A\u0430 \u043D\u0435 \u043F\u0440\u043E\u0439\u0434\u0451\u0442 \u0447\u0430\u0441 \u0431\u0435\u0437 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0439. \u041E \u0442\u043E\u043C, \u0447\u0442\u043E \u043E\u043D \u043E\u0442\u043A\u0440\u044B\u0442, \u043D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u0435\u0442 \u0443\u0432\u0435\u0434\u043E\u043C\u043B\u0435\u043D\u0438\u0435.",
+      wayTitle: "\u041A\u0430\u043A \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u0434\u043E\u0445\u043E\u0434\u0438\u0442",
+      wayBody: "\u041F\u0440\u0438 \u0441\u0432\u044F\u0437\u044B\u0432\u0430\u043D\u0438\u0438 \u0434\u0432\u0430 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u0434\u043E\u0433\u043E\u0432\u0430\u0440\u0438\u0432\u0430\u044E\u0442\u0441\u044F \u043E \u0441\u0435\u043A\u0440\u0435\u0442\u0435, \u043A\u043E\u0442\u043E\u0440\u044B\u0439 \u0437\u043D\u0430\u044E\u0442 \u0442\u043E\u043B\u044C\u043A\u043E \u043E\u043D\u0438. \u0414\u043B\u044F \u043A\u0430\u0436\u0434\u043E\u0433\u043E \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F \u043E\u0431\u0430 \u0432\u044B\u0447\u0438\u0441\u043B\u044F\u044E\u0442 \u043F\u043E \u043D\u0435\u043C\u0443 \u043E\u0434\u043D\u043E \u0438 \u0442\u043E \u0436\u0435 \u043C\u0435\u0441\u0442\u043E \u0432\u0441\u0442\u0440\u0435\u0447\u0438 \u043D\u0430 \u0441\u0435\u0440\u0432\u0435\u0440\u0435 \u0441\u043E\u0435\u0434\u0438\u043D\u0435\u043D\u0438\u044F, \u043D\u0438\u043A\u043E\u043C\u0443 \u0435\u0433\u043E \u043D\u0435 \u0441\u043E\u043E\u0431\u0449\u0430\u044F. \u0412\u0430\u0448\u0435 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E \u043F\u0440\u0438\u0445\u043E\u0434\u0438\u0442 \u0442\u0443\u0434\u0430 \u0438 \u0436\u0434\u0451\u0442. \u0414\u0440\u0443\u0433\u043E\u0435 \u0437\u0430\u0433\u043B\u044F\u0434\u044B\u0432\u0430\u0435\u0442 \u043A\u0430\u0436\u0434\u044B\u0435 \u0434\u0435\u0441\u044F\u0442\u044C \u0441\u0435\u043A\u0443\u043D\u0434, \u043F\u043E\u043A\u0430 \u0432\u044B \u043F\u0435\u0440\u0435\u043F\u0438\u0441\u044B\u0432\u0430\u0435\u0442\u0435\u0441\u044C, \u0438 \u043A\u0430\u0436\u0434\u044B\u0435 \u0442\u0440\u0438\u0434\u0446\u0430\u0442\u044C, \u043A\u043E\u0433\u0434\u0430 \u0442\u0438\u0445\u043E, - \u043F\u043E\u044D\u0442\u043E\u043C\u0443 \u043F\u0435\u0440\u0432\u043E\u0435 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u043C\u043E\u0436\u0435\u0442 \u0438\u0434\u0442\u0438 \u043F\u043E\u043B\u043C\u0438\u043D\u0443\u0442\u044B. \u0412\u0441\u0442\u0440\u0435\u0442\u0438\u0432\u0448\u0438\u0441\u044C, \u043E\u043D\u0438 \u0434\u043E\u0433\u043E\u0432\u0430\u0440\u0438\u0432\u0430\u044E\u0442\u0441\u044F \u043E \u0441\u043E\u0432\u0435\u0440\u0448\u0435\u043D\u043D\u043E \u043D\u043E\u0432\u043E\u043C \u043A\u043B\u044E\u0447\u0435, \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u043F\u0435\u0440\u0435\u0434\u0430\u0451\u0442\u0441\u044F \u0437\u0430\u0448\u0438\u0444\u0440\u043E\u0432\u0430\u043D\u043D\u044B\u043C \u044D\u0442\u0438\u043C \u043A\u043B\u044E\u0447\u043E\u043C, \u0438 \u043A\u043B\u044E\u0447 \u0432\u044B\u0431\u0440\u0430\u0441\u044B\u0432\u0430\u0435\u0442\u0441\u044F. \u0421\u043B\u0435\u0434\u0443\u044E\u0449\u0435\u0435 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u043D\u0430\u0447\u0438\u043D\u0430\u0435\u0442 \u0441 \u043D\u0443\u043B\u044F.",
+      accountTitle: "\u041F\u043E\u0447\u0435\u043C\u0443 \u043D\u0435\u0442 \u0430\u043A\u043A\u0430\u0443\u043D\u0442\u0430",
+      accountBody: "\u0410\u043A\u043A\u0430\u0443\u043D\u0442 \u043D\u0443\u0436\u0435\u043D, \u0447\u0442\u043E\u0431\u044B \u043A\u043E\u043C\u043F\u0430\u043D\u0438\u044F \u043C\u043E\u0433\u043B\u0430 \u0432\u0430\u0441 \u043D\u0430\u0439\u0442\u0438 \u0438 \u0445\u0440\u0430\u043D\u0438\u0442\u044C \u0432\u0430\u0448\u0438 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F, \u043F\u043E\u043A\u0430 \u0432\u044B \u043D\u0435 \u0432 \u0441\u0435\u0442\u0438. PortalGems \u043D\u0435 \u0434\u0435\u043B\u0430\u0435\u0442 \u043D\u0438 \u0442\u043E\u0433\u043E, \u043D\u0438 \u0434\u0440\u0443\u0433\u043E\u0433\u043E. \u0423\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u043D\u0430\u0445\u043E\u0434\u044F\u0442 \u0434\u0440\u0443\u0433 \u0434\u0440\u0443\u0433\u0430 \u043F\u043E \u0441\u0435\u043A\u0440\u0435\u0442\u0443, \u043F\u043E\u043B\u0443\u0447\u0435\u043D\u043D\u043E\u043C\u0443 \u043F\u0440\u0438 \u0441\u0432\u044F\u0437\u044B\u0432\u0430\u043D\u0438\u0438, \u0430 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u043F\u0435\u0440\u0435\u0434\u0430\u0451\u0442\u0441\u044F, \u0442\u043E\u043B\u044C\u043A\u043E \u043F\u043E\u043A\u0430 \u0447\u0430\u0442 \u043E\u0442\u043A\u0440\u044B\u0442 \u0443 \u0432\u0430\u0441 \u043E\u0431\u043E\u0438\u0445.",
+      serverTitle: "\u0427\u0442\u043E \u0432\u0438\u0434\u0438\u0442 \u0441\u0435\u0440\u0432\u0435\u0440",
+      serverBody: "\u0421\u0435\u0440\u0432\u0435\u0440 \u0441\u043E\u0435\u0434\u0438\u043D\u0435\u043D\u0438\u044F - \u044D\u0442\u043E \u043C\u0435\u0441\u0442\u043E \u0432\u0441\u0442\u0440\u0435\u0447\u0438, \u0430 \u043D\u0435 \u043F\u043E\u0447\u0442\u0430. \u041E\u043D \u0432\u0438\u0434\u0438\u0442, \u0447\u0442\u043E \u0434\u0432\u0430 \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442-\u0430\u0434\u0440\u0435\u0441\u0430 \u0441\u0432\u044F\u0437\u044B\u0432\u0430\u044E\u0442\u0441\u044F \u0434\u0440\u0443\u0433 \u0441 \u0434\u0440\u0443\u0433\u043E\u043C, \u043A\u043E\u0433\u0434\u0430, \u0438 \u043F\u0440\u0438\u043C\u0435\u0440\u043D\u043E \u0441\u043A\u043E\u043B\u044C\u043A\u043E \u0434\u0430\u043D\u043D\u044B\u0445 \u043F\u0435\u0440\u0435\u0434\u0430\u044E\u0442. \u041F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u043E\u043D \u043D\u0435 \u043C\u043E\u0436\u0435\u0442, \u0438 \u0445\u0440\u0430\u043D\u0438\u0442\u044C \u0435\u043C\u0443 \u043D\u0435\u0447\u0435\u0433\u043E: \u043F\u043E\u043B\u0443\u0447\u0435\u043D\u043D\u043E\u0435 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u043F\u0440\u043E\u0445\u043E\u0434\u0438\u0442 \u0447\u0435\u0440\u0435\u0437 \u043D\u0435\u0433\u043E \u0437\u0430 \u043C\u0433\u043D\u043E\u0432\u0435\u043D\u0438\u0435, \u0430 \u043D\u0435\u043F\u043E\u043B\u0443\u0447\u0435\u043D\u043D\u043E\u0435 \u043D\u0438\u043A\u043E\u0433\u0434\u0430 \u043D\u0435 \u043F\u043E\u043A\u0438\u0434\u0430\u0435\u0442 \u0432\u0430\u0448\u0435 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E.",
+      keptTitle: "\u041D\u0438\u0447\u0435\u0433\u043E \u043D\u0435 \u0441\u043E\u0445\u0440\u0430\u043D\u044F\u0435\u0442\u0441\u044F",
+      keptBody: "\u041F\u0435\u0440\u0435\u043F\u0438\u0441\u043A\u0430 \u0436\u0438\u0432\u0451\u0442 \u0442\u043E\u043B\u044C\u043A\u043E \u0432 \u043F\u0430\u043C\u044F\u0442\u0438 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044F. \u041E\u043D\u0430 \u043D\u0435 \u0437\u0430\u043F\u0438\u0441\u044B\u0432\u0430\u0435\u0442\u0441\u044F \u043D\u0430 \u0432\u0430\u0448\u0435 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E \u0438 \u043D\u0435 \u0445\u0440\u0430\u043D\u0438\u0442\u0441\u044F \u0433\u0434\u0435-\u043B\u0438\u0431\u043E \u0435\u0449\u0451. \u041E\u043D\u0430 \u043E\u0441\u0442\u0430\u0451\u0442\u0441\u044F, \u0435\u0441\u043B\u0438 \u0432\u044B\u0439\u0442\u0438 \u0438\u0437 \u0447\u0430\u0442\u0430 \u0438 \u0432\u0435\u0440\u043D\u0443\u0442\u044C\u0441\u044F, \u0438 \u0438\u0441\u0447\u0435\u0437\u0430\u0435\u0442, \u043A\u043E\u0433\u0434\u0430 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435 \u0437\u0430\u043A\u0440\u044B\u0432\u0430\u0435\u0442\u0441\u044F, \u043A\u043E\u0433\u0434\u0430 \u0432\u044B \u0432\u044B\u0431\u0438\u0440\u0430\u0435\u0442\u0435 \xAB\u0417\u0430\u0431\u044B\u0442\u044C \u044D\u0442\u0443 \u043F\u0435\u0440\u0435\u043F\u0438\u0441\u043A\u0443\xBB \u0438\u043B\u0438 \u0432\u044B\u043A\u043B\u044E\u0447\u0430\u0435\u0442\u0435 \u0447\u0430\u0442. Android \u043C\u043E\u0436\u0435\u0442 \u0431\u0435\u0437 \u043F\u0440\u0435\u0434\u0443\u043F\u0440\u0435\u0436\u0434\u0435\u043D\u0438\u044F \u0437\u0430\u043A\u0440\u044B\u0442\u044C \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435 \u0432 \u0444\u043E\u043D\u0435. \u0427\u0442\u043E \u0441\u043E\u0431\u0435\u0441\u0435\u0434\u043D\u0438\u043A \u0441\u0434\u0435\u043B\u0430\u0435\u0442 \u0441 \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u043D\u043D\u044B\u043C, \u0440\u0435\u0448\u0430\u0435\u0442 \u043E\u043D \u0441\u0430\u043C.",
+      whichTitle: "\u041A\u0430\u043A\u043E\u0439 \u0441\u0435\u0440\u0432\u0435\u0440",
+      whichBody: "\u0414\u043B\u044F \u0447\u0430\u0442\u0430 \u043D\u0443\u0436\u0435\u043D \u0441\u0435\u0440\u0432\u0435\u0440 PortalGems \u0438\u043B\u0438 \u0432\u0430\u0448 \u0441\u043E\u0431\u0441\u0442\u0432\u0435\u043D\u043D\u044B\u0439. \u041D\u0430 \u043F\u0443\u0431\u043B\u0438\u0447\u043D\u043E\u043C \u0441\u0435\u0440\u0432\u0435\u0440\u0435 magic-wormhole \u0447\u0430\u0442 \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D: \u0435\u0433\u043E \u043F\u043E\u0434\u0434\u0435\u0440\u0436\u0438\u0432\u0430\u044E\u0442 \u0432\u043E\u043B\u043E\u043D\u0442\u0451\u0440\u044B \u0434\u043B\u044F \u043F\u0435\u0440\u0435\u0434\u0430\u0447\u0438 \u0444\u0430\u0439\u043B\u043E\u0432, \u0438 \u043E\u043D \u043D\u0435 \u0434\u043E\u043B\u0436\u0435\u043D \u043D\u0435\u0441\u0442\u0438 \u0442\u0440\u0430\u0444\u0438\u043A \u0446\u0435\u043B\u044B\u0445 \u043F\u0435\u0440\u0435\u043F\u0438\u0441\u043E\u043A.",
+      limitsTitle: "\u041E\u0442 \u0447\u0435\u0433\u043E \u044D\u0442\u043E \u043D\u0435 \u0437\u0430\u0449\u0438\u0449\u0430\u0435\u0442",
+      limitsBody: "\u0422\u043E\u0442, \u043A\u0442\u043E \u0432\u0438\u0434\u0438\u0442 \u0432\u0430\u0448 \u044D\u043A\u0440\u0430\u043D, \u043C\u043E\u0436\u0435\u0442 \u0447\u0438\u0442\u0430\u0442\u044C \u043F\u0435\u0440\u0435\u043F\u0438\u0441\u043A\u0443. \u0422\u043E\u0442, \u0443 \u043A\u043E\u0433\u043E \u0432 \u0440\u0443\u043A\u0430\u0445 \u0432\u0430\u0448\u0435 \u0440\u0430\u0437\u0431\u043B\u043E\u043A\u0438\u0440\u043E\u0432\u0430\u043D\u043D\u043E\u0435 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E, \u043C\u043E\u0436\u0435\u0442 \u043E\u0442\u043A\u0440\u044B\u0442\u044C \u0447\u0430\u0442 \u043E\u0442 \u0432\u0430\u0448\u0435\u0433\u043E \u0438\u043C\u0435\u043D\u0438. \u041A\u043E\u043F\u0438\u044F \u0441\u0435\u043A\u0440\u0435\u0442\u0430 \u0441\u0432\u044F\u0437\u044B\u0432\u0430\u043D\u0438\u044F \u043F\u043E\u0437\u0432\u043E\u043B\u044F\u0435\u0442 \u0435\u0451 \u0432\u043B\u0430\u0434\u0435\u043B\u044C\u0446\u0443 \u0432\u044B\u0434\u0430\u0432\u0430\u0442\u044C \u0441\u0435\u0431\u044F \u0437\u0430 \u043E\u0434\u043D\u043E \u0438\u0437 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432, \u043F\u043E\u043A\u0430 \u043E\u043D\u0438 \u043D\u0435 \u0437\u0430\u043C\u0435\u043D\u044F\u0442 \u0441\u0435\u043A\u0440\u0435\u0442, - \u0435\u0441\u043B\u0438 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E \u043F\u043E\u0442\u0435\u0440\u044F\u043D\u043E, \u0443\u0434\u0430\u043B\u0438\u0442\u0435 \u0441\u0432\u044F\u0437\u044C \u0441 \u043D\u0438\u043C \u043D\u0430 \u0434\u0440\u0443\u0433\u043E\u043C. \u0422\u043E\u0442, \u043A\u0442\u043E \u043D\u0430\u0431\u043B\u044E\u0434\u0430\u0435\u0442 \u0437\u0430 \u0432\u0430\u0448\u0435\u0439 \u0441\u0435\u0442\u044C\u044E, \u043C\u043E\u0436\u0435\u0442 \u043F\u043E\u043D\u044F\u0442\u044C, \u0447\u0442\u043E \u0432\u0430\u0448\u0435 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E \u0441\u0432\u044F\u0437\u044B\u0432\u0430\u0435\u0442\u0441\u044F \u0441 \u0441\u0435\u0440\u0432\u0435\u0440\u043E\u043C \u0441\u043E\u0435\u0434\u0438\u043D\u0435\u043D\u0438\u044F, \u043D\u043E \u043D\u0435 \u0442\u043E, \u043E \u0447\u0451\u043C \u0432\u044B \u043F\u0438\u0448\u0435\u0442\u0435. \u0410 \u043A\u0442\u043E-\u0442\u043E \u0434\u0440\u0443\u0433\u043E\u0439 \u043D\u0430 \u044D\u0442\u043E\u043C \u0441\u0435\u0440\u0432\u0435\u0440\u0435 \u043C\u043E\u0436\u0435\u0442 \u043F\u043E\u043C\u0435\u0448\u0430\u0442\u044C \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044E, \u0438 \u0435\u0433\u043E \u043F\u0440\u0438\u0434\u0451\u0442\u0441\u044F \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u0441\u043D\u043E\u0432\u0430, \u043D\u043E \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u0438\u043B\u0438 \u0438\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u0435\u0433\u043E \u043E\u043D \u043D\u0435 \u0441\u043C\u043E\u0436\u0435\u0442."
     },
     transfer: {
       sendVia: "\u041E\u0442\u043F\u0440\u0430\u0432\u043A\u0430 \u0447\u0435\u0440\u0435\u0437: {{server}}",
@@ -30601,6 +31911,8 @@
       sourceBody: "\u041F\u043E\u043B\u043D\u044B\u0439 \u0438\u0441\u0445\u043E\u0434\u043D\u044B\u0439 \u043A\u043E\u0434, \u043B\u0438\u0446\u0435\u043D\u0437\u0438\u044F \u0438 \u0441\u0442\u0440\u0430\u043D\u0438\u0446\u0430 \u043E \u043A\u043E\u043D\u0444\u0438\u0434\u0435\u043D\u0446\u0438\u0430\u043B\u044C\u043D\u043E\u0441\u0442\u0438 \u043D\u0430\u0445\u043E\u0434\u044F\u0442\u0441\u044F \u043F\u043E \u0430\u0434\u0440\u0435\u0441\u0443:",
       privacyTitle: "\u041A\u043E\u043D\u0444\u0438\u0434\u0435\u043D\u0446\u0438\u0430\u043B\u044C\u043D\u043E\u0441\u0442\u044C",
       privacyBody: "\u041D\u0438\u043A\u0430\u043A\u0438\u0445 \u0443\u0447\u0451\u0442\u043D\u044B\u0445 \u0437\u0430\u043F\u0438\u0441\u0435\u0439, \u0430\u043D\u0430\u043B\u0438\u0442\u0438\u043A\u0438 \u0438 \u0442\u0435\u043B\u0435\u043C\u0435\u0442\u0440\u0438\u0438. \u0412\u0430\u0448\u0438 \u0444\u0430\u0439\u043B\u044B \u0438 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F \u0448\u0438\u0444\u0440\u0443\u044E\u0442\u0441\u044F \u043D\u0430 \u0432\u0430\u0448\u0435\u043C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0435, \u0438 \u043D\u0438\u043A\u0442\u043E \u043F\u043E \u043F\u0443\u0442\u0438 \u043D\u0435 \u043C\u043E\u0436\u0435\u0442 \u0438\u0445 \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C.",
+      termsTitle: "\u0423\u0441\u043B\u043E\u0432\u0438\u044F \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u043D\u0438\u044F",
+      termsBody: "\u041D\u0435 \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u0439\u0442\u0435 PortalGems \u043D\u0438 \u0434\u043B\u044F \u0447\u0435\u0433\u043E \u043D\u0435\u0437\u0430\u043A\u043E\u043D\u043D\u043E\u0433\u043E. \u0421\u0435\u0440\u0432\u0435\u0440 PortalGems \u0431\u0435\u0441\u043F\u043B\u0430\u0442\u043D\u044B\u0439 \u0438 \u043D\u0438\u0447\u0435\u0433\u043E \u043D\u0435 \u0433\u0430\u0440\u0430\u043D\u0442\u0438\u0440\u0443\u0435\u0442: \u043E\u043D \u043C\u043E\u0436\u0435\u0442 \u0440\u0430\u0431\u043E\u0442\u0430\u0442\u044C \u043C\u0435\u0434\u043B\u0435\u043D\u043D\u043E, \u0441 \u043E\u0433\u0440\u0430\u043D\u0438\u0447\u0435\u043D\u0438\u044F\u043C\u0438 \u0438\u043B\u0438 \u0431\u044B\u0442\u044C \u043E\u0442\u043A\u043B\u044E\u0447\u0451\u043D. \u041F\u043E\u043B\u043D\u044B\u0435 \u0443\u0441\u043B\u043E\u0432\u0438\u044F - \u043D\u0430 \u0430\u043D\u0433\u043B\u0438\u0439\u0441\u043A\u043E\u043C, \u0432 \u0444\u0430\u0439\u043B\u0435 TERMS.md \u043F\u043E \u0430\u0434\u0440\u0435\u0441\u0443 \u0432\u044B\u0448\u0435.",
       componentsTitle: "\u0412 \u043E\u0441\u043D\u043E\u0432\u0435",
       componentsBody: "PortalGems \u043F\u043E\u0441\u0442\u0440\u043E\u0435\u043D \u043D\u0430 \u0440\u0430\u0431\u043E\u0442\u0435 \u0434\u0440\u0443\u0433\u0438\u0445. \u042D\u0442\u0438 \u043A\u043E\u043C\u043F\u043E\u043D\u0435\u043D\u0442\u044B \u0432\u0445\u043E\u0434\u044F\u0442 \u0432 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435, \u043A\u0430\u0436\u0434\u044B\u0439 \u043F\u043E\u0434 \u0441\u0432\u043E\u0435\u0439 \u043B\u0438\u0446\u0435\u043D\u0437\u0438\u0435\u0439. \u041F\u043E\u043B\u043D\u044B\u0435 \u0442\u0435\u043A\u0441\u0442\u044B \u043B\u0438\u0446\u0435\u043D\u0437\u0438\u0439 \u043D\u0430\u0445\u043E\u0434\u044F\u0442\u0441\u044F \u0432 \u0444\u0430\u0439\u043B\u0435 THIRD-PARTY-LICENSES.txt \u043F\u043E \u0430\u0434\u0440\u0435\u0441\u0443 \u0432\u044B\u0448\u0435."
     },
@@ -30621,6 +31933,45 @@
       received: "\u0421\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u043F\u043E\u043B\u0443\u0447\u0435\u043D\u043E",
       copy: "\u041A\u043E\u043F\u0438\u0440\u043E\u0432\u0430\u0442\u044C \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435",
       copied: "\u0421\u043A\u043E\u043F\u0438\u0440\u043E\u0432\u0430\u043D\u043E!"
+    },
+    chat: {
+      open: "\u0427\u0430\u0442",
+      bothOpen: "\u0421\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F \u043F\u0440\u0438\u0445\u043E\u0434\u044F\u0442, \u0442\u043E\u043B\u044C\u043A\u043E \u043F\u043E\u043A\u0430 \u044D\u0442\u043E\u0442 \u0447\u0430\u0442 \u043E\u0442\u043A\u0440\u044B\u0442 \u0443 \u0432\u0430\u0441 \u043E\u0431\u043E\u0438\u0445.",
+      empty: "\u0421\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0439 \u043F\u043E\u043A\u0430 \u043D\u0435\u0442.",
+      dropped: "\u0411\u043E\u043B\u0435\u0435 \u0441\u0442\u0430\u0440\u044B\u0445 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0439 \u0443\u0436\u0435 \u043D\u0435\u0442. \u0427\u0430\u0442 \u0445\u0440\u0430\u043D\u0438\u0442 \u043F\u043E\u0441\u043B\u0435\u0434\u043D\u0438\u0435 {{max}}.",
+      placeholder: "\u041D\u0430\u043F\u0438\u0448\u0438\u0442\u0435 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435",
+      queued: "\u0416\u0434\u0451\u0442 \u043F\u0440\u0435\u0434\u044B\u0434\u0443\u0449\u0435\u0435 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435",
+      waiting: "\u041E\u0436\u0438\u0434\u0430\u043D\u0438\u0435: {{name}}\u2026",
+      sent: "\u041E\u0442\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u043E",
+      failed: {
+        unanswered: "\u041D\u0435 \u0434\u043E\u0441\u0442\u0430\u0432\u043B\u0435\u043D\u043E. \u0423\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E {{name}} \u043D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u043B\u043E \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u0437\u0430 \u0434\u0432\u0435 \u043C\u0438\u043D\u0443\u0442\u044B.",
+        cancelled: "\u041E\u0442\u043C\u0435\u043D\u0435\u043D\u043E",
+        outOfStep: "\u041D\u0435 \u0434\u043E\u0441\u0442\u0430\u0432\u043B\u0435\u043D\u043E. \u042D\u0442\u0438 \u0434\u0432\u0430 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u043D\u0443\u0436\u043D\u043E \u0441\u0432\u044F\u0437\u0430\u0442\u044C \u0437\u0430\u043D\u043E\u0432\u043E.",
+        error: "\u041D\u0435 \u0434\u043E\u0441\u0442\u0430\u0432\u043B\u0435\u043D\u043E. \u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u0435 \u0438 \u043F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u0435 \u043F\u043E\u043F\u044B\u0442\u043A\u0443."
+      },
+      tooLong: "\u0412 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0438 \u043C\u043E\u0436\u0435\u0442 \u0431\u044B\u0442\u044C \u043D\u0435 \u0431\u043E\u043B\u044C\u0448\u0435 {{max}} \u0441\u0438\u043C\u0432\u043E\u043B\u043E\u0432.",
+      tooLongFor: "\u042D\u0442\u043E \u0441\u043B\u0438\u0448\u043A\u043E\u043C \u0434\u043B\u0438\u043D\u043D\u043E \u0434\u043B\u044F \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 {{name}}. \u0421\u043E\u043A\u0440\u0430\u0442\u0438\u0442\u0435 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u0438\u043B\u0438 \u043E\u0442\u043F\u0440\u0430\u0432\u044C\u0442\u0435 \u0435\u0433\u043E \u043F\u043E \u0447\u0430\u0441\u0442\u044F\u043C.",
+      serverTrouble: "\u0421\u0435\u0440\u0432\u0435\u0440 \u0441\u043E\u0435\u0434\u0438\u043D\u0435\u043D\u0438\u044F \u043D\u0435 \u043E\u0442\u0432\u0435\u0447\u0430\u0435\u0442. \u041F\u043E\u043A\u0430 \u043E\u043D \u043D\u0435 \u043E\u0442\u0432\u0435\u0442\u0438\u0442, \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F \u043D\u0435 \u043F\u0440\u0438\u0434\u0443\u0442; \u0447\u0430\u0442 \u043F\u0440\u043E\u0434\u043E\u043B\u0436\u0430\u0435\u0442 \u043F\u043E\u043F\u044B\u0442\u043A\u0438.",
+      pairAgain: "\u042D\u0442\u0438 \u0434\u0432\u0430 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u0431\u043E\u043B\u044C\u0448\u0435 \u043D\u0435 \u0443\u0437\u043D\u0430\u044E\u0442 \u0441\u0432\u043E\u044E \u0441\u0432\u044F\u0437\u044C. \u0423\u0434\u0430\u043B\u0438\u0442\u0435 \u0441\u0432\u044F\u0437\u044C \u043D\u0430 \u043E\u0431\u043E\u0438\u0445 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430\u0445 \u0438 \u0441\u0432\u044F\u0436\u0438\u0442\u0435 \u0438\u0445 \u0437\u0430\u043D\u043E\u0432\u043E.",
+      more: "\u0415\u0449\u0451",
+      forget: "\u0417\u0430\u0431\u044B\u0442\u044C \u044D\u0442\u0443 \u043F\u0435\u0440\u0435\u043F\u0438\u0441\u043A\u0443",
+      forgetConfirm: "\u0417\u0430\u0431\u044B\u0442\u044C \u044D\u0442\u0443 \u043F\u0435\u0440\u0435\u043F\u0438\u0441\u043A\u0443? \u041E\u043D\u0430 \u0438\u0441\u0447\u0435\u0437\u043D\u0435\u0442 \u0442\u043E\u043B\u044C\u043A\u043E \u0443 \u0432\u0430\u0441; \u043D\u0430 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0435 {{name}} \u043E\u043D\u0430 \u043E\u0441\u0442\u0430\u043D\u0435\u0442\u0441\u044F.",
+      forgetNow: "\u0417\u0430\u0431\u044B\u0442\u044C",
+      remove: "\u0423\u0434\u0430\u043B\u0438\u0442\u044C \u044D\u0442\u043E \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E",
+      removeConfirm: "\u0423\u0434\u0430\u043B\u0438\u0442\u044C \u044D\u0442\u043E \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E? \u041F\u0435\u0440\u0435\u043F\u0438\u0441\u043A\u0430 \u0442\u043E\u0436\u0435 \u0431\u0443\u0434\u0435\u0442 \u0437\u0430\u0431\u044B\u0442\u0430. \u041F\u043E\u0437\u0436\u0435 \u0435\u0433\u043E \u043C\u043E\u0436\u043D\u043E \u0441\u0432\u044F\u0437\u0430\u0442\u044C \u0441\u043D\u043E\u0432\u0430.",
+      oldPairing: "\u042D\u0442\u0430 \u0441\u0432\u044F\u0437\u044C \u0441\u043E\u0437\u0434\u0430\u043D\u0430 \u0432 \u0441\u0442\u0430\u0440\u043E\u0439 \u0432\u0435\u0440\u0441\u0438\u0438 PortalGems \u0438 \u043D\u0435 \u043F\u043E\u0434\u0445\u043E\u0434\u0438\u0442 \u0434\u043B\u044F \u0447\u0430\u0442\u0430. \u041E\u0431\u043D\u043E\u0432\u0438\u0442\u0435 PortalGems \u043D\u0430 \u043E\u0431\u043E\u0438\u0445 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430\u0445, \u0443\u0434\u0430\u043B\u0438\u0442\u0435 \u0441\u0432\u044F\u0437\u044C \u043D\u0430 \u043E\u0431\u043E\u0438\u0445 \u0438 \u0441\u0432\u044F\u0436\u0438\u0442\u0435 \u0438\u0445 \u0437\u0430\u043D\u043E\u0432\u043E.",
+      off: "\u0427\u0430\u0442 \u0432\u044B\u043A\u043B\u044E\u0447\u0435\u043D. \u0415\u0433\u043E \u043C\u043E\u0436\u043D\u043E \u0432\u043A\u043B\u044E\u0447\u0438\u0442\u044C \u0432 \u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0430\u0445.",
+      openSettings: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438",
+      background: {
+        open: "\u0427\u0430\u0442 \u043E\u0442\u043A\u0440\u044B\u0442",
+        close: "\u0417\u0430\u043A\u0440\u044B\u0442\u044C",
+        arrived: "\u041D\u043E\u0432\u043E\u0435 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435"
+      },
+      quit: {
+        title: "\u0417\u0430\u043A\u0440\u044B\u0442\u044C PortalGems?",
+        body: "\u0412\u0430\u0448\u0438 \u043F\u0435\u0440\u0435\u043F\u0438\u0441\u043A\u0438 \u043D\u0435 \u0441\u043E\u0445\u0440\u0430\u043D\u044F\u044E\u0442\u0441\u044F \u0438 \u0431\u0443\u0434\u0443\u0442 \u0437\u0430\u0431\u044B\u0442\u044B.",
+        close: "\u0417\u0430\u043A\u0440\u044B\u0442\u044C"
+      }
     }
   };
 
@@ -30654,42 +32005,8 @@
     instance.changeLanguage(isSupportedLanguage(short) ? short : "en");
   }
 
-  // ../core/src/errors.ts
-  var rawMessage = (error) => String(error?.message ?? error ?? "");
-  var SERVER_UNREACHABLE_RE = /rendezvous|connection refused|could not connect to the rendezvous/i;
-  var CONNECT_TIMEOUT_RE = /no answer from the connection server in time/i;
-  var CROWDED_RE = /this code already has two devices on it/i;
-  var CLOSED_RE = /the paired connection was closed/i;
-  var isOutOfStep = (raw) => raw.includes(PAIRED_OUT_OF_STEP) || raw.includes(PAIRED_WRONG_FINGERPRINT) || CLOSED_RE.test(raw);
-  var DECLINED_RE = /transfer was rejected|rejected the transfer|TransferRejected|transfer rejected/i;
-  function isServerUnreachableError(error) {
-    const raw = rawMessage(error);
-    return SERVER_UNREACHABLE_RE.test(raw) || CONNECT_TIMEOUT_RE.test(raw);
-  }
-  var TRANSIT_RE = /transit/i;
-  function isTransitFailure(error) {
-    return TRANSIT_RE.test(rawMessage(error));
-  }
-  function friendlyError(t2, error) {
-    const raw = rawMessage(error);
-    if (/nameplate is unclaimed/i.test(raw)) return t2("errors.wrongCode");
-    if (CROWDED_RE.test(raw)) return t2("errors.codeUnusable");
-    if (/invalid server url/i.test(raw)) return t2("errors.invalidServerUrl");
-    if (isOutOfStep(raw)) return t2("errors.outOfStep");
-    if (DECLINED_RE.test(raw)) return t2("errors.declinedBySender");
-    if (CONNECT_TIMEOUT_RE.test(raw)) return t2("errors.connectTimeout");
-    if (isServerUnreachableError(raw)) return t2("errors.serverUnreachable");
-    if (isTransitFailure(raw)) return t2("errors.transit");
-    if (raw === PAIRING_TIMED_OUT) return t2("pair.timedOut");
-    if (/peer|reset by peer|connection was lost|closed the connection/i.test(raw))
-      return t2("errors.peerGone");
-    if (/websocket|dns|network|timed? ?out|unreachable|io error/i.test(raw))
-      return t2("errors.network");
-    return t2("errors.transferFailed", { message: raw });
-  }
-
   // src/renderer/App.tsx
-  var import_react14 = __toESM(require_react());
+  var import_react15 = __toESM(require_react());
   var import_qrcode = __toESM(require_browser());
 
   // src/renderer/server.ts
@@ -30733,6 +32050,11 @@
     await devices.update((list) => list.filter((d) => d.id !== id));
   }
   var turns = pairingTurns();
+  var rotatedAt = /* @__PURE__ */ new Map();
+  async function finishExchange(deviceId, rotation) {
+    await finishPairedExchange(devices, deviceId, rotation);
+    rotatedAt.set(deviceId, Date.now());
+  }
   function notePairedMiss(deviceId) {
     return recordPairedMiss(devices, deviceId);
   }
@@ -30776,7 +32098,7 @@
         throw e2;
       }
       await steps.deliver();
-      await finishPairedExchange(devices, deviceId, rotation);
+      await finishExchange(deviceId, rotation);
     } catch (e2) {
       pg().cancel(transferId).catch(() => void 0);
       throw e2;
@@ -30829,7 +32151,7 @@
         async finish() {
           if (!held) return;
           try {
-            await finishPairedExchange(devices, deviceId, rotation);
+            await finishExchange(deviceId, rotation);
           } finally {
             end();
           }
@@ -30858,46 +32180,25 @@
     throw new Error(PAIRING_TIMED_OUT);
   }
   async function completePairingAsScanner(payload, myName, transferId) {
-    const handshake = encodeHandshake(myName);
-    const path = wantsMessageHandshake(payload) ? null : await pg().writeTemp(PAIRING_HANDSHAKE_FILE, handshake);
+    const met = await pg().pairedConnectSend(
+      transferId,
+      deriveCode(payload.secret, currentBucket()),
+      currentServer(),
+      pairingHello(payload.secret)
+    );
+    let secret;
     try {
-      let lastError = null;
-      for (let attempt = 0; attempt < PAIRED_CODE_ATTEMPTS; attempt += 1) {
-        try {
-          const code = deriveCode(payload.secret, currentBucket(), attempt);
-          const met = await pg().pairedConnectSend(
-            transferId,
-            code,
-            currentServer(),
-            pairingHello(payload.secret)
-          );
-          let secret;
-          try {
-            secret = pairingSecret(payload.secret, met);
-          } catch (e2) {
-            await pg().pairedClose(transferId).catch(() => void 0);
-            throw e2;
-          }
-          if (path === null) {
-            await pg().pairedSendText(transferId, handshake);
-          } else {
-            await pg().pairedSendFile(transferId, path);
-          }
-          return await addDevice(
-            newPairing({ name: payload.name, secret, role: "second", peerMaxText: payload.mt })
-          );
-        } catch (e2) {
-          lastError = e2;
-          if (!isTransitFailure(e2)) throw e2;
-        }
-      }
-      throw lastError ?? new Error("pairing failed");
-    } finally {
-      if (path !== null) pg().deleteFile(path).catch(() => void 0);
+      secret = pairingSecret(payload.secret, met);
+    } catch (e2) {
+      await pg().pairedClose(transferId).catch(() => void 0);
+      throw e2;
     }
+    await pg().pairedSendText(transferId, encodeHandshake(myName));
+    return addDevice(
+      newPairing({ name: payload.name, secret, role: "second", peerMaxText: payload.mt })
+    );
   }
   async function waitForPairingAsDisplayer(payload, transferId, isCancelled, timeoutMs = PAIRED_RECEIVE_TIMEOUT_MS) {
-    const tempDir = await pg().tempDir();
     const started = Date.now();
     const deadline = started + timeoutMs;
     const hello = pairingHello(payload.secret);
@@ -30928,26 +32229,10 @@
           realError = e2;
           continue;
         }
-        if (offer.text != null) {
-          const message = parseHandshake(offer.text);
-          if (message) return await stored(message.name, secret, message.mt);
-          realError = new Error("malformed handshake");
-          continue;
-        }
-        try {
-          if (!isHandshakeOffer(offer.fileSize, offer.folder != null)) {
-            pg().reject(transferId).catch(() => void 0);
-            realError = new Error("malformed handshake");
-            continue;
-          }
-          const saved = await pg().accept(transferId, tempDir);
-          const message = parseHandshake(await pg().readText(saved));
-          pg().deleteFile(saved).catch(() => void 0);
-          if (message) return await stored(message.name, secret, message.mt);
-          realError = new Error("malformed handshake");
-        } catch (e2) {
-          realError = e2;
-        }
+        const message = offer.text != null ? parseHandshake(offer.text) : null;
+        if (message) return await stored(message.name, secret, message.mt);
+        if (offer.text == null) pg().reject(transferId).catch(() => void 0);
+        realError = new Error("malformed handshake");
       }
       if (isCancelled()) break;
       await pause(started);
@@ -31034,19 +32319,8 @@
     return i > 0 ? p.slice(0, i) : "";
   }
 
-  // src/renderer/notifications.ts
-  var KEY5 = "pg-notifications";
-  function loadNotificationsEnabled() {
-    return localStorage.getItem(KEY5) !== "0";
-  }
-  function saveNotificationsEnabled(enabled) {
-    if (enabled) localStorage.removeItem(KEY5);
-    else localStorage.setItem(KEY5, "0");
-  }
-  function notify(title, body) {
-    if (!loadNotificationsEnabled()) return;
-    window.portalgems.notify(title, body).catch(() => void 0);
-  }
+  // src/renderer/ChatScreen.tsx
+  var import_react14 = __toESM(require_react());
 
   // src/renderer/components.tsx
   var import_react13 = __toESM(require_react());
@@ -31070,9 +32344,23 @@
   function Title({
     c,
     children,
-    onBack
+    onBack,
+    right
   }) {
-    const heading = /* @__PURE__ */ import_react13.default.createElement("h1", { style: { color: c.text, fontSize: fontSize.title, fontWeight: 700, margin: 0 } }, children);
+    const heading = /* @__PURE__ */ import_react13.default.createElement(
+      "h1",
+      {
+        style: {
+          color: c.text,
+          fontSize: fontSize.title,
+          fontWeight: 700,
+          margin: 0,
+          overflowWrap: "anywhere",
+          flex: right ? 1 : void 0
+        }
+      },
+      children
+    );
     if (!onBack) return heading;
     return (
       // Stays at the top while the page scrolls under it, so the way back is
@@ -31128,7 +32416,8 @@
             /* @__PURE__ */ import_react13.default.createElement("path", { d: "M12 19l-7-7 7-7" })
           )
         ),
-        heading
+        heading,
+        right
       )
     );
   }
@@ -31471,22 +32760,495 @@
     );
   }
 
+  // src/renderer/ids.ts
+  var next = 1;
+  var newId = () => next++;
+
+  // src/renderer/chat.ts
+  var pg2 = () => window.portalgems;
+  var cancel = (id) => void pg2().cancel(id).catch(() => void 0);
+  async function cancellable(id, signal, call) {
+    let again;
+    const stop = () => {
+      cancel(id);
+      again = setInterval(() => cancel(id), 250);
+    };
+    if (signal.aborted) {
+      cancel(id);
+      throw new Error("cancelled");
+    }
+    signal.addEventListener("abort", stop);
+    try {
+      return await call();
+    } finally {
+      clearInterval(again);
+      signal.removeEventListener("abort", stop);
+    }
+  }
+  async function connect(signal, call) {
+    const id = newId();
+    const handshake = await cancellable(id, signal, () => call(id));
+    const drop = () => cancel(id);
+    if (signal.aborted) {
+      drop();
+      throw new Error("cancelled");
+    }
+    return { id, met: { handshake, close: () => pg2().pairedClose(id), drop } };
+  }
+  var engine = {
+    async openPoll(signal) {
+      const id = newId();
+      const close = () => void pg2().pollClose(id).catch(() => void 0);
+      signal.addEventListener("abort", close);
+      try {
+        await pg2().pollOpen(id, currentServer());
+      } finally {
+        signal.removeEventListener("abort", close);
+      }
+      return { list: () => pg2().pollList(id), close };
+    },
+    async send(code, hello, signal) {
+      const { id, met } = await connect(
+        signal,
+        (id2) => pg2().pairedConnectSend(id2, code, currentServer(), hello)
+      );
+      return {
+        ...met,
+        sendText: (text, s) => cancellable(id, s, () => pg2().pairedSendText(id, text))
+      };
+    },
+    async receive(code, hello, signal) {
+      const { id, met } = await connect(
+        signal,
+        (id2) => pg2().pairedConnectReceive(id2, code, currentServer(), hello)
+      );
+      return {
+        ...met,
+        async readText(s) {
+          const text = await cancellable(id, s, () => pg2().pairedReadText(id));
+          return {
+            text,
+            acknowledge: (s2) => cancellable(id, s2, () => pg2().pairedAcknowledge(id)),
+            refuse: () => pg2().pairedRefuse(id)
+          };
+        }
+      };
+    }
+  };
+  var chats = new Chats({ store: devices, turns, rotatedAt, engine });
+  function openChat(device) {
+    void pg2().keepRunning(true);
+    const chat = chats.open(device);
+    return {
+      ...chat,
+      leave() {
+        chat.leave();
+        void pg2().keepRunning(false);
+      }
+    };
+  }
+
+  // src/renderer/chatsetting.ts
+  var KEY5 = "pg-chat";
+  function loadChatEnabled() {
+    return localStorage.getItem(KEY5) === "1";
+  }
+  function saveChatEnabled(enabled) {
+    if (enabled) localStorage.setItem(KEY5, "1");
+    else localStorage.removeItem(KEY5);
+  }
+
+  // src/renderer/ChatScreen.tsx
+  var COUNT_FROM = CHAT_MAX_CHARS - 50;
+  var FAILURE_KEYS = {
+    unanswered: "unanswered",
+    cancelled: "cancelled",
+    "out-of-step": "outOfStep",
+    error: "error"
+  };
+  function ChatScreen({
+    c,
+    device,
+    onHome,
+    onSettings
+  }) {
+    const { t: t2 } = useTranslation();
+    const [state] = (0, import_react14.useState)(() => chatState(loadChatEnabled(), loadServerSettings()));
+    if (state === "on" && canChat(device)) {
+      return /* @__PURE__ */ import_react14.default.createElement(Conversation, { c, device, onHome });
+    }
+    const why = state === "public-server" ? t2("settings.chat.publicServer") : state === "off" ? t2("chat.off") : t2("chat.oldPairing");
+    return /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Title, { c, onBack: onHome }, deviceLabel(device)), /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, why), state === "on" ? null : /* @__PURE__ */ import_react14.default.createElement(
+      PrimaryButton,
+      {
+        c,
+        label: t2("chat.openSettings"),
+        onClick: () => onSettings(state === "public-server" ? "server" : "chat")
+      }
+    )));
+  }
+  function Conversation({
+    c,
+    device,
+    onHome
+  }) {
+    const { t: t2 } = useTranslation();
+    const name = deviceLabel(device);
+    const view = (0, import_react14.useSyncExternalStore)(
+      (changed) => chats.subscribe(changed),
+      () => chats.view(device.id)
+    );
+    const { conversation, draft } = view;
+    const chat = (0, import_react14.useRef)(null);
+    (0, import_react14.useEffect)(() => {
+      const opened = openChat(device);
+      chat.current = opened;
+      return () => {
+        chat.current = null;
+        opened.leave();
+      };
+    }, [device]);
+    const [more, setMore] = (0, import_react14.useState)(false);
+    const [asking, setAsking] = (0, import_react14.useState)(null);
+    const closeMore = () => {
+      setMore(false);
+      setAsking(null);
+    };
+    const remove = () => {
+      chats.remove(device.id);
+      removeDevice(device.id).then(onHome, onHome);
+    };
+    const list = (0, import_react14.useRef)(null);
+    const atEnd = (0, import_react14.useRef)(true);
+    const toEnd = () => {
+      if (atEnd.current && list.current) list.current.scrollTop = list.current.scrollHeight;
+    };
+    (0, import_react14.useLayoutEffect)(toEnd);
+    (0, import_react14.useEffect)(() => {
+      const resized = new ResizeObserver(toEnd);
+      resized.observe(list.current);
+      return () => resized.disconnect();
+    }, []);
+    const typed = checkTyped(draft, device);
+    const length = chatLength(cleanChatText(draft).trim());
+    const say = () => {
+      if (!chat.current || !typed.ok) return;
+      atEnd.current = true;
+      chat.current.say(draft);
+    };
+    const entries = (0, import_react14.useMemo)(
+      () => conversation.entries.map((entry) => /* @__PURE__ */ import_react14.default.createElement(
+        Message,
+        {
+          key: entry.id,
+          c,
+          entry,
+          name,
+          onCancel: () => chat.current?.cancel(entry.id),
+          onRetry: () => {
+            atEnd.current = true;
+            chat.current?.retry(entry.id);
+          }
+        }
+      )),
+      [conversation, c, name, t2]
+    );
+    return (
+      // The window is one page that scrolls; here only the messages do, between
+      // a heading and a field that stay. The page's padding is spacing(6).
+      /* @__PURE__ */ import_react14.default.createElement(
+        "div",
+        {
+          style: {
+            height: `calc(100vh - ${spacing(12)}px)`,
+            display: "flex",
+            flexDirection: "column",
+            gap: spacing(3)
+          }
+        },
+        /* @__PURE__ */ import_react14.default.createElement(
+          Title,
+          {
+            c,
+            onBack: onHome,
+            right: /* @__PURE__ */ import_react14.default.createElement(
+              "button",
+              {
+                type: "button",
+                onClick: () => more ? closeMore() : setMore(true),
+                title: t2("chat.more"),
+                "aria-label": t2("chat.more"),
+                "aria-expanded": more,
+                style: {
+                  cursor: "pointer",
+                  display: "inline-flex",
+                  color: c.text,
+                  background: more ? c.codeBg : "transparent",
+                  border: "none",
+                  padding: spacing(1),
+                  borderRadius: radius.md
+                }
+              },
+              /* @__PURE__ */ import_react14.default.createElement("svg", { width: 22, height: 22, viewBox: "0 0 24 24", fill: "currentColor" }, /* @__PURE__ */ import_react14.default.createElement("circle", { cx: "12", cy: "5", r: "2" }), /* @__PURE__ */ import_react14.default.createElement("circle", { cx: "12", cy: "12", r: "2" }), /* @__PURE__ */ import_react14.default.createElement("circle", { cx: "12", cy: "19", r: "2" }))
+            )
+          },
+          name
+        ),
+        more ? /* @__PURE__ */ import_react14.default.createElement(Card, { c }, asking ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, asking === "forget" ? t2("chat.forgetConfirm", { name }) : t2("chat.removeConfirm")) : null, /* @__PURE__ */ import_react14.default.createElement("div", { style: { display: "flex", gap: spacing(2) } }, asking ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(
+          GhostButton,
+          {
+            c,
+            danger: true,
+            label: asking === "forget" ? t2("chat.forgetNow") : t2("devices.remove"),
+            onClick: () => {
+              if (asking === "remove") return remove();
+              chats.forget(device.id);
+              closeMore();
+            }
+          }
+        ), /* @__PURE__ */ import_react14.default.createElement(GhostButton, { c, label: t2("common.cancel"), onClick: closeMore })) : /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(GhostButton, { c, label: t2("chat.forget"), onClick: () => setAsking("forget") }), /* @__PURE__ */ import_react14.default.createElement(
+          GhostButton,
+          {
+            c,
+            danger: true,
+            label: t2("chat.remove"),
+            onClick: () => setAsking("remove")
+          }
+        )))) : null,
+        /* @__PURE__ */ import_react14.default.createElement("span", { style: { color: c.textMuted, fontSize: fontSize.small } }, t2("chat.bothOpen")),
+        view.outOfStep ? /* @__PURE__ */ import_react14.default.createElement(Notice, { c, what: "out-of-step", text: t2("chat.pairAgain") }) : null,
+        view.serverTrouble ? /* @__PURE__ */ import_react14.default.createElement(Notice, { c, what: "server-trouble", text: t2("chat.serverTrouble") }) : null,
+        /* @__PURE__ */ import_react14.default.createElement(
+          "div",
+          {
+            style: {
+              flex: 1,
+              minHeight: 0,
+              display: "flex",
+              overflow: "hidden",
+              background: c.surface,
+              border: `1px solid ${c.border}`,
+              borderRadius: radius.lg
+            }
+          },
+          /* @__PURE__ */ import_react14.default.createElement(
+            "div",
+            {
+              ref: list,
+              role: "log",
+              tabIndex: 0,
+              onScroll: (e2) => {
+                const { scrollHeight, scrollTop, clientHeight } = e2.currentTarget;
+                atEnd.current = scrollHeight - scrollTop - clientHeight < 40;
+              },
+              style: {
+                flex: 1,
+                minWidth: 0,
+                overflowY: "auto",
+                display: "flex",
+                flexDirection: "column",
+                gap: spacing(3),
+                padding: spacing(3)
+              }
+            },
+            conversation.droppedOlder ? /* @__PURE__ */ import_react14.default.createElement(Aside, { c }, t2("chat.dropped", { max: CHAT_KEEPS })) : null,
+            entries.length === 0 ? /* @__PURE__ */ import_react14.default.createElement(Aside, { c }, t2("chat.empty")) : entries
+          )
+        ),
+        /* @__PURE__ */ import_react14.default.createElement("div", { style: { display: "flex", gap: spacing(2), alignItems: "flex-end" } }, /* @__PURE__ */ import_react14.default.createElement(
+          "textarea",
+          {
+            value: draft,
+            onChange: (e2) => chats.setDraft(device.id, e2.target.value),
+            onKeyDown: (e2) => {
+              if (e2.key !== "Enter" || e2.shiftKey || e2.nativeEvent.isComposing) return;
+              e2.preventDefault();
+              say();
+            },
+            placeholder: t2("chat.placeholder"),
+            "aria-label": t2("chat.placeholder"),
+            autoFocus: true,
+            rows: Math.min(5, Math.max(1, draft.split("\n").length, Math.ceil(draft.length / 55))),
+            style: {
+              flex: 1,
+              minWidth: 0,
+              boxSizing: "border-box",
+              resize: "none",
+              border: `1px solid ${c.border}`,
+              borderRadius: radius.md,
+              padding: spacing(3),
+              fontSize: fontSize.body,
+              fontFamily: "inherit",
+              background: c.surface,
+              color: c.text
+            }
+          }
+        ), /* @__PURE__ */ import_react14.default.createElement("div", { style: { width: 110 } }, /* @__PURE__ */ import_react14.default.createElement(PrimaryButton, { c, label: t2("devices.send"), onClick: say, disabled: !typed.ok }))),
+        length >= COUNT_FROM || !typed.ok && typed.reason === "bytes" ? /* @__PURE__ */ import_react14.default.createElement(
+          "div",
+          {
+            style: {
+              display: "flex",
+              justifyContent: "space-between",
+              gap: spacing(3),
+              fontSize: fontSize.small,
+              color: typed.ok ? c.textMuted : c.danger
+            }
+          },
+          /* @__PURE__ */ import_react14.default.createElement("span", null, typed.ok ? null : typed.reason === "bytes" ? t2("chat.tooLongFor", { name }) : t2("chat.tooLong", { max: CHAT_MAX_CHARS })),
+          /* @__PURE__ */ import_react14.default.createElement("span", { style: { flexShrink: 0 } }, length, " / ", CHAT_MAX_CHARS)
+        ) : null
+      )
+    );
+  }
+  function Aside({ c, children }) {
+    return /* @__PURE__ */ import_react14.default.createElement("span", { style: { color: c.textMuted, fontSize: fontSize.small, textAlign: "center" } }, children);
+  }
+  function Notice({ c, what, text }) {
+    return /* @__PURE__ */ import_react14.default.createElement(
+      "div",
+      {
+        role: "status",
+        "data-notice": what,
+        style: {
+          color: c.danger,
+          border: `1px solid ${c.danger}`,
+          borderRadius: radius.md,
+          padding: `${spacing(2)}px ${spacing(3)}px`,
+          fontSize: fontSize.small,
+          lineHeight: 1.4
+        }
+      },
+      text
+    );
+  }
+  function when(atMs, language) {
+    const at = new Date(atMs);
+    const today = at.toDateString() === (/* @__PURE__ */ new Date()).toDateString();
+    return at.toLocaleString(language, {
+      ...today ? {} : { day: "numeric", month: "short" },
+      hour: "2-digit",
+      minute: "2-digit"
+    });
+  }
+  function Message({
+    c,
+    entry,
+    name,
+    onCancel,
+    onRetry
+  }) {
+    const { t: t2, i18n } = useTranslation();
+    const mine = entry.from === "me";
+    const failure = mine && entry.status === "failed" ? entry.failure ?? "error" : null;
+    const underneath = !mine ? null : failure ? t2(`chat.failed.${FAILURE_KEYS[failure]}`, { name }) : entry.status === "queued" ? t2("chat.queued") : entry.status === "sending" ? t2("chat.waiting", { name }) : t2("chat.sent");
+    const action = failure ? { label: t2("common.retry"), run: onRetry } : mine && entry.status !== "sent" ? { label: t2("common.cancel"), run: onCancel } : null;
+    return /* @__PURE__ */ import_react14.default.createElement(
+      "div",
+      {
+        "data-message": entry.id,
+        "data-state": mine ? failure ? `failed:${failure}` : entry.status : "received",
+        style: {
+          alignSelf: mine ? "flex-end" : "flex-start",
+          maxWidth: "82%",
+          display: "flex",
+          flexDirection: "column",
+          alignItems: mine ? "flex-end" : "flex-start",
+          gap: spacing(1)
+        }
+      },
+      /* @__PURE__ */ import_react14.default.createElement(
+        "div",
+        {
+          "data-text": true,
+          dir: "auto",
+          style: {
+            background: mine ? c.primary : c.codeBg,
+            color: mine ? c.onPrimary : c.text,
+            borderRadius: radius.md,
+            padding: `${spacing(2)}px ${spacing(3)}px`,
+            fontSize: fontSize.body,
+            lineHeight: 1.4,
+            whiteSpace: "pre-wrap",
+            overflowWrap: "anywhere",
+            userSelect: "text"
+          }
+        },
+        entry.text
+      ),
+      /* @__PURE__ */ import_react14.default.createElement(
+        "div",
+        {
+          style: {
+            display: "flex",
+            flexWrap: "wrap",
+            justifyContent: mine ? "flex-end" : "flex-start",
+            columnGap: spacing(2),
+            color: c.textMuted,
+            fontSize: fontSize.small
+          }
+        },
+        /* @__PURE__ */ import_react14.default.createElement("span", null, when(entry.atMs, i18n.language)),
+        underneath ? /* @__PURE__ */ import_react14.default.createElement(
+          "span",
+          {
+            style: {
+              color: failure && failure !== "cancelled" ? c.danger : void 0,
+              overflowWrap: "anywhere"
+            }
+          },
+          underneath
+        ) : null,
+        action ? /* @__PURE__ */ import_react14.default.createElement(
+          "button",
+          {
+            type: "button",
+            onClick: action.run,
+            style: {
+              cursor: "pointer",
+              background: "transparent",
+              border: "none",
+              padding: 0,
+              font: "inherit",
+              fontWeight: 600,
+              color: c.primary
+            }
+          },
+          action.label
+        ) : null
+      )
+    );
+  }
+
+  // src/renderer/notifications.ts
+  var KEY6 = "pg-notifications";
+  function loadNotificationsEnabled() {
+    return localStorage.getItem(KEY6) !== "0";
+  }
+  function saveNotificationsEnabled(enabled) {
+    if (enabled) localStorage.removeItem(KEY6);
+    else localStorage.setItem(KEY6, "0");
+  }
+  function notify(title, body) {
+    if (!loadNotificationsEnabled()) return;
+    window.portalgems.notify(title, body).catch(() => void 0);
+  }
+
   // src/renderer/App.tsx
   var CODE_RE = /^\d+(-[a-zA-Z0-9]+)+$/;
-  var nextId = 1;
   var handlers = /* @__PURE__ */ new Map();
   window.portalgems.onEvent((ev) => handlers.get(ev.id)?.(ev));
   function App() {
-    const [themeName, setThemeNameState] = (0, import_react14.useState)(loadThemeName());
+    const [themeName, setThemeNameState] = (0, import_react15.useState)(loadThemeName());
     const c = usePalette(themeName);
-    (0, import_react14.useEffect)(() => {
+    (0, import_react15.useEffect)(() => {
       const stored = loadDownloadDir();
       if (!stored) return;
       window.portalgems.downloadDirValid(stored).then((valid) => {
         if (!valid) saveDownloadDir(null);
       });
     }, []);
-    (0, import_react14.useEffect)(() => {
+    (0, import_react15.useEffect)(() => {
       const refuse = (e2) => {
         if (e2.defaultPrevented) return;
         e2.preventDefault();
@@ -31499,14 +33261,14 @@
         window.removeEventListener("drop", refuse);
       };
     }, []);
-    const [stack, setStack] = (0, import_react14.useState)([{ name: "home" }]);
+    const [stack, setStack] = (0, import_react15.useState)([{ name: "home" }]);
     const route = stack[stack.length - 1];
     const navigate = (r) => setStack((s) => [...s, r]);
     const goBack = () => setStack((s) => s.length > 1 ? s.slice(0, -1) : s);
-    (0, import_react14.useLayoutEffect)(() => {
+    (0, import_react15.useLayoutEffect)(() => {
       window.scrollTo(0, 0);
     }, [route]);
-    (0, import_react14.useEffect)(() => {
+    (0, import_react15.useEffect)(() => {
       const onKey = (e2) => {
         if (e2.key !== "Escape" || e2.defaultPrevented) return;
         if (["settings", "explain", "guide", "about"].includes(route.name)) goBack();
@@ -31514,11 +33276,27 @@
       window.addEventListener("keydown", onKey);
       return () => window.removeEventListener("keydown", onKey);
     }, [route.name]);
+    const { t: t2 } = useTranslation();
+    const holdsChats = (0, import_react15.useSyncExternalStore)(
+      (changed) => chats.subscribe(changed),
+      () => chats.holdsAnything()
+    );
+    (0, import_react15.useEffect)(() => {
+      window.portalgems.askBeforeClosing(
+        holdsChats ? {
+          title: t2("chat.quit.title"),
+          body: t2("chat.quit.body"),
+          close: t2("chat.quit.close"),
+          cancel: t2("common.cancel")
+        } : null
+      );
+    }, [holdsChats, t2]);
+    (0, import_react15.useEffect)(() => window.portalgems.onClosing(() => chats.forgetAll()), []);
     const setThemeName = (name) => {
       setThemeNameState(name);
       saveThemeName(name);
     };
-    return /* @__PURE__ */ import_react14.default.createElement(
+    return /* @__PURE__ */ import_react15.default.createElement(
       "div",
       {
         style: {
@@ -31531,7 +33309,7 @@
           gap: spacing(5)
         }
       },
-      route.name === "home" ? /* @__PURE__ */ import_react14.default.createElement(
+      route.name === "home" ? /* @__PURE__ */ import_react15.default.createElement(
         Home,
         {
           c,
@@ -31539,38 +33317,60 @@
           onCompose: (device) => navigate({ name: "compose", device }),
           onReceive: (code) => navigate({ name: "receive", code }),
           onReceiveFrom: (device) => navigate({ name: "receive", device }),
+          onChat: (device) => navigate({ name: "chat", device }),
           onPair: () => navigate({ name: "pair" }),
           onSettings: () => navigate({ name: "settings" }),
           onExplain: () => navigate({ name: "explain" }),
           onGuide: () => navigate({ name: "guide" }),
           onAbout: () => navigate({ name: "about" })
         }
-      ) : route.name === "send" ? /* @__PURE__ */ import_react14.default.createElement(
+      ) : route.name === "send" ? /* @__PURE__ */ import_react15.default.createElement(
         Send,
         {
           c,
           item: route.item,
           device: route.device,
           onHome: goBack,
-          onServerSettings: () => navigate({ name: "settings", scrollToServer: true })
+          onServerSettings: () => navigate({ name: "settings", section: "server" })
         }
-      ) : route.name === "compose" ? /* @__PURE__ */ import_react14.default.createElement(
+      ) : route.name === "compose" ? /* @__PURE__ */ import_react15.default.createElement(
         Compose,
         {
           c,
           onHome: goBack,
           onSend: (text) => navigate({ name: "send", item: { kind: "text", text }, device: route.device })
         }
-      ) : route.name === "receive" ? /* @__PURE__ */ import_react14.default.createElement(Receive, { c, code: route.code, device: route.device, onHome: goBack }) : route.name === "settings" ? /* @__PURE__ */ import_react14.default.createElement(
+      ) : route.name === "receive" ? /* @__PURE__ */ import_react15.default.createElement(Receive, { c, code: route.code, device: route.device, onHome: goBack }) : route.name === "chat" ? /* @__PURE__ */ import_react15.default.createElement(
+        ChatScreen,
+        {
+          c,
+          device: route.device,
+          onHome: goBack,
+          onSettings: (section) => navigate({ name: "settings", section })
+        }
+      ) : route.name === "settings" ? /* @__PURE__ */ import_react15.default.createElement(
         Settings,
         {
           c,
           themeName,
           onTheme: setThemeName,
           onHome: goBack,
-          scrollToServer: route.scrollToServer
+          section: route.section,
+          onExplainChat: () => setStack((st) => [
+            ...st.slice(0, -1),
+            { name: "settings", section: "chat" },
+            { name: "explain", chat: true }
+          ])
         }
-      ) : route.name === "explain" ? /* @__PURE__ */ import_react14.default.createElement(Explain, { c, onHome: goBack }) : route.name === "guide" ? /* @__PURE__ */ import_react14.default.createElement(Guide, { c, onHome: goBack }) : route.name === "about" ? /* @__PURE__ */ import_react14.default.createElement(About, { c, onHome: goBack }) : /* @__PURE__ */ import_react14.default.createElement(
+      ) : route.name === "explain" ? /* @__PURE__ */ import_react15.default.createElement(
+        Explain,
+        {
+          c,
+          chat: route.chat,
+          onHome: goBack,
+          onChat: route.chat ? void 0 : () => navigate({ name: "explain", chat: true })
+        }
+      ) : route.name === "guide" ? /* @__PURE__ */ import_react15.default.createElement(Guide, { c, onHome: goBack }) : route.name === "about" ? /* @__PURE__ */ import_react15.default.createElement(About, { c, onHome: goBack }) : /* @__PURE__ */ import_react15.default.createElement(
         Pair,
         {
           c,
@@ -31592,9 +33392,9 @@
     direct
   }) {
     const { t: t2 } = useTranslation();
-    const [choice] = (0, import_react14.useState)(() => loadServerSettings().choice);
-    if (direct) return /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2(`transfer.${kind}Direct`));
-    return /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2(direct === false ? `transfer.${kind}ViaRelay` : `transfer.${kind}Via`, {
+    const [choice] = (0, import_react15.useState)(() => loadServerSettings().choice);
+    if (direct) return /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2(`transfer.${kind}Direct`));
+    return /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2(direct === false ? `transfer.${kind}ViaRelay` : `transfer.${kind}Via`, {
       server: t2(`settings.server.${SERVER_CHOICE_KEYS[choice]}`)
     }));
   }
@@ -31604,6 +33404,7 @@
     onCompose,
     onReceive,
     onReceiveFrom,
+    onChat,
     onPair,
     onSettings,
     onExplain,
@@ -31611,10 +33412,10 @@
     onAbout
   }) {
     const { t: t2 } = useTranslation();
-    const [code, setCode] = (0, import_react14.useState)("");
-    const [devices2, setDevices] = (0, import_react14.useState)([]);
-    const [serverChoice] = (0, import_react14.useState)(() => loadServerSettings().choice);
-    (0, import_react14.useEffect)(() => {
+    const [code, setCode] = (0, import_react15.useState)("");
+    const [devices2, setDevices] = (0, import_react15.useState)([]);
+    const [serverChoice] = (0, import_react15.useState)(() => loadServerSettings().choice);
+    (0, import_react15.useEffect)(() => {
       loadDevices().then(setDevices);
     }, []);
     const pick = async (device) => {
@@ -31631,11 +33432,12 @@
         onSend({ kind: "folder", ...folder }, device);
       }
     };
-    const [renamingId, setRenamingId] = (0, import_react14.useState)(null);
-    const [renameValue, setRenameValue] = (0, import_react14.useState)("");
-    const [removingId, setRemovingId] = (0, import_react14.useState)(null);
+    const [renamingId, setRenamingId] = (0, import_react15.useState)(null);
+    const [renameValue, setRenameValue] = (0, import_react15.useState)("");
+    const [removingId, setRemovingId] = (0, import_react15.useState)(null);
     const remove = (device) => {
       setRemovingId(null);
+      chats.remove(device.id);
       removeDevice(device.id).then(() => loadDevices().then(setDevices));
     };
     const startRename = (device) => {
@@ -31648,8 +33450,8 @@
         loadDevices().then(setDevices);
       });
     };
-    const [dropId, setDropId] = (0, import_react14.useState)(null);
-    const [dropError, setDropError] = (0, import_react14.useState)(null);
+    const [dropId, setDropId] = (0, import_react15.useState)(null);
+    const [dropError, setDropError] = (0, import_react15.useState)(null);
     const carriesFiles = (e2) => e2.dataTransfer.types.includes("Files");
     const dropOn = async (e2, device) => {
       if (!carriesFiles(e2)) return;
@@ -31664,8 +33466,11 @@
       setDropError(null);
       onSend(item, device);
     };
-    const [expandedId, setExpandedId] = (0, import_react14.useState)(null);
+    const [expandedId, setExpandedId] = (0, import_react15.useState)(null);
     const moreActions = (device) => [
+      // There whenever chat is switched on. If it cannot run - on the public
+      // server, or with an older pairing - its page says why.
+      ...loadChatEnabled() ? [{ key: "chat", label: t2("chat.open"), onClick: () => onChat(device) }] : [],
       {
         key: "sendFolder",
         label: t2("devices.sendFolder"),
@@ -31688,7 +33493,7 @@
         onClick: () => setRemovingId(device.id)
       }
     ];
-    return /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Title, { c }, t2("app.name")), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("home.tagline")), /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("home.devicesTitle")), devices2.length === 0 ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("home.devicesEmpty")) : null, devices2.map((device) => /* @__PURE__ */ import_react14.default.createElement(
+    return /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement(Title, { c }, t2("app.name")), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("home.tagline")), /* @__PURE__ */ import_react15.default.createElement(Card, { c }, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, t2("home.devicesTitle")), devices2.length === 0 ? /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("home.devicesEmpty")) : null, devices2.map((device) => /* @__PURE__ */ import_react15.default.createElement(
       "div",
       {
         key: device.id,
@@ -31714,7 +33519,7 @@
           outlineOffset: spacing(1)
         }
       },
-      removingId === device.id ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement("div", { style: { flex: 1, minWidth: 0 } }, /* @__PURE__ */ import_react14.default.createElement(
+      removingId === device.id ? /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement("div", { style: { flex: 1, minWidth: 0 } }, /* @__PURE__ */ import_react15.default.createElement(
         "div",
         {
           style: {
@@ -31726,7 +33531,7 @@
           }
         },
         deviceLabel(device)
-      ), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("devices.removeConfirm"))), /* @__PURE__ */ import_react14.default.createElement("div", { style: { width: 110 } }, /* @__PURE__ */ import_react14.default.createElement(
+      ), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("devices.removeConfirm"))), /* @__PURE__ */ import_react15.default.createElement("div", { style: { width: 110 } }, /* @__PURE__ */ import_react15.default.createElement(
         GhostButton,
         {
           c,
@@ -31734,14 +33539,14 @@
           danger: true,
           onClick: () => remove(device)
         }
-      )), /* @__PURE__ */ import_react14.default.createElement("div", { style: { width: 110 } }, /* @__PURE__ */ import_react14.default.createElement(
+      )), /* @__PURE__ */ import_react15.default.createElement("div", { style: { width: 110 } }, /* @__PURE__ */ import_react15.default.createElement(
         GhostButton,
         {
           c,
           label: t2("common.cancel"),
           onClick: () => setRemovingId(null)
         }
-      ))) : renamingId === device.id ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement("div", { style: { flex: 1 } }, /* @__PURE__ */ import_react14.default.createElement(
+      ))) : renamingId === device.id ? /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement("div", { style: { flex: 1 } }, /* @__PURE__ */ import_react15.default.createElement(
         TextInput,
         {
           c,
@@ -31752,21 +33557,21 @@
           placeholder: device.name,
           monospace: false
         }
-      )), /* @__PURE__ */ import_react14.default.createElement("div", { style: { width: 110 } }, /* @__PURE__ */ import_react14.default.createElement(
+      )), /* @__PURE__ */ import_react15.default.createElement("div", { style: { width: 110 } }, /* @__PURE__ */ import_react15.default.createElement(
         PrimaryButton,
         {
           c,
           label: t2("common.save"),
           onClick: () => commitRename(device)
         }
-      )), /* @__PURE__ */ import_react14.default.createElement("div", { style: { width: 110 } }, /* @__PURE__ */ import_react14.default.createElement(
+      )), /* @__PURE__ */ import_react15.default.createElement("div", { style: { width: 110 } }, /* @__PURE__ */ import_react15.default.createElement(
         GhostButton,
         {
           c,
           label: t2("common.cancel"),
           onClick: () => setRenamingId(null)
         }
-      ))) : /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(
+      ))) : /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement(
         "button",
         {
           onClick: () => setExpandedId(expandedId === device.id ? null : device.id),
@@ -31789,7 +33594,7 @@
             cursor: "pointer"
           }
         },
-        /* @__PURE__ */ import_react14.default.createElement(
+        /* @__PURE__ */ import_react15.default.createElement(
           "svg",
           {
             width: 18,
@@ -31805,9 +33610,9 @@
               transform: expandedId === device.id ? "rotate(90deg)" : void 0
             }
           },
-          /* @__PURE__ */ import_react14.default.createElement("path", { d: "M9 6l6 6-6 6" })
+          /* @__PURE__ */ import_react15.default.createElement("path", { d: "M9 6l6 6-6 6" })
         ),
-        /* @__PURE__ */ import_react14.default.createElement("span", { style: { minWidth: 0, display: "flex", flexDirection: "column" } }, /* @__PURE__ */ import_react14.default.createElement(
+        /* @__PURE__ */ import_react15.default.createElement("span", { style: { minWidth: 0, display: "flex", flexDirection: "column" } }, /* @__PURE__ */ import_react15.default.createElement(
           "span",
           {
             style: {
@@ -31818,21 +33623,21 @@
           },
           deviceLabel(device)
         ))
-      ), /* @__PURE__ */ import_react14.default.createElement("div", { style: { width: 110 } }, /* @__PURE__ */ import_react14.default.createElement(
+      ), /* @__PURE__ */ import_react15.default.createElement("div", { style: { width: 110 } }, /* @__PURE__ */ import_react15.default.createElement(
         PrimaryButton,
         {
           c,
           label: t2("devices.send"),
           onClick: () => pick(device)
         }
-      )), /* @__PURE__ */ import_react14.default.createElement("div", { style: { width: 110 } }, /* @__PURE__ */ import_react14.default.createElement(
+      )), /* @__PURE__ */ import_react15.default.createElement("div", { style: { width: 110 } }, /* @__PURE__ */ import_react15.default.createElement(
         GhostButton,
         {
           c,
           label: t2("devices.receive"),
           onClick: () => onReceiveFrom(device)
         }
-      )), expandedId === device.id ? /* @__PURE__ */ import_react14.default.createElement(
+      )), expandedId === device.id ? /* @__PURE__ */ import_react15.default.createElement(
         "div",
         {
           style: {
@@ -31843,7 +33648,7 @@
             gap: spacing(2)
           }
         },
-        moreActions(device).map((action) => /* @__PURE__ */ import_react14.default.createElement("div", { key: action.key, style: { minWidth: 110 } }, /* @__PURE__ */ import_react14.default.createElement(
+        moreActions(device).map((action) => /* @__PURE__ */ import_react15.default.createElement("div", { key: action.key, style: { minWidth: 110 } }, /* @__PURE__ */ import_react15.default.createElement(
           GhostButton,
           {
             c,
@@ -31853,21 +33658,21 @@
           }
         )))
       ) : null)
-    )), devices2.length > 0 ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("devices.dropHint")) : null, dropError ? /* @__PURE__ */ import_react14.default.createElement("span", { style: { color: c.danger, fontSize: fontSize.small } }, dropError) : null, /* @__PURE__ */ import_react14.default.createElement(GhostButton, { c, label: t2("home.pairNew"), onClick: onPair })), /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("home.sendTitle")), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("home.sendHint")), /* @__PURE__ */ import_react14.default.createElement(PrimaryButton, { c, label: t2("home.sendFilesButton"), onClick: () => pick() }), /* @__PURE__ */ import_react14.default.createElement(
+    )), devices2.length > 0 ? /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("devices.dropHint")) : null, dropError ? /* @__PURE__ */ import_react15.default.createElement("span", { style: { color: c.danger, fontSize: fontSize.small } }, dropError) : null, /* @__PURE__ */ import_react15.default.createElement(GhostButton, { c, label: t2("home.pairNew"), onClick: onPair })), /* @__PURE__ */ import_react15.default.createElement(Card, { c }, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, t2("home.sendTitle")), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("home.sendHint")), /* @__PURE__ */ import_react15.default.createElement(PrimaryButton, { c, label: t2("home.sendFilesButton"), onClick: () => pick() }), /* @__PURE__ */ import_react15.default.createElement(
       GhostButton,
       {
         c,
         label: t2("home.sendFolderButton"),
         onClick: () => pickFolder()
       }
-    ), /* @__PURE__ */ import_react14.default.createElement(
+    ), /* @__PURE__ */ import_react15.default.createElement(
       GhostButton,
       {
         c,
         label: t2("home.sendTextButton"),
         onClick: () => onCompose()
       }
-    )), /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("home.receiveTitle")), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("home.receiveHint")), /* @__PURE__ */ import_react14.default.createElement(
+    )), /* @__PURE__ */ import_react15.default.createElement(Card, { c }, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, t2("home.receiveTitle")), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("home.receiveHint")), /* @__PURE__ */ import_react15.default.createElement(
       TextInput,
       {
         c,
@@ -31878,9 +33683,9 @@
         },
         placeholder: t2("home.receivePlaceholder")
       }
-    ), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("home.receiveServer", {
+    ), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("home.receiveServer", {
       server: t2(`settings.server.${SERVER_CHOICE_KEYS[serverChoice]}`)
-    })), /* @__PURE__ */ import_react14.default.createElement(
+    })), /* @__PURE__ */ import_react15.default.createElement(
       PrimaryButton,
       {
         c,
@@ -31888,7 +33693,7 @@
         onClick: () => onReceive(code.trim()),
         disabled: !CODE_RE.test(code.trim())
       }
-    )), /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("home.moreTitle")), /* @__PURE__ */ import_react14.default.createElement(GhostButton, { c, label: t2("home.explainLink"), onClick: onExplain }), /* @__PURE__ */ import_react14.default.createElement(GhostButton, { c, label: t2("home.guideLink"), onClick: onGuide }), /* @__PURE__ */ import_react14.default.createElement(GhostButton, { c, label: t2("home.settingsLink"), onClick: onSettings }), /* @__PURE__ */ import_react14.default.createElement(GhostButton, { c, label: t2("home.aboutLink"), onClick: onAbout })));
+    )), /* @__PURE__ */ import_react15.default.createElement(Card, { c }, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, t2("home.moreTitle")), /* @__PURE__ */ import_react15.default.createElement(GhostButton, { c, label: t2("home.explainLink"), onClick: onExplain }), /* @__PURE__ */ import_react15.default.createElement(GhostButton, { c, label: t2("home.guideLink"), onClick: onGuide }), /* @__PURE__ */ import_react15.default.createElement(GhostButton, { c, label: t2("home.settingsLink"), onClick: onSettings }), /* @__PURE__ */ import_react15.default.createElement(GhostButton, { c, label: t2("home.aboutLink"), onClick: onAbout })));
   }
   function Compose({
     c,
@@ -31896,9 +33701,9 @@
     onSend
   }) {
     const { t: t2 } = useTranslation();
-    const [text, setText] = (0, import_react14.useState)("");
+    const [text, setText] = (0, import_react15.useState)("");
     const ready = text.trim().length > 0;
-    return /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Title, { c, onBack: onHome }, t2("text.title")), /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("text.compose")), /* @__PURE__ */ import_react14.default.createElement(
+    return /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement(Title, { c, onBack: onHome }, t2("text.title")), /* @__PURE__ */ import_react15.default.createElement(Card, { c }, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, t2("text.compose")), /* @__PURE__ */ import_react15.default.createElement(
       TextArea,
       {
         c,
@@ -31910,7 +33715,7 @@
           if (ready) onSend(text);
         }
       }
-    ), /* @__PURE__ */ import_react14.default.createElement(
+    ), /* @__PURE__ */ import_react15.default.createElement(
       PrimaryButton,
       {
         c,
@@ -31918,7 +33723,7 @@
         onClick: () => onSend(text),
         disabled: !ready
       }
-    ), !ready ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("text.empty")) : null));
+    ), !ready ? /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("text.empty")) : null));
   }
   function Send({
     c,
@@ -31928,20 +33733,20 @@
     onServerSettings
   }) {
     const { t: t2 } = useTranslation();
-    const [phase, setPhase] = (0, import_react14.useState)("starting");
-    const [code, setCode] = (0, import_react14.useState)("");
-    const [direct, setDirect] = (0, import_react14.useState)(null);
-    const [pct, setPct] = (0, import_react14.useState)(0);
-    const [packPct, setPackPct] = (0, import_react14.useState)(0);
-    const [skippedLinks, setSkippedLinks] = (0, import_react14.useState)(0);
-    const [error, setError] = (0, import_react14.useState)("");
-    const [serverErr, setServerErr] = (0, import_react14.useState)(false);
-    const [pairAgain, setPairAgain] = (0, import_react14.useState)(false);
-    const [copied, setCopied] = (0, import_react14.useState)(false);
-    const idRef = (0, import_react14.useRef)(0);
-    const cancelledRef = (0, import_react14.useRef)(false);
-    (0, import_react14.useEffect)(() => {
-      const id = nextId++;
+    const [phase, setPhase] = (0, import_react15.useState)("starting");
+    const [code, setCode] = (0, import_react15.useState)("");
+    const [direct, setDirect] = (0, import_react15.useState)(null);
+    const [pct, setPct] = (0, import_react15.useState)(0);
+    const [packPct, setPackPct] = (0, import_react15.useState)(0);
+    const [skippedLinks, setSkippedLinks] = (0, import_react15.useState)(0);
+    const [error, setError] = (0, import_react15.useState)("");
+    const [serverErr, setServerErr] = (0, import_react15.useState)(false);
+    const [pairAgain, setPairAgain] = (0, import_react15.useState)(false);
+    const [copied, setCopied] = (0, import_react15.useState)(false);
+    const idRef = (0, import_react15.useRef)(0);
+    const cancelledRef = (0, import_react15.useRef)(false);
+    (0, import_react15.useEffect)(() => {
+      const id = newId();
       idRef.current = id;
       const what = item.kind === "text" ? t2("text.title") : item.kind === "bundle" ? itemsText(t2, item.counts) : item.name;
       let connected = false;
@@ -32065,7 +33870,7 @@
         handlers.delete(id);
       };
     }, []);
-    const cancel = () => {
+    const cancel2 = () => {
       cancelledRef.current = true;
       window.portalgems.cancel(idRef.current);
     };
@@ -32082,26 +33887,26 @@
       count: item.fileCount,
       size: formatSize(item.totalBytes)
     }) : `${item.name} \xB7 ${formatSize(item.size)}`;
-    return /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Title, { c, onBack: onHome }, t2("send.title")), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, summary), skippedLinks > 0 ? (
+    return /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement(Title, { c, onBack: onHome }, t2("send.title")), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, summary), skippedLinks > 0 ? (
       // Said once packing is over and kept to the end: a folder that
       // arrives without its links looks complete and may not work, and
       // nothing on the receiving side can tell why.
-      /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("send.linksSkipped", { n: skippedLinks }))
-    ) : null, /* @__PURE__ */ import_react14.default.createElement(TransferRoute, { c, kind: "send", direct }), /* @__PURE__ */ import_react14.default.createElement(Card, { c }, phase === "starting" ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("receive.connecting")) : null, phase === "preparing" ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, item.kind === "bundle" ? t2("files.preparing") : t2("send.preparingFolder")), /* @__PURE__ */ import_react14.default.createElement(ProgressBar, { c, pct: packPct }), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("transfer.progress", { pct: packPct }))) : null, phase === "waiting" ? device ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("paired.sendWaiting", { name: deviceLabel(device) })) : /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("send.waitingForReceiver")), /* @__PURE__ */ import_react14.default.createElement(CodeBox, { c, code }), /* @__PURE__ */ import_react14.default.createElement(
+      /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("send.linksSkipped", { n: skippedLinks }))
+    ) : null, /* @__PURE__ */ import_react15.default.createElement(TransferRoute, { c, kind: "send", direct }), /* @__PURE__ */ import_react15.default.createElement(Card, { c }, phase === "starting" ? /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("receive.connecting")) : null, phase === "preparing" ? /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, item.kind === "bundle" ? t2("files.preparing") : t2("send.preparingFolder")), /* @__PURE__ */ import_react15.default.createElement(ProgressBar, { c, pct: packPct }), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("transfer.progress", { pct: packPct }))) : null, phase === "waiting" ? device ? /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("paired.sendWaiting", { name: deviceLabel(device) })) : /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, t2("send.waitingForReceiver")), /* @__PURE__ */ import_react15.default.createElement(CodeBox, { c, code }), /* @__PURE__ */ import_react15.default.createElement(
       PrimaryButton,
       {
         c,
         label: copied ? t2("send.codeCopied") : t2("send.copyCode"),
         onClick: copy2
       }
-    )) : null, phase === "transferring" ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, item.kind === "text" ? t2("send.sendingText") : item.kind === "bundle" ? bundleText(t2, "sending", item.counts) : item.kind === "folder" ? t2("send.sendingFolder", { name: item.name }) : t2("send.sending", { name: item.name })), /* @__PURE__ */ import_react14.default.createElement(ProgressBar, { c, pct }), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("transfer.progress", { pct }))) : null, phase === "done" ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, item.kind === "text" ? t2("send.successText") : item.kind === "bundle" ? bundleText(t2, "sent", item.counts) : item.kind === "folder" ? t2("send.successFolder") : t2("send.success")), /* @__PURE__ */ import_react14.default.createElement("p", { style: { color: c.success, margin: 0 } }, summary)) : null, phase === "error" ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("errors.title")), /* @__PURE__ */ import_react14.default.createElement("p", { style: { color: c.danger, margin: 0 } }, error)) : null, phase === "cancelled" ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("errors.cancelled")) : null, phase === "peerNotOpen" && device ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement("p", { style: { color: c.danger, margin: 0 } }, t2("paired.notOpen", { name: deviceLabel(device) })), pairAgain ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("paired.pairAgainHint", { name: deviceLabel(device) })) : null) : null), busy ? /* @__PURE__ */ import_react14.default.createElement(GhostButton, { c, label: t2("common.cancel"), danger: true, onClick: cancel }) : phase === "error" && serverErr ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(
+    )) : null, phase === "transferring" ? /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, item.kind === "text" ? t2("send.sendingText") : item.kind === "bundle" ? bundleText(t2, "sending", item.counts) : item.kind === "folder" ? t2("send.sendingFolder", { name: item.name }) : t2("send.sending", { name: item.name })), /* @__PURE__ */ import_react15.default.createElement(ProgressBar, { c, pct }), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("transfer.progress", { pct }))) : null, phase === "done" ? /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, item.kind === "text" ? t2("send.successText") : item.kind === "bundle" ? bundleText(t2, "sent", item.counts) : item.kind === "folder" ? t2("send.successFolder") : t2("send.success")), /* @__PURE__ */ import_react15.default.createElement("p", { style: { color: c.success, margin: 0 } }, summary)) : null, phase === "error" ? /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, t2("errors.title")), /* @__PURE__ */ import_react15.default.createElement("p", { style: { color: c.danger, margin: 0 } }, error)) : null, phase === "cancelled" ? /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("errors.cancelled")) : null, phase === "peerNotOpen" && device ? /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement("p", { style: { color: c.danger, margin: 0 } }, t2("paired.notOpen", { name: deviceLabel(device) })), pairAgain ? /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("paired.pairAgainHint", { name: deviceLabel(device) })) : null) : null), busy ? /* @__PURE__ */ import_react15.default.createElement(GhostButton, { c, label: t2("common.cancel"), danger: true, onClick: cancel2 }) : phase === "error" && serverErr ? /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement(
       PrimaryButton,
       {
         c,
         label: t2("settings.server.change"),
         onClick: onServerSettings
       }
-    ), /* @__PURE__ */ import_react14.default.createElement(GhostButton, { c, label: t2("common.done"), onClick: onHome })) : /* @__PURE__ */ import_react14.default.createElement(PrimaryButton, { c, label: t2("common.done"), onClick: onHome }));
+    ), /* @__PURE__ */ import_react15.default.createElement(GhostButton, { c, label: t2("common.done"), onClick: onHome })) : /* @__PURE__ */ import_react15.default.createElement(PrimaryButton, { c, label: t2("common.done"), onClick: onHome }));
   }
   function Receive({
     c,
@@ -32110,23 +33915,23 @@
     onHome
   }) {
     const { t: t2 } = useTranslation();
-    const [phase, setPhase] = (0, import_react14.useState)("connecting");
-    const [offer, setOffer] = (0, import_react14.useState)(null);
-    const [direct, setDirect] = (0, import_react14.useState)(null);
-    const [pct, setPct] = (0, import_react14.useState)(0);
-    const [savedName, setSavedName] = (0, import_react14.useState)("");
-    const [savedDir, setSavedDir] = (0, import_react14.useState)("");
-    const [usedFallback, setUsedFallback] = (0, import_react14.useState)(false);
-    const [landed, setLanded] = (0, import_react14.useState)(null);
-    const [existingSize, setExistingSize] = (0, import_react14.useState)(0);
-    const [copiedText, setCopiedText] = (0, import_react14.useState)(false);
-    const [error, setError] = (0, import_react14.useState)("");
-    const [pairAgain, setPairAgain] = (0, import_react14.useState)(false);
-    const idRef = (0, import_react14.useRef)(0);
-    const cancelledRef = (0, import_react14.useRef)(false);
-    const downloadDirRef = (0, import_react14.useRef)(loadDownloadDir());
-    const pairedRef = (0, import_react14.useRef)(null);
-    const undecidedRef = (0, import_react14.useRef)(false);
+    const [phase, setPhase] = (0, import_react15.useState)("connecting");
+    const [offer, setOffer] = (0, import_react15.useState)(null);
+    const [direct, setDirect] = (0, import_react15.useState)(null);
+    const [pct, setPct] = (0, import_react15.useState)(0);
+    const [savedName, setSavedName] = (0, import_react15.useState)("");
+    const [savedDir, setSavedDir] = (0, import_react15.useState)("");
+    const [usedFallback, setUsedFallback] = (0, import_react15.useState)(false);
+    const [landed, setLanded] = (0, import_react15.useState)(null);
+    const [existingSize, setExistingSize] = (0, import_react15.useState)(0);
+    const [copiedText, setCopiedText] = (0, import_react15.useState)(false);
+    const [error, setError] = (0, import_react15.useState)("");
+    const [pairAgain, setPairAgain] = (0, import_react15.useState)(false);
+    const idRef = (0, import_react15.useRef)(0);
+    const cancelledRef = (0, import_react15.useRef)(false);
+    const downloadDirRef = (0, import_react15.useRef)(loadDownloadDir());
+    const pairedRef = (0, import_react15.useRef)(null);
+    const undecidedRef = (0, import_react15.useRef)(false);
     const finishPaired = () => {
       const held = pairedRef.current;
       pairedRef.current = null;
@@ -32137,8 +33942,8 @@
       pairedRef.current = null;
       held?.end();
     };
-    (0, import_react14.useEffect)(() => {
-      const id = nextId++;
+    (0, import_react15.useEffect)(() => {
+      const id = newId();
       idRef.current = id;
       handlers.set(id, (ev) => {
         if (ev.event === "transit") {
@@ -32154,7 +33959,7 @@
         if (o.text != null) notify(t2("notify.received"), t2("text.title"));
         setPhase(o.text != null ? "message" : "confirm");
       };
-      const failed = (e2) => {
+      const failed2 = (e2) => {
         if (cancelledRef.current) setPhase("cancelled");
         else {
           notify(t2("notify.receiveFailed"), friendlyError(t2, e2));
@@ -32184,12 +33989,12 @@
                 (now) => setPairAgain(shouldSuggestPairingAgain(now)),
                 () => void 0
               );
-              failed(new Error(t2("paired.nothingFound", { name: deviceLabel(device) })));
-            } else failed(e2);
+              failed2(new Error(t2("paired.nothingFound", { name: deviceLabel(device) })));
+            } else failed2(e2);
           }
         );
       } else if (code) {
-        window.portalgems.requestReceive(id, code, currentServer()).then(gotOffer, failed);
+        window.portalgems.requestReceive(id, code, currentServer()).then(gotOffer, failed2);
       }
       return () => {
         left = true;
@@ -32255,12 +34060,12 @@
       endPaired();
       setPhase("declined");
     };
-    const cancel = () => {
+    const cancel2 = () => {
       cancelledRef.current = true;
       window.portalgems.cancel(idRef.current);
     };
     const busy = phase === "connecting" || phase === "transferring";
-    return /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Title, { c, onBack: onHome }, t2("receive.title")), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, device ? deviceLabel(device) : code), /* @__PURE__ */ import_react14.default.createElement(TransferRoute, { c, kind: "receive", direct }), /* @__PURE__ */ import_react14.default.createElement(Card, { c }, phase === "connecting" ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, device ? t2("paired.receiveWaiting", { name: deviceLabel(device) }) : t2("receive.connecting")) : null, phase === "message" && offer?.text != null ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("text.received")), /* @__PURE__ */ import_react14.default.createElement(MessageBox, { c, text: offer.text }), /* @__PURE__ */ import_react14.default.createElement(
+    return /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement(Title, { c, onBack: onHome }, t2("receive.title")), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, device ? deviceLabel(device) : code), /* @__PURE__ */ import_react15.default.createElement(TransferRoute, { c, kind: "receive", direct }), /* @__PURE__ */ import_react15.default.createElement(Card, { c }, phase === "connecting" ? /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, device ? t2("paired.receiveWaiting", { name: deviceLabel(device) }) : t2("receive.connecting")) : null, phase === "message" && offer?.text != null ? /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, t2("text.received")), /* @__PURE__ */ import_react15.default.createElement(MessageBox, { c, text: offer.text }), /* @__PURE__ */ import_react15.default.createElement(
       PrimaryButton,
       {
         c,
@@ -32271,23 +34076,23 @@
           setTimeout(() => setCopiedText(false), 1500);
         }
       }
-    )) : null, phase === "confirm" && offer ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, loose ? t2("files.incoming") : offer.folder ? t2("receive.incomingFolder") : t2("receive.incoming")), /* @__PURE__ */ import_react14.default.createElement("p", { style: { color: c.text, margin: 0 } }, loose ? bundleText(t2, "summary", loose, {
+    )) : null, phase === "confirm" && offer ? /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, loose ? t2("files.incoming") : offer.folder ? t2("receive.incomingFolder") : t2("receive.incoming")), /* @__PURE__ */ import_react15.default.createElement("p", { style: { color: c.text, margin: 0 } }, loose ? bundleText(t2, "summary", loose, {
       size: formatSize(offer.folder?.numBytes ?? 0)
     }) : offer.folder ? t2("folder.summary", {
       name: offer.folder.dirName,
       count: offer.folder.numFiles,
       size: formatSize(offer.folder.numBytes)
-    }) : `${offer.fileName} \xB7 ${formatSize(offer.fileSize)}`), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, loose ? t2("files.acceptQuestion") : offer.folder ? t2("receive.acceptQuestionFolder") : t2("receive.acceptQuestion")), /* @__PURE__ */ import_react14.default.createElement(PrimaryButton, { c, label: t2("common.accept"), onClick: accept }), /* @__PURE__ */ import_react14.default.createElement(GhostButton, { c, label: t2("common.decline"), danger: true, onClick: decline })) : null, phase === "conflict" && offer ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, offer.folder ? t2("receive.existsTitleFolder") : t2("receive.existsTitle")), /* @__PURE__ */ import_react14.default.createElement("p", { style: { color: c.text, margin: 0 } }, t2(offer.folder ? "receive.existsBodyFolder" : "receive.existsBody", {
+    }) : `${offer.fileName} \xB7 ${formatSize(offer.fileSize)}`), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, loose ? t2("files.acceptQuestion") : offer.folder ? t2("receive.acceptQuestionFolder") : t2("receive.acceptQuestion")), /* @__PURE__ */ import_react15.default.createElement(PrimaryButton, { c, label: t2("common.accept"), onClick: accept }), /* @__PURE__ */ import_react15.default.createElement(GhostButton, { c, label: t2("common.decline"), danger: true, onClick: decline })) : null, phase === "conflict" && offer ? /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, offer.folder ? t2("receive.existsTitleFolder") : t2("receive.existsTitle")), /* @__PURE__ */ import_react15.default.createElement("p", { style: { color: c.text, margin: 0 } }, t2(offer.folder ? "receive.existsBodyFolder" : "receive.existsBody", {
       name: targetName,
       size: formatSize(existingSize)
-    })), /* @__PURE__ */ import_react14.default.createElement(
+    })), /* @__PURE__ */ import_react15.default.createElement(
       PrimaryButton,
       {
         c,
         label: t2("receive.keepBoth"),
         onClick: () => startTransfer(false)
       }
-    ), /* @__PURE__ */ import_react14.default.createElement(
+    ), /* @__PURE__ */ import_react15.default.createElement(
       GhostButton,
       {
         c,
@@ -32295,7 +34100,7 @@
         danger: true,
         onClick: () => startTransfer(true)
       }
-    ), /* @__PURE__ */ import_react14.default.createElement(GhostButton, { c, label: t2("common.decline"), onClick: decline })) : null, phase === "transferring" ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, loose ? bundleText(t2, "receiving", loose) : offer?.folder ? t2("receive.receivingFolder") : t2("receive.receiving")), /* @__PURE__ */ import_react14.default.createElement(ProgressBar, { c, pct }), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("transfer.progress", { pct }))) : null, phase === "done" && landed ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(
+    ), /* @__PURE__ */ import_react15.default.createElement(GhostButton, { c, label: t2("common.decline"), onClick: decline })) : null, phase === "transferring" ? /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, loose ? bundleText(t2, "receiving", loose) : offer?.folder ? t2("receive.receivingFolder") : t2("receive.receiving")), /* @__PURE__ */ import_react15.default.createElement(ProgressBar, { c, pct }), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("transfer.progress", { pct }))) : null, phase === "done" && landed ? /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement(
       "p",
       {
         style: {
@@ -32308,7 +34113,7 @@
         expected: landed.expected,
         folder: downloadDirRef.current && !usedFallback ? savedDir : null
       })
-    ), usedFallback ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("files.folderFallback")) : null) : null, phase === "done" && !landed ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, offer?.folder ? t2("receive.successFolder") : t2("receive.success")), /* @__PURE__ */ import_react14.default.createElement("p", { style: { color: c.success, margin: 0 } }, downloadDirRef.current && !usedFallback ? t2("receive.savedAsIn", { name: savedName, folder: savedDir }) : t2("receive.savedAs", { name: savedName })), usedFallback ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("receive.folderFallback")) : null) : null, phase === "declined" ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("receive.declined")) : null, phase === "error" ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("errors.title")), /* @__PURE__ */ import_react14.default.createElement("p", { style: { color: c.danger, margin: 0 } }, error), pairAgain && device ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("paired.pairAgainHint", { name: deviceLabel(device) })) : null) : null, phase === "cancelled" ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("errors.cancelled")) : null), busy ? /* @__PURE__ */ import_react14.default.createElement(GhostButton, { c, label: t2("common.cancel"), danger: true, onClick: cancel }) : phase === "confirm" || phase === "conflict" ? null : /* @__PURE__ */ import_react14.default.createElement(PrimaryButton, { c, label: t2("common.done"), onClick: onHome }));
+    ), usedFallback ? /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("files.folderFallback")) : null) : null, phase === "done" && !landed ? /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, offer?.folder ? t2("receive.successFolder") : t2("receive.success")), /* @__PURE__ */ import_react15.default.createElement("p", { style: { color: c.success, margin: 0 } }, downloadDirRef.current && !usedFallback ? t2("receive.savedAsIn", { name: savedName, folder: savedDir }) : t2("receive.savedAs", { name: savedName })), usedFallback ? /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("receive.folderFallback")) : null) : null, phase === "declined" ? /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("receive.declined")) : null, phase === "error" ? /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, t2("errors.title")), /* @__PURE__ */ import_react15.default.createElement("p", { style: { color: c.danger, margin: 0 } }, error), pairAgain && device ? /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("paired.pairAgainHint", { name: deviceLabel(device) })) : null) : null, phase === "cancelled" ? /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("errors.cancelled")) : null), busy ? /* @__PURE__ */ import_react15.default.createElement(GhostButton, { c, label: t2("common.cancel"), danger: true, onClick: cancel2 }) : phase === "confirm" || phase === "conflict" ? null : /* @__PURE__ */ import_react15.default.createElement(PrimaryButton, { c, label: t2("common.done"), onClick: onHome }));
   }
   function Pair({
     c,
@@ -32317,30 +34122,30 @@
     onReceiveFrom
   }) {
     const { t: t2 } = useTranslation();
-    const [phase, setPhase] = (0, import_react14.useState)("menu");
-    const [qrDataUrl, setQrDataUrl] = (0, import_react14.useState)("");
-    const [payloadText, setPayloadText] = (0, import_react14.useState)("");
-    const [pairCode, setPairCode] = (0, import_react14.useState)("");
-    const [entry, setEntry] = (0, import_react14.useState)("");
-    const [peer, setPeer] = (0, import_react14.useState)(null);
-    const [label, setLabel] = (0, import_react14.useState)("");
-    const [error, setError] = (0, import_react14.useState)("");
-    const [copied, setCopied] = (0, import_react14.useState)(false);
-    const cancelledRef = (0, import_react14.useRef)(false);
-    const idRef = (0, import_react14.useRef)(0);
-    (0, import_react14.useEffect)(
+    const [phase, setPhase] = (0, import_react15.useState)("menu");
+    const [qrDataUrl, setQrDataUrl] = (0, import_react15.useState)("");
+    const [payloadText, setPayloadText] = (0, import_react15.useState)("");
+    const [pairCode, setPairCode] = (0, import_react15.useState)("");
+    const [entry, setEntry] = (0, import_react15.useState)("");
+    const [peer, setPeer] = (0, import_react15.useState)(null);
+    const [label, setLabel] = (0, import_react15.useState)("");
+    const [error, setError] = (0, import_react15.useState)("");
+    const [copied, setCopied] = (0, import_react15.useState)(false);
+    const cancelledRef = (0, import_react15.useRef)(false);
+    const idRef = (0, import_react15.useRef)(0);
+    (0, import_react15.useEffect)(
       () => () => {
         handlers.delete(idRef.current);
       },
       []
     );
-    const [earlier, setEarlier] = (0, import_react14.useState)(null);
+    const [earlier, setEarlier] = (0, import_react15.useState)(null);
     const succeed = (device) => {
       setPeer(device);
       setPhase("done");
       earlierPairingFor(device).then(setEarlier, () => void 0);
     };
-    const saving = (0, import_react14.useRef)(Promise.resolve());
+    const saving = (0, import_react15.useRef)(Promise.resolve());
     const rename = (value) => {
       setLabel(value);
       if (!peer) return;
@@ -32357,7 +34162,7 @@
       const { id } = peer;
       const carried = earlier.label?.trim() ?? "";
       setEarlier(null);
-      saving.current = saving.current.then(() => replaceEarlierPairing(id, earlier.id)).catch(() => void 0);
+      saving.current = saving.current.then(() => replaceEarlierPairing(id, earlier.id)).then(() => chats.remove(earlier.id)).catch(() => void 0);
       if (label.trim().length === 0 && carried.length > 0) setLabel(carried);
     };
     const sendFirst = async (device) => {
@@ -32375,7 +34180,7 @@
       setPhase("error");
     };
     const awaitHandshake = (payload, timeoutMs) => {
-      const id = nextId++;
+      const id = newId();
       idRef.current = id;
       waitForPairingAsDisplayer(payload, id, () => cancelledRef.current, timeoutMs).then(
         (device) => succeed(device),
@@ -32387,7 +34192,7 @@
     const hostWithCode = async () => {
       const myName = await myDeviceName();
       const payload = createPairingPayload(myName);
-      const id = nextId++;
+      const id = newId();
       idRef.current = id;
       setPairCode("");
       setPhase("hosting");
@@ -32421,7 +34226,7 @@
     };
     const completeWith = async (payload) => {
       const myName = await myDeviceName();
-      const id = nextId++;
+      const id = newId();
       idRef.current = id;
       let timedOut = false;
       const timer = setTimeout(() => {
@@ -32442,12 +34247,16 @@
         failWith(t2("pair.invalidPayload"));
         return;
       }
+      if (input.kind === "old-payload") {
+        failWith(t2("pair.oldPayload"));
+        return;
+      }
       setPhase("working");
       if (input.kind === "payload") {
         completeWith(input.payload);
         return;
       }
-      const id = nextId++;
+      const id = newId();
       idRef.current = id;
       let offer;
       try {
@@ -32463,7 +34272,7 @@
       }
       const payload = parsePairingPayload(offer.text);
       if (!payload) {
-        failWith(t2("pair.notAnInvitation"));
+        failWith(t2(isOldPairingPayload(offer.text) ? "pair.oldPayload" : "pair.notAnInvitation"));
         return;
       }
       completeWith(payload);
@@ -32478,7 +34287,7 @@
       window.portalgems.cancel(idRef.current);
       onHome();
     };
-    return /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Title, { c, onBack: onHome }, t2("pair.title")), phase === "menu" ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(PrimaryButton, { c, label: t2("pair.codeButton"), onClick: hostWithCode }), /* @__PURE__ */ import_react14.default.createElement(GhostButton, { c, label: t2("pair.showButton"), onClick: show })), /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(
+    return /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement(Title, { c, onBack: onHome }, t2("pair.title")), phase === "menu" ? /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement(Card, { c }, /* @__PURE__ */ import_react15.default.createElement(PrimaryButton, { c, label: t2("pair.codeButton"), onClick: hostWithCode }), /* @__PURE__ */ import_react15.default.createElement(GhostButton, { c, label: t2("pair.showButton"), onClick: show })), /* @__PURE__ */ import_react15.default.createElement(Card, { c }, /* @__PURE__ */ import_react15.default.createElement(
       TextInput,
       {
         c,
@@ -32489,7 +34298,7 @@
         },
         placeholder: t2("pair.entryPlaceholder")
       }
-    ), /* @__PURE__ */ import_react14.default.createElement(
+    ), /* @__PURE__ */ import_react15.default.createElement(
       PrimaryButton,
       {
         c,
@@ -32497,28 +34306,28 @@
         onClick: join,
         disabled: classifyPairingInput(entry) === null
       }
-    ))) : null, phase === "hosting" ? /* @__PURE__ */ import_react14.default.createElement(Card, { c }, pairCode ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("pair.codeHint")), /* @__PURE__ */ import_react14.default.createElement(CodeBox, { c, code: pairCode }), /* @__PURE__ */ import_react14.default.createElement(
+    ))) : null, phase === "hosting" ? /* @__PURE__ */ import_react15.default.createElement(Card, { c }, pairCode ? /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("pair.codeHint")), /* @__PURE__ */ import_react15.default.createElement(CodeBox, { c, code: pairCode }), /* @__PURE__ */ import_react15.default.createElement(
       PrimaryButton,
       {
         c,
         label: copied ? t2("send.codeCopied") : t2("send.copyCode"),
         onClick: () => copy2(pairCode)
       }
-    ), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("pair.hostWaiting"))) : /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("receive.connecting"))) : null, phase === "showing" ? /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("pair.showHint")), /* @__PURE__ */ import_react14.default.createElement("div", { style: { textAlign: "center" } }, /* @__PURE__ */ import_react14.default.createElement(
+    ), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("pair.hostWaiting"))) : /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("receive.connecting"))) : null, phase === "showing" ? /* @__PURE__ */ import_react15.default.createElement(Card, { c }, /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("pair.showHint")), /* @__PURE__ */ import_react15.default.createElement("div", { style: { textAlign: "center" } }, /* @__PURE__ */ import_react15.default.createElement(
       "img",
       {
         src: qrDataUrl,
         alt: "pairing QR",
         style: { background: "#fff", borderRadius: 8, padding: 8 }
       }
-    )), /* @__PURE__ */ import_react14.default.createElement(
+    )), /* @__PURE__ */ import_react15.default.createElement(
       PrimaryButton,
       {
         c,
         label: copied ? t2("pair.copied") : t2("pair.copyPayload"),
         onClick: () => copy2(payloadText)
       }
-    ), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("pair.waiting"))) : null, phase === "working" ? /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("pair.waiting"))) : null, phase === "done" && peer ? /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("pair.success", { name: shownName })), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("pair.successHint")), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("pair.renamePrompt")), /* @__PURE__ */ import_react14.default.createElement(
+    ), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("pair.waiting"))) : null, phase === "working" ? /* @__PURE__ */ import_react15.default.createElement(Card, { c }, /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("pair.waiting"))) : null, phase === "done" && peer ? /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement(Card, { c }, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, t2("pair.success", { name: shownName })), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("pair.successHint")), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("pair.renamePrompt")), /* @__PURE__ */ import_react15.default.createElement(
       TextInput,
       {
         c,
@@ -32527,21 +34336,21 @@
         placeholder: peer.name,
         monospace: false
       }
-    )), earlier ? /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("pair.sameName", { name: deviceLabel(earlier) })), /* @__PURE__ */ import_react14.default.createElement(GhostButton, { c, label: t2("pair.sameNameReplace"), onClick: replaceEarlier }), /* @__PURE__ */ import_react14.default.createElement(GhostButton, { c, label: t2("pair.sameNameKeep"), onClick: () => setEarlier(null) })) : null, /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("pair.firstHint")), /* @__PURE__ */ import_react14.default.createElement(
+    )), earlier ? /* @__PURE__ */ import_react15.default.createElement(Card, { c }, /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("pair.sameName", { name: deviceLabel(earlier) })), /* @__PURE__ */ import_react15.default.createElement(GhostButton, { c, label: t2("pair.sameNameReplace"), onClick: replaceEarlier }), /* @__PURE__ */ import_react15.default.createElement(GhostButton, { c, label: t2("pair.sameNameKeep"), onClick: () => setEarlier(null) })) : null, /* @__PURE__ */ import_react15.default.createElement(Card, { c }, /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("pair.firstHint")), /* @__PURE__ */ import_react15.default.createElement(
       PrimaryButton,
       {
         c,
         label: t2("pair.sendFirst", { name: shownName }),
         onClick: () => void sendFirst(peer)
       }
-    ), /* @__PURE__ */ import_react14.default.createElement(
+    ), /* @__PURE__ */ import_react15.default.createElement(
       GhostButton,
       {
         c,
         label: t2("pair.receiveFirst", { name: shownName }),
         onClick: () => void storedPeer(peer).then(onReceiveFrom)
       }
-    ))) : null, phase === "error" ? /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("errors.title")), /* @__PURE__ */ import_react14.default.createElement("p", { style: { color: c.danger, margin: 0 } }, error)) : null, phase === "done" ? /* @__PURE__ */ import_react14.default.createElement(GhostButton, { c, label: t2("common.done"), onClick: onHome }) : phase === "error" ? /* @__PURE__ */ import_react14.default.createElement(PrimaryButton, { c, label: t2("common.done"), onClick: onHome }) : /* @__PURE__ */ import_react14.default.createElement(GhostButton, { c, label: t2("common.cancel"), danger: true, onClick: cancelAndBack }));
+    ))) : null, phase === "error" ? /* @__PURE__ */ import_react15.default.createElement(Card, { c }, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, t2("errors.title")), /* @__PURE__ */ import_react15.default.createElement("p", { style: { color: c.danger, margin: 0 } }, error)) : null, phase === "done" ? /* @__PURE__ */ import_react15.default.createElement(GhostButton, { c, label: t2("common.done"), onClick: onHome }) : phase === "error" ? /* @__PURE__ */ import_react15.default.createElement(PrimaryButton, { c, label: t2("common.done"), onClick: onHome }) : /* @__PURE__ */ import_react15.default.createElement(GhostButton, { c, label: t2("common.cancel"), danger: true, onClick: cancelAndBack }));
   }
   var LANGUAGE_LABELS = {
     en: "English",
@@ -32556,14 +34365,15 @@
     themeName,
     onTheme,
     onHome,
-    scrollToServer
+    onExplainChat,
+    section
   }) {
     const { t: t2, i18n } = useTranslation();
-    const [server, setServer] = (0, import_react14.useState)(() => loadServerSettings());
-    const [downloadDir, setDownloadDir] = (0, import_react14.useState)(() => loadDownloadDir());
-    const [deviceName, setDeviceName] = (0, import_react14.useState)(() => loadDeviceNameOverride());
-    const [hostName, setHostName] = (0, import_react14.useState)("");
-    (0, import_react14.useEffect)(() => {
+    const [server, setServer] = (0, import_react15.useState)(() => loadServerSettings());
+    const [downloadDir, setDownloadDir] = (0, import_react15.useState)(() => loadDownloadDir());
+    const [deviceName, setDeviceName] = (0, import_react15.useState)(() => loadDeviceNameOverride());
+    const [hostName, setHostName] = (0, import_react15.useState)("");
+    (0, import_react15.useEffect)(() => {
       defaultDeviceName().then(setHostName);
     }, []);
     const chooseDownloadDir = async () => {
@@ -32576,21 +34386,21 @@
       saveDownloadDir(null);
       setDownloadDir(null);
     };
-    const serverRef = (0, import_react14.useRef)(null);
-    (0, import_react14.useEffect)(() => {
-      if (scrollToServer) {
-        serverRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-      }
-    }, [scrollToServer]);
-    const updateServer = (next) => {
-      setServer(next);
-      saveServerSettings(next);
+    const serverRef = (0, import_react15.useRef)(null);
+    const chatRef = (0, import_react15.useRef)(null);
+    (0, import_react15.useEffect)(() => {
+      const target = section === "server" ? serverRef : section === "chat" ? chatRef : null;
+      target?.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, [section]);
+    const updateServer = (next2) => {
+      setServer(next2);
+      saveServerSettings(next2);
     };
     const chooseServer = (choice) => updateServer({ ...server, choice });
-    const [helpSeen, setHelpSeen] = (0, import_react14.useState)(
+    const [helpSeen, setHelpSeen] = (0, import_react15.useState)(
       () => localStorage.getItem("pg-server-help-seen") === "1"
     );
-    const [helpOpen, setHelpOpen] = (0, import_react14.useState)(false);
+    const [helpOpen, setHelpOpen] = (0, import_react15.useState)(false);
     const dismissHelp = () => {
       setHelpSeen(true);
       setHelpOpen(false);
@@ -32601,10 +34411,19 @@
       setLanguage(lng);
       localStorage.setItem("pg-language", lng);
     };
-    const [notifications, setNotifications] = (0, import_react14.useState)(loadNotificationsEnabled);
+    const [notifications, setNotifications] = (0, import_react15.useState)(loadNotificationsEnabled);
     const toggleNotifications = () => {
       saveNotificationsEnabled(!notifications);
       setNotifications(!notifications);
+    };
+    const [chatEnabled, setChatEnabled] = (0, import_react15.useState)(loadChatEnabled);
+    const [chatWarning, setChatWarning] = (0, import_react15.useState)(section === "chat");
+    const chat = chatState(chatEnabled, server);
+    const switchChat = (enabled) => {
+      saveChatEnabled(enabled);
+      setChatEnabled(enabled);
+      if (!enabled) chats.forgetAll();
+      setChatWarning(false);
     };
     const row = (selected) => ({
       display: "flex",
@@ -32616,7 +34435,7 @@
       padding: `${spacing(2.5)}px ${spacing(3)}px`,
       cursor: "pointer"
     });
-    return /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Title, { c, onBack: onHome }, t2("settings.title")), /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("settings.language")), /* @__PURE__ */ import_react14.default.createElement(
+    return /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement(Title, { c, onBack: onHome }, t2("settings.title")), /* @__PURE__ */ import_react15.default.createElement(Card, { c }, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, t2("settings.language")), /* @__PURE__ */ import_react15.default.createElement(
       Dropdown,
       {
         c,
@@ -32627,7 +34446,7 @@
           label: LANGUAGE_LABELS[lng]
         }))
       }
-    )), /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("settings.theme")), THEME_NAMES.map((name) => /* @__PURE__ */ import_react14.default.createElement("div", { key: name, style: row(themeName === name), ...pressable(() => onTheme(name)) }, /* @__PURE__ */ import_react14.default.createElement("span", { style: { display: "flex", alignItems: "center", gap: spacing(2.5) } }, /* @__PURE__ */ import_react14.default.createElement(
+    )), /* @__PURE__ */ import_react15.default.createElement(Card, { c }, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, t2("settings.theme")), THEME_NAMES.map((name) => /* @__PURE__ */ import_react15.default.createElement("div", { key: name, style: row(themeName === name), ...pressable(() => onTheme(name)) }, /* @__PURE__ */ import_react15.default.createElement("span", { style: { display: "flex", alignItems: "center", gap: spacing(2.5) } }, /* @__PURE__ */ import_react15.default.createElement(
       "span",
       {
         style: {
@@ -32637,7 +34456,7 @@
           background: themes[name].light.primary
         }
       }
-    ), /* @__PURE__ */ import_react14.default.createElement("span", { style: { color: c.text } }, t2(`settings.themes.${name}`))), themeName === name ? /* @__PURE__ */ import_react14.default.createElement("span", { style: { color: c.primary, fontWeight: 700 } }, "\u2713") : null))), /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("settings.deviceName.title")), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("settings.deviceName.hint")), /* @__PURE__ */ import_react14.default.createElement(
+    ), /* @__PURE__ */ import_react15.default.createElement("span", { style: { color: c.text } }, t2(`settings.themes.${name}`))), themeName === name ? /* @__PURE__ */ import_react15.default.createElement("span", { style: { color: c.primary, fontWeight: 700 } }, "\u2713") : null))), /* @__PURE__ */ import_react15.default.createElement(Card, { c }, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, t2("settings.deviceName.title")), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("settings.deviceName.hint")), /* @__PURE__ */ import_react15.default.createElement(
       TextInput,
       {
         c,
@@ -32650,7 +34469,7 @@
         placeholder: hostName || t2("settings.deviceName.placeholder"),
         monospace: false
       }
-    ), deviceName.trim().length === 0 && hostName ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("settings.deviceName.defaultLabel", { name: hostName })) : null, deviceName.trim().length > 0 ? /* @__PURE__ */ import_react14.default.createElement(
+    ), deviceName.trim().length === 0 && hostName ? /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("settings.deviceName.defaultLabel", { name: hostName })) : null, deviceName.trim().length > 0 ? /* @__PURE__ */ import_react15.default.createElement(
       GhostButton,
       {
         c,
@@ -32660,7 +34479,7 @@
           setDeviceName("");
         }
       }
-    ) : null), /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("settings.downloads.title")), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("settings.downloads.hint")), /* @__PURE__ */ import_react14.default.createElement("div", { style: { ...row(false), cursor: "default" } }, /* @__PURE__ */ import_react14.default.createElement(
+    ) : null), /* @__PURE__ */ import_react15.default.createElement(Card, { c }, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, t2("settings.downloads.title")), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("settings.downloads.hint")), /* @__PURE__ */ import_react15.default.createElement("div", { style: { ...row(false), cursor: "default" } }, /* @__PURE__ */ import_react15.default.createElement(
       "span",
       {
         style: {
@@ -32671,36 +34490,76 @@
         }
       },
       downloadDir ?? t2("settings.downloads.defaultLabel")
-    )), /* @__PURE__ */ import_react14.default.createElement(
+    )), /* @__PURE__ */ import_react15.default.createElement(
       PrimaryButton,
       {
         c,
         label: t2("settings.downloads.choose"),
         onClick: chooseDownloadDir
       }
-    ), downloadDir ? /* @__PURE__ */ import_react14.default.createElement(
+    ), downloadDir ? /* @__PURE__ */ import_react15.default.createElement(
       GhostButton,
       {
         c,
         label: t2("settings.downloads.reset"),
         onClick: resetDownloadDir
       }
-    ) : null), /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("settings.notifications.title")), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("settings.notifications.hint")), /* @__PURE__ */ import_react14.default.createElement(
+    ) : null), /* @__PURE__ */ import_react15.default.createElement(Card, { c }, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, t2("settings.notifications.title")), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("settings.notifications.hint")), /* @__PURE__ */ import_react15.default.createElement(
       "div",
       {
         "aria-checked": notifications,
         style: row(notifications),
         ...pressable(toggleNotifications, "switch")
       },
-      /* @__PURE__ */ import_react14.default.createElement("span", { style: { color: c.text } }, t2("settings.notifications.title")),
-      /* @__PURE__ */ import_react14.default.createElement("span", { style: { color: notifications ? c.primary : c.textMuted } }, t2(notifications ? "settings.notifications.on" : "settings.notifications.off"))
-    )), /* @__PURE__ */ import_react14.default.createElement("div", { ref: serverRef, style: { scrollMarginTop: spacing(16) } }, /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(
+      /* @__PURE__ */ import_react15.default.createElement("span", { style: { color: c.text } }, t2("settings.notifications.title")),
+      /* @__PURE__ */ import_react15.default.createElement("span", { style: { color: notifications ? c.primary : c.textMuted } }, t2(notifications ? "settings.notifications.on" : "settings.notifications.off"))
+    )), /* @__PURE__ */ import_react15.default.createElement("div", { ref: chatRef, style: { scrollMarginTop: spacing(16) } }, /* @__PURE__ */ import_react15.default.createElement(Card, { c }, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, t2("settings.chat.title")), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("settings.chat.hint")), chat === "public-server" ? /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement(
+      "div",
+      {
+        role: "switch",
+        "aria-checked": false,
+        "aria-disabled": true,
+        style: { ...row(false), cursor: "default" }
+      },
+      /* @__PURE__ */ import_react15.default.createElement("span", { style: { color: c.textMuted } }, t2("settings.chat.title")),
+      /* @__PURE__ */ import_react15.default.createElement("span", { style: { color: c.textMuted } }, t2("settings.chat.unavailable"))
+    ), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("settings.chat.publicServer"))) : chat === "off" && chatWarning ? /* @__PURE__ */ import_react15.default.createElement(
+      "div",
+      {
+        style: {
+          border: `1px solid ${c.primary}`,
+          background: c.codeBg,
+          borderRadius: 10,
+          padding: spacing(3),
+          display: "flex",
+          flexDirection: "column",
+          gap: spacing(3)
+        }
+      },
+      /* @__PURE__ */ import_react15.default.createElement("div", { style: { color: c.text, fontWeight: 700 } }, t2("settings.chat.before")),
+      CHAT_WARNINGS.map((key) => /* @__PURE__ */ import_react15.default.createElement("div", { key, style: { color: c.text, fontSize: fontSize.small, lineHeight: 1.5 } }, /* @__PURE__ */ import_react15.default.createElement("div", { style: { fontWeight: 700 } }, t2(`settings.chat.warnings.${key}.title`)), t2(`settings.chat.warnings.${key}.body`))),
+      /* @__PURE__ */ import_react15.default.createElement(PrimaryButton, { c, label: t2("settings.chat.enable"), onClick: () => switchChat(true) }),
+      /* @__PURE__ */ import_react15.default.createElement(GhostButton, { c, label: t2("explainChat.title"), onClick: onExplainChat }),
+      /* @__PURE__ */ import_react15.default.createElement(GhostButton, { c, label: t2("common.cancel"), onClick: () => setChatWarning(false) })
+    ) : /* @__PURE__ */ import_react15.default.createElement(
+      "div",
+      {
+        "aria-checked": chat === "on",
+        style: row(chat === "on"),
+        ...pressable(
+          () => chat === "on" ? switchChat(false) : setChatWarning(true),
+          "switch"
+        )
+      },
+      /* @__PURE__ */ import_react15.default.createElement("span", { style: { color: c.text } }, t2("settings.chat.title")),
+      /* @__PURE__ */ import_react15.default.createElement("span", { style: { color: chat === "on" ? c.primary : c.textMuted } }, t2(chat === "on" ? "settings.chat.on" : "settings.chat.off"))
+    ), chat === "off" ? null : /* @__PURE__ */ import_react15.default.createElement(GhostButton, { c, label: t2("explainChat.title"), onClick: onExplainChat }))), /* @__PURE__ */ import_react15.default.createElement("div", { ref: serverRef, style: { scrollMarginTop: spacing(16) } }, /* @__PURE__ */ import_react15.default.createElement(Card, { c }, /* @__PURE__ */ import_react15.default.createElement(
       "div",
       {
         style: { display: "flex", alignItems: "center", justifyContent: "space-between" }
       },
-      /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("settings.server.title")),
-      /* @__PURE__ */ import_react14.default.createElement(
+      /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, t2("settings.server.title")),
+      /* @__PURE__ */ import_react15.default.createElement(
         "span",
         {
           ...pressable(() => setHelpOpen(true)),
@@ -32710,7 +34569,7 @@
         },
         "\u24D8"
       )
-    ), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("settings.server.hint")), showHelp ? /* @__PURE__ */ import_react14.default.createElement(
+    ), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("settings.server.hint")), showHelp ? /* @__PURE__ */ import_react15.default.createElement(
       "div",
       {
         style: {
@@ -32721,9 +34580,9 @@
           marginTop: spacing(1)
         }
       },
-      /* @__PURE__ */ import_react14.default.createElement("div", { style: { color: c.text, fontWeight: 700, marginBottom: spacing(1.5) } }, t2("explain.choosingTitle")),
-      /* @__PURE__ */ import_react14.default.createElement("div", { style: { color: c.text, fontSize: fontSize.small, lineHeight: 1.5 } }, t2("explain.choosingBody")),
-      /* @__PURE__ */ import_react14.default.createElement("div", { style: { display: "flex", justifyContent: "flex-end", marginTop: spacing(2) } }, /* @__PURE__ */ import_react14.default.createElement(
+      /* @__PURE__ */ import_react15.default.createElement("div", { style: { color: c.text, fontWeight: 700, marginBottom: spacing(1.5) } }, t2("explain.choosingTitle")),
+      /* @__PURE__ */ import_react15.default.createElement("div", { style: { color: c.text, fontSize: fontSize.small, lineHeight: 1.5 } }, t2("explain.choosingBody")),
+      /* @__PURE__ */ import_react15.default.createElement("div", { style: { display: "flex", justifyContent: "flex-end", marginTop: spacing(2) } }, /* @__PURE__ */ import_react15.default.createElement(
         "span",
         {
           ...pressable(dismissHelp),
@@ -32733,17 +34592,17 @@
       ))
     ) : null, availableServerChoices().map((choice) => {
       const key = choice === "public" ? "choicePublic" : choice === "portalgems" ? "choicePortalgems" : "choiceCustom";
-      return /* @__PURE__ */ import_react14.default.createElement(
+      return /* @__PURE__ */ import_react15.default.createElement(
         "div",
         {
           key: choice,
           style: row(server.choice === choice),
           ...pressable(() => chooseServer(choice))
         },
-        /* @__PURE__ */ import_react14.default.createElement("span", { style: { display: "flex", flexDirection: "column" } }, /* @__PURE__ */ import_react14.default.createElement("span", { style: { color: c.text } }, t2(`settings.server.${key}`)), /* @__PURE__ */ import_react14.default.createElement("span", { style: { color: c.textMuted, fontSize: fontSize.small } }, t2(`settings.server.${key}Hint`))),
-        server.choice === choice ? /* @__PURE__ */ import_react14.default.createElement("span", { style: { color: c.primary, fontWeight: 700 } }, "\u2713") : null
+        /* @__PURE__ */ import_react15.default.createElement("span", { style: { display: "flex", flexDirection: "column" } }, /* @__PURE__ */ import_react15.default.createElement("span", { style: { color: c.text } }, t2(`settings.server.${key}`)), /* @__PURE__ */ import_react15.default.createElement("span", { style: { color: c.textMuted, fontSize: fontSize.small } }, t2(`settings.server.${key}Hint`))),
+        server.choice === choice ? /* @__PURE__ */ import_react15.default.createElement("span", { style: { color: c.primary, fontWeight: 700 } }, "\u2713") : null
       );
-    }), server.choice === "custom" ? /* @__PURE__ */ import_react14.default.createElement("div", { style: { display: "flex", flexDirection: "column", gap: spacing(2) } }, /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("settings.server.leaveBlankHint")), /* @__PURE__ */ import_react14.default.createElement("span", { style: { color: c.textMuted, fontSize: fontSize.small } }, t2("settings.server.rendezvousLabel")), /* @__PURE__ */ import_react14.default.createElement(
+    }), server.choice === "custom" ? /* @__PURE__ */ import_react15.default.createElement("div", { style: { display: "flex", flexDirection: "column", gap: spacing(2) } }, /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("settings.server.leaveBlankHint")), /* @__PURE__ */ import_react15.default.createElement("span", { style: { color: c.textMuted, fontSize: fontSize.small } }, t2("settings.server.rendezvousLabel")), /* @__PURE__ */ import_react15.default.createElement(
       TextInput,
       {
         c,
@@ -32751,7 +34610,7 @@
         onChange: (v) => updateServer({ ...server, customRendezvousUrl: v }),
         placeholder: "wss://relay.example/v1"
       }
-    ), /* @__PURE__ */ import_react14.default.createElement("span", { style: { color: c.textMuted, fontSize: fontSize.small } }, t2("settings.server.transitLabel")), /* @__PURE__ */ import_react14.default.createElement(
+    ), /* @__PURE__ */ import_react15.default.createElement("span", { style: { color: c.textMuted, fontSize: fontSize.small } }, t2("settings.server.transitLabel")), /* @__PURE__ */ import_react15.default.createElement(
       TextInput,
       {
         c,
@@ -32759,7 +34618,7 @@
         onChange: (v) => updateServer({ ...server, customTransitUrl: v }),
         placeholder: "tcp://transit.example:4001"
       }
-    ), !isCustomServerUsable(server) ? /* @__PURE__ */ import_react14.default.createElement("span", { style: { color: c.danger, fontSize: fontSize.small } }, t2("settings.server.invalidUrl")) : null) : null)), /* @__PURE__ */ import_react14.default.createElement(PrimaryButton, { c, label: t2("common.done"), onClick: onHome }));
+    ), !isCustomServerUsable(server) ? /* @__PURE__ */ import_react15.default.createElement("span", { style: { color: c.danger, fontSize: fontSize.small } }, t2("settings.server.invalidUrl")) : null) : null)), /* @__PURE__ */ import_react15.default.createElement(PrimaryButton, { c, label: t2("common.done"), onClick: onHome }));
   }
   var EXPLAIN_SECTIONS = ["codes", "e2e", "direct", "servers", "choosing", "pairing", "limits"];
   var GUIDE_SECTIONS = [
@@ -32768,6 +34627,7 @@
     "receive",
     "pair",
     "devices",
+    "chat",
     "drop",
     "settings",
     "server",
@@ -32776,12 +34636,12 @@
   ];
   function Guide({ c, onHome }) {
     const { t: t2 } = useTranslation();
-    return /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Title, { c, onBack: onHome }, t2("guide.title")), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("guide.intro")), GUIDE_SECTIONS.map((key) => /* @__PURE__ */ import_react14.default.createElement(Card, { key, c }, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2(`guide.${key}Title`)), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2(`guide.${key}Body`)))), /* @__PURE__ */ import_react14.default.createElement(PrimaryButton, { c, label: t2("common.done"), onClick: onHome }));
+    return /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement(Title, { c, onBack: onHome }, t2("guide.title")), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("guide.intro")), GUIDE_SECTIONS.map((key) => /* @__PURE__ */ import_react15.default.createElement(Card, { key, c }, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, t2(`guide.${key}Title`)), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2(`guide.${key}Body`)))), /* @__PURE__ */ import_react15.default.createElement(PrimaryButton, { c, label: t2("common.done"), onClick: onHome }));
   }
   function About({ c, onHome }) {
     const { t: t2 } = useTranslation();
-    const [version, setVersion] = (0, import_react14.useState)("");
-    (0, import_react14.useEffect)(() => {
+    const [version, setVersion] = (0, import_react15.useState)("");
+    (0, import_react15.useEffect)(() => {
       window.portalgems.version().then(setVersion, () => void 0);
     }, []);
     const selectable = {
@@ -32791,11 +34651,17 @@
       overflowWrap: "anywhere",
       userSelect: "text"
     };
-    return /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Title, { c, onBack: onHome }, t2("about.title")), version ? /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("about.version", { version })) : null, /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("about.licenseTitle")), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("about.licenseBody"))), /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("about.sourceTitle")), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("about.sourceBody")), /* @__PURE__ */ import_react14.default.createElement("div", { style: selectable }, SOURCE_URL)), /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("about.privacyTitle")), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("about.privacyBody"))), /* @__PURE__ */ import_react14.default.createElement(Card, { c }, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2("about.componentsTitle")), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("about.componentsBody")), /* @__PURE__ */ import_react14.default.createElement("div", { style: { ...selectable, color: c.textMuted, whiteSpace: "pre-wrap" } }, COMPONENTS.desktop.map(componentLine).join("\n"))), /* @__PURE__ */ import_react14.default.createElement(PrimaryButton, { c, label: t2("common.done"), onClick: onHome }));
+    return /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement(Title, { c, onBack: onHome }, t2("about.title")), version ? /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("about.version", { version })) : null, /* @__PURE__ */ import_react15.default.createElement(Card, { c }, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, t2("about.licenseTitle")), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("about.licenseBody"))), /* @__PURE__ */ import_react15.default.createElement(Card, { c }, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, t2("about.sourceTitle")), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("about.sourceBody")), /* @__PURE__ */ import_react15.default.createElement("div", { style: selectable }, SOURCE_URL)), /* @__PURE__ */ import_react15.default.createElement(Card, { c }, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, t2("about.privacyTitle")), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("about.privacyBody"))), /* @__PURE__ */ import_react15.default.createElement(Card, { c }, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, t2("about.termsTitle")), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("about.termsBody"))), /* @__PURE__ */ import_react15.default.createElement(Card, { c }, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, t2("about.componentsTitle")), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2("about.componentsBody")), /* @__PURE__ */ import_react15.default.createElement("div", { style: { ...selectable, color: c.textMuted, whiteSpace: "pre-wrap" } }, COMPONENTS.desktop.map(componentLine).join("\n"))), /* @__PURE__ */ import_react15.default.createElement(PrimaryButton, { c, label: t2("common.done"), onClick: onHome }));
   }
-  function Explain({ c, onHome }) {
+  function Explain({
+    c,
+    chat,
+    onHome,
+    onChat
+  }) {
     const { t: t2 } = useTranslation();
-    return /* @__PURE__ */ import_react14.default.createElement(import_react14.default.Fragment, null, /* @__PURE__ */ import_react14.default.createElement(Title, { c, onBack: onHome }, t2("explain.title")), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2("explain.intro")), EXPLAIN_SECTIONS.map((key) => /* @__PURE__ */ import_react14.default.createElement(Card, { key, c }, /* @__PURE__ */ import_react14.default.createElement(Subtitle, { c }, t2(`explain.${key}Title`)), /* @__PURE__ */ import_react14.default.createElement(Muted, { c }, t2(`explain.${key}Body`)))), /* @__PURE__ */ import_react14.default.createElement(PrimaryButton, { c, label: t2("common.done"), onClick: onHome }));
+    const page = chat ? "explainChat" : "explain";
+    return /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement(Title, { c, onBack: onHome }, t2(`${page}.title`)), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2(`${page}.intro`)), (chat ? CHAT_EXPLAINED : EXPLAIN_SECTIONS).map((key) => /* @__PURE__ */ import_react15.default.createElement(Card, { key, c }, /* @__PURE__ */ import_react15.default.createElement(Subtitle, { c }, t2(`${page}.${key}Title`)), /* @__PURE__ */ import_react15.default.createElement(Muted, { c }, t2(`${page}.${key}Body`)))), onChat ? /* @__PURE__ */ import_react15.default.createElement(GhostButton, { c, label: t2("explainChat.title"), onClick: onChat }) : null, /* @__PURE__ */ import_react15.default.createElement(PrimaryButton, { c, label: t2("common.done"), onClick: onHome }));
   }
 
   // src/renderer/index.tsx
@@ -32804,7 +34670,7 @@
     const locale = saved ?? await window.portalgems.locale().catch(() => "en");
     initI18n(locale);
     const root = (0, import_client.createRoot)(document.getElementById("root"));
-    root.render(/* @__PURE__ */ import_react15.default.createElement(App, null));
+    root.render(/* @__PURE__ */ import_react16.default.createElement(App, null));
   }
   boot();
 })();

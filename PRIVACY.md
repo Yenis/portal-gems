@@ -1,6 +1,6 @@
 # Privacy
 
-Last updated: 2026-12-25
+Last updated: 2026-12-29
 
 PortalGems moves files and messages from one device to another. It has no
 accounts, no analytics, no advertising and no telemetry, and the people who
@@ -13,7 +13,8 @@ Everything the app stores is stored locally and never uploaded:
 
 - **Paired devices** - the name of each device you paired with, and the
   secret the two devices share. The two replace that secret with a new one
-  after every transfer, so for a short while a pairing may also hold the
+  after every transfer, and now and then in a chat, so for a short while a
+  pairing may also hold the
   one before or the one after it. Beside it: which of the two devices
   showed the pairing code, the longest message the other device said it
   can receive, and how many transfers in a row have not reached it (to
@@ -22,7 +23,7 @@ Everything the app stores is stored locally and never uploaded:
   operating system's keychain where one is available, in a file only your
   account can read; on Symbian it is in the app's private directory.
 - **Settings** - language, theme, download folder, device name, which
-  connection server you chose, and whether notifications are on.
+  connection server you chose, and whether notifications and chat are on.
 
 The app keeps no history of your transfers. On the desktop and Android it
 notes, for each paired device, only when the last transfer with it
@@ -37,6 +38,33 @@ desktop programs usually do; deleting that folder removes the rest
 (`~/.config/portalgems-desktop` on Linux, `%APPDATA%\portalgems-desktop`
 on Windows, `~/Library/Application Support/portalgems-desktop` on macOS).
 
+### Chat
+
+Two paired devices can chat, once it is switched on in Settings on both. A
+conversation is held in the app's memory and nowhere else:
+
+- It is never written to storage, on your device or on any other. It is gone
+  when the app closes, when you choose to forget it, when you remove the
+  paired device, or when you switch chat off.
+- No record is kept that you chatted, with whom, or when. A chat does not
+  count for the "used last" order above. One trace remains: the two devices
+  replace their shared secret in the first message after the app starts, and
+  once a day after that, so the file the pairings are kept in shows when it
+  was last changed. That tells of a chat or a transfer, not which, or with
+  whom.
+- On Android a chat cannot be captured in a screenshot and is not shown among
+  the recent apps. On the desktop it can.
+- On Android a chat goes on when the screen is off or another app is in front,
+  until an hour has passed without a message. A notification says that a chat
+  is open, and that a message has come if one has; it never says from whom, or
+  what. If you have switched on Android's own notification history, Android
+  notes those two notifications there.
+
+Some things are beyond the app. The other person can copy what you write, or
+photograph it. A message you copy is on your clipboard, like anything else
+you copy. And the keyboard of a phone may remember words you type: on Android
+the chat asks it not to, but whether it obeys is up to the keyboard.
+
 ## What leaves your device
 
 A transfer makes two kinds of connection, and nothing else in the app
@@ -48,6 +76,12 @@ contacts anything:
 2. **To the other device**, directly when the two can reach each other, or
    through a relay when they cannot.
 
+A chat makes only the first kind: every message is encrypted on your device
+and passed to the other one through the connection server. A message leaves
+your device only once the other one is there to take it. For as long as a chat
+is open, your device also stays connected to the server and keeps
+asking it, usually every 10 to 30 seconds, which meeting slots are in use.
+
 Your files and messages, their names and their sizes are encrypted on your
 device with a key that only the two devices hold. Two paired devices also
 tell each other, inside those encrypted messages, a short fingerprint of
@@ -57,6 +91,13 @@ relay cannot read them. What they can observe is what any server can: the
 internet address a connection comes from, when it happens, the meeting-slot
 number, and - for a relay carrying a transfer - roughly how much encrypted
 data passed.
+
+From a chat, a connection server can observe for how long each device has it
+open, that two addresses exchange messages, when, and roughly how long the
+messages are. The slot numbers of a chat are longer than those of a transfer,
+so it can tell the two apart. Slot numbers in use can be listed by anyone who
+connects to the server. They are different for every message and say nothing
+about who uses them.
 
 ## The servers
 
@@ -88,7 +129,8 @@ the commands to check that a server really is logging nothing.
 ### The public magic-wormhole server
 
 Run by the magic-wormhole project, not by PortalGems. It can see the same
-things described above; what it records is up to its operators.
+things described above; what it records is up to its operators. Chat is not
+available on it.
 
 ### Your own server
 
@@ -108,8 +150,11 @@ on the other platforms only the server sees.
 
 - **Internet** - to make the two connections above.
 - **Notifications** and **foreground service** - to keep a transfer alive
-  while the screen is off and to tell you when one ends. Notifications can
-  be switched off in Settings.
+  while the screen is off and to tell you when one ends, and to keep an open
+  chat going in the same way and tell you when a message has come. What tells
+  you of an end or a message can be switched off in Settings.
+- **Keeping the phone awake** - only while a chat goes on in the background,
+  so that it can ask for messages.
 - **Camera** - asked for only when you scan a pairing QR code.
 - **Storage** - on Android 9 and older only, to save received files.
   Newer versions need no storage permission.

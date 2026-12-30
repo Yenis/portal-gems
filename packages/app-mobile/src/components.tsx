@@ -29,12 +29,17 @@ export function Card({ children }: { children: React.ReactNode }) {
 export function Title({
   children,
   onBack,
+  right,
 }: {
   children: React.ReactNode;
   onBack?: () => void;
+  /** At the far end of the line, beside the back arrow's title. */
+  right?: React.ReactNode;
 }) {
   const c = useTheme();
-  const text = <Text style={[styles.title, { color: c.text }]}>{children}</Text>;
+  const text = (
+    <Text style={[styles.title, onBack && styles.titleInRow, { color: c.text }]}>{children}</Text>
+  );
   if (!onBack) return text;
   return (
     <View style={styles.titleRow}>
@@ -57,6 +62,7 @@ export function Title({
         </Svg>
       </Pressable>
       {text}
+      {right}
     </View>
   );
 }
@@ -211,6 +217,7 @@ const styles = StyleSheet.create({
     gap: spacing(3),
   },
   title: { fontSize: fontSize.title, fontWeight: '700' },
+  titleInRow: { flex: 1 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing(2) },
   subtitle: { fontSize: fontSize.subtitle, fontWeight: '600' },
   muted: { fontSize: fontSize.body, lineHeight: 21 },

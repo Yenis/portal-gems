@@ -48,16 +48,18 @@ localhost, with no phone involved:
 ```sh
 python3 -m venv /tmp/mbvenv
 /tmp/mbvenv/bin/pip install magic-wormhole-mailbox-server magic-wormhole
-/tmp/mbvenv/bin/twist wormhole-mailbox --port tcp:4000:interface=127.0.0.1
+/tmp/mbvenv/bin/twist wormhole-mailbox --port tcp:4000:interface=127.0.0.1 \
+  --channel-db=:memory:
 
 # in another shell, a reference peer on a fixed code
 /tmp/mbvenv/bin/wormhole --relay-url ws://127.0.0.1:4000/v1 \
   send --code 7-crossover-clockwork ./payload.txt
 ```
 
-Note that the mailbox writes `relay.sqlite` into its working directory and
-crash-loops if that directory is not writable - the same trap documented for
-the production server in `docs/VPS-SETUP.md`.
+`--channel-db=:memory:` keeps the server's list of codes in memory, as on the
+production server (`docs/VPS-SETUP.md`). Without it the mailbox writes
+`relay.sqlite` into its working directory, and crash-loops if that directory
+is not writable.
 
 ## Vendored TweetNaCl
 

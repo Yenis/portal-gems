@@ -77,6 +77,28 @@ export function resolveServer(s: ServerSettings): ServerConfig {
   }
 }
 
+/// The domain of the public community server. The engine falls back to
+/// relay.magic-wormhole.io when it is given no rendezvous address
+/// (DEFAULT_RENDEZVOUS_SERVER in native/magic-wormhole).
+const PUBLIC_SERVER_DOMAIN = 'magic-wormhole.io';
+
+/// Whether these settings lead to the public community server. Asked of the
+/// address that would really be used, not of the choice: a custom server with
+/// no rendezvous address is the public one, and its address may be typed in.
+/// The relay does not matter. Taken apart by hand, because React Native's URL
+/// does not lower-case a host as a browser's does.
+export function isPublicServer(s: ServerSettings): boolean {
+  const { rendezvousUrl } = resolveServer(s);
+  if (!rendezvousUrl) return true;
+  const authority = /^[a-z][a-z0-9+.-]*:\/\/([^/?#]*)/i.exec(rendezvousUrl)?.[1] ?? '';
+  const host = authority
+    .slice(authority.lastIndexOf('@') + 1)
+    .replace(/:\d*$/, '')
+    .replace(/\.$/, '')
+    .toLowerCase();
+  return host === PUBLIC_SERVER_DOMAIN || host.endsWith(`.${PUBLIC_SERVER_DOMAIN}`);
+}
+
 /// Parse persisted JSON back into settings, tolerating anything malformed by
 /// falling back to the default (never throw into the UI).
 export function parseServerSettings(json: string | null | undefined): ServerSettings {

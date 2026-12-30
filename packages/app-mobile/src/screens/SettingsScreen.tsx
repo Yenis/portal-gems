@@ -7,12 +7,15 @@ import {
   Text,
   TextInput,
   View,
+  type LayoutChangeEvent,
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useTranslation } from 'react-i18next';
 import {
+  CHAT_WARNINGS,
   DEFAULT_SERVER_SETTINGS,
   availableServerChoices,
+  chatState,
   fontSize,
   isCustomServerUsable,
   radius,
@@ -24,6 +27,8 @@ import {
   type ServerChoice,
   type ServerSettings,
 } from '@portalgems/core';
+import { chats } from '../chat';
+import { loadChatEnabled, saveChatEnabled } from '../chatsetting';
 import { Card, GhostButton, PrimaryButton, Subtitle, Title } from '../components';
 import {
   defaultDeviceName,
@@ -54,10 +59,14 @@ const LANGUAGE_LABELS: Record<string, string> = {
 
 export default function SettingsScreen({
   onHome,
-  scrollToServer,
+  onExplainChat,
+  section,
 }: {
   onHome: () => void;
-  scrollToServer?: boolean;
+  onExplainChat: () => void;
+  /** What to show first. `chat` also opens what is said before switching it
+   *  on, if it is off. */
+  section?: 'server' | 'chat';
 }) {
   const { t, i18n } = useTranslation();
   const c = useTheme();
@@ -75,14 +84,16 @@ export default function SettingsScreen({
   }, []);
 
   // Deep-link target: scroll to the server section when arriving from the
-  // send-screen "Change server" shortcut.
+  // send-screen "Change server" shortcut, and to the chat section from a chat
+  // that is switched off or from the page about it.
   const scrollRef = useRef<ScrollView>(null);
-  const [serverY, setServerY] = useState(0);
+  const [sectionY, setSectionY] = useState(0);
   useEffect(() => {
-    if (scrollToServer && serverY > 0) {
-      scrollRef.current?.scrollTo({ y: serverY - spacing(3), animated: true });
+    if (sectionY > 0) {
+      scrollRef.current?.scrollTo({ y: sectionY - spacing(3), animated: true });
     }
-  }, [scrollToServer, serverY]);
+  }, [sectionY]);
+  const sectionShown = (e: LayoutChangeEvent) => setSectionY(e.nativeEvent.layout.y);
 
   const [server, setServer] = useState<ServerSettings>(DEFAULT_SERVER_SETTINGS);
   useEffect(() => {
@@ -118,6 +129,20 @@ export default function SettingsScreen({
   const toggleNotifications = () => {
     saveNotificationsEnabled(!notifications).catch(() => undefined);
     setNotifications(!notifications);
+  };
+
+  // Follows the server as it is changed further down.
+  const [chatEnabled, setChatEnabled] = useState(false);
+  const [chatWarning, setChatWarning] = useState(section === 'chat');
+  useEffect(() => {
+    loadChatEnabled().then(setChatEnabled);
+  }, []);
+  const chat = chatState(chatEnabled, server);
+  const switchChat = (enabled: boolean) => {
+    saveChatEnabled(enabled).catch(() => undefined);
+    setChatEnabled(enabled);
+    setChatWarning(false);
+    if (!enabled) chats.forgetAll();
   };
 
   const [downloadDir, setDownloadDir] = useState<PickedDirectory | null>(null);
@@ -312,7 +337,7 @@ export default function SettingsScreen({
       <Card>
         <Subtitle>{t('settings.notifications.title')}</Subtitle>
         <Text style={{ color: c.textMuted, fontSize: fontSize.small }}>
-          {t('settings.notifications.hint')}
+          {t('settings.notifications.hint')} {t('settings.notifications.chatHint')}
         </Text>
         <Pressable
           onPress={toggleNotifications}
@@ -329,7 +354,78 @@ export default function SettingsScreen({
         </Pressable>
       </Card>
 
-      <View onLayout={(e) => setServerY(e.nativeEvent.layout.y)}>
+      <View onLayout={section === 'chat' ? sectionShown : undefined}>
+      <Card>
+        <Subtitle>{t('settings.chat.title')}</Subtitle>
+        <Text style={{ color: c.textMuted, fontSize: fontSize.small }}>
+          {t('settings.chat.hint')}
+        </Text>
+        {chat === 'off' && chatWarning ? (
+          <View
+            style={[
+              styles.helpCard,
+              { backgroundColor: c.codeBg, borderColor: c.primary, gap: spacing(3) },
+            ]}>
+            <Text style={{ color: c.text, fontSize: fontSize.body, fontWeight: '700' }}>
+              {t('settings.chat.before')}
+            </Text>
+            {CHAT_WARNINGS.map((key) => (
+              <View key={key}>
+                <Text style={{ color: c.text, fontSize: fontSize.small, fontWeight: '700' }}>
+                  {t(`settings.chat.warnings.${key}.title`)}
+                </Text>
+                <Text
+                  style={{
+                    color: c.text,
+                    fontSize: fontSize.small,
+                    lineHeight: fontSize.body * 1.4,
+                  }}>
+                  {t(`settings.chat.warnings.${key}.body`)}
+                </Text>
+              </View>
+            ))}
+            <PrimaryButton label={t('settings.chat.enable')} onPress={() => switchChat(true)} />
+            <GhostButton label={t('explainChat.title')} onPress={onExplainChat} />
+            <GhostButton label={t('common.cancel')} onPress={() => setChatWarning(false)} />
+          </View>
+        ) : (
+          <Pressable
+            onPress={() => (chat === 'on' ? switchChat(false) : setChatWarning(true))}
+            disabled={chat === 'public-server'}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: chat === 'on', disabled: chat === 'public-server' }}
+            style={[styles.row, { borderColor: chat === 'on' ? c.primary : c.border }]}>
+            <Text
+              style={{
+                color: chat === 'public-server' ? c.textMuted : c.text,
+                fontSize: fontSize.body,
+              }}>
+              {t('settings.chat.title')}
+            </Text>
+            <Text
+              style={{ color: chat === 'on' ? c.primary : c.textMuted, fontSize: fontSize.body }}>
+              {t(
+                chat === 'on'
+                  ? 'settings.chat.on'
+                  : chat === 'off'
+                    ? 'settings.chat.off'
+                    : 'settings.chat.unavailable'
+              )}
+            </Text>
+          </Pressable>
+        )}
+        {chat === 'public-server' ? (
+          <Text style={{ color: c.textMuted, fontSize: fontSize.small }}>
+            {t('settings.chat.publicServer')}
+          </Text>
+        ) : null}
+        {chat === 'off' ? null : (
+          <GhostButton label={t('explainChat.title')} onPress={onExplainChat} />
+        )}
+      </Card>
+      </View>
+
+      <View onLayout={section === 'server' ? sectionShown : undefined}>
       <Card>
         <View style={styles.serverHeader}>
           <Subtitle>{t('settings.server.title')}</Subtitle>

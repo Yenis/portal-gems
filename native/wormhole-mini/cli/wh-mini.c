@@ -859,35 +859,6 @@ static int cmd_receive(const char *host, unsigned int port, const char *path,
  * pairs_load). That is fine for a test tool and nothing more; the phone
  * keeps its pairings in its private directory. */
 
-typedef struct {
-    const unsigned char *p;
-    unsigned long len, off;
-} TMemSource;
-
-static long mem_source(void *ctx, unsigned char *buf, unsigned long cap)
-{
-    TMemSource *m = (TMemSource *)ctx;
-    unsigned long n = m->len - m->off;
-    if (n > cap) n = cap;
-    memcpy(buf, m->p + m->off, n);
-    m->off += n;
-    return (long)n;
-}
-
-typedef struct {
-    unsigned char *p;
-    unsigned long cap, len;
-} TMemSink;
-
-static int mem_sink(void *ctx, const unsigned char *data, unsigned long len)
-{
-    TMemSink *m = (TMemSink *)ctx;
-    if (m->len + len > m->cap) return -1;   /* a handshake is tiny */
-    memcpy(m->p + m->len, data, len);
-    m->len += len;
-    return 0;
-}
-
 #define MAX_PAIRS 16
 
 /* One stored pairing. The secrets are rotation's slots (src/rotate.h); a
@@ -1105,8 +1076,6 @@ static int receive_handshake(const wh_paired_server *srv, const char *relay_host
     wh_rot_hello hello;
     wh_rot_meeting meeting;
     char code[WH_PAIR_CODE_MAX];
-    static unsigned char data[1024];
-    TMemSink sink;
     int met, rc;
 
     /* The pairing is the first rotation: both sides say so, made from the
@@ -1128,28 +1097,16 @@ static int receive_handshake(const wh_paired_server *srv, const char *relay_host
         wh_mailbox_close(&m, "errory");
         return -1;
     }
-    /* A handshake sent as a message is already here - the offer carried it,
-     * and there is no transit and nothing to accept. */
-    if (offer.is_text) {
-        wh_mailbox_close(&m, "happy");
-        return wh_pair_handshake_decode(offer.text, strlen(offer.text), name, cap, max_text);
-    }
-    if (offer.is_directory || offer.filesize > sizeof(data)) {
+    /* The handshake is a message, so it is already here: the offer carried
+     * it. A file offered in its place is not taken. */
+    if (!offer.is_text) {
         fprintf(stderr, "that was not a pairing handshake\n");
-        wh_mailbox_close(&m, "errory");
-        return -1;
-    }
-    sink.p = data;
-    sink.cap = sizeof(data);
-    sink.len = 0;
-    if (wh_xfer_accept(&m, APPID, &offer, relay_host, relay_port, &g_xfer,
-                       mem_sink, &sink, 0, 0) != 0) {
-        fprintf(stderr, "the handshake did not arrive intact\n");
+        wh_xfer_reject(&m, "not a pairing handshake");
         wh_mailbox_close(&m, "errory");
         return -1;
     }
     wh_mailbox_close(&m, "happy");
-    if (wh_pair_handshake_decode((const char *)data, sink.len, name, cap, max_text) != 0) {
+    if (wh_pair_handshake_decode(offer.text, strlen(offer.text), name, cap, max_text) != 0) {
         fprintf(stderr, "malformed handshake\n");
         return -1;
     }
@@ -1172,10 +1129,7 @@ static int cmd_pair_host(const wh_paired_server *srv, const char *relay_host,
     strncpy(p.name, myname, sizeof(p.name) - 1);
     p.name[sizeof(p.name) - 1] = '\0';
     wh_net_random(p.secret, WH_PAIR_SECRET_LEN);
-    /* We can read a message handshake, so say so: the other device then
-     * sends one, and the pairing needs no connection between the two. And
-     * the longest text we can receive. */
-    p.wants_message = 1;
+    /* The longest text we can receive. */
     p.max_text = WH_TEXT_MAX;
     if (wh_pair_encode(&p, invitation, sizeof(invitation)) < 0) return 1;
 
@@ -1223,8 +1177,6 @@ static int cmd_pair_join(const wh_paired_server *srv, const char *relay_host,
     unsigned char stored[WH_PAIR_SECRET_LEN];
     char dcode[WH_PAIR_CODE_MAX];
     char hs[256];
-    TMemSource src;
-    long hslen;
     int rc;
 
     wh_mailbox_init(&m, &g_mbufs);
@@ -1241,11 +1193,14 @@ static int cmd_pair_join(const wh_paired_server *srv, const char *relay_host,
         wh_mailbox_close(&m, "errory");
         return 1;
     }
-    if (!offer.is_text || wh_pair_decode(offer.text, strlen(offer.text), &p) != 0) {
+    rc = offer.is_text ? wh_pair_decode(offer.text, strlen(offer.text), &p) : -1;
+    if (rc != 0) {
         /* A file offered on the code is declined, so its sender fails
          * cleanly instead of waiting. */
         if (!offer.is_text) wh_xfer_reject(&m, "not a pairing invitation");
-        fprintf(stderr, "that code did not carry a pairing invitation\n");
+        fprintf(stderr, rc == WH_PAIR_OLD_INVITATION
+                            ? "the other device needs a newer PortalGems\n"
+                            : "that code did not carry a pairing invitation\n");
         wh_mailbox_close(&m, "errory");
         return 1;
     }
@@ -1263,20 +1218,11 @@ static int cmd_pair_join(const wh_paired_server *srv, const char *relay_host,
         return 1;
     }
 
-    hslen = wh_pair_handshake_encode(myname, WH_TEXT_MAX, hs, sizeof(hs));
-    if (hslen < 0) { wh_mailbox_close(&m, "errory"); return 1; }
-    /* As a message where the other side said it can read one: that needs no
-     * transit, the step most likely to fail between two devices meeting for
-     * the first time. Anything older is sent the file it expects. */
-    if (p.wants_message) {
-        rc = wh_xfer_send_text(&m, hs);
-    } else {
-        src.p = (const unsigned char *)hs;
-        src.len = (unsigned long)hslen;
-        src.off = 0;
-        rc = wh_xfer_send_file(&m, APPID, WH_PAIR_HANDSHAKE_FILE, (unsigned long)hslen,
-                               relay_host, relay_port, &g_xfer, mem_source, &src, 0, 0);
+    if (wh_pair_handshake_encode(myname, WH_TEXT_MAX, hs, sizeof(hs)) < 0) {
+        wh_mailbox_close(&m, "errory");
+        return 1;
     }
+    rc = wh_xfer_send_text(&m, hs);
     if (rc != 0) {
         fprintf(stderr, "the handshake was not delivered\n");
         wh_mailbox_close(&m, "errory");

@@ -171,10 +171,11 @@ int wh_paired_open_receiver(wh_mailbox *m, const wh_paired_server *srv,
             }
 
             secret = secrets + (i / per_secret) * WH_PAIR_SECRET_LEN;
-            if (hello && wh_rot_agreed(hello, meeting) &&
-                !wh_rot_sender_matches(secret, meeting->peer.base)) {
-                /* Someone who holds this secret but does not send on it - a
-                 * copy, or a bug. Not the device we are waiting for. */
+            if (hello && (!meeting->peer_has_hello ||
+                          !wh_rot_sender_matches(secret, meeting->peer.base))) {
+                /* Someone who holds this secret but does not send on it, or
+                 * does not say - a copy, or a bug. Not the device we are
+                 * waiting for. */
                 wh_paired_close_refused(m);
                 continue;
             }

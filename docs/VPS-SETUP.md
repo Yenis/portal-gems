@@ -54,17 +54,28 @@ After=network.target
 
 [Service]
 User=wormhole
-# REQUIRED: the mailbox writes its channel DB (relay.sqlite) in its working
-# directory. systemd's default cwd is `/`, which the service user can't write
-# to, so without this it crash-loops on startup.
 WorkingDirectory=/home/wormhole
-ExecStart=/home/wormhole/venv/bin/twist --log-level=error wormhole-mailbox --port tcp:4000:interface=127.0.0.1
+ExecStart=/home/wormhole/venv/bin/twist --log-level=error wormhole-mailbox --port tcp:4000:interface=127.0.0.1 --channel-db=:memory:
+# Never written to the swap file, and restarted if it ever grows past this.
+MemorySwapMax=0
+MemoryMax=300M
 Restart=always
 
 [Install]
 WantedBy=multi-user.target
 EOF
 ```
+
+**`--channel-db=:memory:` keeps the open meeting slots, and the encrypted
+messages waiting in them, in memory.** Without it they go into a file,
+`relay.sqlite`, and the server spends its time waiting for the disk: about
+ten messages a second on a fast one, against some seventy in memory. A
+restart forgets the slots in use, and the people in them try again.
+`MemorySwapMax=0` is the other half of it: a machine with swap (`swapon
+--show`) could otherwise write that memory to the disk all the same.
+
+A server set up before this has its database on the disk. "Moving the
+database to memory" below changes it.
 
 **Transit relay** - public on 4001 (the payload is already end-to-end
 encrypted, so it needs no TLS):
@@ -218,9 +229,58 @@ Three things sit outside the wormhole software:
 - **The hosting provider** may keep network records of its own.
 
 The mailbox still has to know each connection's address for as long as the
-connection lasts, and its working file `relay.sqlite` holds the open
-meeting slots and the encrypted messages waiting in them, without
-addresses, until both sides are done.
+connection lasts. It holds the open meeting slots and the encrypted messages
+waiting in them, without addresses, until both sides are done or the slot
+expires, and it holds them in memory. To check that none of it reaches the
+disk:
+
+```bash
+# Both should print 0: swap allowed to the mailbox, and swap it has used.
+cat /sys/fs/cgroup/system.slice/wormhole-mailbox.service/memory.swap.{max,current}
+# Should print nothing: no database file is open.
+sudo ls -l /proc/$(systemctl show -p MainPID --value wormhole-mailbox)/fd | grep sqlite
+```
+
+### Moving the database to memory
+
+For a server whose mailbox still writes `relay.sqlite`. This adds a file
+beside the unit and leaves the unit itself alone. Copy the unit's own
+`ExecStart` line (`systemctl cat wormhole-mailbox`) and add the option at its
+end; the one below is for a server with legacy clients. Exchanges under way
+at that moment have to be tried again.
+
+```bash
+sudo mkdir -p /etc/systemd/system/wormhole-mailbox.service.d
+sudo tee /etc/systemd/system/wormhole-mailbox.service.d/memory.conf >/dev/null <<'EOF'
+[Service]
+ExecStart=
+ExecStart=/home/wormhole/venv/bin/twist --log-level=error wormhole-mailbox --port tcp:4000 --channel-db=:memory:
+MemorySwapMax=0
+MemoryMax=300M
+EOF
+sudo systemctl daemon-reload
+sudo systemctl restart wormhole-mailbox
+```
+
+Run the two checks above, and a transfer. Then the old file can go:
+`sudo rm /home/wormhole/relay.sqlite`. To undo it all, remove `memory.conf`,
+then `daemon-reload` and restart.
+
+## How much it carries
+
+`scripts/server-load-test.sh` measures that on the server itself, beside the
+running services and without touching them. It starts a second mailbox and a
+second Caddy, plays 50, 100, 250 and 500 open chats, stops when replies take
+longer than a second, and removes what it made. It takes about five minutes.
+The PortalGems server, with one processor and 856 MB of memory, carries 250
+chats that are all busy at once with ease, and is short of memory at 500.
+
+```bash
+# on your computer, in the repository
+scp scripts/server-load-test.sh scripts/mailbox-load.py root@relay.example.com:/root/
+# on the server
+bash /root/server-load-test.sh
+```
 
 ## 7. Point the app at it
 
@@ -264,9 +324,9 @@ mobile app can use `wss://`.
 Symptoms we actually hit, and their fixes:
 
 - **`wormhole-mailbox` shows `Active: failed (Result: exit-code)` / crash-loops
-  ("Start request repeated too quickly").** It can't create `relay.sqlite` in
-  its working directory. Add `WorkingDirectory=/home/wormhole` to the unit (see
-  step 3), then `sudo systemctl reset-failed wormhole-mailbox` and restart. Read
+  ("Start request repeated too quickly").** Without `--channel-db=:memory:` it
+  wants to create `relay.sqlite` in its working directory, and systemd's
+  default, `/`, is not writable for it. Use the unit from step 3, then `sudo systemctl reset-failed wormhole-mailbox` and restart. Read
   the real error with `sudo journalctl -u wormhole-mailbox -n 30 --no-pager`.
 - **The cert never issues.** Ports 80/443 aren't reachable, or DNS doesn't point
   at this box. Confirm `getent hosts <domain>` matches the VPS IP, that 80+443
@@ -308,7 +368,7 @@ Change the unit from step 2:
 
 ```ini
 # was: --port tcp:4000:interface=127.0.0.1
-ExecStart=/home/wormhole/venv/bin/twist --log-level=error wormhole-mailbox --port tcp:4000
+ExecStart=/home/wormhole/venv/bin/twist --log-level=error wormhole-mailbox --port tcp:4000 --channel-db=:memory:
 ```
 
 ```sh

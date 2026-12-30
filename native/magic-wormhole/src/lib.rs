@@ -38,8 +38,8 @@ pub mod transit;
 pub mod uri;
 
 pub use crate::core::{
-    list_nameplates, AppConfig, AppID, Code, MailboxConnection, Mood, Nameplate, ParseCodeError,
-    ParseNameplateError, ParsePasswordError, Password, Wormhole, WormholeError,
+    list_nameplates, AppConfig, AppID, Code, MailboxConnection, Mood, Nameplate,
+    NameplateLister, ParseCodeError, ParseNameplateError, ParsePasswordError, Password, Wormhole, WormholeError,
     key::{Key, KeyPurpose, WormholeKey},
     rendezvous,
 };

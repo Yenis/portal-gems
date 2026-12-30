@@ -90,6 +90,7 @@
     "copied": "¡Copiado!",
     "waiting": "Esperando a que el otro dispositivo termine el emparejamiento…",
     "invalidPayload": "Eso no es un código de emparejamiento válido de PortalGems.",
+    "oldPayload": "Este código de emparejamiento viene de una versión anterior de PortalGems. Actualiza PortalGems en el otro dispositivo y vuelve a empezar allí.",
     "success": "¡Emparejado con {{name}}!",
     "failed": "El emparejamiento falló: {{message}}",
     "codeButton": "Emparejar con un código",
@@ -136,7 +137,7 @@
     "notOpen": "Parece que {{name}} no tiene PortalGems abierto. Pide que abran la aplicación e inténtalo de nuevo.",
     "receiveWaiting": "Buscando una transferencia de {{name}}…",
     "nothingFound": "No llegó nada de {{name}}. Asegúrate de que hayan pulsado Enviar e inténtalo de nuevo.",
-    "pairAgainHint": "¿Sigue sin llegar nada tras varios intentos? Si PortalGems está abierto en {{name}}, puede que los dos dispositivos se hayan perdido la pista - por ejemplo, después de restaurar uno de ellos desde una copia de seguridad. Quita el emparejamiento en ambos y vuelve a emparejarlos."
+    "pairAgainHint": "¿Sigue sin llegar nada tras varios intentos? Primero comprueba que ambos dispositivos están actualizados: PortalGems 1.5.0 o posterior, o PortalGems Mini 0.15.0 en un Nokia. Un dispositivo emparejado con una versión anterior ya no se encuentra. Si PortalGems está abierto en {{name}}, puede que los dos dispositivos se hayan perdido la pista - por ejemplo, después de restaurar uno de ellos desde una copia de seguridad. Quita el emparejamiento en ambos y vuelve a emparejarlos."
   },
   "settings": {
     "title": "Ajustes",
@@ -175,6 +176,7 @@
     "notifications": {
       "title": "Notificaciones",
       "hint": "Avisarte cuando una transferencia termina o falla, y cuando una carpeta está empaquetada y lista para enviar, mientras PortalGems está en segundo plano.",
+      "chatHint": "También cuando llega un mensaje del chat. La notificación no dice quién ha escrito ni qué.",
       "on": "Activadas",
       "off": "Desactivadas"
     },
@@ -184,6 +186,38 @@
       "defaultLabel": "Predeterminado: {{name}}",
       "placeholder": "Nombre de este dispositivo",
       "reset": "Usar predeterminado"
+    },
+    "chat": {
+      "title": "Chat",
+      "hint": "Escribe a un dispositivo emparejado mientras ambos tengáis el chat abierto. No se conserva nada.",
+      "on": "Activado",
+      "off": "Desactivado",
+      "unavailable": "No disponible",
+      "publicServer": "El chat no está disponible en el servidor público. Lo mantienen voluntarios para transferir archivos y no queremos sobrecargarlo. Elige el servidor de PortalGems o el tuyo en «Servidor de conexión».",
+      "before": "Antes de activar el chat",
+      "enable": "Activar el chat",
+      "warnings": {
+        "open": {
+          "title": "Ambos necesitáis tener el chat abierto.",
+          "body": "Un mensaje espera al otro dispositivo durante dos minutos y luego te avisa de que no se entregó. No cuentes con él para nada urgente."
+        },
+        "saved": {
+          "title": "No se guarda nada.",
+          "body": "La conversación desaparece al cerrarse la aplicación. Android puede cerrar una aplicación en segundo plano sin preguntar, y la conversación desaparece con ella."
+        },
+        "keep": {
+          "title": "La otra persona puede quedarse con lo que escribes.",
+          "body": "Puede copiarlo o hacer una foto de la pantalla."
+        },
+        "device": {
+          "title": "Quien pueda usar tu dispositivo desbloqueado puede chatear en tu nombre.",
+          "body": "Si pierdes un dispositivo, quita su emparejamiento en el otro."
+        },
+        "server": {
+          "title": "El servidor de conexión no puede leer tus mensajes.",
+          "body": "Puede ver que dos direcciones de internet están en contacto, y cuándo."
+        }
+      }
     }
   },
   "guide": {
@@ -199,6 +233,8 @@
     "pairBody": "Emparejar un dispositivo nuevo vincula dos dispositivos una sola vez, para no volver a escribir códigos entre ellos. Muestra un código QR en uno y escanéalo con el otro, o usa un código de emparejamiento si no hay cámara. Justo después de emparejar puedes darle al dispositivo un nombre a tu gusto y probar una primera transferencia. ¿Vuelves a emparejar un dispositivo? PortalGems ofrece quitar el emparejamiento anterior, que ya no funciona.",
     "devicesTitle": "Enviar a un dispositivo emparejado",
     "devicesBody": "Cada dispositivo emparejado tiene los botones Enviar y Recibir: uno pulsa Enviar y el otro pulsa Recibir junto al nombre de quien envía. PortalGems debe estar abierto en ambos. Pulsa el nombre del dispositivo para ver más: enviar una carpeta, enviar un mensaje, cambiarle el nombre o quitarlo. El último que usaste aparece arriba.",
+    "chatTitle": "Chatear con un dispositivo emparejado",
+    "chatBody": "Primero activa el chat en Ajustes, en ambos dispositivos. Luego pulsa el nombre del dispositivo en la lista y elige Chat, y que la otra persona haga lo mismo: los mensajes solo llegan mientras ambos tengáis el chat abierto. El primero puede tardar medio minuto; después van más rápido. Si nadie recoge un mensaje en dos minutos, te lo indica, y «Reintentar» lo envía otra vez. En un teléfono, el chat sigue abierto cuando la pantalla se apaga o cambias a otra aplicación, hasta que pasa una hora sin mensajes. Una notificación indica que está abierto. No se guarda nada: la conversación desaparece cuando la aplicación se cierra, y el menú de la parte superior del chat permite olvidarla antes. El chat funciona en el servidor de PortalGems o en el tuyo, no en el público.",
     "shareTitle": "Compartir desde otras apps",
     "shareBody": "En la galería o el gestor de archivos, selecciona uno o varios archivos, elige Compartir y selecciona PortalGems. Después puedes enviarlos a uno de tus dispositivos emparejados, o a cualquiera con un código de un solo uso. Varios archivos compartidos juntos van en una sola transferencia.",
     "dropTitle": "Arrastrar y soltar",
@@ -210,7 +246,7 @@
     "wormholeTitle": "Usar con otras apps de magic-wormhole",
     "wormholeBody": "PortalGems habla el protocolo estándar de magic-wormhole, así que funciona con el programa de terminal wormhole y con otras apps de magic-wormhole. Estas usan el servidor público, así que primero cambia a Servidor público en Ajustes > Servidor de conexión. Luego envía como siempre y ejecuta wormhole receive en el ordenador con el código que aparece aquí, o ejecuta allí wormhole send y escribe su código en Recibir un archivo. Funcionan archivos, carpetas y mensajes. El emparejamiento es una función de PortalGems, así que con otras apps usa códigos de un solo uso. Después vuelve al servidor de PortalGems si tus otros dispositivos lo usan.",
     "troubleTitle": "Si una transferencia no empieza",
-    "troubleBody": "Comprueba que PortalGems está abierto en ambos dispositivos y que los dos tienen conexión. Una carpeta grande se empaqueta antes de enviarse: pulsa Recibir en el otro dispositivo cuando el que envía diga que está listo. Entre dispositivos emparejados, asegúrate de que ambos relojes marcan la hora correcta: los dispositivos la usan para encontrarse. Un código de un solo uso funciona una única vez: si algo salió mal, vuelve a iniciar el envío para obtener uno nuevo. Si las transferencias con un dispositivo emparejado fallan una y otra vez aunque PortalGems esté abierto en ambos, quita el emparejamiento en los dos dispositivos y vuelve a emparejarlos: PortalGems lo sugiere tras unos cuantos intentos."
+    "troubleBody": "Comprueba que PortalGems está abierto en ambos dispositivos y que los dos tienen conexión. Una carpeta grande se empaqueta antes de enviarse: pulsa Recibir en el otro dispositivo cuando el que envía diga que está listo. Entre dispositivos emparejados, asegúrate de que ambos relojes marcan la hora correcta: los dispositivos la usan para encontrarse. Un código de un solo uso funciona una única vez: si algo salió mal, vuelve a iniciar el envío para obtener uno nuevo. Actualiza también PortalGems en ambos: desde la 1.5.0, un dispositivo emparejado con una versión anterior no se encuentra. Si las transferencias con un dispositivo emparejado fallan una y otra vez aunque PortalGems esté abierto en ambos, quita el emparejamiento en los dos dispositivos y vuelve a emparejarlos: PortalGems lo sugiere tras unos cuantos intentos."
   },
   "explain": {
     "title": "Cómo funciona",
@@ -229,6 +265,24 @@
     "limitsBody": "Cualquiera que pueda ver tu pantalla mientras se muestra un código o un QR de emparejamiento puede usarlo. Cualquiera con acceso total a tu dispositivo desbloqueado puede leer lo que contiene. Y un observador de tu red puede saber que transferiste algo y su tamaño aproximado - pero nunca qué era.",
     "choosingTitle": "Elegir un servidor",
     "choosingBody": "PortalGems necesita un servidor de buzón para poner en contacto a dos dispositivos, y tú eliges cuál en Ajustes. El servidor público es el de la comunidad de magic-wormhole: funciona con otras apps de wormhole, aunque en raras ocasiones puede estar saturado o no disponible. El servidor de PortalGems lo gestionamos nosotros y nos esforzamos por mantenerlo fiable y siempre en marcha; por eso es el predeterminado. «Personalizado» te permite apuntar la app a cualquier servidor, incluido uno que alojes tú mismo; consulta la guía de autoalojamiento si te interesa. Elijas lo que elijas, tus archivos siguen cifrados de extremo a extremo y el servidor solo ve datos ilegibles."
+  },
+  "explainChat": {
+    "title": "Cómo funciona el chat",
+    "intro": "El chat permite que dos dispositivos emparejados se escriban. Es sencillo a propósito. Esto es lo que pasa con un mensaje, y lo que no.",
+    "openTitle": "Dos walkie-talkies, no una línea telefónica",
+    "openBody": "El chat funciona mientras ambos lo tengáis abierto. No hay ningún buzón en un servidor que guarde mensajes para más tarde. Si el otro dispositivo no está en el chat, tu mensaje espera dos minutos y luego te avisa de que no se entregó. En un teléfono, el chat sigue abierto cuando la pantalla se apaga o cambias a otra aplicación, hasta que pasa una hora sin mensajes. Una notificación indica que está abierto.",
+    "wayTitle": "Cómo llega un mensaje",
+    "wayBody": "Al emparejar dos dispositivos, acuerdan un secreto que solo ellos conocen. Para cada mensaje, ambos calculan con él el mismo punto de encuentro en el servidor de conexión, sin decírselo a nadie. Tu dispositivo va allí y espera. El otro se asoma cada diez segundos mientras os escribís, y cada treinta cuando hay calma - por eso el primer mensaje puede tardar medio minuto. Cuando se encuentran, acuerdan una clave totalmente nueva, el mensaje pasa cifrado con ella y la clave se desecha. El siguiente mensaje empieza de cero.",
+    "accountTitle": "Por qué no hay cuenta",
+    "accountBody": "Una cuenta existe para que una empresa pueda encontrarte y guardar tus mensajes hasta que te conectes. PortalGems no hace ninguna de las dos cosas. Los dos dispositivos se encuentran con el secreto del emparejamiento, y un mensaje solo se entrega mientras ambos tengáis el chat abierto.",
+    "serverTitle": "Qué ve el servidor",
+    "serverBody": "El servidor de conexión es un lugar de encuentro, no una oficina de correos. Ve que dos direcciones de internet están en contacto, cuándo, y más o menos cuánto intercambian. No puede leer un mensaje y no tiene nada que guardar: un mensaje recogido pasa en un instante, y uno que no se recoge nunca sale de tu dispositivo.",
+    "keptTitle": "No se conserva nada",
+    "keptBody": "La conversación vive solo en la memoria de la aplicación. No se escribe en tu dispositivo ni se guarda en ningún otro sitio. Sigue ahí si sales del chat y vuelves, y desaparece cuando la aplicación se cierra, cuando eliges «Olvidar esta conversación» o cuando desactivas el chat. Android puede cerrar una aplicación en segundo plano sin preguntar. Lo que la otra persona haga con lo que lee depende de ella.",
+    "whichTitle": "Qué servidor",
+    "whichBody": "El chat necesita el servidor de PortalGems o el tuyo propio. No está disponible en el servidor público de magic-wormhole, que mantienen voluntarios para transferir archivos y que no debería cargar con el tráfico de conversaciones enteras.",
+    "limitsTitle": "Contra qué no protege",
+    "limitsBody": "Quien vea tu pantalla puede leerlo. Quien tenga tu dispositivo desbloqueado puede abrir el chat en tu nombre. Una copia del secreto de emparejamiento permite a quien la tenga hacerse pasar por uno de los dispositivos hasta que ambos lo hayan sustituido - si se pierde un dispositivo, quita su emparejamiento en el otro. Quien observe tu red puede ver que tu dispositivo está en contacto con el servidor de conexión, pero no lo que se dice. Y otra persona en ese servidor podría estorbar un mensaje, de modo que tengas que enviarlo de nuevo, pero no leerlo ni cambiarlo."
   },
   "transfer": {
     "sendVia": "Enviando por: {{server}}",
@@ -275,6 +329,8 @@
     "sourceBody": "El código fuente completo, la licencia y la página de privacidad están en:",
     "privacyTitle": "Privacidad",
     "privacyBody": "Sin cuentas, sin analíticas, sin telemetría. Tus archivos y mensajes se cifran en tu dispositivo, y nadie en medio puede leerlos.",
+    "termsTitle": "Condiciones de uso",
+    "termsBody": "No uses PortalGems para nada ilegal. El servidor de PortalGems es gratuito y no ofrece garantías: puede ir lento, limitarse o apagarse. Las condiciones completas están en inglés, en TERMS.md, en la dirección de arriba.",
     "componentsTitle": "Construido sobre",
     "componentsBody": "PortalGems se apoya en el trabajo de otros. Estos componentes forman parte de esta aplicación, cada uno bajo su propia licencia. Los textos completos de las licencias están en THIRD-PARTY-LICENSES.txt en la dirección de arriba."
   },
@@ -295,5 +351,44 @@
     "received": "Mensaje recibido",
     "copy": "Copiar mensaje",
     "copied": "¡Copiado!"
+  },
+  "chat": {
+    "open": "Chat",
+    "bothOpen": "Los mensajes solo llegan mientras ambos tengáis este chat abierto.",
+    "empty": "Aún no hay mensajes.",
+    "dropped": "Los mensajes más antiguos ya no están. Un chat conserva los últimos {{max}}.",
+    "placeholder": "Escribe un mensaje",
+    "queued": "Esperando al mensaje anterior",
+    "waiting": "Esperando a {{name}}…",
+    "sent": "Enviado",
+    "failed": {
+      "unanswered": "No entregado. {{name}} no lo recogió en dos minutos.",
+      "cancelled": "Cancelado",
+      "outOfStep": "No entregado. Hay que volver a emparejar los dos dispositivos.",
+      "error": "No entregado. Comprueba tu conexión e inténtalo de nuevo."
+    },
+    "tooLong": "Un mensaje puede tener {{max}} caracteres como máximo.",
+    "tooLongFor": "Es demasiado largo para {{name}}. Acórtalo o envíalo por partes.",
+    "serverTrouble": "El servidor de conexión no responde. Hasta que lo haga no pueden llegar mensajes; el chat sigue intentándolo.",
+    "pairAgain": "Estos dos dispositivos ya no reconocen su emparejamiento. Quita el emparejamiento en ambos dispositivos y vuelve a emparejarlos.",
+    "more": "Más",
+    "forget": "Olvidar esta conversación",
+    "forgetConfirm": "¿Olvidar esta conversación? Solo se borra en tu lado; {{name}} conserva la suya.",
+    "forgetNow": "Olvidar",
+    "remove": "Quitar este dispositivo",
+    "removeConfirm": "¿Quitar este dispositivo? También se olvida la conversación. Puedes volver a emparejarlo más tarde.",
+    "oldPairing": "Este emparejamiento se hizo con una versión anterior de PortalGems y no sirve para chatear. Actualiza PortalGems en ambos dispositivos, quita el emparejamiento en los dos y vuelve a emparejarlos.",
+    "off": "El chat está desactivado. Puedes activarlo en Ajustes.",
+    "openSettings": "Abrir Ajustes",
+    "background": {
+      "open": "El chat está abierto",
+      "close": "Cerrar",
+      "arrived": "Mensaje nuevo"
+    },
+    "quit": {
+      "title": "¿Cerrar PortalGems?",
+      "body": "Tus conversaciones no se guardan y se olvidarán.",
+      "close": "Cerrar"
+    }
   }
 }

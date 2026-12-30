@@ -1,7 +1,16 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import QRCodeLib from 'qrcode';
 import {
+  CHAT_EXPLAINED,
+  CHAT_WARNINGS,
+  chatState,
   deviceLabel,
   componentLine,
   COMPONENTS,
@@ -16,6 +25,7 @@ import {
   friendlyError,
   bundleName,
   bundleText,
+  isOldPairingPayload,
   isServerUnreachableError,
   nextSendAttempt,
   parsePairingPayload,
@@ -73,6 +83,10 @@ import { loadThemeName, saveThemeName } from './theme';
 import { currentServer, loadServerSettings, saveServerSettings } from './server';
 import { loadDownloadDir, saveDownloadDir } from './downloads';
 import { loadLastSendDir, rememberSendLocation } from './sendlocation';
+import { ChatScreen } from './ChatScreen';
+import { chats } from './chat';
+import { loadChatEnabled, saveChatEnabled } from './chatsetting';
+import { newId } from './ids';
 import { loadNotificationsEnabled, notify, saveNotificationsEnabled } from './notifications';
 import {
   Card,
@@ -146,8 +160,18 @@ declare global {
       pairedSendText(id: number, text: string): Promise<void>;
       pairedRequest(id: number): Promise<ReceiveOffer>;
       pairedClose(id: number): Promise<void>;
+      pairedReadText(id: number): Promise<string>;
+      pairedAcknowledge(id: number): Promise<void>;
+      pairedRefuse(id: number): Promise<void>;
+      pollOpen(id: number, server?: ServerConfig): Promise<void>;
+      pollList(id: number): Promise<string[]>;
+      pollClose(id: number): Promise<void>;
+      keepRunning(on: boolean): Promise<void>;
+      askBeforeClosing(
+        words: { title: string; body: string; close: string; cancel: string } | null
+      ): Promise<void>;
+      onClosing(cb: () => void): () => void;
       listNameplates(server?: ServerConfig): Promise<string[]>;
-      accept(id: number, destDir: string): Promise<string>;
       acceptDownload(
         id: number,
         dir: string | null,
@@ -168,12 +192,8 @@ declare global {
       cancel(id: number): Promise<void>;
       deviceName(): Promise<string>;
       version(): Promise<string>;
-      tempDir(): Promise<string>;
       pairsGet(): Promise<string>;
       pairsSet(json: string): Promise<void>;
-      writeTemp(name: string, content: string): Promise<string>;
-      readText(path: string): Promise<string>;
-      deleteFile(path: string): Promise<void>;
       notify(title: string, body: string): Promise<void>;
       onEvent(cb: (ev: PgEvent) => void): void;
     };
@@ -211,7 +231,6 @@ interface ReceiveOffer {
 }
 
 const CODE_RE = /^\d+(-[a-zA-Z0-9]+)+$/;
-let nextId = 1;
 
 // Per-transfer event fan-out: screens register a handler for their id.
 const handlers = new Map<number, (ev: PgEvent) => void>();
@@ -222,9 +241,10 @@ type Route =
   | { name: 'send'; item: SendItem; device?: PairedDevice }
   | { name: 'compose'; device?: PairedDevice }
   | { name: 'receive'; code?: string; device?: PairedDevice }
+  | { name: 'chat'; device: PairedDevice }
   | { name: 'pair' }
-  | { name: 'settings'; scrollToServer?: boolean }
-  | { name: 'explain' }
+  | { name: 'settings'; section?: 'server' | 'chat' }
+  | { name: 'explain'; chat?: boolean }
   | { name: 'guide' }
   | { name: 'about' };
 
@@ -273,8 +293,8 @@ export default function App() {
     window.scrollTo(0, 0);
   }, [route]);
   // Escape goes back from a page that is only for reading or adjusting.
-  // Not from a transfer or a pairing in progress: leaving those cancels
-  // them, which is too much to hang on one key.
+  // Not from a transfer, a pairing in progress or a chat: leaving those
+  // cancels what is on its way, which is too much to hang on one key.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
@@ -283,6 +303,28 @@ export default function App() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [route.name]);
+  // Closing the app forgets every conversation, so the main process asks
+  // first, in words it is given here: it has none of its own. Told ahead,
+  // so that a window that hangs can still be closed.
+  const { t } = useTranslation();
+  const holdsChats = useSyncExternalStore(
+    (changed) => chats.subscribe(changed),
+    () => chats.holdsAnything()
+  );
+  useEffect(() => {
+    window.portalgems.askBeforeClosing(
+      holdsChats
+        ? {
+            title: t('chat.quit.title'),
+            body: t('chat.quit.body'),
+            close: t('chat.quit.close'),
+            cancel: t('common.cancel'),
+          }
+        : null
+    );
+  }, [holdsChats, t]);
+  // The user said yes: give back the slot of a message still waiting.
+  useEffect(() => window.portalgems.onClosing(() => chats.forgetAll()), []);
   const setThemeName = (name: ThemeName) => {
     setThemeNameState(name);
     saveThemeName(name);
@@ -306,6 +348,7 @@ export default function App() {
           onCompose={(device) => navigate({ name: 'compose', device })}
           onReceive={(code) => navigate({ name: 'receive', code })}
           onReceiveFrom={(device) => navigate({ name: 'receive', device })}
+          onChat={(device) => navigate({ name: 'chat', device })}
           onPair={() => navigate({ name: 'pair' })}
           onSettings={() => navigate({ name: 'settings' })}
           onExplain={() => navigate({ name: 'explain' })}
@@ -318,7 +361,7 @@ export default function App() {
           item={route.item}
           device={route.device}
           onHome={goBack}
-          onServerSettings={() => navigate({ name: 'settings', scrollToServer: true })}
+          onServerSettings={() => navigate({ name: 'settings', section: 'server' })}
         />
       ) : route.name === 'compose' ? (
         <Compose
@@ -330,16 +373,36 @@ export default function App() {
         />
       ) : route.name === 'receive' ? (
         <Receive c={c} code={route.code} device={route.device} onHome={goBack} />
+      ) : route.name === 'chat' ? (
+        <ChatScreen
+          c={c}
+          device={route.device}
+          onHome={goBack}
+          onSettings={(section) => navigate({ name: 'settings', section })}
+        />
       ) : route.name === 'settings' ? (
         <Settings
           c={c}
           themeName={themeName}
           onTheme={setThemeName}
           onHome={goBack}
-          scrollToServer={route.scrollToServer}
+          section={route.section}
+          // Coming back leads to where this was read from.
+          onExplainChat={() =>
+            setStack((st) => [
+              ...st.slice(0, -1),
+              { name: 'settings', section: 'chat' },
+              { name: 'explain', chat: true },
+            ])
+          }
         />
       ) : route.name === 'explain' ? (
-        <Explain c={c} onHome={goBack} />
+        <Explain
+          c={c}
+          chat={route.chat}
+          onHome={goBack}
+          onChat={route.chat ? undefined : () => navigate({ name: 'explain', chat: true })}
+        />
       ) : route.name === 'guide' ? (
         <Guide c={c} onHome={goBack} />
       ) : route.name === 'about' ? (
@@ -397,6 +460,7 @@ function Home({
   onCompose,
   onReceive,
   onReceiveFrom,
+  onChat,
   onPair,
   onSettings,
   onExplain,
@@ -408,6 +472,7 @@ function Home({
   onCompose: (device?: PairedDevice) => void;
   onReceive: (code: string) => void;
   onReceiveFrom: (device: PairedDevice) => void;
+  onChat: (device: PairedDevice) => void;
   onPair: () => void;
   onSettings: () => void;
   onExplain: () => void;
@@ -452,6 +517,7 @@ function Home({
   const [removingId, setRemovingId] = useState<string | null>(null);
   const remove = (device: PairedDevice) => {
     setRemovingId(null);
+    chats.remove(device.id);
     removeDevice(device.id).then(() => loadDevices().then(setDevices));
   };
 
@@ -500,6 +566,11 @@ function Home({
   const moreActions = (
     device: PairedDevice,
   ): { key: string; label: string; danger?: boolean; onClick: () => void }[] => [
+    // There whenever chat is switched on. If it cannot run - on the public
+    // server, or with an older pairing - its page says why.
+    ...(loadChatEnabled()
+      ? [{ key: 'chat', label: t('chat.open'), onClick: () => onChat(device) }]
+      : []),
     {
       key: 'sendFolder',
       label: t('devices.sendFolder'),
@@ -844,7 +915,7 @@ function Send({
   const cancelledRef = useRef(false);
 
   useEffect(() => {
-    const id = nextId++;
+    const id = newId();
     idRef.current = id;
     // What a notification calls this transfer.
     const what =
@@ -1214,7 +1285,7 @@ function Receive({
   };
 
   useEffect(() => {
-    const id = nextId++;
+    const id = newId();
     idRef.current = id;
     handlers.set(id, (ev) => {
       if (ev.event === 'transit') {
@@ -1596,6 +1667,7 @@ function Pair({
     setEarlier(null);
     saving.current = saving.current
       .then(() => replaceEarlierPairing(id, earlier.id))
+      .then(() => chats.remove(earlier.id))
       .catch(() => undefined);
     if (label.trim().length === 0 && carried.length > 0) setLabel(carried);
   };
@@ -1620,7 +1692,7 @@ function Pair({
   // same wait serves the QR path and the code path; only how long it lasts
   // differs (see PAIRING_SHOW_TIMEOUT_MS).
   const awaitHandshake = (payload: PairingPayload, timeoutMs?: number) => {
-    const id = nextId++;
+    const id = newId();
     idRef.current = id;
     waitForPairingAsDisplayer(payload, id, () => cancelledRef.current, timeoutMs).then(
       (device) => succeed(device),
@@ -1636,7 +1708,7 @@ function Pair({
   const hostWithCode = async () => {
     const myName = await myDeviceName();
     const payload = createPairingPayload(myName);
-    const id = nextId++;
+    const id = newId();
     idRef.current = id;
     setPairCode('');
     setPhase('hosting');
@@ -1676,7 +1748,7 @@ function Pair({
   // back over the derived code and store the pairing.
   const completeWith = async (payload: PairingPayload) => {
     const myName = await myDeviceName();
-    const id = nextId++;
+    const id = newId();
     idRef.current = id;
     // Don't wait forever if the other side stopped listening.
     let timedOut = false;
@@ -1702,12 +1774,16 @@ function Pair({
       failWith(t('pair.invalidPayload'));
       return;
     }
+    if (input.kind === 'old-payload') {
+      failWith(t('pair.oldPayload'));
+      return;
+    }
     setPhase('working');
     if (input.kind === 'payload') {
       completeWith(input.payload);
       return;
     }
-    const id = nextId++;
+    const id = newId();
     idRef.current = id;
     let offer;
     try {
@@ -1725,7 +1801,7 @@ function Pair({
     }
     const payload = parsePairingPayload(offer.text);
     if (!payload) {
-      failWith(t('pair.notAnInvitation'));
+      failWith(t(isOldPairingPayload(offer.text) ? 'pair.oldPayload' : 'pair.notAnInvitation'));
       return;
     }
     completeWith(payload);
@@ -1879,13 +1955,17 @@ function Settings({
   themeName,
   onTheme,
   onHome,
-  scrollToServer,
+  onExplainChat,
+  section,
 }: {
   c: Palette;
   themeName: ThemeName;
   onTheme: (name: ThemeName) => void;
   onHome: () => void;
-  scrollToServer?: boolean;
+  onExplainChat: () => void;
+  /** What to show first. `chat` also opens what is said before switching it
+   *  on, if it is off. */
+  section?: 'server' | 'chat';
 }) {
   const { t, i18n } = useTranslation();
   const [server, setServer] = useState<ServerSettings>(() => loadServerSettings());
@@ -1911,13 +1991,14 @@ function Settings({
   };
 
   // Deep-link target: scroll to the server section when arriving from the
-  // send-screen "Change server" shortcut.
+  // send-screen "Change server" shortcut, and to the chat section from a chat
+  // that is switched off or from the page about it.
   const serverRef = useRef<HTMLDivElement>(null);
+  const chatRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (scrollToServer) {
-      serverRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  }, [scrollToServer]);
+    const target = section === 'server' ? serverRef : section === 'chat' ? chatRef : null;
+    target?.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [section]);
 
   const updateServer = (next: ServerSettings) => {
     setServer(next);
@@ -1947,6 +2028,17 @@ function Settings({
   const toggleNotifications = () => {
     saveNotificationsEnabled(!notifications);
     setNotifications(!notifications);
+  };
+
+  // Follows the server as it is changed further down.
+  const [chatEnabled, setChatEnabled] = useState(loadChatEnabled);
+  const [chatWarning, setChatWarning] = useState(section === 'chat');
+  const chat = chatState(chatEnabled, server);
+  const switchChat = (enabled: boolean) => {
+    saveChatEnabled(enabled);
+    setChatEnabled(enabled);
+    if (!enabled) chats.forgetAll();
+    setChatWarning(false);
   };
 
   const row = (selected: boolean): React.CSSProperties => ({
@@ -2067,6 +2159,63 @@ function Settings({
           </span>
         </div>
       </Card>
+      <div ref={chatRef} style={{ scrollMarginTop: spacing(16) }}>
+      <Card c={c}>
+        <Subtitle c={c}>{t('settings.chat.title')}</Subtitle>
+        <Muted c={c}>{t('settings.chat.hint')}</Muted>
+        {chat === 'public-server' ? (
+          <>
+            <div
+              role="switch"
+              aria-checked={false}
+              aria-disabled
+              style={{ ...row(false), cursor: 'default' }}>
+              <span style={{ color: c.textMuted }}>{t('settings.chat.title')}</span>
+              <span style={{ color: c.textMuted }}>{t('settings.chat.unavailable')}</span>
+            </div>
+            <Muted c={c}>{t('settings.chat.publicServer')}</Muted>
+          </>
+        ) : chat === 'off' && chatWarning ? (
+          <div
+            style={{
+              border: `1px solid ${c.primary}`,
+              background: c.codeBg,
+              borderRadius: 10,
+              padding: spacing(3),
+              display: 'flex',
+              flexDirection: 'column',
+              gap: spacing(3),
+            }}>
+            <div style={{ color: c.text, fontWeight: 700 }}>{t('settings.chat.before')}</div>
+            {CHAT_WARNINGS.map((key) => (
+              <div key={key} style={{ color: c.text, fontSize: fontSize.small, lineHeight: 1.5 }}>
+                <div style={{ fontWeight: 700 }}>{t(`settings.chat.warnings.${key}.title`)}</div>
+                {t(`settings.chat.warnings.${key}.body`)}
+              </div>
+            ))}
+            <PrimaryButton c={c} label={t('settings.chat.enable')} onClick={() => switchChat(true)} />
+            <GhostButton c={c} label={t('explainChat.title')} onClick={onExplainChat} />
+            <GhostButton c={c} label={t('common.cancel')} onClick={() => setChatWarning(false)} />
+          </div>
+        ) : (
+          <div
+            aria-checked={chat === 'on'}
+            style={row(chat === 'on')}
+            {...pressable(
+              () => (chat === 'on' ? switchChat(false) : setChatWarning(true)),
+              'switch'
+            )}>
+            <span style={{ color: c.text }}>{t('settings.chat.title')}</span>
+            <span style={{ color: chat === 'on' ? c.primary : c.textMuted }}>
+              {t(chat === 'on' ? 'settings.chat.on' : 'settings.chat.off')}
+            </span>
+          </div>
+        )}
+        {chat === 'off' ? null : (
+          <GhostButton c={c} label={t('explainChat.title')} onClick={onExplainChat} />
+        )}
+      </Card>
+      </div>
       <div ref={serverRef} style={{ scrollMarginTop: spacing(16) }}>
       <Card c={c}>
         <div
@@ -2176,6 +2325,7 @@ const GUIDE_SECTIONS = [
   'receive',
   'pair',
   'devices',
+  'chat',
   'drop',
   'settings',
   'server',
@@ -2234,6 +2384,10 @@ function About({ c, onHome }: { c: Palette; onHome: () => void }) {
         <Muted c={c}>{t('about.privacyBody')}</Muted>
       </Card>
       <Card c={c}>
+        <Subtitle c={c}>{t('about.termsTitle')}</Subtitle>
+        <Muted c={c}>{t('about.termsBody')}</Muted>
+      </Card>
+      <Card c={c}>
         <Subtitle c={c}>{t('about.componentsTitle')}</Subtitle>
         <Muted c={c}>{t('about.componentsBody')}</Muted>
         <div style={{ ...selectable, color: c.textMuted, whiteSpace: 'pre-wrap' }}>
@@ -2245,18 +2399,32 @@ function About({ c, onHome }: { c: Palette; onHome: () => void }) {
   );
 }
 
-function Explain({ c, onHome }: { c: Palette; onHome: () => void }) {
+/** How transfers work, or how chat does: two pages of the same kind. */
+function Explain({
+  c,
+  chat,
+  onHome,
+  onChat,
+}: {
+  c: Palette;
+  chat?: boolean;
+  onHome: () => void;
+  /** To the page about chat, from the other one. */
+  onChat?: () => void;
+}) {
   const { t } = useTranslation();
+  const page = chat ? 'explainChat' : 'explain';
   return (
     <>
-      <Title c={c} onBack={onHome}>{t('explain.title')}</Title>
-      <Muted c={c}>{t('explain.intro')}</Muted>
-      {EXPLAIN_SECTIONS.map((key) => (
+      <Title c={c} onBack={onHome}>{t(`${page}.title`)}</Title>
+      <Muted c={c}>{t(`${page}.intro`)}</Muted>
+      {(chat ? CHAT_EXPLAINED : EXPLAIN_SECTIONS).map((key) => (
         <Card key={key} c={c}>
-          <Subtitle c={c}>{t(`explain.${key}Title`)}</Subtitle>
-          <Muted c={c}>{t(`explain.${key}Body`)}</Muted>
+          <Subtitle c={c}>{t(`${page}.${key}Title`)}</Subtitle>
+          <Muted c={c}>{t(`${page}.${key}Body`)}</Muted>
         </Card>
       ))}
+      {onChat ? <GhostButton c={c} label={t('explainChat.title')} onClick={onChat} /> : null}
       <PrimaryButton c={c} label={t('common.done')} onClick={onHome} />
     </>
   );

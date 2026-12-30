@@ -90,6 +90,7 @@
     "copied": "Kopiert!",
     "waiting": "Warte, bis das andere Gerät die Kopplung abschließt…",
     "invalidPayload": "Das ist kein gültiger PortalGems-Kopplungscode.",
+    "oldPayload": "Dieser Kopplungscode stammt aus einer älteren Version von PortalGems. Aktualisiere PortalGems auf dem anderen Gerät und beginne dort von vorn.",
     "success": "Mit {{name}} gekoppelt!",
     "failed": "Kopplung fehlgeschlagen: {{message}}",
     "codeButton": "Mit einem Code koppeln",
@@ -136,7 +137,7 @@
     "notOpen": "{{name}} scheint PortalGems nicht geöffnet zu haben. Bitte dort die App öffnen und erneut versuchen.",
     "receiveWaiting": "Suche nach einer Übertragung von {{name}}…",
     "nothingFound": "Von {{name}} ist nichts angekommen. Stelle sicher, dass dort auf Senden getippt wurde, und versuche es erneut.",
-    "pairAgainHint": "Auch nach mehreren Versuchen nichts? Wenn PortalGems auf {{name}} geöffnet ist, haben sich die beiden Geräte vielleicht aus den Augen verloren - zum Beispiel, nachdem eines aus einer Sicherung wiederhergestellt wurde. Entferne die Kopplung auf beiden und kopple sie erneut."
+    "pairAgainHint": "Auch nach mehreren Versuchen nichts? Prüfe zuerst, ob beide Geräte aktuell sind: PortalGems 1.5.0 oder neuer, auf einem Nokia PortalGems Mini 0.15.0. Ein gekoppeltes Gerät mit einer älteren Version wird nicht mehr gefunden. Wenn PortalGems auf {{name}} geöffnet ist, haben sich die beiden Geräte vielleicht aus den Augen verloren - zum Beispiel, nachdem eines aus einer Sicherung wiederhergestellt wurde. Entferne die Kopplung auf beiden und kopple sie erneut."
   },
   "settings": {
     "title": "Einstellungen",
@@ -175,6 +176,7 @@
     "notifications": {
       "title": "Benachrichtigungen",
       "hint": "Melden, wenn eine Übertragung fertig ist oder fehlschlägt und wenn ein Ordner gepackt und bereit zum Senden ist, während PortalGems im Hintergrund ist.",
+      "chatHint": "Auch, wenn eine Chat-Nachricht ankommt. Wer geschrieben hat und was, steht nicht in der Benachrichtigung.",
       "on": "An",
       "off": "Aus"
     },
@@ -184,6 +186,38 @@
       "defaultLabel": "Standard: {{name}}",
       "placeholder": "Name für dieses Gerät",
       "reset": "Standard verwenden"
+    },
+    "chat": {
+      "title": "Chat",
+      "hint": "Schreibe mit einem gekoppelten Gerät, solange ihr beide den Chat geöffnet habt. Nichts wird aufbewahrt.",
+      "on": "An",
+      "off": "Aus",
+      "unavailable": "Nicht verfügbar",
+      "publicServer": "Der Chat ist auf dem öffentlichen Server nicht verfügbar. Freiwillige betreiben ihn für Dateiübertragungen, und wir wollen ihn nicht überlasten. Wähle unter „Verbindungsserver“ den PortalGems-Server oder deinen eigenen.",
+      "before": "Bevor du den Chat einschaltest",
+      "enable": "Chat einschalten",
+      "warnings": {
+        "open": {
+          "title": "Ihr müsst beide den Chat geöffnet haben.",
+          "body": "Eine Nachricht wartet zwei Minuten auf das andere Gerät, dann erfährst du, dass sie nicht zugestellt wurde. Verlass dich nicht darauf, wenn etwas dringend ist."
+        },
+        "saved": {
+          "title": "Nichts wird gespeichert.",
+          "body": "Die Unterhaltung ist weg, sobald die App geschlossen wird. Android kann eine App im Hintergrund ohne Rückfrage schließen, und die Unterhaltung verschwindet mit ihr."
+        },
+        "keep": {
+          "title": "Die andere Person kann behalten, was du schreibst.",
+          "body": "Sie kann es kopieren oder den Bildschirm fotografieren."
+        },
+        "device": {
+          "title": "Wer dein entsperrtes Gerät benutzen kann, kann in deinem Namen chatten.",
+          "body": "Wenn du ein Gerät verlierst, entferne seine Kopplung auf dem anderen."
+        },
+        "server": {
+          "title": "Der Verbindungsserver kann deine Nachrichten nicht lesen.",
+          "body": "Er sieht, dass zwei Internetadressen in Kontakt stehen, und wann."
+        }
+      }
     }
   },
   "guide": {
@@ -199,6 +233,8 @@
     "pairBody": "Neues Gerät koppeln verbindet zwei Geräte einmalig, sodass du zwischen ihnen nie wieder einen Code eintippen musst. Zeige auf einem Gerät einen QR-Code und scanne ihn mit dem anderen, oder nutze einen Kopplungscode, wenn keine Kamera vorhanden ist. Direkt nach dem Koppeln kannst du dem Gerät einen eigenen Namen geben und eine erste Übertragung ausprobieren. Koppelst du ein Gerät erneut, bietet PortalGems an, die frühere Kopplung zu entfernen, denn sie funktioniert nicht mehr.",
     "devicesTitle": "An ein gekoppeltes Gerät senden",
     "devicesBody": "Jedes gekoppelte Gerät hat die Schaltflächen Senden und Empfangen: Einer tippt auf Senden, der andere auf Empfangen neben dem Namen des Absenders. PortalGems muss auf beiden geöffnet sein. Tippe auf den Gerätenamen für mehr - Ordner senden, Nachricht senden, umbenennen oder entfernen. Das zuletzt genutzte Gerät steht oben.",
+    "chatTitle": "Mit einem gekoppelten Gerät chatten",
+    "chatBody": "Schalte zuerst auf beiden Geräten in den Einstellungen den Chat ein. Tippe dann in der Liste auf den Gerätenamen und wähle Chat; die andere Person macht dasselbe: Nachrichten kommen nur an, solange ihr beide den Chat geöffnet habt. Die erste kann eine halbe Minute brauchen, danach geht es schneller. Holt niemand eine Nachricht innerhalb von zwei Minuten ab, steht das dabei, und „Erneut versuchen“ sendet sie noch einmal. Auf dem Handy bleibt der Chat offen, wenn der Bildschirm ausgeht oder du zu einer anderen App wechselst, bis eine Stunde lang keine Nachricht kommt. Eine Benachrichtigung zeigt, dass er offen ist. Nichts wird gespeichert: Die Unterhaltung ist weg, wenn die App geschlossen wird, und über das Menü oben im Chat kannst du sie auch vorher vergessen lassen. Der Chat funktioniert auf dem PortalGems-Server oder deinem eigenen, nicht auf dem öffentlichen.",
     "shareTitle": "Aus anderen Apps teilen",
     "shareBody": "Markiere in der Galerie oder im Dateimanager eine oder mehrere Dateien, wähle Teilen und dann PortalGems. Du kannst sie an eines deiner gekoppelten Geräte senden oder mit einem Einmalcode an jeden. Mehrere zusammen geteilte Dateien gehen als eine Übertragung.",
     "dropTitle": "Ziehen und Ablegen",
@@ -210,7 +246,7 @@
     "wormholeTitle": "Mit anderen magic-wormhole-Apps verwenden",
     "wormholeBody": "PortalGems spricht das Standardprotokoll von magic-wormhole und funktioniert daher mit dem Terminalprogramm wormhole und anderen magic-wormhole-Apps. Diese nutzen den öffentlichen Server, wechsle also zuerst unter Einstellungen > Verbindungsserver zu Öffentlicher Server. Sende dann wie gewohnt und führe am Computer wormhole receive mit dem hier angezeigten Code aus - oder führe dort wormhole send aus und gib dessen Code unter Datei empfangen ein. Dateien, Ordner und Nachrichten funktionieren alle. Koppeln ist eine PortalGems-Funktion, verwende mit anderen Apps also Einmalcodes. Wechsle danach zurück zum PortalGems-Server, wenn deine anderen Geräte ihn nutzen.",
     "troubleTitle": "Wenn eine Übertragung nicht startet",
-    "troubleBody": "Prüfe, ob PortalGems auf beiden Geräten geöffnet ist und beide online sind. Ein großer Ordner wird vor dem Senden gepackt: Tippe auf dem anderen Gerät erst auf Empfangen, wenn das sendende meldet, dass es bereit ist. Bei gekoppelten Geräten müssen beide Uhren richtig gehen - die Geräte finden einander darüber. Ein Einmalcode funktioniert nur einmal: Ist etwas schiefgegangen, starte das Senden neu, um einen frischen zu bekommen. Wenn Übertragungen mit einem gekoppelten Gerät immer wieder scheitern, obwohl PortalGems auf beiden geöffnet ist, entferne die Kopplung auf beiden Geräten und kopple sie erneut - PortalGems schlägt das nach einigen Versuchen vor."
+    "troubleBody": "Prüfe, ob PortalGems auf beiden Geräten geöffnet ist und beide online sind. Ein großer Ordner wird vor dem Senden gepackt: Tippe auf dem anderen Gerät erst auf Empfangen, wenn das sendende meldet, dass es bereit ist. Bei gekoppelten Geräten müssen beide Uhren richtig gehen - die Geräte finden einander darüber. Ein Einmalcode funktioniert nur einmal: Ist etwas schiefgegangen, starte das Senden neu, um einen frischen zu bekommen. Aktualisiere PortalGems auch auf beiden Geräten: Ab 1.5.0 wird ein gekoppeltes Gerät mit einer älteren Version nicht gefunden. Wenn Übertragungen mit einem gekoppelten Gerät immer wieder scheitern, obwohl PortalGems auf beiden geöffnet ist, entferne die Kopplung auf beiden Geräten und kopple sie erneut - PortalGems schlägt das nach einigen Versuchen vor."
   },
   "explain": {
     "title": "So funktioniert's",
@@ -229,6 +265,24 @@
     "limitsBody": "Wer deinen Bildschirm sehen kann, während ein Code oder Kopplungs-QR angezeigt wird, kann ihn verwenden. Wer vollen Zugriff auf dein entsperrtes Gerät hat, kann lesen, was darauf gespeichert ist. Und ein Beobachter deines Netzwerks erkennt, dass du etwas übertragen hast und ungefähr wie groß es war - aber nie, was es war.",
     "choosingTitle": "Server auswählen",
     "choosingBody": "PortalGems braucht einen Mailbox-Server, um zwei Geräte zusammenzubringen, und in den Einstellungen wählst du, welchen. Der öffentliche Server ist der von der Community betriebene magic-wormhole-Server - er funktioniert mit anderen wormhole-Apps, kann aber in seltenen Fällen überlastet oder nicht verfügbar sein. Der PortalGems-Server wird von uns betrieben, und wir bemühen uns, ihn zuverlässig und stets erreichbar zu halten - deshalb ist er die Standardwahl. Mit „Eigener\" kannst du die App auf jeden beliebigen Server richten, auch auf einen selbst gehosteten - siehe die Anleitung zum Selbsthosten, falls dich das interessiert. Egal welchen du wählst: deine Dateien bleiben Ende-zu-Ende verschlüsselt, und der Server sieht immer nur unlesbare Daten."
+  },
+  "explainChat": {
+    "title": "So funktioniert der Chat",
+    "intro": "Im Chat können sich zwei gekoppelte Geräte schreiben. Er ist bewusst einfach gehalten. Hier steht, was mit einer Nachricht geschieht und was nicht.",
+    "openTitle": "Zwei Funkgeräte, keine Telefonleitung",
+    "openBody": "Der Chat funktioniert, solange ihr ihn beide geöffnet habt. Es gibt kein Postfach auf einem Server, das Nachrichten für später aufhebt. Ist das andere Gerät nicht im Chat, wartet deine Nachricht zwei Minuten, dann erfährst du, dass sie nicht zugestellt wurde. Auf dem Handy bleibt der Chat offen, wenn der Bildschirm ausgeht oder du zu einer anderen App wechselst, bis eine Stunde lang keine Nachricht kommt. Eine Benachrichtigung zeigt, dass er offen ist.",
+    "wayTitle": "Wie eine Nachricht ankommt",
+    "wayBody": "Beim Koppeln einigen sich zwei Geräte auf ein Geheimnis, das nur sie kennen. Daraus berechnen beide für jede Nachricht denselben Treffpunkt auf dem Verbindungsserver, ohne ihn jemandem mitzuteilen. Dein Gerät geht dorthin und wartet. Das andere schaut alle zehn Sekunden nach, solange ihr euch schreibt, und alle dreißig, wenn es ruhig ist - die erste Nachricht kann also eine halbe Minute brauchen. Wenn sie sich treffen, vereinbaren sie einen ganz neuen Schlüssel, die Nachricht wird damit verschlüsselt übertragen, und der Schlüssel wird weggeworfen. Die nächste Nachricht fängt bei null an.",
+    "accountTitle": "Warum es kein Konto gibt",
+    "accountBody": "Ein Konto gibt es, damit eine Firma dich finden und deine Nachrichten aufheben kann, bis du online bist. PortalGems tut beides nicht. Die zwei Geräte finden sich über das Geheimnis aus der Kopplung, und eine Nachricht wird nur übergeben, solange ihr beide den Chat geöffnet habt.",
+    "serverTitle": "Was der Server sieht",
+    "serverBody": "Der Verbindungsserver ist ein Treffpunkt, kein Postamt. Er sieht, dass zwei Internetadressen in Kontakt stehen, wann, und ungefähr, wie viel sie austauschen. Lesen kann er eine Nachricht nicht, und er hat nichts aufzubewahren: Eine Nachricht, die abgeholt wird, ist in einem Moment durch, und eine, die nicht abgeholt wird, verlässt dein Gerät nie.",
+    "keptTitle": "Nichts wird aufbewahrt",
+    "keptBody": "Die Unterhaltung liegt nur im Arbeitsspeicher der App. Sie wird weder auf deinem Gerät noch anderswo gespeichert. Sie ist noch da, wenn du den Chat verlässt und zurückkommst, und weg, wenn die App geschlossen wird, wenn du „Diese Unterhaltung vergessen“ wählst oder den Chat ausschaltest. Android kann eine App im Hintergrund ohne Rückfrage schließen. Was die andere Person mit dem macht, was sie liest, liegt bei ihr.",
+    "whichTitle": "Welcher Server",
+    "whichBody": "Der Chat braucht den PortalGems-Server oder deinen eigenen. Auf dem öffentlichen magic-wormhole-Server ist er nicht verfügbar: Den betreiben Freiwillige für Dateiübertragungen, und er soll nicht den Verkehr ganzer Unterhaltungen tragen.",
+    "limitsTitle": "Wovor das nicht schützt",
+    "limitsBody": "Wer deinen Bildschirm sieht, kann mitlesen. Wer dein entsperrtes Gerät hat, kann den Chat in deinem Namen öffnen. Wer eine Kopie des Kopplungsgeheimnisses hat, kann sich als eines der Geräte ausgeben, bis die beiden es ersetzt haben - wenn ein Gerät verloren geht, entferne seine Kopplung auf dem anderen. Wer dein Netzwerk beobachtet, kann erkennen, dass dein Gerät mit dem Verbindungsserver in Kontakt steht, aber nicht, was geschrieben wird. Und jemand anderes auf diesem Server könnte eine Nachricht stören, sodass du sie noch einmal senden musst, sie aber weder lesen noch verändern."
   },
   "transfer": {
     "sendVia": "Senden über: {{server}}",
@@ -275,6 +329,8 @@
     "sourceBody": "Der vollständige Quellcode, die Lizenz und die Datenschutzseite stehen unter:",
     "privacyTitle": "Datenschutz",
     "privacyBody": "Keine Konten, keine Analyse, keine Telemetrie. Deine Dateien und Nachrichten werden auf deinem Gerät verschlüsselt, und niemand dazwischen kann sie lesen.",
+    "termsTitle": "Nutzungsbedingungen",
+    "termsBody": "Nutze PortalGems nicht für etwas Illegales. Der PortalGems-Server ist kostenlos und ohne Zusagen: Er kann langsam sein, eingeschränkt oder abgeschaltet werden. Die vollständigen Bedingungen stehen auf Englisch in TERMS.md unter der Adresse oben.",
     "componentsTitle": "Gebaut auf",
     "componentsBody": "PortalGems baut auf der Arbeit anderer auf. Diese Komponenten sind Teil dieser App, jede unter ihrer eigenen Lizenz. Die vollständigen Lizenztexte stehen in THIRD-PARTY-LICENSES.txt unter der Adresse oben."
   },
@@ -295,5 +351,44 @@
     "received": "Nachricht empfangen",
     "copy": "Nachricht kopieren",
     "copied": "Kopiert!"
+  },
+  "chat": {
+    "open": "Chat",
+    "bothOpen": "Nachrichten kommen nur an, solange ihr beide diesen Chat geöffnet habt.",
+    "empty": "Noch keine Nachrichten.",
+    "dropped": "Ältere Nachrichten sind weg. Ein Chat behält die letzten {{max}}.",
+    "placeholder": "Nachricht schreiben",
+    "queued": "Wartet auf die Nachricht davor",
+    "waiting": "Warten auf {{name}}…",
+    "sent": "Gesendet",
+    "failed": {
+      "unanswered": "Nicht zugestellt. {{name}} hat sie nicht innerhalb von zwei Minuten abgeholt.",
+      "cancelled": "Abgebrochen",
+      "outOfStep": "Nicht zugestellt. Die beiden Geräte müssen neu gekoppelt werden.",
+      "error": "Nicht zugestellt. Prüfe deine Verbindung und versuche es erneut."
+    },
+    "tooLong": "Eine Nachricht kann höchstens {{max}} Zeichen haben.",
+    "tooLongFor": "Das ist zu lang für {{name}}. Kürze die Nachricht oder sende sie in Teilen.",
+    "serverTrouble": "Der Verbindungsserver antwortet nicht. Bis dahin können keine Nachrichten ankommen; der Chat versucht es weiter.",
+    "pairAgain": "Diese beiden Geräte erkennen ihre Kopplung gegenseitig nicht mehr. Entferne die Kopplung auf beiden Geräten und kopple sie erneut.",
+    "more": "Mehr",
+    "forget": "Diese Unterhaltung vergessen",
+    "forgetConfirm": "Diese Unterhaltung vergessen? Das leert nur deine Seite; bei {{name}} bleibt sie erhalten.",
+    "forgetNow": "Vergessen",
+    "remove": "Dieses Gerät entfernen",
+    "removeConfirm": "Dieses Gerät entfernen? Auch die Unterhaltung wird vergessen. Du kannst es später wieder koppeln.",
+    "oldPairing": "Diese Kopplung stammt aus einer älteren Version von PortalGems und eignet sich nicht zum Chatten. Aktualisiere PortalGems auf beiden Geräten, entferne die Kopplung auf beiden und kopple sie erneut.",
+    "off": "Der Chat ist ausgeschaltet. Du kannst ihn in den Einstellungen einschalten.",
+    "openSettings": "Einstellungen öffnen",
+    "background": {
+      "open": "Chat ist geöffnet",
+      "close": "Schließen",
+      "arrived": "Neue Nachricht"
+    },
+    "quit": {
+      "title": "PortalGems schließen?",
+      "body": "Deine Unterhaltungen sind nicht gespeichert und werden vergessen.",
+      "close": "Schließen"
+    }
   }
 }

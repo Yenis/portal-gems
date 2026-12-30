@@ -15,7 +15,8 @@
 //! and then the delay, as from a server with too much to do. Or it can ping
 //! idle connections (`ping_when_idle`), as a real one does now and then.
 //! Or it can lose a client the moment it says goodbye (`lose_goodbyes`): to
-//! the server, a client that crashed or lost its network.
+//! the server, a client that crashed or lost its network. Or it can hang up
+//! on every client itself (`hang_up_on_everyone`).
 //!
 //! What it leaves out: permissions (`submit-permission`), the `server_tx`
 //! timestamps, nameplate and mailbox expiry, and moods. A claim nobody
@@ -24,7 +25,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::net::{TcpListener, TcpStream};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -50,6 +51,9 @@ struct Pace {
     delay_ms: AtomicU64,
     pings: AtomicBool,
     lose_goodbyes: AtomicBool,
+    /// How often everyone has been hung up on.
+    hang_ups: AtomicUsize,
+    connections: AtomicUsize,
 }
 
 #[derive(Default)]
@@ -132,6 +136,16 @@ impl TestMailbox {
     pub(crate) fn lose_goodbyes(&self, on: bool) {
         self.pace.lose_goodbyes.store(on, Ordering::SeqCst);
     }
+
+    /// End every connection there is now, as a restarting server does.
+    pub(crate) fn hang_up_on_everyone(&self) {
+        self.pace.hang_ups.fetch_add(1, Ordering::SeqCst);
+    }
+
+    /// How many clients are connected.
+    pub(crate) fn connections(&self) -> usize {
+        self.pace.connections.load(Ordering::SeqCst)
+    }
 }
 
 fn serve(state: Arc<Mutex<State>>, pace: Arc<Pace>, stream: TcpStream) {
@@ -141,6 +155,15 @@ fn serve(state: Arc<Mutex<State>>, pace: Arc<Pace>, stream: TcpStream) {
         let (mut sink, mut source) = ws.split();
         let (tx, rx) = async_channel::unbounded::<String>();
         let _ = tx.send(json!({"type": "welcome", "welcome": {}}).to_string()).await;
+
+        pace.connections.fetch_add(1, Ordering::SeqCst);
+        let shared = pace.clone();
+        let hung_up = async {
+            let before = shared.hang_ups.load(Ordering::SeqCst);
+            while shared.hang_ups.load(Ordering::SeqCst) == before {
+                async_io::Timer::after(Duration::from_millis(20)).await;
+            }
+        };
 
         let lose_goodbyes = pace.clone();
         let writer = async move {
@@ -186,7 +209,9 @@ fn serve(state: Arc<Mutex<State>>, pace: Arc<Pace>, stream: TcpStream) {
         // The reader decides when the connection is over: the writer's
         // channel has senders in the mailbox's listener list, so it would
         // otherwise wait for ever.
-        futures_lite::future::or(reader, writer).await;
+        futures_lite::future::or(hung_up, futures_lite::future::or(reader, writer)).await;
+        drop(source);
+        shared.connections.fetch_sub(1, Ordering::SeqCst);
     });
 }
 

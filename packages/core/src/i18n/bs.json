@@ -90,6 +90,7 @@
     "copied": "Kopirano!",
     "waiting": "Čekam da drugi uređaj završi uparivanje…",
     "invalidPayload": "Ovo nije važeći PortalGems kod za uparivanje.",
+    "oldPayload": "Ovaj kod za uparivanje dolazi iz starije verzije PortalGemsa. Ažuriraj PortalGems na drugom uređaju, pa tamo počni ispočetka.",
     "success": "Upareno s {{name}}!",
     "failed": "Uparivanje nije uspjelo: {{message}}",
     "codeButton": "Upari pomoću koda",
@@ -136,7 +137,7 @@
     "notOpen": "Izgleda da {{name}} nema otvoren PortalGems. Zamoli da se aplikacija otvori pa pokušaj ponovo.",
     "receiveWaiting": "Tražim prijenos od {{name}}…",
     "nothingFound": "Ništa nije stiglo od {{name}}. Provjeri da li je tamo pritisnuto Pošalji, pa pokušaj ponovo.",
-    "pairAgainHint": "I dalje ništa nakon nekoliko pokušaja? Ako je PortalGems otvoren na {{name}}, dva uređaja su se možda izgubila - na primjer nakon što je jedan vraćen iz sigurnosne kopije. Ukloni uparivanje na oba i upari ih ponovo."
+    "pairAgainHint": "I dalje ništa nakon nekoliko pokušaja? Prvo provjeri da su oba uređaja ažurirana: PortalGems 1.5.0 ili noviji, odnosno PortalGems Mini 0.15.0 na Nokiji. Upareni uređaj sa starijom verzijom se više ne pronalazi. Ako je PortalGems otvoren na {{name}}, dva uređaja su se možda izgubila - na primjer nakon što je jedan vraćen iz sigurnosne kopije. Ukloni uparivanje na oba i upari ih ponovo."
   },
   "settings": {
     "title": "Postavke",
@@ -175,6 +176,7 @@
     "notifications": {
       "title": "Obavijesti",
       "hint": "Javi kada se prijenos završi ili ne uspije, i kada je folder spakovan i spreman za slanje, dok je PortalGems u pozadini.",
+      "chatHint": "Također i kada stigne poruka u chatu. Obavještenje ne kaže ko je pisao ni šta.",
       "on": "Uključeno",
       "off": "Isključeno"
     },
@@ -184,6 +186,38 @@
       "defaultLabel": "Zadano: {{name}}",
       "placeholder": "Naziv za ovaj uređaj",
       "reset": "Koristi zadano"
+    },
+    "chat": {
+      "title": "Chat",
+      "hint": "Piši uparenom uređaju dok oboje imate otvoren chat. Ništa se ne čuva.",
+      "on": "Uključeno",
+      "off": "Isključeno",
+      "unavailable": "Nije dostupno",
+      "publicServer": "Chat nije dostupan na javnom serveru. Njega vode volonteri za prijenos datoteka i ne želimo ga preopteretiti. Izaberi PortalGems server ili svoj vlastiti pod \"Server za povezivanje\".",
+      "before": "Prije nego što uključiš chat",
+      "enable": "Uključi chat",
+      "warnings": {
+        "open": {
+          "title": "Oboje morate imati otvoren chat.",
+          "body": "Poruka čeka drugi uređaj dvije minute, a zatim ti javi da nije isporučena. Ne oslanjaj se na chat za hitne stvari."
+        },
+        "saved": {
+          "title": "Ništa se ne sprema.",
+          "body": "Razgovor nestaje kada se aplikacija zatvori. Android može bez pitanja zatvoriti aplikaciju u pozadini, a s njom nestaje i razgovor."
+        },
+        "keep": {
+          "title": "Druga osoba može zadržati ono što napišeš.",
+          "body": "Može to kopirati ili fotografisati ekran."
+        },
+        "device": {
+          "title": "Svako ko može koristiti tvoj otključan uređaj može pisati u tvoje ime.",
+          "body": "Ako izgubiš uređaj, ukloni njegovo uparivanje na drugom."
+        },
+        "server": {
+          "title": "Server za povezivanje ne može čitati tvoje poruke.",
+          "body": "Može vidjeti da su dvije internet adrese u kontaktu, i kada."
+        }
+      }
     }
   },
   "guide": {
@@ -199,6 +233,8 @@
     "pairBody": "Upari novi uređaj povezuje dva uređaja jednom zauvijek, pa između njih više nikad ne kucaš kod. Prikaži QR kod na jednom i skeniraj ga drugim, ili koristi kod za uparivanje kad nema kamere. Odmah nakon uparivanja možeš uređaju dati svoje ime i isprobati prvi prijenos. Ako ponovo upariš isti uređaj, PortalGems nudi da ukloni ranije uparivanje, jer ono više ne radi.",
     "devicesTitle": "Pošalji na upareni uređaj",
     "devicesBody": "Svaki upareni uređaj ima dugmad Pošalji i Primi: jedno od vas dodirne Pošalji, a drugo Primi pored imena pošiljaoca. PortalGems mora biti otvoren na oba. Dodirni ime uređaja za više - pošalji folder, pošalji poruku, preimenuj ga ili ukloni. Uređaj koji si zadnji koristio je na vrhu.",
+    "chatTitle": "Chat s uparenim uređajem",
+    "chatBody": "Prvo uključi Chat u Postavkama, na oba uređaja. Zatim dodirni ime uređaja na listi i izaberi Chat, a druga osoba neka uradi isto: poruke stižu samo dok oboje imate otvoren chat. Prva može trajati pola minute, a poslije ide brže. Ako poruku niko ne preuzme u roku od dvije minute, to će pisati ispod nje, a \"Pokušaj ponovo\" je šalje još jednom. Na telefonu chat ostaje otvoren i kada se ekran ugasi ili pređeš u drugu aplikaciju, sve dok ne prođe sat vremena bez poruke. Obavještenje pokazuje da je otvoren. Ništa se ne sprema: razgovor nestaje kada se aplikacija zatvori, a možeš ga zaboraviti i ranije preko menija na vrhu chata. Chat radi na PortalGems serveru ili na tvom vlastitom, a ne na javnom.",
     "shareTitle": "Dijeli iz drugih aplikacija",
     "shareBody": "U galeriji ili upravitelju datoteka označi jednu ili više datoteka, odaberi Dijeli, pa PortalGems. Zatim ih možeš poslati na jedan od uparenih uređaja, ili bilo kome pomoću jednokratnog koda. Više datoteka podijeljenih zajedno ide kao jedan prijenos.",
     "dropTitle": "Prevuci i pusti",
@@ -210,7 +246,7 @@
     "wormholeTitle": "Korištenje s drugim magic-wormhole aplikacijama",
     "wormholeBody": "PortalGems koristi standardni magic-wormhole protokol, pa radi s terminalskim programom wormhole i drugim magic-wormhole aplikacijama. One koriste javni server, zato prvo odaberi Javni server u Postavke > Server za povezivanje. Zatim šalji kao i obično i na računaru pokreni wormhole receive s kodom prikazanim ovdje - ili tamo pokreni wormhole send i upiši njegov kod pod Primi datoteku. Rade datoteke, folderi i poruke. Uparivanje je funkcija PortalGemsa, pa s drugim aplikacijama koristi jednokratne kodove. Poslije se vrati na PortalGems server ako ga koriste tvoji drugi uređaji.",
     "troubleTitle": "Ako prijenos ne počne",
-    "troubleBody": "Provjeri da je PortalGems otvoren na oba uređaja i da su oba na mreži. Veliki folder se prvo spakuje: dodirni Primi na drugom uređaju kada uređaj koji šalje javi da je spreman. Kod uparenih uređaja provjeri da oba sata pokazuju tačno vrijeme - uređaji se pomoću njega pronalaze. Jednokratni kod vrijedi samo jednom: ako nešto pođe po zlu, pokreni slanje ponovo da dobiješ novi. Ako prijenosi s uparenim uređajem stalno ne uspijevaju iako je PortalGems otvoren na oba, ukloni uparivanje na oba uređaja i upari ih ponovo - PortalGems to predloži nakon nekoliko pokušaja."
+    "troubleBody": "Provjeri da je PortalGems otvoren na oba uređaja i da su oba na mreži. Veliki folder se prvo spakuje: dodirni Primi na drugom uređaju kada uređaj koji šalje javi da je spreman. Kod uparenih uređaja provjeri da oba sata pokazuju tačno vrijeme - uređaji se pomoću njega pronalaze. Jednokratni kod vrijedi samo jednom: ako nešto pođe po zlu, pokreni slanje ponovo da dobiješ novi. Ažuriraj PortalGems na oba uređaja: od verzije 1.5.0 upareni uređaj sa starijom verzijom se ne pronalazi. Ako prijenosi s uparenim uređajem stalno ne uspijevaju iako je PortalGems otvoren na oba, ukloni uparivanje na oba uređaja i upari ih ponovo - PortalGems to predloži nakon nekoliko pokušaja."
   },
   "explain": {
     "title": "Kako radi",
@@ -229,6 +265,24 @@
     "limitsBody": "Ko god vidi tvoj ekran dok je kod ili QR za uparivanje prikazan, može ga iskoristiti. Ko ima pun pristup tvom otključanom uređaju, može čitati šta je na njemu. A posmatrač tvoje mreže može znati da si nešto prenio/la i otprilike koliko je bilo veliko - ali nikada šta je bilo.",
     "choosingTitle": "Odabir servera",
     "choosingBody": "PortalGems treba mailbox server da spoji dva uređaja, a u Postavkama biraš koji. Javni server je onaj koji vodi zajednica (magic-wormhole) - radi s drugim wormhole aplikacijama, iako u rijetkim slučajevima može biti preopterećen ili nedostupan. PortalGems server vodimo mi i trudimo se da bude pouzdan i uvijek dostupan, zato je zadani izbor. „Prilagođeni\" ti omogućava da usmjeriš aplikaciju na bilo koji server, uključujući onaj koji sam hostuješ - pogledaj vodič za samostalno hostanje ako te zanima. Šta god odabereš, tvoje datoteke ostaju end-to-end šifrovane, a server uvijek vidi samo nečitljive podatke."
+  },
+  "explainChat": {
+    "title": "Kako radi chat",
+    "intro": "U chatu dva uparena uređaja mogu pisati jedan drugom. Namjerno je jednostavan. Evo šta se dešava s porukom, a šta ne.",
+    "openTitle": "Dva voki-tokija, a ne telefonska linija",
+    "openBody": "Chat radi dok ga oboje imate otvorenog. Ne postoji sanduče na nekom serveru koje čuva poruke za kasnije. Ako drugi uređaj nije u chatu, tvoja poruka čeka dvije minute, a zatim ti javi da nije isporučena. Na telefonu chat ostaje otvoren i kada se ekran ugasi ili pređeš u drugu aplikaciju, sve dok ne prođe sat vremena bez poruke. Obavještenje pokazuje da je otvoren.",
+    "wayTitle": "Kako poruka stigne",
+    "wayBody": "Kada upariš dva uređaja, oni dogovore tajnu koju znaju samo njih dva. Iz nje za svaku poruku oba izračunaju isto mjesto susreta na serveru za povezivanje, a da ga nikome ne kažu. Tvoj uređaj ode tamo i čeka. Drugi provjerava svakih deset sekundi dok se dopisujete, a svakih trideset kada je mirno - zato prva poruka može trajati pola minute. Kada se sretnu, dogovore potpuno novi ključ, poruka pređe šifrirana tim ključem, a ključ se baci. Sljedeća poruka počinje ispočetka.",
+    "accountTitle": "Zašto nema naloga",
+    "accountBody": "Nalog postoji da bi te neka firma mogla pronaći i čuvati tvoje poruke dok ne dođeš online. PortalGems ne radi ni jedno ni drugo. Dva uređaja se pronalaze pomoću tajne iz uparivanja, a poruka se predaje samo dok oboje imate otvoren chat.",
+    "serverTitle": "Šta server vidi",
+    "serverBody": "Server za povezivanje je mjesto susreta, a ne pošta. Vidi da su dvije internet adrese u kontaktu, kada, i otprilike koliko razmjenjuju. Poruku ne može pročitati i nema šta da čuva: poruka koja je preuzeta prođe u trenu, a ona koja nije preuzeta nikada ne napusti tvoj uređaj.",
+    "keptTitle": "Ništa se ne čuva",
+    "keptBody": "Razgovor postoji samo u memoriji aplikacije. Ne zapisuje se na tvoj uređaj niti se sprema igdje drugdje. I dalje je tu kada izađeš iz chata i vratiš se, a nestaje kada se aplikacija zatvori, kada izabereš \"Zaboravi ovaj razgovor\" ili kada isključiš chat. Android može bez pitanja zatvoriti aplikaciju u pozadini. Šta će druga osoba uraditi s onim što pročita, zavisi od nje.",
+    "whichTitle": "Koji server",
+    "whichBody": "Za chat ti treba PortalGems server ili tvoj vlastiti. Nije dostupan na javnom magic-wormhole serveru, koji vode volonteri za prijenos datoteka i koji ne treba nositi promet cijelih razgovora.",
+    "limitsTitle": "Od čega ovo ne štiti",
+    "limitsBody": "Ko vidi tvoj ekran, može čitati. Ko ima tvoj otključan uređaj, može otvoriti chat u tvoje ime. Ko ima kopiju tajne iz uparivanja, može se predstavljati kao jedan od uređaja dok je njih dva ne zamijene - ako izgubiš uređaj, ukloni njegovo uparivanje na drugom. Ko posmatra tvoju mrežu, može vidjeti da je tvoj uređaj u kontaktu sa serverom za povezivanje, ali ne i šta se piše. A neko drugi na tom serveru mogao bi omesti poruku, pa je moraš poslati ponovo, ali je ne može pročitati ni izmijeniti."
   },
   "transfer": {
     "sendVia": "Slanje preko: {{server}}",
@@ -275,6 +329,8 @@
     "sourceBody": "Cijeli izvorni kod, licenca i stranica o privatnosti nalaze se na:",
     "privacyTitle": "Privatnost",
     "privacyBody": "Bez naloga, bez analitike, bez telemetrije. Tvoje datoteke i poruke šifriraju se na tvom uređaju i niko između ih ne može pročitati.",
+    "termsTitle": "Uslovi korištenja",
+    "termsBody": "Ne koristi PortalGems ni za šta nezakonito. PortalGems server je besplatan i bez garancija: može biti spor, ograničen ili ugašen. Potpuni uslovi su u datoteci TERMS.md na gornjoj adresi, na engleskom.",
     "componentsTitle": "Izgrađeno na",
     "componentsBody": "PortalGems je izgrađen na radu drugih. Ove komponente su dio ove aplikacije, svaka pod svojom licencom. Puni tekstovi licenci nalaze se u THIRD-PARTY-LICENSES.txt na adresi iznad."
   },
@@ -295,5 +351,44 @@
     "received": "Poruka primljena",
     "copy": "Kopiraj poruku",
     "copied": "Kopirano!"
+  },
+  "chat": {
+    "open": "Chat",
+    "bothOpen": "Poruke stižu samo dok oboje imate otvoren ovaj chat.",
+    "empty": "Još nema poruka.",
+    "dropped": "Starijih poruka više nema. Chat čuva posljednjih {{max}}.",
+    "placeholder": "Napiši poruku",
+    "queued": "Čeka poruku prije nje",
+    "waiting": "Čeka se {{name}}…",
+    "sent": "Poslano",
+    "failed": {
+      "unanswered": "Nije isporučeno. Uređaj {{name}} nije preuzeo poruku u roku od dvije minute.",
+      "cancelled": "Otkazano",
+      "outOfStep": "Nije isporučeno. Ova dva uređaja treba ponovo upariti.",
+      "error": "Nije isporučeno. Provjeri vezu i pokušaj ponovo."
+    },
+    "tooLong": "Poruka može imati najviše {{max}} znakova.",
+    "tooLongFor": "Ovo je predugo za uređaj {{name}}. Skrati poruku ili je pošalji u dijelovima.",
+    "serverTrouble": "Server za povezivanje ne odgovara. Dok ne odgovori, poruke ne mogu stići; chat nastavlja pokušavati.",
+    "pairAgain": "Ova dva uređaja više ne prepoznaju međusobno uparivanje. Ukloni uparivanje na oba uređaja i upari ih ponovo.",
+    "more": "Više",
+    "forget": "Zaboravi ovaj razgovor",
+    "forgetConfirm": "Zaboraviti ovaj razgovor? Briše se samo na tvojoj strani; na uređaju {{name}} ostaje.",
+    "forgetNow": "Zaboravi",
+    "remove": "Ukloni ovaj uređaj",
+    "removeConfirm": "Ukloniti ovaj uređaj? Zaboravlja se i razgovor. Možeš ga ponovo upariti kad god želiš.",
+    "oldPairing": "Ovo uparivanje je napravljeno starijom verzijom PortalGemsa i ne može se koristiti za chat. Ažuriraj PortalGems na oba uređaja, ukloni uparivanje na oba i upari ih ponovo.",
+    "off": "Chat je isključen. Možeš ga uključiti u Postavkama.",
+    "openSettings": "Otvori Postavke",
+    "background": {
+      "open": "Chat je otvoren",
+      "close": "Zatvori",
+      "arrived": "Nova poruka"
+    },
+    "quit": {
+      "title": "Zatvoriti PortalGems?",
+      "body": "Tvoji razgovori nisu sačuvani i bit će zaboravljeni.",
+      "close": "Zatvori"
+    }
   }
 }

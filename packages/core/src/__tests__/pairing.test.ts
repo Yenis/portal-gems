@@ -18,12 +18,10 @@ import {
   PAIRED_RECEIVE_TIMEOUT_MS,
   PAIRING_SHOW_TIMEOUT_MS,
   pollPauseMs,
-  isHandshakeOffer,
-  PAIRING_HANDSHAKE_MAX_BYTES,
+  isOldPairingPayload,
   encodePairingPayload,
   fromBase64Url,
   parsePairingPayload,
-  wantsMessageHandshake,
   toBase64Url,
   utf8Decode,
   utf8Encode,
@@ -68,10 +66,10 @@ describe('pairing payload', () => {
 
   it('rejects garbage, wrong prefixes and short secrets', () => {
     expect(parsePairingPayload('hello')).toBeNull();
-    expect(parsePairingPayload('PGPAIR2:abcd')).toBeNull();
+    expect(parsePairingPayload('PGPAIR3:abcd')).toBeNull();
     expect(
       parsePairingPayload(
-        `PGPAIR1:${toBase64Url(utf8Encode(JSON.stringify({ v: 1, name: 'x', secret: 'dG9vc2hvcnQ' })))}`
+        `PGPAIR2:${toBase64Url(utf8Encode(JSON.stringify({ v: 2, name: 'x', secret: 'dG9vc2hvcnQ' })))}`
       )
     ).toBeNull();
   });
@@ -86,69 +84,20 @@ describe('pairing payload', () => {
 
 describe('code derivation', () => {
   // Frozen test vector: if this changes, paired devices on different app
-  // versions can no longer find each other. Never change casually.
+  // versions can no longer find each other. It changed once, in 1.5.0.
   const secret = toBase64Url(Uint8Array.from({ length: 32 }, (_, i) => i));
 
   // These literals are the derivation's actual output, cross-checked against
   // an independent Python implementation (hmac/hashlib) and against the C one
   // in native/wormhole-mini (tests/test_pair.c pins the same values). This
   // test used to compare deriveCode with itself, which could never fail.
-  it('matches the frozen v1 vector', () => {
+  it('matches the frozen v2 vector', () => {
     expect(secret).toBe('AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8');
-    expect(deriveCode(secret, 5_900_000)).toBe('78847104-4b2c920e11-127666f43e');
-    expect(deriveCode(secret, 0)).toBe('84198084-a64125dc4c-c6ce0273f7');
-    expect(deriveCode(secret, 1)).toBe('86751495-84d8487eb6-1858ba58a6');
-    expect(deriveCode(secret, 42)).toBe('93636662-ffcccbd531-9d38f615c1');
-    expect(deriveCode(secret, 5_866_666)).toBe('10150805-bcac0279fb-c1ae797f75');
-  });
-
-  // The handshake capability has to be invisible to everything that came
-  // before it: older builds and the Symbian client look up the keys they know
-  // and ignore the rest, and a payload without the field must still encode to
-  // the exact bytes they have always produced.
-  it('carries the message-handshake capability on new payloads', () => {
-    const fresh = createPairingPayload('Laptop');
-    expect(fresh.hs).toBe('msg');
-    expect(wantsMessageHandshake(fresh)).toBe(true);
-    expect(wantsMessageHandshake(parsePairingPayload(encodePairingPayload(fresh))!)).toBe(true);
-  });
-
-  // Pinned on both sides: native/wormhole-mini's test_pair.c asserts this
-  // exact string, so the C client and core cannot drift on what a pairing
-  // code says.
-  it('pins the encoding of a payload that asks for a message handshake', () => {
-    expect(
-      encodePairingPayload({
-        t: 'portalgems-pair',
-        v: 1,
-        name: 'Nokia E72 čćž',
-        secret,
-        hs: 'msg',
-      })
-    ).toBe(
-      'PGPAIR1:eyJ2IjoxLCJuYW1lIjoiTm9raWEgRTcyIMSNxIfFviIsInNlY3JldCI6Ik' +
-        'FBRUNBd1FGQmdjSUNRb0xEQTBPRHhBUkVoTVVGUllYR0JrYUd4d2RIaDgiLCJocyI6' +
-        'Im1zZyJ9'
-    );
-  });
-
-  // Pinned on both sides like the one above: test_pair.c decodes this
-  // string and must ignore `mt`, which it does not know yet.
-  it('pins the encoding of a payload that announces its text ceiling', () => {
-    expect(
-      encodePairingPayload({
-        t: 'portalgems-pair',
-        v: 1,
-        name: 'Nokia E72 čćž',
-        secret,
-        hs: 'msg',
-        mt: 2000,
-      })
-    ).toBe(
-      'PGPAIR1:eyJ2IjoxLCJuYW1lIjoiTm9raWEgRTcyIMSNxIfFviIsInNlY3JldCI6IkFB' +
-        'RUNBd1FGQmdjSUNRb0xEQTBPRHhBUkVoTVVGUllYR0JrYUd4d2RIaDgiLCJocyI6Im1z' +
-        'ZyIsIm10IjoyMDAwfQ'
-    );
+    expect(deriveCode(secret, 5_900_000)).toBe('66068978-910606048d-7092dccd2b');
+    expect(deriveCode(secret, 0)).toBe('27738483-e563c0de12-4d21e895ea');
+    expect(deriveCode(secret, 1)).toBe('90695024-a24aea0b21-b1a39fa3bf');
+    expect(deriveCode(secret, 42)).toBe('66185599-be91de7914-05f223e87c');
+    expect(deriveCode(secret, 5_866_666)).toBe('87485596-d9eecfe226-39f2573566');
   });
 
   it('announces this device\'s text ceiling in new payloads and handshakes', () => {
@@ -162,7 +111,7 @@ describe('code derivation', () => {
   it('reads a missing or unusable ceiling as none', () => {
     const payloadWith = (mt: unknown) =>
       parsePairingPayload(
-        `PGPAIR1:${toBase64Url(utf8Encode(JSON.stringify({ v: 1, name: 'x', secret, mt })))}`
+        `PGPAIR2:${toBase64Url(utf8Encode(JSON.stringify({ v: 2, name: 'x', secret, mt })))}`
       )!;
     expect(payloadWith(1000).mt).toBe(1000);
     for (const bad of [undefined, 0, -5, 1.5, '2000', null, 1e300]) {
@@ -173,28 +122,44 @@ describe('code derivation', () => {
     expect(parseHandshake('{"v":1,"name":"Odd","mt":"lots"}')).toEqual({ v: 1, name: 'Odd' });
   });
 
-  it('treats a payload without the capability as wanting a file', () => {
-    const old = { t: 'portalgems-pair', v: 1, name: 'Old Phone', secret } as const;
-    const roundTripped = parsePairingPayload(encodePairingPayload(old))!;
-    expect(roundTripped.hs).toBeUndefined();
-    expect(wantsMessageHandshake(roundTripped)).toBe(false);
-  });
-
-  it('ignores a capability it does not understand', () => {
-    const raw = `PGPAIR1:${toBase64Url(
-      utf8Encode(JSON.stringify({ v: 1, name: 'Future', secret, hs: 'carrier-pigeon' }))
-    )}`;
-    const parsed = parsePairingPayload(raw)!;
-    expect(parsed.name).toBe('Future');
-    expect(wantsMessageHandshake(parsed)).toBe(false);
-  });
-
+  // Pinned on both sides: native/wormhole-mini's test_pair.c asserts these
+  // exact strings, so the C client and core cannot drift on what a pairing
+  // code says. Made with Python's json and base64.
   it('pins the payload encoding, non-ASCII name included', () => {
-    expect(
-      encodePairingPayload({ t: 'portalgems-pair', v: 1, name: 'Nokia E72 čćž', secret })
-    ).toBe(
-      'PGPAIR1:eyJ2IjoxLCJuYW1lIjoiTm9raWEgRTcyIMSNxIfFviIsInNlY3JldCI6IkFBRUNBd1FGQmdjSUNRb0xEQTBPRHhBUkVoTVVGUllYR0JrYUd4d2RIaDgifQ'
+    const plain = { t: 'portalgems-pair', v: 2, name: 'Nokia E72 čćž', secret } as const;
+    expect(encodePairingPayload(plain)).toBe(
+      'PGPAIR2:eyJ2IjoyLCJuYW1lIjoiTm9raWEgRTcyIMSNxIfFviIsInNlY3JldCI6IkFB' +
+        'RUNBd1FGQmdjSUNRb0xEQTBPRHhBUkVoTVVGUllYR0JrYUd4d2RIaDgifQ'
     );
+    expect(encodePairingPayload({ ...plain, mt: 2000 })).toBe(
+      'PGPAIR2:eyJ2IjoyLCJuYW1lIjoiTm9raWEgRTcyIMSNxIfFviIsInNlY3JldCI6IkFB' +
+        'RUNBd1FGQmdjSUNRb0xEQTBPRHhBUkVoTVVGUllYR0JrYUd4d2RIaDgiLCJtdCI6MjAw' +
+        'MH0'
+    );
+  });
+
+  it('ignores what it does not know in a payload', () => {
+    const raw = `PGPAIR2:${toBase64Url(
+      utf8Encode(JSON.stringify({ v: 2, name: 'Future', secret, hs: 'carrier-pigeon' }))
+    )}`;
+    expect(parsePairingPayload(raw)).toEqual({
+      t: 'portalgems-pair',
+      v: 2,
+      name: 'Future',
+      secret,
+    });
+  });
+
+  // What 1.4 showed: its codes are other ones, so pairing with it cannot work.
+  it('knows a payload from before the codes changed, and does not take it', () => {
+    const old = `PGPAIR1:${toBase64Url(
+      utf8Encode(JSON.stringify({ v: 1, name: 'Old', secret, hs: 'msg', mt: 2000 }))
+    )}`;
+    expect(parsePairingPayload(old)).toBeNull();
+    expect(isOldPairingPayload(` ${old}\n`)).toBe(true);
+    expect(classifyPairingInput(old)).toEqual({ kind: 'old-payload' });
+    expect(isOldPairingPayload(encodePairingPayload(createPairingPayload('New')))).toBe(false);
+    expect(isOldPairingPayload('7-crossover-clockwork')).toBe(false);
   });
 
   it('changes with the bucket and with the secret', () => {
@@ -209,19 +174,9 @@ describe('code derivation', () => {
     expect(Number(nameplate)).toBeLessThan(100_000_000);
   });
 
-  // Attempt 0 has to stay byte-identical to what every earlier release
-  // derived, or an updated device stops meeting one that knows no attempts.
-  it('leaves attempt 0 exactly where it was', () => {
-    expect(deriveCode(secret, 5_900_000, 0)).toBe(deriveCode(secret, 5_900_000));
-    expect(deriveCode(secret, 0, 0)).toBe('84198084-a64125dc4c-c6ce0273f7');
-  });
-
-  // Frozen the same way as the bucket vectors above, and for the same reason:
-  // `native/wormhole-mini` has to derive these too before a Symbian peer can
-  // meet a sender that moved past its first code.
-  it('matches the frozen vector for the later attempts', () => {
-    expect(deriveCode(secret, 5_900_000, 1)).toBe('40195543-473b0563ba-339609eb11');
-    expect(deriveCode(secret, 5_900_000, 2)).toBe('48285071-b26659425e-40472610d4');
+  it('matches the frozen v2 vector for the later attempts', () => {
+    expect(deriveCode(secret, 5_900_000, 1)).toBe('13446554-34d234ca06-c99f95b95b');
+    expect(deriveCode(secret, 5_900_000, 2)).toBe('63307774-26c661e4c3-0d735a6a73');
   });
 
   it('gives each later attempt its own code', () => {
@@ -371,7 +326,7 @@ describe('pairing input', () => {
     expect(classifyPairingInput('')).toBeNull();
     expect(classifyPairingInput('crossover-clockwork')).toBeNull();
     expect(classifyPairingInput('7')).toBeNull();
-    expect(classifyPairingInput('PGPAIR1:not-base64-json')).toBeNull();
+    expect(classifyPairingInput('PGPAIR2:not-base64-json')).toBeNull();
     expect(classifyPairingInput('7 crossover clockwork')).toBeNull();
   });
 
@@ -437,7 +392,7 @@ describe('device names and local renames', () => {
     const secret = toBase64Url(new Uint8Array(32).fill(7));
     const invite = (name: string) =>
       parsePairingPayload(
-        `PGPAIR1:${toBase64Url(utf8Encode(JSON.stringify({ v: 1, name, secret })))}`
+        `PGPAIR2:${toBase64Url(utf8Encode(JSON.stringify({ v: 2, name, secret })))}`
       );
     expect(invite('Nokia\nE72\t')?.name).toBe('Nokia E72');
     expect(invite('a'.repeat(5000))?.name).toBe('a'.repeat(DEVICE_NAME_MAX_BYTES));
@@ -532,20 +487,5 @@ describe('recently used devices', () => {
   it('keeps the stored order between equals', () => {
     const out = sortByRecent([device('a', 5), device('b', 5), device('c', 5)]);
     expect(out.map((d) => d.id)).toEqual(['a', 'b', 'c']);
-  });
-});
-
-describe('isHandshakeOffer', () => {
-  it('takes one small file', () => {
-    expect(isHandshakeOffer(26, false)).toBe(true);
-    expect(isHandshakeOffer(PAIRING_HANDSHAKE_MAX_BYTES, false)).toBe(true);
-  });
-
-  it('refuses anything that is not one', () => {
-    expect(isHandshakeOffer(PAIRING_HANDSHAKE_MAX_BYTES + 1, false)).toBe(false);
-    expect(isHandshakeOffer(5 * 1024 * 1024 * 1024, false)).toBe(false);
-    expect(isHandshakeOffer(26, true)).toBe(false);
-    expect(isHandshakeOffer(Number.NaN, false)).toBe(false);
-    expect(isHandshakeOffer(-1, false)).toBe(false);
   });
 });

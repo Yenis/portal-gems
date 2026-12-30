@@ -3,7 +3,7 @@
 The single document to read before building new features. Deferred work with
 its reasoning lives in `docs/BACKLOG.md`; the Symbian client has its own map
 in `docs/SYMBIAN.md`. This describes the
-released 1.4.11 (2026-12-29); what was verified, and how, is in section 8.
+released 1.5.0 (2026-12-30); what was verified, and how, is in section 8.
 Per-phase discovery notes live in the other `docs/*.md` files; this is the
 consolidated map.
 
@@ -113,10 +113,10 @@ cancel must cover more than the transfer phase):
   a dropped future (the apps abort the UniFFI future) and never unwinds. That
   matters beyond tidiness - a leftover partial would push the next transfer
   of that name to `name (1).ext`. `::reject()` unchanged.
-- `receive_file(...)` = request + auto-accept (used by pairing handshake).
+- `receive_file(...)` = request + auto-accept (the apps do not use it).
 - **Paired connections** (`src/paired.rs`), for rotating the pairing secret
-  (`docs/PAIRING-ROTATION-DESIGN.md`, section 16). Not used by the apps
-  yet. `paired_connect_send(code, server, hello, cancel) -> PairedSender`
+  (`docs/PAIRING-ROTATION-DESIGN.md`, section 16).
+  `paired_connect_send(code, server, hello, cancel) -> PairedSender`
   claims the code, `paired_connect_receive(...) -> PairedReceiver` joins
   it; both stop once the key exchange is done and the version records have
   crossed, before anything is offered or acknowledged, so the app can store
@@ -135,12 +135,31 @@ cancel must cover more than the transfer phase):
   `abilities`; other clients and older PortalGems ignore it, and one-shot
   calls never send it. The record is under 256 bytes, well within the
   512 the Symbian client reads it into.
+- `PairedReceiver::read_text(cancel) -> PendingText` - the receive of a
+  chat, in place of `request()` (the eleventh patch): the text is handed over
+  and the sender goes on waiting until `acknowledge(cancel)` or `refuse()`
+  (it then fails with `REFUSED_REASON`). In between the app checks the text
+  and stores a rotation (`takeChatMessage` in `packages/core`). A file or a
+  folder is refused by the engine. It gives up after 10 s of silence
+  (`SILENCE_LIMIT`), where `request()` allows a file's sender 20. When
+  `acknowledge` fails, nobody knows whether the sender was told: the message
+  has arrived all the same, and a repeat has the same identity. No app uses
+  it yet.
 - `list_nameplates(server) -> Vec<String>` - the nameplates claimed on the
   server, on one connection (the sixth patch in
   `native/magic-wormhole/PORTALGEMS-PATCH.md`). Joining a code already
   lists the nameplates first and fails at once if the code's is missing,
   but on a fresh connection per code; a receiver with many codes to look
   for asks once and joins only those listed.
+- `NameplatePoll` (`src/poll.rs`) - the same question on one connection,
+  for a chat on screen: `new()`, `open(server)`, `list()` as often as
+  wanted, `close()` (the tenth patch). When to ask and what to look for is
+  for `packages/core` to decide. A `list` that failed or was dropped halfway
+  ends the poll, because its answer may still come and would pass for the
+  next one's: every call after it gives `PollNotOpen`, and the caller opens
+  a new one. `close()` works at any time and ends an `open` or a `list` that
+  is still waiting. Each wait for the server is limited to
+  `CONNECT_TIMEOUT` (20 s) of silence. No app uses it yet.
 - **A dropped connection gives its code back** (the eighth patch in
   `native/magic-wormhole/PORTALGEMS-PATCH.md`). Whatever ends an exchange
   early - the `cancel` future, an app aborting the call, an error, a timeout
@@ -234,7 +253,7 @@ the host and under qemu-arm. The `--ignored` round trips stay manual.
   folderOffer()/accept()/reject()`; `folderOffer()` returns the
   `FolderOfferInfo` record - `undefined` for plain files), callback trait
   `TransferListener { on_code, on_transit, on_progress }`.
-- Paired connections (not used by the app yet): `pairedConnectSend(code,
+- Paired connections: `pairedConnectSend(code,
   server, hello)` / `pairedConnectReceive(...)` return a
   `PairedSendConnection` / `PairedReceiveConnection` once the handshake is
   done; `handshake()` gives `{ peer?: RotationHello, rotationValue }` (the
@@ -242,6 +261,10 @@ the host and under qemu-arm. The `--ignored` round trips stay manual.
   `sendZipAsFolder` / `sendText`, the receiver with `request()`, which
   returns an `IncomingFile`; either can `close()`. Each object is used
   once (a second call fails with `AlreadyConsumed`). `listNameplates(server)`.
+- A chat's receive: `readText()` on the `PairedReceiveConnection` returns an
+  `IncomingText` with `text()`, `acknowledge()` and `refuse()`.
+- The poll of a chat: `openNameplatePoll(server)` returns a `NameplatePoll`
+  with `list()` and `close()`. Aborting `list` ends the poll.
 - TS signatures generated in `src/generated/wormhole_core.ts`: u64 → `bigint`,
   async fns take `{ signal: AbortSignal }` (abort = drop the Rust future =
   cancellation; this is how mobile cancel works).
@@ -268,7 +291,7 @@ the host and under qemu-arm. The `--ignored` round trips stay manual.
   numFiles, numBytes}}`, `acceptReceive(id, destDir)` (returns a folder path
   for directory offers), `rejectReceive(id)`, `cancelTransfer(id)` (tokio
   oneshot → engine cancel future).
-- Paired connections, one id throughout (not used by the app yet):
+- Paired connections, one id throughout:
   `pairedConnectSend(id, code, server, hello)` /
   `pairedConnectReceive(...)` → `{ peer?, rotationValue }` and park the
   connection; then `pairedSendFile(id, path)`, `pairedSendPrepared(id)`
@@ -277,6 +300,12 @@ the host and under qemu-arm. The `--ignored` round trips stay manual.
   for `acceptReceive`/`rejectReceive` like `requestReceive`'s;
   `pairedClose(id)` ends it and tells the other side. `cancelTransfer(id)`
   drops a parked connection silently. `listNameplates(server)`.
+- A chat's receive: `pairedReadText(id)` → the text, parked unanswered under
+  the same id until `pairedAcknowledge(id)` or `pairedRefuse(id)`;
+  `cancelTransfer(id)` drops it silently.
+- The poll of a chat: `pollOpen(id, server)`, `pollList(id)`,
+  `pollClose(id)`, with ids of their own. `pollClose` also ends a `pollOpen`
+  that is still connecting.
 - Loaded in the Electron **main** process (`src/engine.ts`); renderer talks
   via IPC (`pg:*` handlers in `src/main.ts`, exposed by `src/preload.ts`,
   events streamed on `pg:event {id, event, ...}`).
@@ -293,11 +322,12 @@ Consumed by both apps as **npm `file:` symlinks** (see §5 build gotchas).
   then ALL five translations** - `vitest` fails if key sets or `{{placeholders}}`
   diverge (i18n.test.ts).
 - `pairing.ts` - THE protocol-critical file. Payload
-  `PGPAIR1:<b64url(json{v,name,secret})>` (32-byte secret); code derivation
-  `HMAC-SHA256(secret, "portalgems-code-v1:"+bucket)` → 8-digit nameplate +
-  2×10 hex; bucket = unixSeconds/300, receiver tries `[b, b−1, b+1]`.
-  Each bucket holds `PAIRED_CODE_ATTEMPTS` (3) codes: attempt 0 hashes the
-  label above unchanged, later attempts append `":"+attempt`. A sender only
+  `PGPAIR2:<b64url(json{v,name,secret,mt?})>` (32-byte secret); code derivation
+  `HMAC-SHA256(secret, "portalgems-code-v2:"+bucket+":"+attempt)` → 8-digit
+  nameplate + 2×10 hex; bucket = unixSeconds/300, receiver tries
+  `[b, b−1, b+1]`.
+  Each bucket holds `PAIRED_CODE_ATTEMPTS` (3) codes, one per attempt. A
+  sender only
   moves past attempt 0 after one of its own sends failed to finish, because
   that send may still hold its claim on the nameplate, and a second claim on
   it makes the receiver a third, which the server rejects (`crowded`). A
@@ -314,8 +344,7 @@ Consumed by both apps as **npm `file:` symlinks** (see §5 build gotchas).
   to pack went out on a code nobody looked for. Symbian always chose after
   building the archive.
   `candidateCodes()` is the receiver's side of that: every bucket × attempt,
-  likeliest first. Attempt 0 staying byte-identical is what lets an updated
-  device still meet one that knows nothing of attempts.
+  likeliest first.
   `native/wormhole-mini` has the same three codes (`wh_pair_derive_attempt`,
   `wh_pair_next_attempt`); the phone keeps its marker in memory only - see
   "Pairing" in `docs/SYMBIAN.md`.
@@ -328,24 +357,24 @@ Consumed by both apps as **npm `file:` symlinks** (see §5 build gotchas).
     worked, on the mappings the first one opened. `send_text` builds no relay
     hints and negotiates no transit, so the handshake is now one mailbox round
     trip and typically lands in under a second.
-  - **Which form to send is negotiated, so no version is locked out.** The
-    payload carries `hs: 'msg'` when the side that made it can read a message
-    (`wantsMessageHandshake`), and the sender obeys it: message to a peer
-    that asked for one, file to anything older. Receivers accept both.
-    `native/wormhole-mini` implements the same negotiation -
-    `wh_pair_payload.wants_message`, written by `wh_pair_encode` only when
-    set and read back by `wh_pair_decode` - so Symbian pairs without transit
-    against 1.4.0 and still sends a file to anything that did not ask.
-    The field is written only when set, so a payload without it encodes to
-    exactly the bytes earlier versions produced, and every parser - here and
-    `wh_pair_decode` in `native/wormhole-mini` - looks up the keys it knows
-    and ignores the rest. All four version combinations are exercised in
-    core's tests and were checked against a live mailbox.
+  - **There is no other form.** Up to 1.4 a device could ask for the
+    handshake as a message and got a file otherwise, for the sake of
+    versions before 1.4.0. The new codes ended that: such a version cannot
+    meet a newer one anyway. A file offered while pairing is turned down.
+  - **An invitation names its generation.** `PGPAIR1:` was used up to 1.4
+    and `PGPAIR2:` goes with the codes above, because two devices of
+    different generations would otherwise exchange the invitation and then
+    wait for each other until the timeout. `isOldPairingPayload` (in C
+    `WH_PAIR_OLD_INVITATION` from `wh_pair_decode`) recognises the old one
+    and the app says that the other device needs the update
+    (`pair.oldPayload`). An older app turns the new one down as not an
+    invitation. Whoever changes the codes again counts the prefix up too.
+    Parsers look up the keys they know and ignore the rest, so a field can
+    be added without that.
   - **Each side announces the longest text it can receive** as `mt` -
     in the payload (the displayer's) and in the handshake (the joiner's),
     `MAX_TEXT_BYTES` (2,000) here and 1,000 on Symbian (`WH_TEXT_MAX`) -
-    for a later chat feature. Written the same way as `hs`, and read back
-    with `readMaxText` (a positive whole number or nothing); in C
+    for chat. Written only when known, and read back with `readMaxText` (a positive whole number or nothing); in C
     `wh_pair_payload.max_text` and the `max_text` arguments of
     `wh_pair_handshake_encode` / `_decode` do the same, and `test_pair.c`
     encodes core's pinned payload with it byte for byte.
@@ -381,7 +410,10 @@ Consumed by both apps as **npm `file:` symlinks** (see §5 build gotchas).
   `friendlyError` maps to `pair.timedOut` (the other device never got through,
   or the clocks disagree) rather than to a network problem; the joining
   side's own timeout says `pair.peerStoppedWaiting`. A frozen test vector pins the
-  derivation - **changing it breaks pairing between app versions**. The
+  derivation - **changing it breaks pairing between app versions**, so it
+  changes only on purpose: it did in 1.5.0 (PortalGems Mini 0.15.0), the
+  release that brought chat, and will again at 2.0.0
+  (`docs/MESSAGING-DESIGN-REVISION-3.md`, "Versions"). The
   literals are pinned in core's tests and in `native/wormhole-mini`'s
   `test_pair.c`, and were checked against an independent Python
   implementation; the old test compared `deriveCode` with itself and could
@@ -402,8 +434,8 @@ Consumed by both apps as **npm `file:` symlinks** (see §5 build gotchas).
     server.txt holds. **What arrives is cleaned too**: `parsePairingPayload`
     and `parseHandshake` pass the peer's name through `receivedDeviceName`
     (a blank one becomes `UNNAMED_DEVICE`), and `wh_pair_decode` and
-    `wh_pair_handshake_decode` do the same, because a peer on an older build
-    or with a hand-edited file can send anything, and the list keeps it.
+    `wh_pair_handshake_decode` do the same, because a peer with a
+    hand-edited file can send anything, and the list keeps it.
     Renaming later reaches nobody: the peer keeps the name it learned, and
     renames its own end.
   - **Pairing the same device again.** Every pairing makes a new secret, and
@@ -486,7 +518,6 @@ Consumed by both apps as **npm `file:` symlinks** (see §5 build gotchas).
   `baseFingerprint` for the handshake's version record. On the stored
   record: `nextSecret(met, rotationValue)` (HMAC-SHA256(met,
   "portalgems-rotate-v1" + value), pinned against Python), `helloFor`,
-  `rotationAgreed` (the peer sent a hello and either side wants one),
   `withHandshakeStored` / `withCompletionStored` (changes for
   `deviceStore.update`), `peerBaseFor` (sender: the receiver's secret from
   its fingerprint, or stop), `senderFingerprintMatches` (receiver: the
@@ -502,24 +533,66 @@ Consumed by both apps as **npm `file:` symlinks** (see §5 build gotchas).
   engine's two-step connections, so what is stored when lives in one
   place: `pairingTurns()` (one exchange per pairing at a time;
   `takeTurn(id)` resolves once earlier turns are released, `inTurn` wraps
-  a job), `pairedDeviceNow` (the record read fresh inside the turn),
+  a job, `takeTurnIfFree` gives the turn at once or not at all, for a
+  chat), `pairedDeviceNow` (the record read fresh inside the turn),
   `transferHello`, `beginPairedSend` / `beginPairedReceive` (after the
-  connect: store the handshake if the two rotate, clear the missed
-  counter; throw `PAIRED_OUT_OF_STEP` / `PAIRED_WRONG_FINGERPRINT` when the
-  exchange must stop), `finishPairedExchange` (the completion and
+  connect: store the handshake, clear the missed counter; throw
+  `PAIRED_OUT_OF_STEP` / `PAIRED_WRONG_FINGERPRINT` when the exchange must
+  stop, which a peer without a rotation record is too), `finishPairedExchange` (the completion and
   `lastUsedAt` in one write), `recordPairedMiss` /
   `shouldSuggestPairingAgain` (from `PAIR_AGAIN_AFTER_MISSES`, 3, misses in
-  a row), and for pairing `pairingHello`, `pairingSecret` (the next secret
-  when both rotate, else the pairing secret) and `newPairing` (the record,
+  a row), and for pairing `pairingHello`, `pairingSecret` (the next secret) and `newPairing` (the record,
   with role and the peer's ceiling). Both apps run it: the desktop in
   `renderer/pairing.ts`, Android in `app-mobile/src/pairing.ts`.
+- `chatrotation.ts` - when a chat message rotates the secret, and when it
+  is delivered without (`docs/MESSAGING-DESIGN-REVISION-3.md`, section 4):
+  `chatRotationDue`, `chatSendStep`, `chatReceiveStep`.
+  `__tests__/chat-rotation-model.test.ts` plays exchanges that overlap;
+  after a change to any rotation rule, run it with `MODEL_FULL=1` too.
+- Whether chat is available: `chatState(enabled, server)` in `chat.ts` gives
+  `off`, `on` or `public-server`. The switch is in both apps' Settings, off
+  by default, stored under `pg-chat` (`chatsetting.ts` in each app), and
+  switching it on shows `CHAT_WARNINGS` first. The page behind it, "How chat
+  works", is `explainChat.*` in the order of `CHAT_EXPLAINED`, drawn by each
+  app's "How it works" page. `isPublicServer` in
+  `servers.ts` goes by the address that would be used: a custom server with a
+  blank rendezvous field is the public one.
+- `chats.ts` - `Chats` runs the chats of an app: `open(device)` starts
+  looking for messages and returns `say`, `cancel`, `retry` and `leave`;
+  `view(deviceId)` and `subscribe` are for the screen; `setDraft`, `forget`,
+  `remove` (the pairing is gone), `forgetAll` (chat was switched off) and
+  `holdsAnything` (ask before quitting). One chat is open at a time, and
+  leaving it keeps the conversation. An app brings a `ChatEngine`, a few
+  calls that take an `AbortSignal`, and passes in the store, the turns and
+  the `rotatedAt` map that its transfers use too.
+- What it is built from: `chatcodes.ts`
+  (`deriveChatCode`; `ChatCodes`, the slots to look for, kept between polls
+  and filled in small pieces because Hermes has no JIT compiler - a second
+  of work on a laptop without one; `nextChatSecond`), `chat.ts` (the message
+  `PGCHAT1:...`, what it may contain, its limits, `chatPollPauseMs` and
+  `nextEasing`), `conversation.ts` (what is shown and what is queued, as one
+  list and pure functions; memory only) and `chatexchange.ts` (what an
+  exchange stores and when, as `pairedexchange.ts` does for transfers, and
+  without touching `lastUsedAt`).
 - `errors.ts` - engine-string → i18n-key mapping. A paired exchange stopped
   out of step (`PAIRED_OUT_OF_STEP`, `PAIRED_WRONG_FINGERPRINT`, or the
   engine's `CLOSED_REASON` from a receiver that closed) is
   `errors.outOfStep`, which says to pair again; a decline (the engine's
   "transfer rejected") is `errors.declinedBySender`.
 
-Tests: `cd packages/core && npm test` (vitest, 244 tests).
+Tests: `cd packages/core && npm test` (vitest, about 400 tests).
+
+### Which versions work together
+
+- One-time codes work between all versions, and with other wormhole clients.
+- Paired devices need the same code derivation, and nothing else: whatever
+  comes after the two have met is agreed in the handshake, where an older
+  version passes over what it does not know. When the derivation changes,
+  both devices need the update; pairings stay valid. It has changed once, in
+  1.5.0 and PortalGems Mini 0.15.0: those and later versions meet each other,
+  and so do the earlier ones among themselves.
+- Going back to an older version is not supported. A pairing it breaks is
+  made again.
 
 ## 4. The apps
 
@@ -600,6 +673,28 @@ alternatives that were turned down are in `docs/MULTI-FILE-DESIGN.md`):
   Receive screen holds the turn from the offer to the save, the decline, or
   leaving with the question open (which declines). Pairing runs on the same
   calls, so it is the first rotation.
+- **Chat** (`src/chat.ts`, on core's `chats.ts`): the bindings' calls as a
+  `ChatEngine`, on the store, turns and `rotatedAt` of `pairing.ts`. A call
+  aborted through its `AbortSignal` is dropped by the engine, which gives the
+  slot back; a connection that is no longer wanted is dropped with
+  `uniffiDestroy()`. The screen is `src/screens/ChatScreen.tsx`, opened from an
+  expanded device. While the app is not on screen (`AppState`) the chat goes
+  on, for as long as core's `KeptChat` (`chatbackground.ts`) lets it: until an
+  hour after the last message, or until it is closed from the notification.
+  `ChatService` is the foreground service that takes: `remoteMessaging` from
+  Android 14 on, which unlike `dataSync` has no limit of six hours a day,
+  with a wake lock and the one notification. React Native stops `setTimeout`
+  while its activity is paused, so everything a chat times goes through
+  `afterEvenHidden`, a wait in Kotlin, passed to `Chats` as `after`. Android
+  does not end the process of an app that is swiped away while it holds such
+  a service, so `onTaskRemoved` has the conversations forgotten
+  (`onChatClosed`). `setScreenPrivate` sets `FLAG_SECURE` for as long as the
+  conversation is on screen; `MainActivity` keeps it for a window the system
+  makes anew. `keepFromKeyboard` asks the keyboard to learn nothing from the
+  chat's field. Unlike the other screens it does not scroll as a whole, so it
+  keeps clear of the navigation bar with `SafeAreaView`. Whatever drops a pairing calls `chats.remove`, and switching
+  chat off `chats.forgetAll`. To see it in a screenshot of an emulator:
+  `settings put secure disable_secure_windows 1`.
 - Kotlin support module `PortalGemsNative` (registered manually in
   MainApplication): SAF `copyToStaging(uri)` (Rust can't read `content://`),
   MediaStore `saveToDownloads` (API 29+ insert + legacy fallback, dedup name
@@ -703,6 +798,26 @@ alternatives that were turned down are in `docs/MULTI-FILE-DESIGN.md`):
   `PG_SMOKE_RENDEZVOUS` / `_TRANSIT` also set the renderer's server (as a
   custom one) for the run, so the UI flows and the main-process ones meet on
   the same server - the dev mailbox, say.
+- **Chat** (`renderer/chat.ts`, on core's `chats.ts`): the addon's calls as a
+  `ChatEngine`, on the store, turns and `rotatedAt` of `pairing.ts`. A cancel
+  that reaches the addon before the call it is for finds nothing, so it is
+  repeated until the call has ended. `openChat` also calls `pg:keepRunning`,
+  which turns Chromium's background throttling off: a chat goes on behind
+  other windows and minimised, where its timers would run once a minute.
+  The screen is `renderer/ChatScreen.tsx`, opened from an expanded device; it
+  draws `chats.view(id)` and must not write any of it anywhere. Whatever
+  drops a pairing calls `chats.remove`, and switching chat off
+  `chats.forgetAll`. While `chats.holdsAnything()`, the renderer has given the
+  main process the words to ask with before the window closes
+  (`pg:askBeforeClosing`); after a yes the window hides for a second, in which
+  the slot of a waiting message is given back. A page that calls
+  `window.close()` would skip that question; nothing here does.
+  `PG_SMOKE_CHAT=1` is one end of a chat with the first paired device, through
+  its screen, driven by lines on stdin and printing what the engine's `chat`
+  example prints. `scripts/chat-smoke.py` pairs two apps and plays the cases of
+  the design: absent peer, retry, both at once, leaving, forgetting, closing,
+  a crash, the server going away (three to four minutes; how to run it is at
+  its top).
 - **Paired transfers** (`renderer/pairing.ts`, on core's `pairedexchange.ts`):
   `sendPaired` and `receivePaired` run every paired send and receive in the
   pairing's turn (one `pairingTurns()` for the window), on the addon's
@@ -728,8 +843,7 @@ alternatives that were turned down are in `docs/MULTI-FILE-DESIGN.md`):
   instead of the requested one (see the temp-path guard below). A chosen
   folder that cannot be created - deleted, or on a drive no longer mounted -
   also falls back to Downloads rather than failing an already-completed
-  transfer. `pg:statTarget` powers the pre-accept same-name warning;
-  `pg:accept` (explicit dir, pairing handshake) is unchanged.
+  transfer. `pg:statTarget` powers the pre-accept same-name warning.
 - User guide: `Guide` (desktop) and `GuideScreen` (mobile) render the
   `guide.*` strings as titled cards, the same shape as the explainer. The
   section list is per app because two entries are platform-specific: `share`
@@ -802,7 +916,11 @@ alternatives that were turned down are in `docs/MULTI-FILE-DESIGN.md`):
   `cargo run --example send <path> [code]` sends a file OR folder, and
   `send --files <bundle name> <path> <path>...` a loose bundle (code from
   `PG_CODE`); `--example recv` prints `OFFER-FOLDER:name:files:bytes` and,
-  for a bundle, `OFFER-LOOSE:files:folders`. Both take
+  for a bundle, `OFFER-LOOSE:files:folders`. `--example chat <first|second>
+  <secret>` is one end of a chat between paired devices: every line typed is
+  a message, `/retry` and `/quit` are understood, and it prints `SENT:<id>`,
+  `RECEIVED:<id>:<text>` and so on (listed in the file). It never rotates the
+  secret, and needs `PG_RENDEZVOUS_URL` set. All of them take
   `PG_RENDEZVOUS_URL`/`PG_TRANSIT_URL` - remember the app defaults to the
   PortalGems server, so point the examples there or they meet nothing. Receive
   add-ons: `PG_SMOKE_DL_DIR=<dir>` (seed the download-folder setting; cleared
@@ -856,8 +974,9 @@ source is, and the components it bundles have notices of their own. So:
   settings card, show the installed version (`pg:version` ->
   `app.getVersion()`; `appVersion` from the package manager, not a number
   copied into the JavaScript), the GPL notice, `SOURCE_URL`, a line on
-  privacy, and the component list for that platform. The address is text
-  to copy, not a link - the desktop window never navigates. Symbian has an
+  privacy, one on the terms of use (`TERMS.md`), and the component list for that
+  platform. The address is text to copy, not a link - the desktop window never
+  navigates. Symbian has an
   ABOUT paragraph at the end of `KHelpText`.
 - The list is `COMPONENTS` in `packages/core/src/about.ts`, read from
   `licenses.json`, which is **generated** by `node scripts/gen-licenses.mjs`
@@ -1012,7 +1131,8 @@ found and what was done, so the reasoning is not lost:
   accepted into the system temp directory under a fixed name. It now lives
   in `userData/handshake` (0700), and `pg:writeTemp`, `pg:readText`,
   `pg:deleteFile` and `pg:accept` are confined to that directory instead of
-  taking any path the renderer names.
+  taking any path the renderer names. (All of it went in 1.5.0, with the
+  handshake as a file.)
 - **Desktop: the smoke harness and `PG_ADDON_PATH` worked in packaged
   builds.** `PG_SMOKE_RECEIVE=<code>` made the installed app receive and
   accept a transfer by itself, and `PG_ADDON_PATH` made it load a native
@@ -1027,7 +1147,8 @@ found and what was done, so the reasoning is not lost:
   It is the one transfer accepted without asking, and nothing limited it:
   whoever held the pairing secret could have any file, or a folder, written
   unprompted. `isHandshakeOffer` in core refuses folders and anything over
-  `PAIRING_HANDSHAKE_MAX_BYTES` (4096).
+  `PAIRING_HANDSHAKE_MAX_BYTES` (4096). (Since 1.5.0 no file is taken at
+  all while pairing: the handshake is always a message.)
 - **Engine: names from the network are made storable on Windows**
   (`windows_safe_name`, applied under `cfg!(windows)` only): a `:` would
   name a hidden NTFS stream inside another file, a trailing dot changes the

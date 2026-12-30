@@ -123,10 +123,33 @@ contextBridge.exposeInMainWorld('portalgems', {
   // requestReceive's; a text arrives complete.
   pairedRequest: (id: number): Promise<Offer> => ipcRenderer.invoke('pg:pairedRequest', id),
   pairedClose: (id: number): Promise<void> => ipcRenderer.invoke('pg:pairedClose', id),
+  // A chat message, read without telling the sender: that waits until one of
+  // the two calls after it.
+  pairedReadText: (id: number): Promise<string> => ipcRenderer.invoke('pg:pairedReadText', id),
+  pairedAcknowledge: (id: number): Promise<void> =>
+    ipcRenderer.invoke('pg:pairedAcknowledge', id),
+  pairedRefuse: (id: number): Promise<void> => ipcRenderer.invoke('pg:pairedRefuse', id),
+  // The poll of an open chat: one connection, asked as often as wanted.
+  pollOpen: (id: number, server?: ServerConfig): Promise<void> =>
+    ipcRenderer.invoke('pg:pollOpen', id, server),
+  pollList: (id: number): Promise<string[]> => ipcRenderer.invoke('pg:pollList', id),
+  pollClose: (id: number): Promise<void> => ipcRenderer.invoke('pg:pollClose', id),
+  // Full speed behind other windows and minimised, for an open chat.
+  keepRunning: (on: boolean): Promise<void> => ipcRenderer.invoke('pg:keepRunning', on),
+  // The question before the window closes, or null to close without one; and
+  // the answer was yes, a moment before it does.
+  askBeforeClosing: (
+    words: { title: string; body: string; close: string; cancel: string } | null
+  ): Promise<void> => ipcRenderer.invoke('pg:askBeforeClosing', words),
+  onClosing: (cb: () => void) => {
+    const listener = () => cb();
+    ipcRenderer.on('pg:closing', listener);
+    return () => {
+      ipcRenderer.removeListener('pg:closing', listener);
+    };
+  },
   listNameplates: (server?: ServerConfig): Promise<string[]> =>
     ipcRenderer.invoke('pg:listNameplates', server),
-  accept: (id: number, destDir: string): Promise<string> =>
-    ipcRenderer.invoke('pg:accept', id, destDir),
   // Resolves to where the file actually landed: `dir` is the real destination
   // (not necessarily the requested one) and `fallback` is true when the
   // chosen folder was unusable and Downloads was used instead.
@@ -154,13 +177,8 @@ contextBridge.exposeInMainWorld('portalgems', {
   cancel: (id: number): Promise<void> => ipcRenderer.invoke('pg:cancel', id),
   deviceName: (): Promise<string> => ipcRenderer.invoke('pg:deviceName'),
   version: (): Promise<string> => ipcRenderer.invoke('pg:version'),
-  tempDir: (): Promise<string> => ipcRenderer.invoke('pg:tempDir'),
   pairsGet: (): Promise<string> => ipcRenderer.invoke('pg:pairs:get'),
   pairsSet: (json: string): Promise<void> => ipcRenderer.invoke('pg:pairs:set', json),
-  writeTemp: (name: string, content: string): Promise<string> =>
-    ipcRenderer.invoke('pg:writeTemp', name, content),
-  readText: (path: string): Promise<string> => ipcRenderer.invoke('pg:readText', path),
-  deleteFile: (path: string): Promise<void> => ipcRenderer.invoke('pg:deleteFile', path),
   notify: (title: string, body: string): Promise<void> =>
     ipcRenderer.invoke('pg:notify', title, body),
   onEvent: (cb: (ev: PgEvent) => void) => {

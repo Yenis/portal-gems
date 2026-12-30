@@ -36,6 +36,12 @@ const CLOSED_RE = /the paired connection was closed/i;
 const isOutOfStep = (raw: string): boolean =>
   raw.includes(PAIRED_OUT_OF_STEP) || raw.includes(PAIRED_WRONG_FINGERPRINT) || CLOSED_RE.test(raw);
 
+/// True when the two devices have to be paired again, whichever of them found
+/// that out.
+export function isOutOfStepError(error: unknown): boolean {
+  return isOutOfStep(rawMessage(error));
+}
+
 // A declined offer. The engine reports the other side's "transfer rejected"
 // as "Something went wrong on the other side: transfer rejected".
 const DECLINED_RE = /transfer was rejected|rejected the transfer|TransferRejected|transfer rejected/i;

@@ -11,6 +11,7 @@ import {
   PAIRING_SHOW_TIMEOUT_MS,
   encodePairingPayload,
   fontSize,
+  isOldPairingPayload,
   parsePairingPayload,
   radius,
   spacing,
@@ -26,6 +27,7 @@ import {
   Subtitle,
   Title,
 } from '../components';
+import { chats } from '../chat';
 import { friendlyError } from '../errors';
 import { scanQr, type SendItem } from '../native';
 import { myDeviceName } from '../devicename';
@@ -34,6 +36,7 @@ import {
   earlierPairingFor,
   loadDevices,
   NotAnInvitationError,
+  OldInvitationError,
   receivePairingInvitation,
   renameDevice,
   replaceEarlierPairing,
@@ -110,6 +113,7 @@ export default function PairScreen({
     const { id } = peer;
     const carried = earlier.label?.trim() ?? '';
     setEarlier(null);
+    chats.remove(earlier.id);
     saving.current = saving.current
       .then(() => replaceEarlierPairing(id, earlier.id))
       .catch(() => undefined);
@@ -220,7 +224,7 @@ export default function PairScreen({
     }
     const p = parsePairingPayload(raw);
     if (!p) {
-      setError(t('pair.invalidPayload'));
+      setError(t(isOldPairingPayload(raw) ? 'pair.oldPayload' : 'pair.invalidPayload'));
       setPhase('error');
       return;
     }
@@ -233,6 +237,11 @@ export default function PairScreen({
     const input = classifyPairingInput(entry);
     if (!input) {
       setError(t('pair.invalidPayload'));
+      setPhase('error');
+      return;
+    }
+    if (input.kind === 'old-payload') {
+      setError(t('pair.oldPayload'));
       setPhase('error');
       return;
     }
@@ -249,6 +258,9 @@ export default function PairScreen({
       if (controller.signal.aborted) return;
       if (e instanceof NotAnInvitationError) {
         setError(t('pair.notAnInvitation'));
+        setPhase('error');
+      } else if (e instanceof OldInvitationError) {
+        setError(t('pair.oldPayload'));
         setPhase('error');
       } else {
         fail(e);

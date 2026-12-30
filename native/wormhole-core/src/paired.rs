@@ -242,7 +242,7 @@ pub struct PairedSender {
 }
 
 /// The receiving side of a paired connection, between the handshake and the
-/// offer. `request` or `close` ends it.
+/// offer. `request`, `read_text` or `close` ends it.
 pub struct PairedReceiver {
     wormhole: Wormhole,
     relay_hints: Vec<RelayHint>,
@@ -435,10 +435,67 @@ impl PairedReceiver {
         Ok(pending)
     }
 
+    /// Read a chat message, which `request` would acknowledge at once. The
+    /// sender goes on waiting until the text that is returned is acknowledged
+    /// or refused, so the app can look at it first, and store. A file or a
+    /// folder is refused here. Fails with `ConnectTimeout` once nothing has
+    /// been heard for `SILENCE_LIMIT`: before a text there is nothing that
+    /// keeps a live sender quiet for longer.
+    pub async fn read_text(self, cancel: impl Future<Output = ()>) -> Result<PendingText, Error> {
+        self.read_text_within(SILENCE_LIMIT, cancel).await
+    }
+
+    /// [`Self::read_text`] with the limit as a parameter, for the tests.
+    async fn read_text_within(
+        mut self,
+        limit: Duration,
+        cancel: impl Future<Output = ()>,
+    ) -> Result<PendingText, Error> {
+        self.wormhole.limit_silence(Some(limit));
+        let work = async {
+            let request = transfer::request_message(self.wormhole, pending::<()>()).await?;
+            Ok(PendingText { request: request.ok_or(Error::Cancelled)? })
+        };
+        or_cancel(work, cancel).await
+    }
+
     /// End the connection without reading the offer: the sender's `send_*`
     /// fails with this side's reason.
     pub async fn close(self) -> Result<(), Error> {
         close_with_reason(self.wormhole).await
+    }
+}
+
+/// What a sender is told when its text was refused: a message the app does
+/// not take, or one it could not store the rotation of. Not `CLOSED_REASON`,
+/// which the apps read as "pair the devices again".
+pub const REFUSED_REASON: &str = "the message was refused";
+
+/// A text that has arrived and not been answered. Dropping it leaves the
+/// sender waiting, so end it with `acknowledge` or `refuse`.
+#[must_use]
+pub struct PendingText {
+    request: transfer::MessageRequest,
+}
+
+impl PendingText {
+    /// The text as it was sent, unchecked.
+    pub fn text(&self) -> &str {
+        self.request.message()
+    }
+
+    /// Tell the sender that it was delivered; returns once the server has
+    /// taken that. After an error or a cancel nobody knows whether it went
+    /// out. The message has arrived all the same, so the app keeps it: a
+    /// sender that was not told sends it again under the same identity.
+    pub async fn acknowledge(self, cancel: impl Future<Output = ()>) -> Result<(), Error> {
+        Ok(self.request.acknowledge(cancel).await?)
+    }
+
+    /// Tell the sender that it was not taken: its `send_text` fails with
+    /// `REFUSED_REASON`.
+    pub async fn refuse(self) -> Result<(), Error> {
+        Ok(self.request.refuse(REFUSED_REASON).await?)
     }
 }
 
@@ -498,6 +555,14 @@ mod tests {
     #[test]
     fn closed_reason_is_pinned() {
         assert_eq!(CLOSED_REASON, "the paired connection was closed");
+    }
+
+    /// And these must never read as those: a refused message is one that
+    /// failed, on two devices that are in step.
+    #[test]
+    fn refused_reason_is_pinned() {
+        assert_eq!(REFUSED_REASON, "the message was refused");
+        assert!(!REFUSED_REASON.contains(CLOSED_REASON));
     }
 
     /// Run `fut`, failing the test rather than hanging it if it never ends.
@@ -655,6 +720,238 @@ mod tests {
                 "the sender finished before the receiver asked"
             );
             assert_eq!(got.unwrap().text.as_deref(), Some("wait for it"));
+        });
+    }
+
+    /// The words of an exchange that must have failed.
+    fn failure<T>(result: Result<T, Error>) -> String {
+        match result {
+            Ok(_) => panic!("must fail"),
+            Err(e) => e.to_string(),
+        }
+    }
+
+    #[test]
+    fn a_message_is_acknowledged_when_the_app_says_so_and_not_before() {
+        let mailbox = TestMailbox::start();
+        let stored = Arc::new(AtomicBool::new(false));
+        within(30, async {
+            let (s, r) = open(&mailbox.server, "31-purple-sausages").await;
+            let ((), text) = futures_lite::future::zip(
+                async {
+                    s.send_text("store me first", pending::<()>()).await.unwrap();
+                    assert!(stored.load(Ordering::SeqCst), "delivered too early");
+                },
+                async {
+                    let got = r.read_text(pending::<()>()).await.unwrap();
+                    let text = got.text().to_owned();
+                    // The app stores here, for longer than an
+                    // acknowledgement sent too early needs to arrive.
+                    async_io::Timer::after(Duration::from_millis(1000)).await;
+                    stored.store(true, Ordering::SeqCst);
+                    got.acknowledge(pending::<()>()).await.unwrap();
+                    text
+                },
+            )
+            .await;
+            assert_eq!(text, "store me first");
+            nothing_claimed_within(&mailbox.server, 5).await;
+        });
+    }
+
+    #[test]
+    fn a_refused_message_fails_at_the_sender_with_the_reason() {
+        let mailbox = TestMailbox::start();
+        within(30, async {
+            let (s, r) = open(&mailbox.server, "32-purple-sausages").await;
+            let (sent, refused) = futures_lite::future::zip(
+                s.send_text("not a chat message", pending::<()>()),
+                async { r.read_text(pending::<()>()).await?.refuse().await },
+            )
+            .await;
+            refused.unwrap();
+            let err = failure(sent);
+            assert!(err.contains(REFUSED_REASON), "{err}");
+            nothing_claimed_within(&mailbox.server, 5).await;
+        });
+    }
+
+    #[test]
+    fn a_file_or_a_folder_is_refused_where_a_message_is_expected() {
+        let mailbox = TestMailbox::start();
+        let server = ServerConfig {
+            transit_url: Some("tcp://127.0.0.1:9".into()),
+            ..mailbox.server.clone()
+        };
+        let dir = std::env::temp_dir().join(format!("pg-paired-refuse-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        // The engine does not look into an archive it is told is one.
+        let path = dir.join("note.zip");
+        std::fs::write(&path, [7u8; 5000]).unwrap();
+        within(30, async {
+            // Boxed: unoptimised, two whole connections overflow the stack.
+            let file = Box::pin(async {
+                let (s, r) = open(&server, "33-purple-sausages").await;
+                futures_lite::future::zip(
+                    s.send_file(&path, |_| {}, |_, _| {}, pending::<()>()),
+                    r.read_text(pending::<()>()),
+                )
+                .await
+            });
+            let folder = Box::pin(async {
+                let (s, r) = open(&server, "34-purple-sausages").await;
+                futures_lite::future::zip(
+                    s.send_zip_as_folder(
+                        &path, "notes", 1, 5000, None, |_| {}, |_, _| {}, pending::<()>(),
+                    ),
+                    r.read_text(pending::<()>()),
+                )
+                .await
+            });
+            let (file, folder) = futures_lite::future::zip(file, folder).await;
+            for (sent, got) in [file, folder] {
+                let unsupported = transfer::TransferError::UnsupportedOffer.to_string();
+                assert_eq!(failure(got), unsupported);
+                let err = failure(sent);
+                assert!(err.contains(&unsupported), "{err}");
+            }
+            nothing_claimed_within(&server, 5).await;
+        });
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_sender_that_closes_is_heard_where_a_message_is_expected() {
+        let mailbox = TestMailbox::start();
+        within(30, async {
+            let (s, r) = open(&mailbox.server, "35-purple-sausages").await;
+            let (closed, got) =
+                futures_lite::future::zip(s.close(), r.read_text(pending::<()>())).await;
+            closed.unwrap();
+            let err = failure(got);
+            assert!(err.contains(CLOSED_REASON), "{err}");
+        });
+    }
+
+    #[test]
+    fn a_message_that_never_comes_is_given_up_on() {
+        // The connection still has the longer limit of a file's offer, so
+        // this also shows that a message has its own.
+        let limit = Duration::from_millis(1000);
+        let mailbox = TestMailbox::start();
+        mailbox.ping_when_idle();
+        within(30, async {
+            let (s, r) = open(&mailbox.server, "36-purple-sausages").await;
+            drop(s);
+            let started = Instant::now();
+            let got = r.read_text_within(limit, pending::<()>()).await;
+            assert!(matches!(got, Err(Error::ConnectTimeout)));
+            let took = started.elapsed();
+            assert!(took >= limit && took < 3 * limit, "{took:?}");
+        });
+    }
+
+    #[test]
+    fn an_acknowledgement_cancelled_at_once_does_not_go_out() {
+        let mailbox = TestMailbox::start();
+        within(30, async {
+            let (s, r) = open(&mailbox.server, "37-purple-sausages").await;
+            let sending = async {
+                s.send_text("cancelled", pending::<()>()).await.unwrap();
+                panic!("nobody acknowledged this");
+            };
+            let receiving = async {
+                let got = r.read_text(pending::<()>()).await.unwrap();
+                let answered = got.acknowledge(std::future::ready(())).await;
+                assert!(matches!(answered, Err(Error::Cancelled)));
+                async_io::Timer::after(Duration::from_millis(1000)).await;
+            };
+            futures_lite::future::or(receiving, sending).await;
+        });
+    }
+
+    #[test]
+    fn a_cancel_after_the_acknowledgement_only_cuts_the_goodbye_short() {
+        let mailbox = TestMailbox::start();
+        within(30, async {
+            let (s, r) = open(&mailbox.server, "38-purple-sausages").await;
+            let (sent, ()) = futures_lite::future::zip(
+                s.send_text("delivered", pending::<()>()),
+                async {
+                    let got = r.read_text(pending::<()>()).await.unwrap();
+                    // The server confirms the acknowledgement after 2 s, and
+                    // would take until 4 s for the goodbye.
+                    mailbox.set_delay(Duration::from_secs(2));
+                    let started = Instant::now();
+                    got.acknowledge(later(3000, async {})).await.unwrap();
+                    let took = started.elapsed().as_millis();
+                    assert!((3000..3900).contains(&took), "{took} ms");
+                    mailbox.set_delay(Duration::ZERO);
+                },
+            )
+            .await;
+            sent.unwrap();
+        });
+    }
+
+    #[test]
+    fn a_message_whose_receiver_left_goes_out_again_on_a_new_code() {
+        let mailbox = TestMailbox::start();
+        within(30, async {
+            // It arrives, but the app is gone before it has answered.
+            let (s, r) = open(&mailbox.server, "39-purple-sausages").await;
+            let waiting = async {
+                s.send_text("same words", pending::<()>()).await.unwrap();
+                panic!("nobody acknowledged this");
+            };
+            let leaving = async {
+                drop(r.read_text(pending::<()>()).await.unwrap());
+                async_io::Timer::after(Duration::from_millis(500)).await;
+            };
+            futures_lite::future::or(leaving, waiting).await;
+
+            let (s, r) = open(&mailbox.server, "40-purple-sausages").await;
+            let (sent, text) = message_across(s, r, "same words").await;
+            sent.unwrap();
+            assert_eq!(text, "same words");
+            nothing_claimed_within(&mailbox.server, 5).await;
+        });
+    }
+
+    async fn message_across(
+        s: PairedSender,
+        r: PairedReceiver,
+        text: &str,
+    ) -> (Result<(), Error>, String) {
+        futures_lite::future::zip(s.send_text(text, pending::<()>()), async {
+            let got = r.read_text(pending::<()>()).await.unwrap();
+            let text = got.text().to_owned();
+            got.acknowledge(pending::<()>()).await.unwrap();
+            text
+        })
+        .await
+    }
+
+    #[test]
+    fn two_devices_send_to_each_other_at_once() {
+        let mailbox = TestMailbox::start();
+        within(30, async {
+            // Boxed: unoptimised, two whole connections overflow the stack.
+            let one_way = |code: &'static str, text: &'static str| {
+                let server = &mailbox.server;
+                Box::pin(async move {
+                    let (s, r) = open(server, code).await;
+                    message_across(s, r, text).await
+                })
+            };
+            let ((sent_a, got_a), (sent_b, got_b)) = futures_lite::future::zip(
+                one_way("1166660715702068-fb228cc070-1973f168bd", "from the first"),
+                one_way("1084644124127661-5f8524cc3b-9b9a785e63", "from the second"),
+            )
+            .await;
+            sent_a.unwrap();
+            sent_b.unwrap();
+            assert_eq!((got_a.as_str(), got_b.as_str()), ("from the first", "from the second"));
         });
     }
 

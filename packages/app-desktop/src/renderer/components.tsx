@@ -22,13 +22,24 @@ export function Title({
   c,
   children,
   onBack,
+  right,
 }: {
   c: Palette;
   children: React.ReactNode;
   onBack?: () => void;
+  /** At the other end of the heading, on a page that has a way back. */
+  right?: React.ReactNode;
 }) {
   const heading = (
-    <h1 style={{ color: c.text, fontSize: fontSize.title, fontWeight: 700, margin: 0 }}>
+    <h1
+      style={{
+        color: c.text,
+        fontSize: fontSize.title,
+        fontWeight: 700,
+        margin: 0,
+        overflowWrap: 'anywhere',
+        flex: right ? 1 : undefined,
+      }}>
       {children}
     </h1>
   );
@@ -79,6 +90,7 @@ export function Title({
         </svg>
       </button>
       {heading}
+      {right}
     </div>
   );
 }

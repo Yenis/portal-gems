@@ -102,12 +102,12 @@ static void hex_of(const unsigned char *in, unsigned long n, char *out)
 
 /* Two devices, a fake connection between them: what the engine's handshake
  * would hand each side, made from their slots and a rotation value. */
-static void meeting_from(const wh_rot_slots *peer, int peer_rotates, int value,
+static void meeting_from(const wh_rot_slots *peer, int has_hello, int value,
                          wh_rot_meeting *out)
 {
     memset(out, 0, sizeof(*out));
-    out->peer_has_hello = peer_rotates;
-    if (peer_rotates) wh_rot_transfer_hello(peer, &out->peer);
+    out->peer_has_hello = has_hello;
+    if (has_hello) wh_rot_transfer_hello(peer, &out->peer);
     memset(out->value, 0x30 + value, WH_ROT_SECRET_LEN);
 }
 
@@ -283,9 +283,10 @@ int main(void)
         wh_rot_exchange x;
         meeting_from(&a, 0, 1, &m);
         before = a;
-        check("a peer without rotation: nothing to store, nothing rotates",
-              wh_rot_begin_send(&a, &m, &x) == WH_ROT_OK && !x.rotates && same(&a, &before) &&
-              wh_rot_begin_receive(&a, S(0), &m, &x) == WH_ROT_OK && !x.rotates &&
+        check("a peer that says nothing of its secret is refused, and nothing is stored",
+              wh_rot_begin_send(&a, &m, &x) == WH_ROT_OUT_OF_STEP && !x.rotates &&
+              same(&a, &before) &&
+              wh_rot_begin_receive(&a, S(0), &m, &x) == WH_ROT_WRONG_FP && !x.rotates &&
               same(&a, &before) && wh_rot_finish(&a, &x) == 0);
     }
     {
@@ -296,7 +297,7 @@ int main(void)
         wh_rot_exchange x;
         meeting_from(&b, 1, 1, &m);
         m.peer.wants = 0;
-        check("a peer that knows rotation but does not ask still rotates a transfer",
+        check("a peer that does not ask to rotate still does in a transfer",
               wh_rot_begin_send(&a, &m, &x) == WH_ROT_OK && x.rotates);
     }
     {
@@ -330,12 +331,12 @@ int main(void)
 
         meeting_from(&initial, 1, 1, &m);
         wh_rot_next_secret(S(0), m.value, expect);
-        check("a pairing where both rotate is stored on the next secret",
+        check("a pairing is stored on the next secret",
               wh_rot_pairing_secret(S(0), &m, out) == WH_ROT_OK && memcmp(out, expect, 32) == 0);
 
         meeting_from(&initial, 0, 1, &m);
-        check("  and on the pairing secret itself with a peer that does not rotate",
-              wh_rot_pairing_secret(S(0), &m, out) == WH_ROT_OK && memcmp(out, S(0), 32) == 0);
+        check("  and not at all with a peer that says nothing of its secret",
+              wh_rot_pairing_secret(S(0), &m, out) == WH_ROT_WRONG_FP);
 
         meeting_from(&other, 1, 1, &m);
         check("  and not at all when the peer names another secret",

@@ -787,9 +787,9 @@ knowing before losing an hour to it.
 A phone that cannot show or scan a QR code pairs over an ordinary wormhole
 code instead - the same "pairing over a code" the desktop and Android use.
 One device shows a code, the other types it, and the invitation (the
-`PGPAIR1:` payload a QR code would carry) travels through it as a text
+`PGPAIR2:` payload a QR code would carry) travels through it as a text
 message. From there it is the apps' own handshake: the joining device sends
-its name back as a tiny file, over the code both sides derive from the
+its name back as a text message too, over the code both sides derive from the
 secret and the clock.
 
 The portable half is `src/pair.c` (code derivation, payload, handshake) and
@@ -846,9 +846,7 @@ Things worth knowing:
   failed - leaves its claim on the code it used, so the next send in the
   same five minutes moves to the bucket's next code
   (`wh_pair_derive_attempt`, `WH_PAIR_CODE_ATTEMPTS`), and a receiver looks
-  for all of them, in core's `candidateCodes` order. Attempt 0 is the code
-  every earlier build derived, to the byte, so a phone on an older build
-  still meets a newer peer's first send. Which attempt a send uses comes
+  for all of them, in core's `candidateCodes` order. Which attempt a send uses comes
   from `wh_pair_next_attempt`, the same rule as core's `nextSendAttempt`
   and tested with the same cases. The phone keeps that in-flight marker in
   memory (`gSendMarkers` in `whminiengine.cpp`), not in `pairs.txt`: it
@@ -861,15 +859,13 @@ Things worth knowing:
   that died while waiting leaves its nameplate listed, and a receiver that
   joins it would otherwise wait out the full read timeout - three minutes
   on this phone.
-- **A failed handshake is tried again on the next code.** A handshake sent
-  as a file - to or from PortalGems before 1.4.0 - needs transit, and when
-  that does not come up the code it was on is spent. The joining side
-  (`RunPairJoinJob`) then sends again on the bucket's next attempt, up to
-  `WH_PAIR_CODE_ATTEMPTS` and within a minute of the first; the showing
-  side (`ReceiveHandshake`) goes back to looking instead of giving up, once
-  for each code a bucket holds, and reports the failure it met if the other
-  device does not come back. Both are what the apps already did. A message
-  handshake has no transit to fail and is not retried.
+- **The handshake is a text message, and only that** (since 0.15.0), so
+  pairing needs no transit. The joining side sends once. The showing side
+  (`ReceiveHandshake`) goes back to looking if what it met was not the other
+  device, once for each code a bucket holds, and reports the failure it met
+  if the other device does not come. An invitation from PortalGems 1.4 or
+  older, or Mini 0.13 or older, is recognised (`WH_PAIR_OLD_INVITATION`), and
+  the phone says that the other device needs the update.
 - **A full list is found out before pairing starts.** `pairs.txt` holds
   `KMaxPairs` (16) pairings. Both pairing commands check that first
   (`RoomForPairingL`): finding out afterwards meant the other device had

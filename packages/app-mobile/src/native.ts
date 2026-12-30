@@ -81,7 +81,6 @@ export interface SavedToDir {
 interface PortalGemsNativeSpec {
   appVersion: string;
   incomingDir: string;
-  outgoingDir: string;
   deviceName: string;
   locale: string;
   getSetting(key: string): Promise<string | null>;
@@ -114,19 +113,24 @@ interface PortalGemsNativeSpec {
   getPairedDevices(): Promise<string>;
   setPairedDevices(json: string): Promise<void>;
   scanQr(): Promise<string | null>;
-  writeTextFile(dir: string, name: string, content: string): Promise<string>;
-  readTextFile(path: string): Promise<string>;
   deleteFile(path: string): Promise<void>;
   listStaged(path: string): Promise<StagedItem[]>;
   removeStaged(path: string): Promise<void>;
   clearStaging(): Promise<void>;
+  setScreenPrivate(on: boolean): Promise<void>;
+  keepFromKeyboard(tag: number): Promise<void>;
+  startChatService(open: string, close: string): Promise<void>;
+  chatMessageArrived(text: string): Promise<void>;
+  stopChatService(unread: boolean): Promise<void>;
+  chatSeen(): Promise<void>;
+  startWait(id: number, ms: number): Promise<boolean>;
+  endWait(id: number): void;
 }
 
 const native = NativeModules.PortalGemsNative as PortalGemsNativeSpec;
 
 export const appVersion: string = native.appVersion;
 export const incomingDir: string = native.incomingDir;
-export const outgoingDir: string = native.outgoingDir;
 export const deviceName: string = native.deviceName;
 export const deviceLocale: string = native.locale;
 export const getSetting = (key: string) => native.getSetting(key);
@@ -139,13 +143,46 @@ export const consumePendingShare = () => native.consumePendingShare();
 export const getPairedDevicesJson = () => native.getPairedDevices();
 export const setPairedDevicesJson = (json: string) => native.setPairedDevices(json);
 export const scanQr = () => native.scanQr();
-export const writeTextFile = (dir: string, name: string, content: string) =>
-  native.writeTextFile(dir, name, content);
-export const readTextFile = (path: string) => native.readTextFile(path);
 export const deleteFile = (path: string) => native.deleteFile(path);
 export const clearStaging = () => native.clearStaging();
 export const listStaged = (path: string) => native.listStaged(path);
 export const removeStaged = (path: string) => native.removeStaged(path);
+/** While on: no screenshots, and nothing to see among the recent apps. */
+export const setScreenPrivate = (on: boolean) => native.setScreenPrivate(on);
+/** Ask the keyboard to learn nothing from a text field that has the focus. */
+export const keepFromKeyboard = (tag: number) => native.keepFromKeyboard(tag);
+/** Lets a chat go on while the app is not on screen, and says so. */
+export const startChatService = (open: string, close: string) =>
+  native.startChatService(open, close);
+export const chatMessageArrived = (text: string) => native.chatMessageArrived(text);
+/** `unread`: a notification that a message has come stays, until `chatSeen`. */
+export const stopChatService = (unread: boolean) => native.stopChatService(unread);
+export const chatSeen = () => native.chatSeen();
+/** A chat was closed from its notification, or, if true, with the whole app. */
+export const onChatClosed = (cb: (appClosed: boolean) => void) => {
+  const sub = DeviceEventEmitter.addListener('pgChatClosed', cb);
+  return () => sub.remove();
+};
+let waits = 0;
+/** `setTimeout`, but one that goes on while the app is not on screen. */
+export const afterEvenHidden = (ms: number, run: () => void) => {
+  const id = ++waits;
+  let calledOff = false;
+  native.startWait(id, ms).then((over) => {
+    if (over && !calledOff) run();
+  });
+  return () => {
+    calledOff = true;
+    native.endWait(id);
+  };
+};
+/** Android 13 on asks the user. Without it a service runs unannounced. */
+export async function askToNotify(): Promise<void> {
+  if (Platform.OS !== 'android' || Platform.Version < 33) return;
+  await PermissionsAndroid.request(
+    PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS
+  ).catch(() => undefined);
+}
 export const saveToDownloads = (srcPath: string, fileName: string) =>
   native.saveToDownloads(srcPath, fileName);
 export const pickDownloadDirectory = () => native.pickDownloadDirectory();
@@ -201,12 +238,7 @@ export async function withTransferService<T>(
   title: string,
   work: () => Promise<T>
 ): Promise<T> {
-  if (Platform.OS === 'android' && Platform.Version >= 33) {
-    // Without this the service still runs; the user just sees no notification.
-    await PermissionsAndroid.request(
-      PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS
-    ).catch(() => undefined);
-  }
+  await askToNotify();
   await native.startTransferService(title).catch(() => undefined);
   try {
     return await work();

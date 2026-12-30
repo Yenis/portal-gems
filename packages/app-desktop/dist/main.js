@@ -2277,13 +2277,7 @@ function candidateCodes(secretB64, nowMs = Date.now()) {
 }
 function deriveCode(secretB64, bucket, attempt = 0) {
   const key = fromBase64Url(secretB64);
-  const mac = hmac(
-    sha256,
-    key,
-    utf8Encode(
-      attempt === 0 ? `portalgems-code-v1:${bucket}` : `portalgems-code-v1:${bucket}:${attempt}`
-    )
-  );
+  const mac = hmac(sha256, key, utf8Encode(`portalgems-code-v2:${bucket}:${attempt}`));
   const u32 = (mac[0] << 24 | mac[1] << 16 | mac[2] << 8 | mac[3]) >>> 0;
   const nameplate = String(1e7 + u32 % 9e7);
   const hex = Array.from(mac.slice(4, 14)).map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -2297,6 +2291,16 @@ function baseFingerprint(secretB64) {
   return Array.from(mac.slice(0, 8)).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 var ROTATE_LABEL = utf8Encode("portalgems-rotate-v1");
+
+// ../core/src/chatrotation.ts
+var CHAT_ROTATION_INTERVAL_MS = 24 * 60 * 60 * 1e3;
+
+// ../core/src/chatcodes.ts
+var CHAT_WAIT_MS = 2 * 6e4;
+var CHAT_CLOCK_TOLERANCE_S = 5 * 60;
+
+// ../core/src/chatbackground.ts
+var CHAT_BACKGROUND_MS = 60 * 6e4;
 
 // ../core/src/files.ts
 function planSend(items) {
@@ -5274,17 +5278,6 @@ function writePairs(json) {
   } catch {
   }
 }
-function handshakeDir() {
-  const dir2 = path4.join(import_electron2.app.getPath("userData"), "handshake");
-  fs3.mkdirSync(dir2, { recursive: true, mode: 448 });
-  return dir2;
-}
-function insideHandshakeDir(p) {
-  const dir2 = path4.resolve(handshakeDir());
-  const target = path4.resolve(String(p));
-  if (path4.dirname(target) !== dir2) throw new Error("path outside the handshake directory");
-  return target;
-}
 var forward = (id) => (ev) => {
   win?.webContents.send("pg:event", { id, ...ev });
 };
@@ -5427,17 +5420,53 @@ import_electron2.ipcMain.handle("pg:pairedRequest", async (_e, id) => {
   return offer;
 });
 import_electron2.ipcMain.handle("pg:pairedClose", (_e, id) => engine.pairedClose(id));
+import_electron2.ipcMain.handle("pg:pairedReadText", (_e, id) => engine.pairedReadText(id));
+import_electron2.ipcMain.handle("pg:pairedAcknowledge", (_e, id) => engine.pairedAcknowledge(id));
+import_electron2.ipcMain.handle("pg:pairedRefuse", (_e, id) => engine.pairedRefuse(id));
+import_electron2.ipcMain.handle(
+  "pg:pollOpen",
+  (_e, id, server) => engine.pollOpen(id, server ?? {})
+);
+import_electron2.ipcMain.handle("pg:pollList", (_e, id) => engine.pollList(id));
+import_electron2.ipcMain.handle("pg:pollClose", (_e, id) => engine.pollClose(id));
+import_electron2.ipcMain.handle(
+  "pg:keepRunning",
+  (_e, on) => win?.webContents.setBackgroundThrottling(!on)
+);
+var closingWords = null;
+import_electron2.ipcMain.handle("pg:askBeforeClosing", (_e, words) => {
+  closingWords = words;
+});
+function askBeforeClosing(window2) {
+  let asking = false;
+  window2.on("close", (event) => {
+    if (!closingWords) return;
+    event.preventDefault();
+    if (asking) return;
+    asking = true;
+    const { title, body, close, cancel } = closingWords;
+    import_electron2.dialog.showMessageBox(window2, {
+      type: "question",
+      title: "PortalGems",
+      message: title,
+      detail: body,
+      buttons: [close, cancel],
+      defaultId: 1,
+      cancelId: 1,
+      noLink: true
+    }).then(({ response }) => {
+      asking = false;
+      if (response !== 0) return;
+      window2.webContents.send("pg:closing");
+      window2.hide();
+      setTimeout(() => window2.destroy(), 1e3);
+    }).catch(() => window2.destroy());
+  });
+}
 import_electron2.ipcMain.handle(
   "pg:listNameplates",
   (_e, server) => engine.listNameplates(server ?? {})
 );
-import_electron2.ipcMain.handle("pg:accept", async (_e, id, destDir) => {
-  const dir2 = handshakeDir();
-  if (path4.resolve(String(destDir)) !== path4.resolve(dir2)) {
-    throw new Error("path outside the handshake directory");
-  }
-  return engine.acceptReceive(id, dir2, forward(id));
-});
 import_electron2.ipcMain.handle(
   "pg:acceptDownload",
   async (_e, id, dir2, overwrite) => {
@@ -5498,22 +5527,8 @@ import_electron2.ipcMain.handle("pg:statTarget", async (_e, dir2, fileName) => {
 });
 import_electron2.ipcMain.handle("pg:deviceName", () => os.hostname());
 import_electron2.ipcMain.handle("pg:version", () => import_electron2.app.getVersion());
-import_electron2.ipcMain.handle("pg:tempDir", () => handshakeDir());
 import_electron2.ipcMain.handle("pg:pairs:get", () => readPairs());
 import_electron2.ipcMain.handle("pg:pairs:set", (_e, json) => writePairs(json));
-import_electron2.ipcMain.handle("pg:writeTemp", async (_e, name, content) => {
-  const file = path4.join(handshakeDir(), safeFileName(String(name)));
-  await fs3.promises.writeFile(file, content, { encoding: "utf8", mode: 384 });
-  return file;
-});
-import_electron2.ipcMain.handle(
-  "pg:readText",
-  async (_e, p) => fs3.promises.readFile(insideHandshakeDir(p), "utf8")
-);
-import_electron2.ipcMain.handle(
-  "pg:deleteFile",
-  async (_e, p) => fs3.promises.unlink(insideHandshakeDir(p)).catch(() => void 0)
-);
 import_electron2.ipcMain.handle("pg:reject", (_e, id) => {
   looseReceives.delete(id);
   return engine.rejectReceive(id);
@@ -5559,6 +5574,7 @@ import_electron2.app.whenReady().then(async () => {
     }
   });
   win.webContents.on("will-navigate", (event) => event.preventDefault());
+  askBeforeClosing(win);
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   await win.loadFile(path4.join(__dirname, "..", "src", "renderer", "index.html"));
   if (process.env.PG_SMOKE_RENDEZVOUS) {
@@ -5642,6 +5658,12 @@ import_electron2.app.whenReady().then(async () => {
       import_electron2.app.exit(1);
     });
   }
+  if (process.env.PG_SMOKE_CHAT) {
+    runSmokeChat().catch((e) => {
+      console.log(`SMOKE:ERROR:${e}`);
+      import_electron2.app.exit(1);
+    });
+  }
   if (process.env.PG_SMOKE_SEND_FOLDER) {
     runSmokeSendFolder(process.env.PG_SMOKE_SEND_FOLDER).catch((e) => {
       console.log(`SMOKE:ERROR:${e}`);
@@ -5708,7 +5730,7 @@ async function runSmokePairShow() {
   await smokeWaitFor("Copy pairing code", 1e4);
   await smokeClick("Copy pairing code");
   await new Promise((r) => setTimeout(r, 300));
-  console.log(`PAIR-PAYLOAD:${import_electron2.clipboard.readText()}`);
+  console.log(`PAIR-PAYLOAD:${await import_electron2.clipboard.readText()}`);
   await smokeWaitFor("Paired with", 12e4);
   console.log("SMOKE:PAIRED-OK");
   import_electron2.app.exit(0);
@@ -5857,6 +5879,81 @@ async function runSmokePairedText(message) {
   await smokeSendOutcome();
   console.log("SMOKE:PAIRED-TEXT-OK");
   import_electron2.app.exit(0);
+}
+async function runSmokeChat() {
+  await smokeWaitFor("PortalGems", 1e4);
+  await smokeExec(`localStorage.setItem('pg-chat', '1')`);
+  const open = async () => {
+    await smokeWaitForDevices();
+    await smokeOpenFirstDevice();
+    await smokeClick("Chat");
+    await smokeWaitFor("Messages arrive only while", 5e3);
+  };
+  import_electron2.dialog.showMessageBox = async (_w, { message }) => {
+    console.log(`ASKED:${message}`);
+    return { response: 0 };
+  };
+  const pressLast = (label) => smokeExec(`[...document.querySelectorAll('[data-message] button')]
+      .filter((b) => b.textContent === ${JSON.stringify(label)}).at(-1)?.click() ?? 'missing'`);
+  const run = async (line) => {
+    if (line === "/open") await open();
+    else if (line === "/leave") {
+      await smokeExec(`document.querySelector('button[aria-label="Back"]').click()`);
+    } else if (line === "/cancel") await pressLast("Cancel");
+    else if (line === "/retry") await pressLast("Try again");
+    else if (line === "/forget") {
+      await smokeExec(`document.querySelector('button[aria-label="More"]').click()`);
+      await smokeClick("Forget this conversation");
+      await smokeClick("Forget");
+      await smokeWaitFor("No messages yet.", 5e3);
+      console.log("FORGOTTEN");
+    } else if (line === "/quit") win.close();
+    else {
+      await smokeExec(`(() => {
+        const el = document.querySelector('textarea');
+        const setter = Object.getOwnPropertyDescriptor(
+          window.HTMLTextAreaElement.prototype, 'value').set;
+        setter.call(el, ${JSON.stringify(line)});
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      })()`);
+    }
+  };
+  await open();
+  console.log("READY");
+  let doing = Promise.resolve();
+  let rest = "";
+  process.stdin.setEncoding("utf8").on("data", (chunk) => {
+    const lines = (rest + chunk).split("\n");
+    rest = lines.pop() ?? "";
+    for (const line of lines) {
+      doing = doing.then(() => run(line)).catch((e) => console.log(`SMOKE:ERROR:${e}`));
+    }
+  });
+  const said = /* @__PURE__ */ new Map();
+  const say = (key, line) => {
+    if (said.get(key) === line) return;
+    said.set(key, line);
+    console.log(line.replace(/\n/g, "\\n"));
+  };
+  const notices = ["server-trouble", "out-of-step"];
+  for (const what of notices) said.set(what, `NOTICE:${what}:false`);
+  while (win && !win.isDestroyed()) {
+    const shown = await smokeExec(`({
+      messages: [...document.querySelectorAll('[data-message]')].map((m) =>
+        [m.dataset.message, m.dataset.state, m.querySelector('[data-text]').textContent]),
+      notices: [...document.querySelectorAll('[data-notice]')].map((n) => n.dataset.notice),
+    })`).catch(() => null);
+    if (!shown) return;
+    for (const [id, state, text] of shown.messages) {
+      const [status, failure] = state.split(":");
+      if (status === "received" || status === "sending") say(id, `${status.toUpperCase()}:${id}:${text}`);
+      else if (status === "sent") say(id, `SENT:${id}`);
+      else if (status === "failed") say(id, `FAILED:${id}:${failure}`);
+    }
+    for (const what of notices) say(what, `NOTICE:${what}:${shown.notices.includes(what)}`);
+    await new Promise((r) => setTimeout(r, 100));
+  }
 }
 async function runSmokePickDefault(seedDir, fakeFile) {
   await smokeWaitFor("PortalGems", 1e4);

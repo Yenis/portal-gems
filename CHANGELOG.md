@@ -5,6 +5,63 @@ All notable changes to PortalGems are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.0] - 2026-12-30
+
+Paired devices can chat. And please update all your devices: paired devices
+on older versions are no longer found.
+
+### Update all your devices
+
+- **Paired devices need this version on both sides.** The codes that paired
+  devices use to find each other have changed. A device with 1.5.0 and one
+  with an older version do not find each other, and cannot be paired with
+  each other, until both are updated. **You do not have to pair anything
+  again:** once both have the update, the pairing works as before.
+- **On a Nokia, install PortalGems Mini (Symbian) 0.15.0,** which is part of
+  this release.
+- **One-time codes are not affected.** They work between all versions, and
+  with other wormhole clients.
+
+### Added
+
+- **Chat between paired devices**, on Android and the desktop. Two paired
+  devices can write to each other while both have the chat open: text, up to
+  400 characters a message. There are no accounts and there is no inbox on a
+  server. A message waits two minutes for the other device, and if it is not
+  picked up, the app says so and offers to try again. The first message can
+  take half a minute to arrive.
+  - It is off until you switch it on in Settings, which tells you what to
+    know first. Do that on both devices, then tap a paired device and choose
+    Chat.
+  - Nothing is saved. A conversation is gone when the app closes, and you can
+    forget it sooner. On Android, screenshots are blocked in the chat.
+  - Every message is encrypted with a key of its own. The server cannot read
+    it; it can see that two addresses are in contact, and when.
+  - On a phone, an open chat goes on when the screen is off or you use
+    another app, until an hour has passed without a message. A notification
+    shows that it is open.
+  - It works on the PortalGems server or your own. It is not available on the
+    public magic-wormhole server, which volunteers run for file transfers.
+  - Pairings made before 1.4.8 cannot chat until the two devices are paired
+    again. Their transfers go on working.
+- **"How chat works"** explains what happens to a message and what chat does
+  not protect against, and the user guide has a section on it.
+- **Terms of use**, in About and in `TERMS.md`.
+
+### Changed
+
+- **A pairing code from an older version is recognized.** The app says that
+  the other device needs the update.
+- **The hint after several tries that found nothing** now says to update both
+  devices first, before pairing them again.
+
+### Good to know
+
+- **PortalGems Mini goes from 0.13.5 to 0.15.0.** It has the new codes, but
+  no chat.
+
+[1.5.0]: https://github.com/Yenis/portal-gems/releases/tag/v1.5.0
+
 ## [1.4.11] - 2026-12-29
 
 Cancelling a transfer cleans up properly, and the keyboard keeps out of the

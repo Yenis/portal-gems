@@ -29,25 +29,15 @@ static void vector_secret(unsigned char s[WH_PAIR_SECRET_LEN])
 }
 
 static const char VECTOR_PAYLOAD[] =
-    "PGPAIR1:eyJ2IjoxLCJuYW1lIjoiTm9raWEgRTcyIMSNxIfFviIsInNlY3JldCI6IkFB"
+    "PGPAIR2:eyJ2IjoyLCJuYW1lIjoiTm9raWEgRTcyIMSNxIfFviIsInNlY3JldCI6IkFB"
     "RUNBd1FGQmdjSUNRb0xEQTBPRHhBUkVoTVVGUllYR0JrYUd4d2RIaDgifQ";
 
-/* The same payload from a device that can read a message handshake. Pinned
- * the same way and for the same reason: core's encodePairingPayload must
- * produce this byte for byte, or the two sides disagree about what a pairing
- * code says. */
-static const char VECTOR_PAYLOAD_MSG[] =
-    "PGPAIR1:eyJ2IjoxLCJuYW1lIjoiTm9raWEgRTcyIMSNxIfFviIsInNlY3JldCI6Ik"
-    "FBRUNBd1FGQmdjSUNRb0xEQTBPRHhBUkVoTVVGUllYR0JrYUd4d2RIaDgiLCJocyI6"
-    "Im1zZyJ9";
-
-/* The same again from a device that also announces the longest text it can
- * receive ("mt"), as every PortalGems since rotation does. Pinned in core's
- * pairing.test.ts. */
+/* The same from a device that announces the longest text it can receive
+ * ("mt"), as every PortalGems does. */
 static const char VECTOR_PAYLOAD_MT[] =
-    "PGPAIR1:eyJ2IjoxLCJuYW1lIjoiTm9raWEgRTcyIMSNxIfFviIsInNlY3JldCI6IkFB"
-    "RUNBd1FGQmdjSUNRb0xEQTBPRHhBUkVoTVVGUllYR0JrYUd4d2RIaDgiLCJocyI6Im1z"
-    "ZyIsIm10IjoyMDAwfQ";
+    "PGPAIR2:eyJ2IjoyLCJuYW1lIjoiTm9raWEgRTcyIMSNxIfFviIsInNlY3JldCI6IkFB"
+    "RUNBd1FGQmdjSUNRb0xEQTBPRHhBUkVoTVVGUllYR0JrYUd4d2RIaDgiLCJtdCI6MjAw"
+    "MH0";
 
 /* "Nokia E72 " followed by c-caron, c-acute, z-caron in UTF-8. */
 static const char VECTOR_NAME[] = "Nokia E72 \304\215\304\207\305\276";
@@ -82,27 +72,27 @@ int main(void)
 
     /* Code derivation, pinned. */
     wh_pair_derive_code(secret, 5900000UL, code);
-    check("bucket 5900000", strcmp(code, "78847104-4b2c920e11-127666f43e") == 0);
+    check("bucket 5900000", strcmp(code, "66068978-910606048d-7092dccd2b") == 0);
     wh_pair_derive_code(secret, 0UL, code);
-    check("bucket 0", strcmp(code, "84198084-a64125dc4c-c6ce0273f7") == 0);
+    check("bucket 0", strcmp(code, "27738483-e563c0de12-4d21e895ea") == 0);
     wh_pair_derive_code(secret, 1UL, code);
-    check("bucket 1", strcmp(code, "86751495-84d8487eb6-1858ba58a6") == 0);
+    check("bucket 1", strcmp(code, "90695024-a24aea0b21-b1a39fa3bf") == 0);
     wh_pair_derive_code(secret, 42UL, code);
-    check("bucket 42", strcmp(code, "93636662-ffcccbd531-9d38f615c1") == 0);
+    check("bucket 42", strcmp(code, "66185599-be91de7914-05f223e87c") == 0);
     wh_pair_derive_code(secret, 5866666UL, code);
-    check("bucket 5866666", strcmp(code, "10150805-bcac0279fb-c1ae797f75") == 0);
+    check("bucket 5866666", strcmp(code, "87485596-d9eecfe226-39f2573566") == 0);
 
     /* The later codes a bucket holds, pinned to core's "frozen vector for
      * the later attempts". Attempt 0 must be the code above, to the byte. */
     wh_pair_derive_attempt(secret, 5900000UL, 0, code);
-    check("attempt 0 is the code every release derived",
-          strcmp(code, "78847104-4b2c920e11-127666f43e") == 0);
+    check("attempt 0 is the first code",
+          strcmp(code, "66068978-910606048d-7092dccd2b") == 0);
     wh_pair_derive_attempt(secret, 0UL, 0, code);
-    check("attempt 0, bucket 0", strcmp(code, "84198084-a64125dc4c-c6ce0273f7") == 0);
+    check("attempt 0, bucket 0", strcmp(code, "27738483-e563c0de12-4d21e895ea") == 0);
     wh_pair_derive_attempt(secret, 5900000UL, 1, code);
-    check("attempt 1", strcmp(code, "40195543-473b0563ba-339609eb11") == 0);
+    check("attempt 1", strcmp(code, "13446554-34d234ca06-c99f95b95b") == 0);
     wh_pair_derive_attempt(secret, 5900000UL, 2, code);
-    check("attempt 2", strcmp(code, "48285071-b26659425e-40472610d4") == 0);
+    check("attempt 2", strcmp(code, "63307774-26c661e4c3-0d735a6a73") == 0);
     {
         char next[WH_PAIR_CODE_MAX];
         wh_pair_derive_attempt(secret, 42UL, 1, code);
@@ -139,29 +129,14 @@ int main(void)
     /* Payload encoding, pinned - including a name that is not ASCII. */
     memcpy(p.secret, secret, WH_PAIR_SECRET_LEN);
     strcpy(p.name, VECTOR_NAME);
-    p.wants_message = 0;
     p.max_text = 0;
     n = wh_pair_encode(&p, buf, sizeof(buf));
     check("payload encodes exactly as core does", n > 0 && strcmp(buf, VECTOR_PAYLOAD) == 0);
 
-    /* The handshake capability: written only when asked for, so the bytes
-     * above are what a device that does not know about it still produces. */
-    p.wants_message = 1;
-    n = wh_pair_encode(&p, buf, sizeof(buf));
-    check("a payload asking for a message handshake matches core",
-          n > 0 && strcmp(buf, VECTOR_PAYLOAD_MSG) == 0);
-
-    memset(&back, 0, sizeof(back));
-    check("  and decodes with the capability set",
-          wh_pair_decode(VECTOR_PAYLOAD_MSG, strlen(VECTOR_PAYLOAD_MSG), &back) == 0 &&
-          back.wants_message == 1 &&
-          strcmp(back.name, VECTOR_NAME) == 0 &&
-          memcmp(back.secret, secret, 32) == 0);
-
     memset(&back, 0, sizeof(back));
     check("a payload announcing a text ceiling decodes with it",
           wh_pair_decode(VECTOR_PAYLOAD_MT, strlen(VECTOR_PAYLOAD_MT), &back) == 0 &&
-          back.wants_message == 1 && back.max_text == 2000 &&
+          back.max_text == 2000 &&
           strcmp(back.name, VECTOR_NAME) == 0 &&
           memcmp(back.secret, secret, 32) == 0);
 
@@ -173,9 +148,9 @@ int main(void)
 
     memset(&back, 0, sizeof(back));
     back.max_text = 99;
-    check("a payload without either asks for a file and announces no ceiling",
+    check("a payload without one announces no ceiling",
           wh_pair_decode(VECTOR_PAYLOAD, strlen(VECTOR_PAYLOAD), &back) == 0 &&
-          back.wants_message == 0 && back.max_text == 0);
+          back.max_text == 0);
 
     {
         /* As core's readMaxText: a positive whole number, or nothing. */
@@ -184,18 +159,18 @@ int main(void)
         char json[160], text[WH_PAIR_PAYLOAD_MAX];
         int i, all = 1;
         for (i = 0; i < (int)(sizeof(BAD) / sizeof(BAD[0])); i++) {
-            sprintf(json, "{\"v\":1,\"name\":\"x\",\"secret\":"
+            sprintf(json, "{\"v\":2,\"name\":\"x\",\"secret\":"
                           "\"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8\",\"mt\":%s}", BAD[i]);
-            strcpy(text, "PGPAIR1:");
+            strcpy(text, "PGPAIR2:");
             wh_base64url_encode((const unsigned char *)json, strlen(json), text + 8,
                                 sizeof(text) - 8);
             memset(&back, 0, sizeof(back));
             back.max_text = 99;
             if (wh_pair_decode(text, strlen(text), &back) != 0 || back.max_text != 0) all = 0;
         }
-        sprintf(json, "{\"v\":1,\"name\":\"x\",\"secret\":"
+        sprintf(json, "{\"v\":2,\"name\":\"x\",\"secret\":"
                       "\"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8\",\"mt\":1000}");
-        strcpy(text, "PGPAIR1:");
+        strcpy(text, "PGPAIR2:");
         wh_base64url_encode((const unsigned char *)json, strlen(json), text + 8,
                             sizeof(text) - 8);
         check("a ceiling that is not a positive whole number reads as none",
@@ -203,15 +178,27 @@ int main(void)
     }
 
     {
-        /* hs:"carrier-pigeon" - a form this build cannot send. */
+        /* hs:"carrier-pigeon" - a key this build does not know. */
         static const char FUTURE[] =
-            "PGPAIR1:eyJ2IjoxLCJuYW1lIjoieCIsInNlY3JldCI6IkFBRUNBd1FGQmdjSUNRb0"
+            "PGPAIR2:eyJ2IjoyLCJuYW1lIjoieCIsInNlY3JldCI6IkFBRUNBd1FGQmdjSUNRb0"
             "xEQTBPRHhBUkVoTVVGUllYR0JrYUd4d2RIaDgiLCJocyI6ImNhcnJpZXItcGlnZW9u"
             "In0";
         memset(&back, 0, sizeof(back));
-        check("an unknown capability is not a reason to refuse a pairing",
+        check("an unknown key is not a reason to refuse a pairing",
               wh_pair_decode(FUTURE, strlen(FUTURE), &back) == 0 &&
-              back.wants_message == 0 && strcmp(back.name, "x") == 0);
+              strcmp(back.name, "x") == 0);
+    }
+    {
+        /* What 1.4 showed: {"v":1,"name":"x","secret":...,"hs":"msg"}. */
+        static const char OLD[] =
+            "PGPAIR1:eyJ2IjoxLCJuYW1lIjoiTm9raWEgRTcyIMSNxIfFviIsInNlY3JldCI6Ik"
+            "FBRUNBd1FGQmdjSUNRb0xEQTBPRHhBUkVoTVVGUllYR0JrYUd4d2RIaDgiLCJocyI6"
+            "Im1zZyJ9";
+        char padded[256];
+        sprintf(padded, "\r\n %s ", OLD);
+        check("an invitation from before the codes changed is told apart",
+              wh_pair_decode(OLD, strlen(OLD), &back) == WH_PAIR_OLD_INVITATION &&
+              wh_pair_decode(padded, strlen(padded), &back) == WH_PAIR_OLD_INVITATION);
     }
 
     memset(&back, 0, sizeof(back));
@@ -229,26 +216,25 @@ int main(void)
 
     /* What parsePairingPayload rejects, this rejects. */
     check("not a payload", wh_pair_decode("hello", 5, &back) == -1);
-    check("wrong prefix", wh_pair_decode("PGPAIR2:abcd", 12, &back) == -1);
+    check("wrong prefix", wh_pair_decode("PGPAIR3:abcd", 12, &back) == -1);
     check("a typed wormhole code is not a payload",
           wh_pair_decode("7-crossover-clockwork", 21, &back) == -1);
     {
-        /* {"v":1,"name":"x","secret":"dG9vc2hvcnQ"} - a nine-byte secret. */
+        /* {"v":2,"name":"x","secret":"dG9vc2hvcnQ"} - a nine-byte secret. */
         static const char SHORT[] =
-            "PGPAIR1:eyJ2IjoxLCJuYW1lIjoieCIsInNlY3JldCI6ImRHOXZjMmh2Y25RIn0";
+            "PGPAIR2:eyJ2IjoyLCJuYW1lIjoieCIsInNlY3JldCI6ImRHOXZjMmh2Y25RIn0";
         check("a short secret is refused", wh_pair_decode(SHORT, strlen(SHORT), &back) == -1);
     }
     {
-        /* {"v":2,...} */
-        static const char V2[] =
-            "PGPAIR1:eyJ2IjoyLCJuYW1lIjoieCIsInNlY3JldCI6IkFBRUNBd1FGQmdjSUNRb0xEQTBPRHhBUkVoTVVGUllYR0JrYUd4d2RIaDgifQ";
-        check("another version is refused", wh_pair_decode(V2, strlen(V2), &back) == -1);
+        /* {"v":3,...} */
+        static const char V3[] =
+            "PGPAIR2:eyJ2IjozLCJuYW1lIjoieCIsInNlY3JldCI6IkFBRUNBd1FGQmdjSUNRb0xEQTBPRHhBUkVoTVVGUllYR0JrYUd4d2RIaDgifQ";
+        check("another version is refused", wh_pair_decode(V3, strlen(V3), &back) == -1);
     }
 
     /* A payload that went through the text-message path arrives as exactly
      * the string that was sent, so a round trip here is the whole contract. */
     strcpy(p.name, "E72 \"quoted\" \\ back");
-    p.wants_message = 0;
     n = wh_pair_encode(&p, buf, sizeof(buf));
     check("names with quotes and backslashes round-trip",
           n > 0 && wh_pair_decode(buf, (unsigned long)n, &back) == 0 &&
@@ -347,8 +333,7 @@ int main(void)
                   strcmp(name, WH_PAIR_UNNAMED) == 0);
         }
         strcpy(p.name, "Nokia\tE72");
-        p.wants_message = 0;
-        n = wh_pair_encode(&p, buf, sizeof(buf));
+            n = wh_pair_encode(&p, buf, sizeof(buf));
         check("name: a received invitation is cleaned",
               n > 0 && wh_pair_decode(buf, (unsigned long)n, &back) == 0 &&
               strcmp(back.name, "Nokia E72") == 0);

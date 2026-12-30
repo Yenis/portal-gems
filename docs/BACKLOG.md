@@ -2,12 +2,21 @@
 
 Things worth doing that are not done yet, and what has been decided about
 them. Each entry says what the problem actually is, so the next person does
-not have to rediscover it. Reviewed against the code at 1.4.11 (2026-12-29).
+not have to rediscover it. Reviewed against the code at 1.5.0 (2026-12-30).
 
 ## Open gaps, in the order they are to be worked
 
-1. What has not been verified end to end
-2. A connection lost while waiting goes unnoticed
+1. TODO: a contact for complaints
+2. What has not been verified end to end
+3. A connection lost while waiting goes unnoticed
+
+### TODO: a contact for complaints
+
+There is no private way to send a complaint or a legal request: GitHub issues
+are public, and `SECURITY.md` is for vulnerabilities. Yenis is getting a domain
+and an email address for it; the chat release does not wait for them
+(2026-12-30). The address then goes into About in both apps, `TERMS.md`,
+`docs/CHAT-SAFETY.md` (each has a comment where) and `PRIVACY.md`.
 
 ### What has not been verified end to end
 
@@ -28,8 +37,7 @@ not have to rediscover it. Reviewed against the code at 1.4.11 (2026-12-29).
   `test_pair.c`, and the apps type-check and build; not yet seen: a QR code
   scanned after more than a minute on screen, the two timeout messages,
   the "same device?" question on all three apps, and on the E72 the
-  16-pairing note, a long Cyrillic device name, and a file handshake
-  retried against a build older than 1.4.0.
+  16-pairing note and a long Cyrillic device name.
 - The 1.4.8 rotation of the pairing secret, case by case on real devices.
   It works in general use on Android and the E72 (2026-12-29). Covered by
   core's model and tests, the engine's tests, `test_rotate.c`, and the
@@ -43,7 +51,13 @@ not have to rediscover it. Reviewed against the code at 1.4.11 (2026-12-29).
 - The 1.4.11 changes, on a phone. The keyboard fix was measured in emulators
   on Android 14, 15 and 16, on the home, pairing and settings screens (the
   message screen on 16 only). Codes given back on a cancel were checked on
-  Android 16. Paired transfers were not run again on Android with this engine.
+  Android 16.
+- The 1.5.0 transfer codes, on real devices, the E72 above all. All three
+  apps build with them. Pairing and paired transfers ran between two
+  desktops, the C client that PortalGems Mini is built on, and Android in an
+  emulator, also over pairings made with the old codes. Chat was used
+  between a phone and a laptop on 2026-12-29, before the codes changed, and
+  between the emulator and a desktop since.
 
 Android has one Jest file and the desktop two test files, so the UI on both
 is covered by hand and by the smoke harness. That Jest file is the React
@@ -123,6 +137,12 @@ written down so that they are not forgotten:
   should send the transfer protocol's error message first, as a decline
   does.
 
+**Released in 1.5.0** (PortalGems Mini 0.15.0; there is no 0.14): chat
+between paired devices on Android and the desktop
+(`docs/MESSAGING-DESIGN-REVISION-3.md`), and new codes for paired transfers
+in all three apps, so that both devices need the update (ARCHITECTURE,
+"Which versions work together").
+
 **Released in 1.4.11** (PortalGems Mini stays 0.13.5): a cancelled exchange
 gives its code back to the server (under "Paired send" below), and a receive
 cancelled partway on the desktop is no longer taken for a finished one. It
@@ -171,6 +191,15 @@ file handshake. No change to the wire format or the code derivation.
   `licenses.json` and `THIRD-PARTY-LICENSES.txt` have fallen behind. The
   Android app does not carry the license texts themselves, only the list
   and the address where they are.
+
+## For 2.0.0
+
+- **Change the codes of paired devices again**, the transfer codes and the
+  chat codes together. Decided on 2026-12-29; the first change comes with
+  chat, in 1.5.0. The prefix of the pairing invitation (`PGPAIR2:`) counts up
+  with them. Both are in `packages/core` and `native/wormhole-mini`, and all
+  three apps have to be released at once
+  (`docs/MESSAGING-DESIGN-REVISION-3.md`, "Versions").
 
 ## Features: what has been decided (2026-10-11)
 
@@ -313,7 +342,8 @@ handshake accepts into a shared directory on both platforms (the OS temp
 directory on the desktop, `incomingDir` on Android), where a cancelled or
 failed handshake left its partial `pg-pair-handshake.json` behind for good.
 Harmless, since that path is used as returned and then deleted, but it is the
-same fault and the same guard fixes it. The Symbian client has its own C
+same fault and the same guard fixes it. (Since 1.5.0 the handshake is never a
+file.) The Symbian client has its own C
 implementation and never ran this code.
 
 ## ~~Using the reference CLI against the PortalGems server~~ - done

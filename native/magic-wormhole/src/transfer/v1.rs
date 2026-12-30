@@ -745,6 +745,92 @@ pub async fn request(
     }
 }
 
+/// A text message that has arrived and has not been answered yet. The sender
+/// goes on waiting until it is. (PortalGems patch.)
+///
+/// Dropping it answers nothing: the sender then waits for as long as it cares
+/// to.
+#[must_use]
+pub struct MessageRequest {
+    wormhole: Wormhole,
+    message: String,
+}
+
+impl MessageRequest {
+    /// The text, as the sender offered it.
+    pub fn message(&self) -> &str {
+        &self.message
+    }
+
+    /// Tell the sender that the text was delivered, and close the wormhole.
+    ///
+    /// `Ok` once the server has confirmed it; after that, a cancel or a server
+    /// that does not answer only cuts the goodbye short. Cancelled before, it
+    /// fails with [`TransferError::Cancelled`], and as after any error the
+    /// sender may have been told or not.
+    pub async fn acknowledge(
+        mut self,
+        cancel: impl Future<Output = ()>,
+    ) -> Result<(), TransferError> {
+        let run = Box::pin(async {
+            self.wormhole
+                .send_json(&PeerMessage::message_ack_v1("ok"))
+                .await?;
+            Ok(())
+        });
+        futures::pin_mut!(cancel);
+        let result = cancel::cancellable_2(run, cancel).await;
+        if result.is_err() {
+            return Err(TransferError::Cancelled);
+        }
+        cancel::handle_run_result(self.wormhole, result).await
+    }
+
+    /// Tell the sender that the text was not taken, and close the wormhole.
+    /// It fails there with `reason` as the peer's error.
+    pub async fn refuse(mut self, reason: &str) -> Result<(), TransferError> {
+        self.wormhole
+            .send_json(&PeerMessage::error_message(reason))
+            .await?;
+        cancel::debug_err(self.wormhole.close().await, "close Wormhole");
+        Ok(())
+    }
+}
+
+/// Wait for the peer's offer and take it only if it is a text message, which
+/// is handed over without having been acknowledged. (PortalGems patch.)
+///
+/// [`request`] acknowledges a text as soon as it has read it, so its caller
+/// can neither refuse one nor store anything first. Anything else than a text
+/// is refused here, at the peer's first message: `UnsupportedOffer`, on both
+/// sides. No transit is built for it.
+///
+/// Returns `None` if the task got cancelled.
+pub async fn request_message(
+    mut wormhole: Wormhole,
+    cancel: impl Future<Output = ()>,
+) -> Result<Option<MessageRequest>, TransferError> {
+    let run = Box::pin(async {
+        match wormhole.receive_json::<PeerMessage>().await??.check_err()? {
+            PeerMessage::Offer(v1::OfferMessage::Message(text)) => {
+                tracing::debug!("Received message offer");
+                Ok(text)
+            },
+            // A transit message is how a file or a folder begins.
+            PeerMessage::Transit(_) | PeerMessage::Offer(_) => {
+                bail!(TransferError::UnsupportedOffer)
+            },
+            other => bail!(TransferError::unexpected_message("message offer", other)),
+        }
+    });
+
+    futures::pin_mut!(cancel);
+    let result = cancel::cancellable_2(run, cancel).await;
+    Ok(cancel::handle_run_result_noclose(wormhole, result)
+        .await?
+        .map(|(message, wormhole, _cancel)| MessageRequest { wormhole, message }))
+}
+
 /// The file-or-folder half of [`request`], for callers that cannot act on a
 /// text offer. A text message arrives as `UnsupportedOffer`.
 pub async fn request_file_only(

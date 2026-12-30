@@ -157,10 +157,23 @@ interface NativeAddon {
   /// Reads the offer and parks it for `acceptReceive` / `rejectReceive`; a
   /// text arrives complete, acknowledged here.
   pairedRequest(id: number): Promise<FileOffer>;
+  /// Reads a chat message without acknowledging it: the sender waits until
+  /// `pairedAcknowledge` or `pairedRefuse`. A file or folder is refused.
+  /// When `pairedAcknowledge` fails, the sender may have been told or not.
+  pairedReadText(id: number): Promise<string>;
+  pairedAcknowledge(id: number): Promise<void>;
+  pairedRefuse(id: number): Promise<void>;
   /// Ends a parked connection without a transfer, telling the other side.
   pairedClose(id: number): Promise<void>;
   /// The nameplates claimed on the server, asked once.
   listNameplates(server: ServerConfig): Promise<string[]>;
+  /// The poll of an open chat (native/wormhole-core/src/poll.rs): the same
+  /// question on one connection, as often as wanted. The id is its own, not
+  /// a transfer's. After a `pollList` that failed, open a new one.
+  /// `pollClose` may come at any time and ends whatever is still waiting.
+  pollOpen(id: number, server: ServerConfig): Promise<void>;
+  pollList(id: number): Promise<string[]>;
+  pollClose(id: number): void;
   cancelTransfer(id: number): void;
   createTestFile(dir: string, sizeKb: number): string;
 }

@@ -27,6 +27,8 @@ import {
   Title,
 } from '../components';
 import { pickSendFolder, type SendItem } from '../native';
+import { chats } from '../chat';
+import { loadChatEnabled } from '../chatsetting';
 import { loadDevices, removeDevice, renameDevice } from '../pairing';
 import { loadServerSettings, SERVER_CHOICE_KEYS } from '../server';
 import { pickFilesToSend } from '../picking';
@@ -40,6 +42,7 @@ export default function HomeScreen({
   onCompose,
   onReceive,
   onReceiveFrom,
+  onChat,
   onPair,
   onSettings,
   onExplain,
@@ -50,6 +53,7 @@ export default function HomeScreen({
   onCompose: (device?: PairedDevice) => void;
   onReceive: (code: string) => void;
   onReceiveFrom: (device: PairedDevice) => void;
+  onChat: (device: PairedDevice) => void;
   onPair: () => void;
   onSettings: () => void;
   onExplain: () => void;
@@ -66,9 +70,12 @@ export default function HomeScreen({
   // receive card names the one in use.
   const [serverChoice, setServerChoice] = useState<ServerChoice | null>(null);
 
+  const [chatEnabled, setChatEnabled] = useState(false);
+
   useEffect(() => {
     loadDevices().then(setDevices);
     loadServerSettings().then((s) => setServerChoice(s.choice));
+    loadChatEnabled().then(setChatEnabled);
   }, []);
 
   const pickFile = async (device?: PairedDevice) => {
@@ -122,8 +129,10 @@ export default function HomeScreen({
       {
         text: t('devices.remove'),
         style: 'destructive',
-        onPress: () =>
-          removeDevice(device.id).then(() => loadDevices().then(setDevices)),
+        onPress: () => {
+          chats.remove(device.id);
+          removeDevice(device.id).then(() => loadDevices().then(setDevices));
+        },
       },
     ]);
   };
@@ -137,6 +146,11 @@ export default function HomeScreen({
   const moreActions = (
     device: PairedDevice,
   ): { key: string; label: string; danger?: boolean; onPress: () => void }[] => [
+    // Offered whenever it is switched on. If it cannot run - the server, an
+    // old pairing - its screen says why.
+    ...(chatEnabled
+      ? [{ key: 'chat', label: t('chat.open'), onPress: () => onChat(device) }]
+      : []),
     {
       key: 'sendFolder',
       label: t('devices.sendFolder'),

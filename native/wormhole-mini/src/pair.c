@@ -4,7 +4,9 @@
 #include "kdf.h"
 #include "sha256.h"
 
-static const char PREFIX[] = "PGPAIR1:";
+static const char PREFIX[] = "PGPAIR2:";
+/* Up to PortalGems 1.4 and PortalGems Mini 0.13. The same length. */
+static const char OLD_PREFIX[] = "PGPAIR1:";
 #define PREFIX_LEN (sizeof(PREFIX) - 1)
 
 static unsigned long pair_strlen(const char *s)
@@ -50,7 +52,7 @@ void wh_pair_derive_attempt(const unsigned char secret[WH_PAIR_SECRET_LEN],
                             unsigned long bucket, unsigned int attempt,
                             char out[WH_PAIR_CODE_MAX])
 {
-    static const char LABEL[] = "portalgems-code-v1:";
+    static const char LABEL[] = "portalgems-code-v2:";
     /* Two decimal numbers of up to 24 digits each, and the colon. */
     char msg[sizeof(LABEL) + 24 + 1 + 24];
     unsigned char mac[WH_SHA256_LEN];
@@ -61,11 +63,8 @@ void wh_pair_derive_attempt(const unsigned char secret[WH_PAIR_SECRET_LEN],
 
     for (i = 0; i < (int)(sizeof(LABEL) - 1); i++) msg[i] = LABEL[i];
     n += (unsigned long)put_decimal(bucket, msg + n);
-    /* Attempt 0 adds nothing, so it stays the code every release derived. */
-    if (attempt != 0) {
-        msg[n++] = ':';
-        n += (unsigned long)put_decimal((unsigned long)attempt, msg + n);
-    }
+    msg[n++] = ':';
+    n += (unsigned long)put_decimal((unsigned long)attempt, msg + n);
 
     wh_hmac_sha256(secret, WH_PAIR_SECRET_LEN, (const unsigned char *)msg, n, mac);
 
@@ -99,13 +98,9 @@ long wh_pair_encode(const wh_pair_payload *p, char *out, unsigned long cap)
      * same payload encodes to the same string on every platform. */
     wh_jw_init(&w, json, sizeof(json));
     wh_jw_obj_open(&w);
-    wh_jw_u32(&w, "v", 1);
+    wh_jw_u32(&w, "v", 2);
     wh_jw_str(&w, "name", p->name);
     wh_jw_str(&w, "secret", secret_b64);
-    /* Written only when set: a payload without it has to encode to exactly
-     * the bytes every earlier version produced, or two builds stop agreeing
-     * on what a pairing code says. */
-    if (p->wants_message) wh_jw_str(&w, "hs", "msg");
     if (p->max_text) wh_jw_u32(&w, "mt", p->max_text);
     wh_jw_obj_close(&w);
     if (wh_jw_done(&w) != 0) return -1;
@@ -126,11 +121,11 @@ static int is_space(char c)
     return c == ' ' || c == '\t' || c == '\r' || c == '\n';
 }
 
-static int pair_streq(const char *a, const char *b)
+static int starts_with(const char *text, const char *prefix)
 {
     unsigned long i = 0;
-    while (a[i] && a[i] == b[i]) i++;
-    return a[i] == '\0' && b[i] == '\0';
+    while (prefix[i] && text[i] == prefix[i]) i++;
+    return prefix[i] == '\0';
 }
 
 static void copy_str(char *dst, unsigned long cap, const char *src)
@@ -204,9 +199,8 @@ int wh_pair_decode(const char *text, unsigned long len, wh_pair_payload *out)
     while (end > start && is_space(text[end - 1])) end--;
 
     if (end - start < PREFIX_LEN) return -1;
-    for (i = 0; i < PREFIX_LEN; i++) {
-        if (text[start + i] != PREFIX[i]) return -1;
-    }
+    if (starts_with(text + start, OLD_PREFIX)) return WH_PAIR_OLD_INVITATION;
+    if (!starts_with(text + start, PREFIX)) return -1;
     start += PREFIX_LEN;
 
     n = wh_base64url_decode(text + start, end - start,
@@ -215,7 +209,7 @@ int wh_pair_decode(const char *text, unsigned long len, wh_pair_payload *out)
     json[n] = '\0';
 
     if (wh_json_get(json, (unsigned long)n, "v", &v) != 0) return -1;
-    if (wh_json_u32(&v, &version) != 0 || version != 1) return -1;
+    if (wh_json_u32(&v, &version) != 0 || version != 2) return -1;
 
     if (wh_json_get(json, (unsigned long)n, "secret", &v) != 0) return -1;
     if (wh_json_str(&v, secret_b64, sizeof(secret_b64)) < 0) return -1;
@@ -228,18 +222,6 @@ int wh_pair_decode(const char *text, unsigned long len, wh_pair_payload *out)
         copy_str(out->name, sizeof(out->name), WH_PAIR_UNNAMED);
     }
     clean_received(out->name, sizeof(out->name));
-
-    /* Absent, or anything this build does not know, reads as "send a file":
-     * a form it cannot produce must not stop it pairing the way it can. */
-    out->wants_message = 0;
-    if (wh_json_get(json, (unsigned long)n, "hs", &v) == 0 &&
-        v.type == WH_JSON_STRING) {
-        char form[16];
-        if (wh_json_str(&v, form, sizeof(form)) >= 0 &&
-            pair_streq(form, "msg")) {
-            out->wants_message = 1;
-        }
-    }
 
     out->max_text = read_max_text(json, (unsigned long)n);
 

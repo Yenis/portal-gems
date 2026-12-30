@@ -1,8 +1,8 @@
 import React from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { spacing } from '@portalgems/core';
-import { Card, Muted, PrimaryButton, Subtitle, Title } from '../components';
+import { CHAT_EXPLAINED, spacing } from '@portalgems/core';
+import { Card, GhostButton, Muted, PrimaryButton, Subtitle, Title } from '../components';
 import { useTheme } from '../theme';
 
 const SECTIONS = [
@@ -15,22 +15,34 @@ const SECTIONS = [
   'limits',
 ] as const;
 
-export default function ExplainerScreen({ onHome }: { onHome: () => void }) {
+/** How transfers work, or how chat does: two pages of the same kind. */
+export default function ExplainerScreen({
+  chat,
+  onHome,
+  onChat,
+}: {
+  chat?: boolean;
+  onHome: () => void;
+  /** To the page about chat, from the other one. */
+  onChat?: () => void;
+}) {
   const { t } = useTranslation();
   const c = useTheme();
+  const page = chat ? 'explainChat' : 'explain';
 
   return (
     <ScrollView
       style={{ backgroundColor: c.background }}
       contentContainerStyle={styles.container}>
-      <Title onBack={onHome}>{t('explain.title')}</Title>
-      <Muted>{t('explain.intro')}</Muted>
-      {SECTIONS.map((key) => (
+      <Title onBack={onHome}>{t(`${page}.title`)}</Title>
+      <Muted>{t(`${page}.intro`)}</Muted>
+      {(chat ? CHAT_EXPLAINED : SECTIONS).map((key) => (
         <Card key={key}>
-          <Subtitle>{t(`explain.${key}Title`)}</Subtitle>
-          <Muted>{t(`explain.${key}Body`)}</Muted>
+          <Subtitle>{t(`${page}.${key}Title`)}</Subtitle>
+          <Muted>{t(`${page}.${key}Body`)}</Muted>
         </Card>
       ))}
+      {onChat ? <GhostButton label={t('explainChat.title')} onPress={onChat} /> : null}
       <PrimaryButton label={t('common.done')} onPress={onHome} />
       <View style={{ height: spacing(6) }} />
     </ScrollView>

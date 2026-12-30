@@ -27,8 +27,8 @@
 // - A completed transfer is stored with `afterCompletion`, after the
 //   acknowledgement on the receiving side (or before it - the model shows
 //   both orders work).
-// - An exchange that does not rotate (a peer that does not support it, a
-//   chat that did not ask) calls neither function.
+// - An exchange that does not rotate (a chat that did not ask) calls neither
+//   function.
 //
 // Secrets are of any type compared with `===`: base64url strings in the
 // apps, small numbers in the model.
@@ -191,15 +191,6 @@ export interface RotationHello {
 /** This device's hello for an exchange with `device`. */
 export function helloFor(device: Pick<PairedDevice, 'secret'>, wants: boolean): RotationHello {
   return { wants, base: baseFingerprint(device.secret) };
-}
-
-/**
- * Whether an exchange rotates: the other device sent a hello (so it knows
- * rotation), and at least one of the two asked for one. Both devices see
- * both hellos, so they come to the same answer.
- */
-export function rotationAgreed(ours: RotationHello, peer: RotationHello | null | undefined): boolean {
-  return peer != null && (ours.wants || peer.wants);
 }
 
 const ROTATE_LABEL = utf8Encode('portalgems-rotate-v1');

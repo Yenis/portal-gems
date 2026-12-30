@@ -1,14 +1,13 @@
 # Chat between paired devices - handoff
 
 Written 2026-12-29, for whoever starts building chat in a new session. It
-says where things stand, what has changed since the chat design was agreed,
-and what to settle before writing code.
+says where things stand and what has changed since the chat design was
+agreed.
 
 The design itself is `docs/MESSAGING-DESIGN-REVISION-3.md`, on branch
-`messaging` (`git show messaging:docs/MESSAGING-DESIGN-REVISION-3.md`). Read
-it first; this file does not repeat it. It was agreed on 2026-10-12, before
-secret rotation was built. Where rotation as built contradicts it, section 2
-says so.
+`messaging`. Read it first; this file does not repeat it. It was agreed on
+2026-10-12, before secret rotation was built, and corrected on 2026-12-29 to
+fit rotation as built.
 
 ## 1. Where things stand
 
@@ -19,92 +18,62 @@ The design's order of work (its section 14):
 | 1. The `todo!()` in the vendored crate | Done, on master |
 | 2. Rotation, with role and byte ceiling in the pairing record | Released in 1.4.8, working on Android, desktop and the E72 |
 | 3. Release on cancel | Released in 1.4.11, on desktop and Android |
-| 4. The poll in the engine, through both bindings | **Next, after section 2 below is settled** |
-| 5 to 11 | Not started |
+| Between them: how a chat rotates, rules and model | Built on `messaging` |
+| 4. The poll in the engine, through both bindings | Built on `messaging` |
+| 5. Chat codes and the other rules in `packages/core` | Built on `messaging` |
+| 6. The chat receive in the engine; the command-line example | Built on `messaging` |
+| 7. The setting, the disclaimer, the refusal on the public server | Built on `messaging` |
+| 8a. What runs a chat (`Chats` in core), on the desktop; smoke script | Built on `messaging` |
+| 8b. The desktop screen, the question on quit, forgetting, the texts | Built on `messaging` |
+| 9. The Android chat | Built on `messaging` |
+| 10. The explanation, the guide, `PRIVACY.md`, the README | Built on `messaging` |
+| 11. The load test, the database in memory | Done on the PortalGems server, 2026-12-30 |
+| 12. New transfer codes, in all three apps at once | Built on `messaging`, 2026-12-30 |
+| The release: 1.5.0, PortalGems Mini 0.15.0 | Prepared, 2026-12-30 |
+| Chat for Symbian, on its own branch | **Next** |
 
-No chat code exists. Branch `messaging` holds documents and
-`scripts/mailbox-load.py` only, and left master at 1.4.5.
+Branch `messaging` has master up to 1.4.11.
 
-**First action: merge master into `messaging`.** The one conflict is
-`docs/PAIRING-ROTATION-DESIGN.md`; master's version is the right one, whole.
-Yenis runs git; see section 5.
+## 2. Settled before any code
 
-## 2. To settle before any code
+How chat and rotation share a pairing, when a text is acknowledged, and the
+smaller decisions that stood here were settled on 2026-12-29. They are in the
+design itself: section 3 (sending, receiving, the message, the engine),
+section 4 (how a chat rotates) and section 7 (what reaches the disk). The
+rotation rules are built and modelled:
+`packages/core/src/chatrotation.ts`.
 
-### 2.1 Chat and the one-exchange-at-a-time rule
+The engine hands a message over before it is acknowledged (`read_text` in
+`native/wormhole-core/src/paired.rs`). `takeChatMessage` in
+`packages/core/src/chatexchange.ts` is what runs between the two. The whole
+exchange, in order, is at the top of that file.
 
-This is the important one. As the apps work today, chat would lock up as
-soon as both people type.
+`Chats` in `packages/core/src/chats.ts` runs all of it, for both apps. How the
+desktop shows it was agreed on 2026-12-29, and Android does the same
+(`ChatScreen.tsx` in `packages/app-desktop/src/renderer` and in
+`packages/app-mobile/src/screens`):
 
-Rotation is only safe if **one paired exchange per pairing runs at a time**.
-The apps enforce it with a queue (`pairingTurns` in
-`packages/core/src/pairedexchange.ts`), and `sendPaired` holds its turn from
-before it claims the code until the exchange is complete, the wait for the
-other device included.
+- "Chat" comes first among the actions of an expanded device, whenever chat is
+  switched on. If it cannot run - `chatState` says so, or `canChat` - opening
+  it says why.
+- Own messages right, the others left, each with its time; what it waits for
+  with Cancel, "Sent", or why it failed with "Try again". At the top: both have
+  to have the chat open; trouble with the server; pair again.
+- A counter from 350 characters. What was typed stays with the conversation
+  (`setDraft`).
+- "Forget this conversation" (`forget`) beside "Remove this device" (`remove`),
+  both asking first. Switching chat off calls `forgetAll`.
 
-The chat design needs the opposite: a message may wait two minutes while the
-same device goes on receiving, both people may send at once, and a file
-transfer with the same device may run beside the chat. If chat used
-`sendPaired` as it is, two people sending at once would each hold their own
-turn and receive nothing until both timed out.
+The texts are `chat.*` in the translations; only `chat.quit` is the desktop's
+alone. In both apps a completed transfer that rotated notes its time in the
+map that `Chats` gets as `rotatedAt`, and removing a pairing anywhere calls
+`remove`. On Android besides:
 
-What can be relied on:
-
-- An exchange that does not rotate stores nothing (section 16 of the rotation
-  design), so it does not need the turn.
-- Only the first delivered message of a new chat rotates (chat design,
-  section 4). But both people can send that first message at the same moment,
-  and a transfer can rotate the secret while a message waits.
-
-A proposal, **not agreed and not modelled**:
-
-1. Waiting and polling never hold the turn.
-2. A message that does not rotate never takes it.
-3. When two devices meet on a message that does rotate, each takes the turn
-   then, reads the pairing again, and stops before storing anything if the
-   secret it connected with has moved on. The message fails and its retry
-   goes out on the new secret.
-4. A rule for two first messages crossing. For example, only the device whose
-   role is `first` asks for the rotation.
-
-In 3 the other device is kept waiting after the handshake, for as long as the
-turn is taken, which may be a whole file transfer. A receiver gives up after
-`OFFER_SILENCE_LIMIT` (20 s) of silence, so failing at once may be better
-than queueing.
-
-Whatever is chosen goes through the model first
-(`packages/core/src/__tests__/rotation-model.test.ts`). The first draft of
-rotation looked right and failed it, and this model plays one exchange at a
-time, so it has to learn to play two.
-
-### 2.2 A paired text is acknowledged before anyone looks at it
-
-The design wants a file, an oversized text or an unmarked text refused
-*before* it is acknowledged, so that "sent" means the other device took it.
-Today the vendored crate acknowledges a text as soon as it reads the offer
-(`request` in `native/magic-wormhole/src/transfer/v1.rs`). The chat receive
-needs a patch there, the tenth; it belongs to the design's step 6.
-
-"Sending needs nothing new: it is `send_text`" (design, section 3) is no
-longer right either. `send_text` carries no rotation request. A chat message
-goes over a paired connection: `paired_connect_send` with a hello, then
-`send_text` on it. That exists.
-
-### 2.3 Smaller decisions
-
-- **`transferHello` always asks to rotate,** and `beginPairedSend` and
-  `beginPairedReceive` assume it. Chat needs the hello as a parameter
-  (`helloFor(device, wants)` exists).
-- **`finishPairedExchange` writes "last used".** The design says chat must
-  not (section 7), so it needs a way to store a rotation without it.
-- **Misses.** After three transfers in a row that never met, the apps suggest
-  pairing again. Does an unanswered chat message count? It would trip easily,
-  because the other person is often simply not in the chat.
-- **The poll must not recompute every code.** The window is about 720 seconds,
-  times up to three secrets: 2,160 derivations. On the laptop that took 0.06 s
-  in Node, but 1.2 s with the JIT compiler off, which is closer to Hermes on
-  Android. Keep the codes and add the new seconds, or derive them in the
-  engine.
+- An open chat goes on while the app is not on screen, until an hour after the
+  last message (`packages/core/src/chatbackground.ts`), held by a foreground
+  service with a notification. Coming back opens one that was left.
+- Screenshots and the recent-apps preview are blocked in the chat.
+- Enter starts a new line; only the button sends.
 
 ## 3. Settled since the design was written
 
@@ -114,8 +83,8 @@ Its section 15 lists facts to verify:
 |---|---|
 | 1. Is a 16-digit slot number accepted? | Yes. The stock server 0.8.0 allows 40 digits, and a message crossed on a 16-digit slot through the desktop addon. |
 | 2. Do other clients ignore the extra field in the version record? | Older PortalGems versions do. It is not a question for chat: only paired devices meet on these codes. |
-| 3. Measurements on the real VPS | Still to do, before release. |
-| 4. The easing-off numbers | Still to do, with 3. |
+| 3. Measurements on the real VPS | Done: 250 busy chats easily, 500 not (section 9 of the design). |
+| 4. The easing-off numbers | Kept: 3 seconds, 1 minute. |
 
 Also known now:
 
@@ -128,22 +97,36 @@ Also known now:
   and a new one for each retry, as designed, is therefore required and not
   just tidy.
 - **Give up on silence, not on total time.** 1.4.8 cut off live transfers on
-  a slow server that way. Where the design says "one attempt on a slot: 10
-  seconds", use the engine's `SILENCE_LIMIT`.
+  a slow server that way. A chat gives up after `SILENCE_LIMIT` (10 s) at
+  both stages; the longer `OFFER_SILENCE_LIMIT` is for senders of files.
+- **A leftover slot costs the next message up to 10 seconds.** After a crash
+  the receiver joins the dead slot first, if nothing newer is listed, and
+  gives up on it after 10 s of silence. A live message meanwhile waits, well
+  within its 2 minutes.
+- **An acknowledgement can fail after it was sent.** The app shows the
+  message all the same, since it has arrived; a repeat has its identity.
 - **The keyboard makes room by itself.** Since 1.4.11 the Android window
   shrinks for the keyboard on every version, so a chat input at the bottom of
   the screen needs no `KeyboardAvoidingView` (ARCHITECTURE, section 5, item
   10).
-- **The poll needs its own engine call.** `list_nameplates` opens a new
-  connection each time. The server connection type is internal to the
-  vendored crate, so holding one open and asking repeatedly needs a small
-  patch there.
+- **A question to the server that is cut off ends the connection.** Its
+  answer may still come and would pass for the next one's, so after a
+  `list` that failed or was aborted the app opens a new poll
+  (`native/wormhole-core/src/poll.rs`).
 
 ## 4. Where things are
 
 | What | Where |
 |---|---|
 | Paired connections, hello, silence limits | `native/wormhole-core/src/paired.rs` |
+| The poll of a chat | `native/wormhole-core/src/poll.rs` |
+| The receive of a chat | `read_text` in `paired.rs`; `readText` on Android, `pairedReadText` on the desktop |
+| One end of a chat on the command line | `native/wormhole-core/examples/chat.rs` |
+| How a chat rotates; the steps of an exchange | `packages/core/src/chatrotation.ts`, `chatexchange.ts` |
+| What runs a chat, for both apps; each app's engine calls | `packages/core/src/chats.ts`; `packages/app-desktop/src/renderer/chat.ts`, `packages/app-mobile/src/chat.ts` |
+| A chat while the phone's app is not on screen | `packages/core/src/chatbackground.ts`, `ChatService.kt` in the Android app |
+| Two desktop apps chatting, as a script | `scripts/chat-smoke.py` |
+| Chat codes; message, limits, poll timing; queue and conversation | `packages/core/src/chatcodes.ts`, `chat.ts`, `conversation.ts` |
 | Vendored crate, every patch explained | `native/magic-wormhole/PORTALGEMS-PATCH.md` |
 | Bindings: desktop, Android | `native/wormhole-node`, `packages/wormhole-rn` |
 | Rotation rules; the steps of an exchange | `packages/core/src/rotation.ts`, `pairedexchange.ts` |
@@ -153,7 +136,12 @@ Also known now:
 | System map, build gotchas, feature recipes | `docs/ARCHITECTURE.md` |
 
 A pairing made before 1.4.8 has no `role` and cannot chat; the app asks for
-the devices to be paired again.
+the devices to be paired again. Its transfers go on working.
+
+The transfer codes are pinned in `packages/core/src/__tests__/pairing.test.ts`
+and `native/wormhole-mini/tests/test_pair.c`, both checked against Python.
+Changing them again (2.0.0) means changing both, the prefix of the invitation,
+and releasing all three apps together.
 
 ## 5. Working on it
 
@@ -178,12 +166,25 @@ the devices to be paired again.
   development status. Each user-visible feature goes into the in-app guide,
   in all six languages.
 
-Before release: a lawyer in Bosnia and Herzegovina is consulted (design,
-section 12). Worth arranging early.
+A lawyer in Bosnia and Herzegovina is consulted (design, section 12). The
+release does not wait for it (decided on 2026-12-30). For the lawyer to check: `TERMS.md`, and
+`docs/CHAT-SAFETY.md`, which has the risks and why content cannot be
+inspected. Both are drafts until then. Questions to bring:
+
+- Do the UK, EU and Australian rules in section 6 of `MESSAGING-DESIGN.md`
+  apply to a free project run by one person at all?
+- Do the terms fit beside the GPL? They ask people not to use the app for
+  anything illegal, and the GPL allows no further restrictions.
+- Should the terms name a law and a court, and who the operator is?
+- Would a paid version later change the answers?
+
+**TODO, missing:** a private contact for complaints and legal requests, in
+About, `TERMS.md`, `docs/CHAT-SAFETY.md` and `PRIVACY.md`. Yenis is getting an
+address for it, and the release does not wait for it (`docs/BACKLOG.md`).
 
 ## 6. A prompt to start with
 
 > Read docs/MESSAGING-HANDOFF.md, then docs/MESSAGING-DESIGN-REVISION-3.md
-> (on branch messaging). We are starting chat. Begin with section 2.1 of the
-> handoff: work out with me how chat and rotation share a pairing, and extend
-> the rotation model to prove it. No app code until that is agreed.
+> (on branch messaging). We are building chat, one step and one commit at a
+> time. All steps of the design's section 14 are done and went into 1.5.0.
+> Next is chat for Symbian, on its own branch: agree it with me first.

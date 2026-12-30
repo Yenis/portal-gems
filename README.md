@@ -29,6 +29,7 @@ shows, this is the first magic-wormhole client for the platform. See
 - [Several files, one transfer](#several-files-one-transfer)
 - [Security model](#security-model)
 - [Device pairing (no backend)](#device-pairing-no-backend)
+- [Chat between paired devices](#chat-between-paired-devices)
 - [PortalGems on Symbian](#portalgems-on-symbian)
 - [Architecture](#architecture)
 - [Building from source](#building-from-source)
@@ -108,6 +109,7 @@ PortalGems takes a different approach, inherited from magic-wormhole:
 | Send whole folders | Pick a folder and it arrives as a folder - subfolders and all, and on Linux and macOS a program in it can still be run - using the standard wormhole directory transfer (CLI-compatible). Symbolic links cannot travel; the desktop app tells you how many it left out |
 | Send several files at once | Select as many as you like and they go as one transfer: the receiver accepts once, and every file lands directly in their receive folder - not in a folder of its own. See [Several files, one transfer](#several-files-one-transfer) |
 | Send a text message | Type a message instead of picking a file; it travels inside the handshake, so no relay and no direct connection is ever involved |
+| Chat | Two paired devices write to each other while both have the chat open. Every message under a key of its own, nothing saved anywhere, no account. Off until you switch it on. See [Chat between paired devices](#chat-between-paired-devices) |
 | Receive confirmation | See the file name and size - or the folder name, file count, and total size - and accept or decline before a byte flows |
 | Your download folder | Pick where received files land (defaults to Downloads); same-name files and folders warn you first - overwrite or keep both |
 | Direct LAN transfers | Same Wi-Fi → peer-to-peer at full speed, no relay |
@@ -115,7 +117,7 @@ PortalGems takes a different approach, inherited from magic-wormhole:
 | Device pairing | Scan a QR once; from then on, transfers need only a confirmation tap |
 | Drag and drop | On the desktop, drop files and folders on a paired device to send them there - any number, in one transfer |
 | Share-sheet integration | Select one photo or fifty in any Android app, "Share → PortalGems", then pick a paired device or a one-time code |
-| Notifications | Told when a transfer finishes or fails while the app is in the background - and when a large folder has been packed and the other device should tap Receive. Nothing in the notification opens a file, a message's text is never shown in it, and you can switch them off in Settings |
+| Notifications | Told when a transfer finishes or fails while the app is in the background, when a chat message arrives on the phone - and when a large folder has been packed and the other device should tap Receive. Nothing in the notification opens a file, a message's text is never shown in it, and you can switch them off in Settings |
 | Built-in user guide | Every feature on one page, in the app, in your language |
 | 6 languages | English, Deutsch, Bosanski, Русский, Français, Español |
 | 5 gem themes | Diamond, Sapphire, Emerald, Ruby, Amethyst - each in light & dark |
@@ -233,8 +235,12 @@ file or one folder at a time.
   stops working after the next transfers. The flip side: a device whose app
   data is restored from a backup older than its last transfer is out of step
   with the other and must be paired again (the app suggests it after a few
-  tries that find nothing). Pairings with older versions of PortalGems keep
-  their secret.
+  tries that find nothing).
+- **Chat messages** pass through the mailbox server encrypted, each under a
+  key from a handshake of its own, and never touch a transit connection. A
+  message leaves your device only after the other device has proved that it
+  holds the pairing secret. The server cannot read it; it can see that two
+  addresses exchange messages, when, and roughly how long they are.
 - **Text messages** ride inside the offer itself and never touch a transit
   connection, so the relay is not involved and no IP addresses are exchanged.
   The encryption is the same: it is an ordinary mailbox message, sealed with a
@@ -247,7 +253,9 @@ file or one folder at a time.
   transferred something and roughly how large it was, but not *what*).
 
 What leaves your device, who can see it and what is kept is set out in
-[PRIVACY.md](PRIVACY.md). To report a security flaw, see
+[PRIVACY.md](PRIVACY.md). What PortalGems asks of you in return is in
+[TERMS.md](TERMS.md), and how chat could be misused and what limits that in
+[docs/CHAT-SAFETY.md](docs/CHAT-SAFETY.md). To report a security flaw, see
 [SECURITY.md](SECURITY.md).
 
 ## Device pairing (no backend)
@@ -263,11 +271,10 @@ devices effortless - with no server involved:
    them. Either way the same thing crosses - a device name and a random
    256-bit secret - and both devices store it locally (Keystore/keychain). A
    typed code carries the secret through an encrypted wormhole rather than
-   across the room on a screen, and it works once. Between two devices on 1.4.0 or
-   newer, pairing asks nothing of your network beyond the meeting point they
-   have both already reached - they never have to connect to each other
-   directly - so it works the first time, even between a laptop and a phone
-   that have never met.
+   across the room on a screen, and it works once. Pairing asks nothing of
+   your network beyond the meeting point both devices have already reached -
+   they never have to connect to each other directly - so it works the first
+   time, even between a laptop and a phone that have never met.
 2. **Name things how you like.** Each device has a name it gives out when
    pairing - the computer's hostname, the phone's own name - and you can
    change it in Settings. You can also rename any device you have paired
@@ -287,8 +294,46 @@ devices effortless - with no server involved:
    server. If the other device isn't listening, the transfer times out with a
    clear message.
 
+**Keep all your devices up to date.** Paired devices find each other from
+version 1.5.0 on (PortalGems Mini: 0.15.0), and a device on an older version
+does not find them until it is updated. You do not have to pair anything
+again: once both are updated, the pairing works as before. One-time codes work
+between all versions.
+
 Paired devices can be removed at any time. Losing a phone? Remove it on the
 other device and the stored secret becomes useless.
+
+## Chat between paired devices
+
+Two walkie-talkies, not a phone line. On Android and the desktop, two paired
+devices can write to each other - and that is all there is to it:
+
+- **It works while both of you have the chat open.** There is no inbox on a
+  server holding messages for later. A message waits two minutes for the other
+  device; if it does not turn up, the app says so and offers to try again.
+- **An open chat stays open.** Turn off the phone's screen or switch to another
+  app: messages still arrive, until an hour has passed without one. A
+  notification shows that the chat is open and closes it with one tap.
+- **Nothing is saved.** A conversation lives in the app's memory and is gone
+  when the app closes. "Forget this conversation" clears it sooner. On
+  Android, screenshots and the recent-apps preview are blocked in the chat.
+- **Every message has a key of its own.** For each one the two devices meet at
+  a new place on the connection server, which both work out from their
+  pairing, agree on a fresh key, and throw it away afterwards.
+- **Only your paired devices.** No accounts, no contact lists, no search:
+  nobody can write to you whom you have not paired with. Removing the pairing
+  ends it.
+
+It is made for the devices you already transfer between, not to replace your
+messenger: text only, up to 400 characters a message, and the first message
+can take half a minute to arrive.
+
+Chat is off until you switch it on in Settings, which tells you what to know
+first. It runs on the PortalGems server or [your own](#self-hosting-a-server).
+On the public magic-wormhole server it is deliberately not available:
+volunteers run that one for file transfers, and a chat asks a server far more
+often than a transfer does. The in-app page "How chat works" has the whole
+story, in all six languages.
 
 ## PortalGems on Symbian
 
@@ -328,7 +373,7 @@ Avkon UI around it. The installable package is **52 KB**.
 **What it does not do**
 
 - No QR pairing (there is no camera API worth the name here, so it pairs
-  over a typed code instead), no themes, no translations
+  over a typed code instead), no themes, no translations, no chat
 - **It needs a cleartext server.** Symbian's TLS is TLS 1.0 with a 2009 root
   store and cannot reach a modern `wss://` mailbox, so the phone talks to a
   cleartext `ws://` listener instead. Options > Settings > Server offers the
@@ -570,19 +615,19 @@ After=network.target
 
 [Service]
 User=you
-# REQUIRED: the mailbox writes its channel DB (relay.sqlite) in its working
-# directory. Without a writable one it crash-loops on startup (systemd's
-# default cwd is `/`, which the service user can't write to).
 WorkingDirectory=/home/you
 # --log-level=error: without it every request is logged with its address.
-ExecStart=/home/you/wormhole/bin/twist --log-level=error wormhole-mailbox --port tcp:4000
+# --channel-db=:memory: and MemorySwapMax=0: nothing is written to the disk.
+ExecStart=/home/you/wormhole/bin/twist --log-level=error wormhole-mailbox --port tcp:4000 --channel-db=:memory:
+MemorySwapMax=0
 Restart=always
 
 [Install]
 WantedBy=multi-user.target
 ```
 
-(Duplicate it for `--log-level=error transitrelay --port tcp:4001`, then
+(Duplicate it for `--log-level=error transitrelay --port tcp:4001`, without the
+two memory settings, then
 `sudo systemctl enable --now wormhole-mailbox wormhole-transitrelay`.)
 
 ### 3. Use TLS (recommended)
@@ -623,9 +668,9 @@ interoperates too.
 
 ### Common pitfalls (learned the hard way)
 
-- **The mailbox crash-loops on startup.** It can't write `relay.sqlite` in its
-  working directory. Set `WorkingDirectory` on the service to a writable path
-  (see the unit above), then `systemctl reset-failed wormhole-mailbox` and
+- **The mailbox crash-loops on startup.** Without `--channel-db=:memory:` it
+  writes `relay.sqlite` in its working directory and needs a writable one. Use
+  the unit above, then `systemctl reset-failed wormhole-mailbox` and
   restart.
 - **Phones can't connect over plain `ws://`.** Android blocks cleartext traffic
   by default, so for mobile the mailbox effectively **must** be `wss://` (TLS) -
