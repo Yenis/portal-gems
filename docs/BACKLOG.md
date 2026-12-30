@@ -2,7 +2,7 @@
 
 Things worth doing that are not done yet, and what has been decided about
 them. Each entry says what the problem actually is, so the next person does
-not have to rediscover it. Reviewed against the code at 1.4.11 (2026-12-29).
+not have to rediscover it. Reviewed against the code at 1.5.0 (2026-12-30).
 
 ## Open gaps, in the order they are to be worked
 
@@ -51,7 +51,13 @@ and an email address for it; the chat release does not wait for them
 - The 1.4.11 changes, on a phone. The keyboard fix was measured in emulators
   on Android 14, 15 and 16, on the home, pairing and settings screens (the
   message screen on 16 only). Codes given back on a cancel were checked on
-  Android 16. Paired transfers were not run again on Android with this engine.
+  Android 16.
+- The 1.5.0 transfer codes, on real devices, the E72 above all. All three
+  apps build with them. Pairing and paired transfers ran between two
+  desktops, the C client that PortalGems Mini is built on, and Android in an
+  emulator, also over pairings made with the old codes. Chat was used
+  between a phone and a laptop on 2026-12-29, before the codes changed, and
+  between the emulator and a desktop since.
 
 Android has one Jest file and the desktop two test files, so the UI on both
 is covered by hand and by the smoke harness. That Jest file is the React
@@ -130,6 +136,12 @@ written down so that they are not forgotten:
   with the staging directory missing; a full disk can still cause it. It
   should send the transfer protocol's error message first, as a decline
   does.
+
+**Released in 1.5.0** (PortalGems Mini 0.15.0; there is no 0.14): chat
+between paired devices on Android and the desktop
+(`docs/MESSAGING-DESIGN-REVISION-3.md`), and new codes for paired transfers
+in all three apps, so that both devices need the update (ARCHITECTURE,
+"Which versions work together").
 
 **Released in 1.4.11** (PortalGems Mini stays 0.13.5): a cancelled exchange
 gives its code back to the server (under "Paired send" below), and a receive
