@@ -62,5 +62,5 @@ If this page changes, the date at the top changes with it, and the history is
 public in the repository. Questions can be raised at
 <https://github.com/Yenis/portal-gems/issues>.
 
-<!-- TODO before release: a private contact for complaints and legal requests
+<!-- TODO: a private contact for complaints and legal requests
      (docs/BACKLOG.md). GitHub issues are public. -->

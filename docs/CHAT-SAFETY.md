@@ -70,7 +70,7 @@ There is no button to report a message. We could not verify a report, and there
 is no account to act against. Someone who is threatened or harmed is better
 served by the police, with a copy or a photograph of the conversation.
 
-<!-- TODO before release: a private contact for complaints and legal requests
+<!-- TODO: a private contact for complaints and legal requests
      (docs/BACKLOG.md), named here and in TERMS.md. -->
 
 ## If an authority asks for data

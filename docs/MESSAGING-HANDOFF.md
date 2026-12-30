@@ -27,8 +27,8 @@ The design's order of work (its section 14):
 | 8b. The desktop screen, the question on quit, forgetting, the texts | Built on `messaging` |
 | 9. The Android chat | Built on `messaging` |
 | 10. The explanation, the guide, `PRIVACY.md`, the README | Built on `messaging` |
-| 11. The load test, the database in memory | **Next** |
-| 12. New transfer codes, in all three apps at once | Not started; in the same release as chat |
+| 11. The load test, the database in memory | Done on the PortalGems server, 2026-12-30 |
+| 12. New transfer codes, in all three apps at once | **Next**; in the same release as chat |
 
 Branch `messaging` has master up to 1.4.11.
 
@@ -81,8 +81,8 @@ Its section 15 lists facts to verify:
 |---|---|
 | 1. Is a 16-digit slot number accepted? | Yes. The stock server 0.8.0 allows 40 digits, and a message crossed on a 16-digit slot through the desktop addon. |
 | 2. Do other clients ignore the extra field in the version record? | Older PortalGems versions do. It is not a question for chat: only paired devices meet on these codes. |
-| 3. Measurements on the real VPS | Still to do, before release. |
-| 4. The easing-off numbers | Still to do, with 3. |
+| 3. Measurements on the real VPS | Done: 250 busy chats easily, 500 not (section 9 of the design). |
+| 4. The easing-off numbers | Kept: 3 seconds, 1 minute. |
 
 Also known now:
 
@@ -173,11 +173,11 @@ inspected. Both are drafts until then. Questions to bring:
 
 **TODO, missing:** a private contact for complaints and legal requests, in
 About, `TERMS.md`, `docs/CHAT-SAFETY.md` and `PRIVACY.md`. Yenis is getting an
-address for it (`docs/BACKLOG.md`).
+address for it, and the release does not wait for it (`docs/BACKLOG.md`).
 
 ## 6. A prompt to start with
 
 > Read docs/MESSAGING-HANDOFF.md, then docs/MESSAGING-DESIGN-REVISION-3.md
 > (on branch messaging). We are building chat, one step and one commit at a
-> time. Next is step 11 of the design's section 14, the load test on the real
-> server and its database in memory: agree it with me first.
+> time. Next is step 12 of the design's section 14, the new transfer codes in
+> all three apps at once: agree it with me first.

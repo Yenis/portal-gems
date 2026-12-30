@@ -611,19 +611,19 @@ After=network.target
 
 [Service]
 User=you
-# REQUIRED: the mailbox writes its channel DB (relay.sqlite) in its working
-# directory. Without a writable one it crash-loops on startup (systemd's
-# default cwd is `/`, which the service user can't write to).
 WorkingDirectory=/home/you
 # --log-level=error: without it every request is logged with its address.
-ExecStart=/home/you/wormhole/bin/twist --log-level=error wormhole-mailbox --port tcp:4000
+# --channel-db=:memory: and MemorySwapMax=0: nothing is written to the disk.
+ExecStart=/home/you/wormhole/bin/twist --log-level=error wormhole-mailbox --port tcp:4000 --channel-db=:memory:
+MemorySwapMax=0
 Restart=always
 
 [Install]
 WantedBy=multi-user.target
 ```
 
-(Duplicate it for `--log-level=error transitrelay --port tcp:4001`, then
+(Duplicate it for `--log-level=error transitrelay --port tcp:4001`, without the
+two memory settings, then
 `sudo systemctl enable --now wormhole-mailbox wormhole-transitrelay`.)
 
 ### 3. Use TLS (recommended)
@@ -664,9 +664,9 @@ interoperates too.
 
 ### Common pitfalls (learned the hard way)
 
-- **The mailbox crash-loops on startup.** It can't write `relay.sqlite` in its
-  working directory. Set `WorkingDirectory` on the service to a writable path
-  (see the unit above), then `systemctl reset-failed wormhole-mailbox` and
+- **The mailbox crash-loops on startup.** Without `--channel-db=:memory:` it
+  writes `relay.sqlite` in its working directory and needs a writable one. Use
+  the unit above, then `systemctl reset-failed wormhole-mailbox` and
   restart.
 - **Phones can't connect over plain `ws://`.** Android blocks cleartext traffic
   by default, so for mobile the mailbox effectively **must** be `wss://` (TLS) -

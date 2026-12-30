@@ -27,6 +27,9 @@ Then, with the server's pid so its CPU and memory are sampled:
 
 It refuses any server that is not on this machine. Do not point a copy of
 this at a server other people use.
+
+To measure a machine of your own that others use, scripts/server-load-test.sh
+runs this there, against a second server that it starts for the purpose.
 """
 
 import argparse
@@ -78,7 +81,8 @@ async def send(ws, **msg):
 
 async def until(ws, kind, pred=None, timeout=60):
     """Read until a message of this type (and matching pred) arrives."""
-    async with asyncio.timeout(timeout):
+
+    async def read():
         while True:
             raw = await ws.recv()
             msg = json.loads(raw)
@@ -87,6 +91,8 @@ async def until(ws, kind, pred=None, timeout=60):
             if msg.get("type") == kind and (pred is None or pred(msg)):
                 msg["_len"] = len(raw)
                 return msg
+
+    return await asyncio.wait_for(read(), timeout)
 
 
 async def poller(url, interval, stats, gate):
@@ -215,14 +221,20 @@ async def exchanges(url, stats, per_second, msg_bytes):
             t.cancel()
 
 
-async def sample(proc, me, out, stop):
+async def sample(proc, proxy, me, out, stop):
     proc.cpu_percent(None)
     me.cpu_percent(None)
+    if proxy:
+        proxy.cpu_percent(None)
     while not stop.is_set():
         await asyncio.sleep(1)
         out["server_cpu"].append(proc.cpu_percent(None))
         out["client_cpu"].append(me.cpu_percent(None))
         out["rss"] = proc.memory_info().rss
+        out["free"] = min(out["free"], psutil.virtual_memory().available)
+        if proxy:
+            out["proxy_cpu"].append(proxy.cpu_percent(None))
+            out["proxy_rss"] = proxy.memory_info().rss
 
 
 def pct(values, p):
@@ -232,7 +244,7 @@ def pct(values, p):
     return values[min(len(values) - 1, int(len(values) * p))]
 
 
-async def stage(args, chats, proc):
+async def stage(args, chats, proc, proxy):
     stats = Stats()
     gate = asyncio.Semaphore(200)
     tasks = [
@@ -250,10 +262,17 @@ async def stage(args, chats, proc):
 
     # Let every connection open and take its first turn before measuring.
     await asyncio.sleep(min(args.poll, 30) + 5 + chats / 400)
-    usage = {"server_cpu": [], "client_cpu": [], "rss": 0}
+    usage = {
+        "server_cpu": [],
+        "client_cpu": [],
+        "proxy_cpu": [],
+        "rss": 0,
+        "proxy_rss": 0,
+        "free": float("inf"),
+    }
     stop = asyncio.Event()
     sampler = (
-        asyncio.create_task(sample(proc, psutil.Process(), usage, stop))
+        asyncio.create_task(sample(proc, proxy, psutil.Process(), usage, stop))
         if proc
         else None
     )
@@ -290,7 +309,19 @@ async def stage(args, chats, proc):
         ),
         "errors": sum(stats.errors.values()),
     }
+    if proc:
+        row["free MB"] = usage["free"] / 1e6
+    if proxy:
+        row["prx cpu"] = statistics.mean(usage["proxy_cpu"])
+        row["prx MB"] = usage["proxy_rss"] / 1e6
     return row, stats.errors
+
+
+def too_slow(row, args):
+    """Slow, or so overloaded that nothing at all was answered (nan)."""
+    if not row["list p95"] <= args.stop_ms:
+        return True
+    return args.rate > 0 and not row["msg p95"] <= args.stop_ms
 
 
 def show(rows):
@@ -310,12 +341,18 @@ async def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--url", default="ws://127.0.0.1:4000/v1")
     ap.add_argument("--pid", type=int, help="the server's pid, to sample it")
+    ap.add_argument("--proxy-pid", type=int, help="a proxy in front of it, likewise")
     ap.add_argument("--chats", default="100", help="stages, comma-separated")
     ap.add_argument("--poll", type=float, default=10, help="seconds between polls")
     ap.add_argument("--waiting", type=float, default=0.1, help="share of chats")
     ap.add_argument("--rate", type=float, default=4, help="messages/min per chat")
     ap.add_argument("--msg-bytes", type=int, default=600)
     ap.add_argument("--seconds", type=float, default=40, help="measured per stage")
+    ap.add_argument(
+        "--stop-ms",
+        type=float,
+        help="end after a stage whose 95th percentile list or message is slower",
+    )
     args = ap.parse_args()
 
     host = args.url.split("//", 1)[-1].split("/", 1)[0].rsplit(":", 1)[0]
@@ -323,17 +360,23 @@ async def main():
         sys.exit("refusing: %s is not this machine" % host)
 
     proc = psutil.Process(args.pid) if args.pid else None
+    proxy = psutil.Process(args.proxy_pid) if args.proxy_pid else None
+    if proxy and not proc:
+        sys.exit("--proxy-pid needs --pid")
     print(
         "poll %gs, %g%% of chats waiting, %g messages/min per chat, %d-byte messages"
         % (args.poll, args.waiting * 100, args.rate, args.msg_bytes)
     )
     rows = []
     for chats in [int(c) for c in args.chats.split(",")]:
-        row, errors = await stage(args, chats, proc)
+        row, errors = await stage(args, chats, proc, proxy)
         rows.append(row)
         show(rows[-1:] if len(rows) > 1 else rows)
         if errors:
             print("    errors:", errors)
+        if args.stop_ms and too_slow(row, args):
+            print("    stopping: slower than %g ms" % args.stop_ms)
+            break
         await asyncio.sleep(3)
     if len(rows) > 1:
         print()

@@ -374,9 +374,11 @@ copied to the clipboard.
   the list can make one exchange fail, cannot read or forge anything, and
   the retry covers it. It is the one problem left open by not patching
   the server.
-- **The database goes on a memory filesystem** (`--channel-db`, an
-  ordinary option). Section 9 is why; it also means waiting ciphertext
-  never rests on a disk. A restart then loses the slots in flight, which
+- **The database is in memory** (`--channel-db=:memory:`, an ordinary
+  option), and the service may not swap (`MemorySwapMax=0`). Section 9 is
+  why; it also means waiting ciphertext never rests on a disk. No memory
+  filesystem is needed for it, and one in `/run` would share its small space
+  with the system. A restart then loses the slots in flight, which
   costs the people in them one retry. `docs/VPS-SETUP.md` gets the same
   advice for anyone running their own server.
 - The "keeps no logs" checks are run again after any change.
@@ -446,6 +448,34 @@ What follows from it:
    everything further. So the clean release is not a nicety, and clients
    ease off when the server is slow (section 3).
 4. The numbers to repeat on the real VPS, through Caddy, before release.
+   (Done, below.)
+
+**On the PortalGems server** (2026-12-30; one processor, 856 MB, about
+360 MB of it available). `scripts/server-load-test.sh`, run on the server
+itself against a second mailbox with its database in memory and a second
+Caddy. Every chat polls every 10 seconds and sends 4 messages a minute:
+
+| Chats | List reply, typical / 95% | Message, typical / 95% | Mailbox CPU | Caddy memory | Least free memory |
+|---|---|---|---|---|---|
+| 50 | 1 / 2 ms | 0.02 / 0.03 s | 4% | 66 MB | 338 MB |
+| 100 | 1 / 3 ms | 0.02 / 0.04 s | 6% | 88 MB | 306 MB |
+| 250 | 1 / 5 ms | 0.02 / 0.05 s | 16% | 159 MB | 212 MB |
+| 500 | 2 / 196 ms | 3.3 / 17.8 s, and 960 errors | 15% | 207 MB | 67 MB |
+
+- **250 busy chats pass easily,** the mark set for this release being
+  replies under a second.
+- **500 do not, and it is most likely memory, not the processor,** which was
+  mostly idle. Caddy needs the most of it, and more with every connection.
+  The test's own load and the second Caddy and mailbox shared that memory,
+  so the real server should carry somewhat more. More memory is the first
+  thing to buy if it is ever needed.
+- The times are on the machine itself, without TLS and without the
+  distance to the user.
+- **The easing-off numbers stay** (3 seconds, 1 minute). A poll was answered
+  within 0.04 s at 250 chats, so the server alone never reaches 3 seconds in
+  normal use, while a lower limit would mistake a slow connection for a slow
+  server. An overloaded server mostly refuses or drops connections, and a
+  poll without an answer eases off as well.
 
 ## 10. Tests
 
@@ -541,7 +571,7 @@ tests:
    forgetting. (Done.)
 9. The Android chat. (Done.)
 10. The explanation, the guide, `PRIVACY.md`, the README. (Done.)
-11. The load test against the real VPS; the database moved to memory.
+11. The load test against the real VPS; the database moved to memory. (Done.)
 12. The new transfer codes (section 3, "Versions"), in `packages/core` and
     `native/wormhole-mini` at once, with new vectors in both. What only
     served older versions goes with it: the pairing handshake as a file, and
@@ -565,5 +595,6 @@ has checked yet.
    rotation work on master. **Verified** for older versions of PortalGems;
    only paired devices meet on chat codes.
 3. **The measurements on the real VPS, through Caddy,** before release.
+   **Done,** section 9.
 4. **The easing-off numbers** (3 seconds, 1 minute). Starting values, to
-   be adjusted against that same test.
+   be adjusted against that same test. **Kept,** section 9.
