@@ -193,14 +193,16 @@ server, against `wormhole-core`'s examples on a laptop **[device]**:
 | Question | Answer |
 |---|---|
 | Does the engine work? | Yes. 20 MB each way and a folder each way, byte for byte the same, at 1.5 to 2 MB/s, connected directly |
-| Core's tests in the phone's engine | All pass but the two `*-model` files, which were not run there. Eight more are left out: they test texts, with patterns Qt does not have or the i18next library |
+| Core's tests in the phone's engine | All pass but the two `*-model` files, which were not run there. In Qt on the laptop `rotation-model` passes, and `chat-rotation-model` was not through after 15 minutes. Eight more are left out: they test texts, with patterns Qt does not have or the i18next library |
 | A transfer while the app is away | Frozen for 20 s and for 119 s, it went on when the app came back, and the file was right. The other side waited |
 | A code while the app is away | Frozen for 59 s with the code shown, and the receiver came in the meantime: the transfer started on coming back |
+| A transfer while the screen is locked | Frozen for 60 s, it went on after unlocking. Cancelled then, at 600 MB of 2.5 GB, not run to the end |
+| Two photos shared from Gallery | Arrive together, in one `onShareRequested`, as hard links under `HubIncoming` in the app's cache |
 | With "Keep running" on | Never frozen; it went on in the background |
 | Reading folders, saving to Downloads | Yes |
 
 So a frozen app is a pause and not a failure, for minutes at least. How long
 the other side waits in the end was not looked for.
 
-Not seen yet, since they need a hand on the phone: the locked screen, and a
-file shared from Gallery.
+Not seen yet: "Keep running" with the screen locked, where the phone may put
+its Wi-Fi to sleep. To be looked at in step 4, which brings the switch.
