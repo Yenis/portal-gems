@@ -798,10 +798,21 @@ Two details specific to this phone:
   is shown in a scrollable `CAknMessageQueryDialog` and stays available under
   Options > Show message.
 
-The dialog resource has no heading pane. `AVKON_HEADING` defaults its
-`headinglayout` to an Avkon resource this file cannot link against, and rcomp
-reports that as a bare `Link name not found` with no line number - worth
-knowing before losing an hour to it.
+**That dialog must have a heading.** Until 0.15.0 its resource was one of
+ours, without a heading pane: `AVKON_HEADING` defaults its `headinglayout` to
+an Avkon resource this file cannot link against, and rcomp reports that as a
+bare `Link name not found`. It built, and then every one of these dialogs -
+Help, a received message, the pair-again advice, the chat warnings - ended
+the application with KERN-EXEC 3 as it opened, seen on the E72 on 2026-12-30.
+`CAknMessageQueryDialog::PreLayoutDynInitL` calls
+`SetLineNonFocusing(EAknMessageQueryHeaderId)`, which uses the line without
+checking that there is one. So `ShowTextL` prepares Avkon's own
+`R_AVKON_MESSAGE_QUERY_DIALOG`, as the SDK's BrCtlSampleApp does, and every
+long text goes through it.
+
+**To see a panic's category and number on the phone**, a file named `ErrRd`
+has to exist in `C:\resource\`. The file manager cannot put it there, but a
+self-signed `.sis` with that one file can.
 
 ## Pairing
 

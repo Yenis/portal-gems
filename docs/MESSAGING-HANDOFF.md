@@ -30,7 +30,7 @@ The design's order of work (its section 14):
 | 11. The load test, the database in memory | Done on the PortalGems server, 2026-12-30 |
 | 12. New transfer codes, in all three apps at once | Built on `messaging`, 2026-12-30 |
 | The release: 1.5.0, PortalGems Mini 0.15.0 | Released, 2026-12-30 |
-| Chat for Symbian, PortalGems Mini 0.15.0 | Built, 2026-12-30; not yet tried on a phone |
+| Chat for Symbian, PortalGems Mini 0.15.0 | Built 2026-12-30; works on the E72 with Android and a laptop |
 
 Branch `messaging` is merged into master. What is left to check is in
 `docs/BACKLOG.md`.

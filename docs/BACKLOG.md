@@ -60,10 +60,11 @@ and an email address for it; the chat release does not wait for them
   between the emulator and a desktop since.
 - The chat of PortalGems Mini 0.15.0, on a phone. The C code ran against the
   desktop app, and the phone's network layer on a computer, against a stand-in
-  for the Symbian calls. The screen has only been compiled. To look at on the
-  E72: a chat each way with a phone and a laptop, the red key and coming back,
-  a message arriving meanwhile, the centre key, a long conversation scrolled,
-  leaving Wi-Fi and returning, and an evening's battery.
+  for the Symbian calls. It works on the
+  E72 with an Android phone and with a laptop (Yenis, 2026-12-30). Not
+  reported on yet: the red key and coming back, a message arriving meanwhile,
+  a long conversation scrolled, leaving Wi-Fi and returning, and an evening's
+  battery.
 
 Android has one Jest file and the desktop two test files, so the UI on both
 is covered by hand and by the smoke harness. That Jest file is the React

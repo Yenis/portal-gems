@@ -227,27 +227,6 @@ RESOURCE DIALOG r_whmini_text_query
         };
     }
 
-// A received message can be longer than the main screen's seven lines, so it
-// is shown in a dialog that scrolls.
-RESOURCE DIALOG r_whmini_message_query
-    {
-    // No heading pane: AVKON_HEADING defaults `headinglayout` to an Avkon
-    // resource this file cannot link against, and rcomp reports that as a
-    // bare "Link name not found". The screen underneath already says a
-    // message arrived, so the dialog only has to show it.
-    flags = EGeneralQueryFlags | EEikDialogFlagNoDrag;
-    buttons = R_AVKON_SOFTKEYS_OK_EMPTY;
-    items =
-        {
-        DLG_LINE
-            {
-            type = EAknCtMessageQuery;
-            id = EAknMessageQueryContentId;
-            control = AVKON_MESSAGE_QUERY { };
-            }
-        };
-    }
-
 // What to send to a paired device, asked once the device is chosen. The
 // order here is the order StartPairedSendL switches on.
 RESOURCE AVKON_LIST_QUERY r_whmini_send_kind_query

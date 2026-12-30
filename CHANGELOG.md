@@ -64,6 +64,8 @@ on older versions are no longer found.
 - **Symbian: a connection that got no answer never gave up.** The time limits
   on connecting, reading and writing did not take effect, so the phone could
   wait until you cancelled. They now do. (PortalGems Mini 0.15.0)
+- **Symbian: Help and received messages closed the app.** So did any other
+  text shown in a box that scrolls. They now open. (PortalGems Mini 0.15.0)
 
 ### Good to know
 

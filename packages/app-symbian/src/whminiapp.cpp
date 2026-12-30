@@ -19,6 +19,7 @@
 #include <aknquerydialog.h>
 #include <aknlistquerydialog.h>
 #include <aknmessagequerydialog.h>
+#include <aknpopupheadingpane.h>
 #include <aknnotewrappers.h>
 #include <aknglobalnote.h>
 #include <akntitle.h>
@@ -199,7 +200,7 @@ private:
     TBool HoldsConversation() const;
     void DropRooms();
     void DropRoomOf(TUint aId);
-    void ShowTextL(const TDesC& aText);
+    void ShowTextL(const TDesC& aHeading, const TDesC& aText);
     TBool AskL(const TDesC& aQuestion);
     void ExitL(TBool aAsk);
     static TInt WriteChatCallBack(TAny* aSelf);
@@ -713,11 +714,7 @@ _LIT(KHelpText,
 
 void CWhminiAppUi::ShowHelpL()
     {
-    HBufC* text = KHelpText().AllocLC();
-    TPtr ptr = text->Des();
-    CAknMessageQueryDialog* dlg = CAknMessageQueryDialog::NewL(ptr);
-    dlg->ExecuteLD(R_WHMINI_MESSAGE_QUERY);
-    CleanupStack::PopAndDestroy(text);
+    ShowTextL(_L("Help"), KHelpText);
     }
 
 /* Pairing the same device again used to leave the earlier pairing in the
@@ -823,8 +820,7 @@ void CWhminiAppUi::ShowPairAgainL()
                       "after one of them was restored from a backup. Remove the pairing "
                       "on both and pair them again."), &name);
         }
-    CAknMessageQueryDialog* dlg = CAknMessageQueryDialog::NewL(ptr);
-    dlg->ExecuteLD(R_WHMINI_MESSAGE_QUERY);
+    ShowTextL(_L("Paired devices"), ptr);
     CleanupStack::PopAndDestroy(text);
     }
 
@@ -842,8 +838,7 @@ void CWhminiAppUi::ShowMessageL()
         ptr.Copy(utf8.Left(ptr.MaxLength()));
         }
 
-    CAknMessageQueryDialog* dlg = CAknMessageQueryDialog::NewL(ptr);
-    dlg->ExecuteLD(R_WHMINI_MESSAGE_QUERY);
+    ShowTextL(_L("Message"), ptr);
     CleanupStack::PopAndDestroy(text);
     }
 
@@ -1546,12 +1541,19 @@ void CWhminiAppUi::HandleCommandL(TInt aCommand)
  * while a chat is open. It is on screen as long as it is open, but the
  * application may be in the background. */
 
-void CWhminiAppUi::ShowTextL(const TDesC& aText)
+/* Every text too long for a note goes through here. The dialog is Avkon's own
+ * resource, not one of ours, because it must have a heading: when it opens,
+ * CAknMessageQueryDialog uses its heading line without checking that there is
+ * one, and a resource without it ends the application with KERN-EXEC 3. */
+void CWhminiAppUi::ShowTextL(const TDesC& aHeading, const TDesC& aText)
     {
     HBufC* text = aText.AllocLC();
-    TPtr ptr = text->Des();
-    CAknMessageQueryDialog* dlg = CAknMessageQueryDialog::NewL(ptr);
-    dlg->ExecuteLD(R_WHMINI_MESSAGE_QUERY);
+    CAknMessageQueryDialog* dlg = CAknMessageQueryDialog::NewL(*text);
+    dlg->PrepareLC(R_AVKON_MESSAGE_QUERY_DIALOG);
+    /* There is nothing to choose, only to read. */
+    dlg->ButtonGroupContainer().MakeCommandVisible(EAknSoftkeyCancel, EFalse);
+    dlg->QueryHeading()->SetTextL(aHeading);
+    dlg->RunLD();
     CleanupStack::PopAndDestroy(text);
     }
 
@@ -1594,7 +1596,7 @@ _LIT(KChatOldPairing,
 /* What it does and does not do comes first, once. */
 TBool CWhminiAppUi::SwitchOnChatL()
     {
-    ShowTextL(KChatWarnings);
+    ShowTextL(_L("Chat"), KChatWarnings);
     if (!AskL(_L("Switch on chat?"))) return EFalse;
     iSettings.iChat = 1;
     WhminiSaveSettings(iSettings);
@@ -1617,7 +1619,7 @@ void CWhminiAppUi::ToggleChatL()
         }
     if (WhminiIsPublicServer(iSettings))
         {
-        ShowTextL(KChatPublicServer);
+        ShowTextL(_L("Chat"), KChatPublicServer);
         return;
         }
     if (!SwitchOnChatL()) return;
@@ -1692,7 +1694,7 @@ void CWhminiAppUi::StartChatL(TInt aIndex)
     if (!PrepareJobL()) return;
     if (WhminiIsPublicServer(iSettings))
         {
-        ShowTextL(KChatPublicServer);
+        ShowTextL(_L("Chat"), KChatPublicServer);
         return;
         }
     if (!iSettings.iChat && !SwitchOnChatL()) return;
@@ -1703,7 +1705,7 @@ void CWhminiAppUi::StartChatL(TInt aIndex)
     if (!WhminiCanChat(*pair))
         {
         CleanupStack::PopAndDestroy(pair);
-        ShowTextL(KChatOldPairing);
+        ShowTextL(_L("Chat"), KChatOldPairing);
         return;
         }
     iRoom = RoomForL(*pair);
