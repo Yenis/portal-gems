@@ -489,9 +489,10 @@ export function sanitizeDeviceName(raw: string): string {
 
   let out = '';
   let bytes = 0;
-  // Array.from, not indexing: a character outside the basic plane is two
-  // code units, and cutting between them would leave half of it behind.
-  for (const ch of Array.from(flattened)) {
+  // Not by index: a character outside the basic plane is two code units, and
+  // cutting between them would leave half of it behind. (Nor by Array.from,
+  // which does just that in Qt's engine, on Ubuntu Touch.)
+  for (const ch of flattened) {
     const size = utf8Encode(ch).length;
     if (bytes + size > DEVICE_NAME_MAX_BYTES) break;
     out += ch;
