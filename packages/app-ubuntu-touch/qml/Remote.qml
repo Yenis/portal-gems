@@ -57,6 +57,11 @@ Item {
         },
         // A finger on the text of that field, for as long as a menu takes.
         "hold": function(text) { finger.press(text, 1000); },
+        // A tap at a place in the window: x and y.
+        "touch-at": function(place) {
+            finger.at = Qt.point(place.split(" ")[0] * host.unit, place.split(" ")[1] * host.unit);
+            finger.down(60);
+        },
         // And a short one, as to begin typing.
         "touch": function(text) { finger.press(text, 60); },
         "content": function() {
@@ -172,6 +177,9 @@ Item {
             if (!field || !field.input)
                 return say("NOT-THERE:" + text);
             at = (field.input.mapToItem ? field.input : field).mapToItem(null, 12 * host.unit, 10 * host.unit);
+            down(ms);
+        }
+        function down(ms) {
             host.touch(win, at.x, at.y, true);
             interval = ms;
             start();

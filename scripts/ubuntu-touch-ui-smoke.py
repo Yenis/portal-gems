@@ -126,6 +126,16 @@ def play(profile):
         app.command('scroll 700')
         app.picture('settings-servers')
 
+        app.command('scroll 5000')
+        before = app.ask('scrolled', '^SCROLLED:')
+        app.ask('touch-at 200 40', '^HELD')
+        check('the title stays over what is scrolled, and is not tapped through',
+              app.ask('page', '^PAGE:') == 'PAGE:Settings:2' and app.ask('scrolled', '^SCROLLED:') == before)
+        app.picture('settings-end')
+        app.ask('touch-at 32 40', '^HELD')
+        check('and the arrow back beside it is there', app.ask('page', '^PAGE:') == 'PAGE:Home:1')
+        app.tap('Settings')
+
         app.tap('Public server')
         app.tap('Custom server')
         app.write('wss://relay.example/v1', 'ws://192.168.1.5:4000/v1')

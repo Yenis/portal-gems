@@ -366,5 +366,9 @@ through the cable: switched on in the settings, and a message each way. Leaving
 the app was not seen there: when the test brought System Settings to the front,
 Lomiri itself crashed (signal 11) and took all apps with it. The kernel went
 on. A test had ended System Settings by `kill` some minutes before, which may or
-may not be why; the same switch had worked before. Do not end other apps that
+may not be why; the same switch had worked before. No app started any more after
+that until the phone was restarted, so restart it after such a crash. Do not end other apps that
 way, and ask Yenis before switching apps by script.
+
+Yenis then chatted on the phone, which went well, and asked for the title and the
+arrow back to stay in place on long pages (`qml/ui/Page.qml`).
