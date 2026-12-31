@@ -7,6 +7,7 @@
 #include <QFileInfo>
 #include <QStandardPaths>
 #include <QStorageInfo>
+#include <QUrl>
 
 #include <algorithm>
 #include <cerrno>
@@ -69,6 +70,24 @@ QVariantList Files::places() const
     return out;
 }
 
+static QVariantMap entryOf(const QFileInfo &entry)
+{
+    return {
+        {"name", entry.fileName()},
+        {"path", entry.absoluteFilePath()},
+        {"folder", entry.isDir()},
+        {"size", double(entry.size())},
+        {"modified", double(entry.lastModified().toMSecsSinceEpoch())},
+    };
+}
+
+QVariantMap Files::at(const QString &url) const
+{
+    // Without the slash a folder may end with, which would leave no name.
+    const QFileInfo entry(QDir::cleanPath(QUrl(url).toLocalFile()));
+    return (entry.isFile() || entry.isDir()) && entry.isReadable() ? entryOf(entry) : QVariantMap();
+}
+
 QVariantMap Files::look(const QString &folder, bool newestFirst, bool foldersOnly) const
 {
     const QDir dir(folder);
@@ -94,15 +113,8 @@ QVariantMap Files::look(const QString &folder, bool newestFirst, bool foldersOnl
     });
 
     QVariantList out;
-    for (const QFileInfo &entry : qAsConst(entries)) {
-        out.append(QVariantMap{
-            {"name", entry.fileName()},
-            {"path", entry.absoluteFilePath()},
-            {"folder", entry.isDir()},
-            {"size", double(entry.size())},
-            {"modified", double(entry.lastModified().toMSecsSinceEpoch())},
-        });
-    }
+    for (const QFileInfo &entry : qAsConst(entries))
+        out.append(entryOf(entry));
     return {
         {"path", self.filePath()},
         {"name", self.filePath() == "/" ? QString("/") : self.fileName()},

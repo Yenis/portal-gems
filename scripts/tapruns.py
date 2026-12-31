@@ -1,6 +1,6 @@
 """Runs of the Ubuntu Touch app that are played by tapping, two apps each and a
 mailbox server of their own, several at once. Used by
-ubuntu-touch-transfer-smoke.py, -pairing-smoke.py and -chat-smoke.py.
+ubuntu-touch-transfer-smoke.py, -pairing-, -chat- and -share-smoke.py.
 """
 
 import hashlib

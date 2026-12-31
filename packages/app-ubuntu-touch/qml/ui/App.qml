@@ -73,11 +73,32 @@ QtObject {
             return;
         given = given.slice(0, -1);
         pages.remove(pages.count - 1);
+        if (floors.length > 1 && pages.count === floors[floors.length - 1])
+            floors = floors.slice(0, -1);
     }
 
+    // What came in between goes over the pages there are, and they go on: a
+    // chat, or a code that waits. How many those were, each time.
+    property var floors: [1]
+
+    // To the page that was there before what is done now: mostly home.
     function home() {
-        while (pages.count > 1)
+        var floor = floors[floors.length - 1];
+        while (pages.count > floor)
             back();
+    }
+
+    // --- What other apps share with this one
+
+    // `items`: [{url, text}]; `done` is called when they are not needed any
+    // more. Asks first where to send them.
+    function shared(items, done) {
+        asking = choosing = editing = null;
+        // One that was not answered yet makes room.
+        if (pages.count > 0 && pages.get(pages.count - 1).page === "Share")
+            back();
+        floors = floors.concat([pages.count]);
+        open("Share", { what: core.sharedToSend(items, files), done: done });
     }
 
     // --- The paired devices, as they are stored

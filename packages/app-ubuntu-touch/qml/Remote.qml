@@ -107,6 +107,10 @@ Item {
         // --- What it stands on
         "tests": runTests,
         "exempt": function(on) { App.background.setExempt(on === "1"); say("EXEMPT " + App.runsOn); },
+        // [{url, text}], as another app would share it.
+        "share": function(items) {
+            App.shared(JSON.parse(items), function() { say("SHARE-DONE:" + items); });
+        },
         // As the system says it to an app that is left, and to one that is back.
         "state": function(state) {
             App.state = state === "back" ? Qt.ApplicationActive
@@ -207,13 +211,6 @@ Item {
         }
     }
 
-    // Until step 7 does something with it.
-    Loader {
-        id: hub
-        source: "platform/ContentImport.qml"
-        onLoaded: item.incoming.connect(function(items) { say("SHARED " + JSON.stringify(items)); })
-    }
-
     Loader {
         id: drive
         source: "Drive.qml"
@@ -257,6 +254,6 @@ Item {
     Component.onCompleted: {
         read = commandLines().length - 1;
         say("START " + Qt.application.name + " " + Qt.application.version
-            + " exempt " + (App.background ? App.runsOn : "?") + " hub " + (hub.item !== null));
+            + " exempt " + (App.background ? App.runsOn : "?"));
     }
 }

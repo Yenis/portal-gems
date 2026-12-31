@@ -10,6 +10,7 @@ export * from './qr';
 export * from './receiving';
 export * from './selection';
 export * from './sending';
+export * from './sharing';
 export * from './settings';
 export * from './texts';
 export * from './chat';

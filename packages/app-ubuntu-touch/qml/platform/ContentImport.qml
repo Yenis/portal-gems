@@ -1,9 +1,14 @@
 import QtQuick 2.12
 import Lomiri.Content 1.3
 
-// What other apps hand over, through "Open with" and "Share".
+/*
+ * What other apps hand over, through "Open with" and "Share". Files come as
+ * links to the originals, in a folder made for them in this app's cache.
+ */
 Item {
-    signal incoming(var items)
+    // `items`: [{url, text}]. `done` takes that folder away again, not the
+    // originals.
+    signal incoming(var items, var done)
 
     function _take(transfer) {
         if (transfer.state !== ContentTransfer.Charged)
@@ -11,7 +16,7 @@ Item {
         var items = [];
         for (var i = 0; i < transfer.items.length; i++)
             items.push({ url: "" + transfer.items[i].url, text: "" + transfer.items[i].text });
-        incoming(items);
+        incoming(items, function() { transfer.finalize(); });
     }
 
     Connections {

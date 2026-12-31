@@ -25,6 +25,9 @@ public:
     // modified}]}, folders first and hidden entries left out; {error} for a
     // folder that cannot be read. `parent` is empty at the top.
     Q_INVOKABLE QVariantMap look(const QString &folder, bool newestFirst, bool foldersOnly) const;
+    // An entry as `look` gives them, for a file another app named by its
+    // address, or nothing if there is none that can be read.
+    Q_INVOKABLE QVariantMap at(const QString &url) const;
     // {path} or {error}. A name with a slash in it is refused.
     Q_INVOKABLE QVariantMap createFolder(const QString &parent, const QString &name) const;
 

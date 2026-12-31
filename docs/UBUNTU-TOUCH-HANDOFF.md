@@ -268,7 +268,21 @@ One step and one commit at a time; Yenis runs git and tests between steps.
      list from being scrolled.
    - Android also keeps the chat out of screenshots and the list of open apps.
      There is no such thing here, which belongs in the privacy text (8).
-7. Sharing from other apps.
+7. Sharing from other apps. **Done**, but for a try with real apps on the
+   phone:
+   - `qml/platform/ContentImport.qml` takes what comes by "Share" and by "Open
+     with". The hub makes hard links to the originals, or copies from another
+     disk, in a folder of the app's cache; `finalize` removes that folder and
+     nothing else **[source]**. It is called when the page that asks where to
+     send is gone, which is below the send page: "Try again" needs the files.
+   - `js/sharing.ts`: files go as files, texts and links as a message, which
+     the Android app does not take. If one of several files cannot be read,
+     nothing is sent.
+   - `App.shared` puts the page over those that are there, and they go on: a
+     chat, a code that waits, a transfer. `App.home` then leads back to them
+     (`floors`).
+   - It asks also when there are no paired devices, unlike Android, which
+     shows a code at once.
 8. The guide, About and licences, the six languages; README, PRIVACY.md and
    ARCHITECTURE.md.
 9. Packaging and the release.
@@ -311,6 +325,7 @@ real desktop app and `dev_mailbox`:
 | `scripts/ubuntu-touch-transfer-smoke.py` | Two of these apps, by tapping: things ticked across folders, a message, a name that is taken, declined, cancelled, a new folder, a folder that is gone or cannot be written, a wrong code, the server away, a folder longer than the screen |
 | `scripts/ubuntu-touch-pairing-smoke.py` | Two of these apps, by tapping: pairing with a code and with the text, the same two again, rename and remove, transfers and messages both ways, declined, cancelled, nobody there, either app frozen while it looks for the other, a list that cannot be read; the secrets of both after each |
 | `scripts/ubuntu-touch-chat-smoke.py` | Two of these apps, by tapping: chat switched on and off, messages both ways, copied, too long, more than fit; a draft kept, forgotten, the device removed; the app left with and without "Keep running"; the server away; the public server, an old pairing |
+| `scripts/ubuntu-touch-share-smoke.py` | Two of these apps, by tapping: files, a folder, a link and a text as another app would share them, to a device and with a code; over an open chat, over a code that waits; given back in the end; one that is gone |
 | `scripts/chat-smoke.py --ubuntu-touch a`, and `b` | The chat cases of the desktop and the Nokia: bursts, both at once, cancel and retry, forgetting, nobody there, killed while sending, the server away for a while |
 
 The transfer and chat scripts compare what arrived and the secrets either side holds afterwards.

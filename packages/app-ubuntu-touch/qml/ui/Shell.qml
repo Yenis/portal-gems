@@ -23,6 +23,10 @@ FocusScope {
         source: "../platform/BackgroundRunning.qml"
         onLoaded: App.background = item
     }
+    Loader {
+        source: "../platform/ContentImport.qml"
+        onLoaded: item.incoming.connect(App.shared)
+    }
 
     Repeater {
         id: stack

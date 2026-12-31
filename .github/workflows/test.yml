@@ -150,6 +150,7 @@ jobs:
           python3 scripts/ubuntu-touch-transfer-smoke.py
           python3 scripts/ubuntu-touch-pairing-smoke.py
           python3 scripts/ubuntu-touch-chat-smoke.py
+          python3 scripts/ubuntu-touch-share-smoke.py
 
   # --------------------------------------------------------------------------
   mini:
