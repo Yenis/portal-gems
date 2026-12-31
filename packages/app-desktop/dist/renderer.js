@@ -24402,7 +24402,7 @@
     if (flattened.length === 0) return "";
     let out = "";
     let bytes = 0;
-    for (const ch of Array.from(flattened)) {
+    for (const ch of flattened) {
       const size = utf8Encode(ch).length;
       if (bytes + size > DEVICE_NAME_MAX_BYTES) break;
       out += ch;
@@ -24564,9 +24564,11 @@
     return baseFingerprint(met) === fingerprint;
   }
   function codesToLookFor(device, nowMs = Date.now()) {
-    return lookSecrets(deviceSlots(device)).flatMap(
-      (met) => candidateCodes(met, nowMs).map((code) => ({ code, met }))
-    );
+    const codes = [];
+    for (const met of lookSecrets(deviceSlots(device))) {
+      for (const code of candidateCodes(met, nowMs)) codes.push({ code, met });
+    }
+    return codes;
   }
   function nameplateOf(code) {
     return code.split("-")[0];
@@ -24927,7 +24929,7 @@
     return out;
   }
   function chatLength(text) {
-    return Array.from(text).length;
+    return [...text].length;
   }
   function encodeChatMessage({ id, rotates, text }) {
     return `PGCHAT1:${id}:${rotates ? "r" : "n"}:${text}`;

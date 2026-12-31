@@ -35,7 +35,12 @@ export function clearTimeout(id) {
 
 function TestDate(...args) {
   if (!new.target) return new RealDate(TestDate.now()).toString();
-  return args.length ? new RealDate(...args) : new RealDate(TestDate.now());
+  // Not `new RealDate(...args)`: build.mjs says why.
+  if (args.length > 1) {
+    const [year, month, day = 1, h = 0, min = 0, s = 0, ms = 0] = args;
+    return new RealDate(year, month, day, h, min, s, ms);
+  }
+  return new RealDate(args.length ? args[0] : TestDate.now());
 }
 TestDate.now = () => (fake ? fake.now : RealDate.now());
 TestDate.UTC = RealDate.UTC;

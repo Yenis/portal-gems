@@ -2869,6 +2869,9 @@ name = "wormhole-ut"
 version = "0.1.0"
 dependencies = [
  "async-channel",
+ "async-io",
+ "async-tungstenite",
+ "futures",
  "futures-lite",
  "serde_json",
  "wormhole-core",

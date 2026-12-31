@@ -10,10 +10,12 @@ import { build, transform } from 'esbuild';
 import { readFile, readdir, mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const app = path.dirname(here);
 const core = path.join(app, '../core');
+const android = path.join(app, '../app-mobile/src');
 const tests = process.argv.includes('--tests');
 
 /**
@@ -33,6 +35,26 @@ const withoutBigInt = {
       );
       if (contents === source) throw new Error('@noble/hashes changed: look at its use of BigInt');
       return { contents };
+    });
+  },
+};
+
+/**
+ * The Android app's pairing.ts runs here as it is: what it asks of its
+ * bindings and of the system, this app has under the same names. HMACs come
+ * from Qt (hmac.js).
+ */
+const ownParts = {
+  name: 'own-parts',
+  setup(b) {
+    const at = (file) => ({ path: path.join(here, file) });
+    b.onResolve({ filter: /^@portalgems\/core$/ }, () => at('shared.ts'));
+    b.onResolve({ filter: /^@noble\/hashes\/hmac\.js$/ }, () => at('hmac.js'));
+    b.onResolve({ filter: /^(wormhole-rn|\.\/.*)$/ }, ({ path: name, importer }) => {
+      if (path.dirname(importer) !== android) return undefined;
+      const file = { 'wormhole-rn': 'wormhole.ts', './native': 'native.ts', './server': 'server.ts' }[name];
+      if (!file) throw new Error(`${importer} needs ${name} now: give it one in js/`);
+      return at(file);
     });
   },
 };
@@ -59,8 +81,37 @@ const common = {
   legalComments: 'none',
   logLevel: 'warning',
   nodePaths: [path.join(core, 'node_modules')],
-  plugins: [withoutBigInt],
+  plugins: [withoutBigInt, ownParts],
 };
+
+/**
+ * `f(a, ...b)` as `f.apply(void 0, [a, ...b])`. Qt's engine keeps a place on
+ * its stack for one argument more than there are and leaves it as it was, for
+ * as long as such a call runs: collecting garbage meanwhile reads it, and the
+ * app crashes or not by what was there before (Qt 5.15.13, JIT or not).
+ */
+function withoutSpreadCalls(code) {
+  const source = ts.createSourceFile('bundle.js', code, ts.ScriptTarget.ES2022, true);
+  const text = (node) => {
+    let out = '';
+    let at = node.getStart();
+    ts.forEachChild(node, (child) => {
+      out += code.slice(at, child.getStart()) + text(child);
+      at = child.getEnd();
+    });
+    out += code.slice(at, node.getEnd());
+    if (!(node.arguments || []).some(ts.isSpreadElement)) return out;
+    const f = node.expression;
+    const on = ts.isPropertyAccessExpression(f) ? f.expression : null;
+    const simple = !on || ts.isIdentifier(on) || on.kind === ts.SyntaxKind.ThisKeyword;
+    if (!ts.isCallExpression(node) || !(on || ts.isIdentifier(f)) || !simple) {
+      throw new Error('Qt cannot run this spread safely, reword it: ' + node.getText());
+    }
+    const args = node.arguments.map(text).join(', ');
+    return `${f.getText()}.apply(${on ? on.getText() : 'void 0'}, [${args}])`;
+  };
+  return code.slice(0, source.getStart()) + text(source) + code.slice(source.getEnd());
+}
 
 /**
  * Builds, and takes every arrow function out. Qt's engine loses the `this` of
@@ -80,7 +131,7 @@ async function bundle(options) {
   if (/=>/.test(code.replace(/\/\/.*|\/\*[\s\S]*?\*\//g, '').replace(/"(?:[^"\\\n]|\\.)*"/g, '""'))) {
     throw new Error('an arrow function is left in ' + options.outfile);
   }
-  await writeFile(options.outfile, code);
+  await writeFile(options.outfile, withoutSpreadCalls(code));
 }
 
 await mkdir(path.join(app, 'qml/js'), { recursive: true });
@@ -105,7 +156,7 @@ if (tests) {
         `export { connect, runAll };`,
       ].join('\n'),
     },
-    plugins: [withoutBigInt, olderTests],
+    plugins: [withoutBigInt, ownParts, olderTests],
     inject: [path.join(here, 'test/standins.js')],
     alias: {
       vitest: path.join(here, 'test/vitest.js'),

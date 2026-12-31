@@ -73,14 +73,22 @@ or core now avoids **[device]**:
 | The built-in prototypes are frozen, so `error.name = ...` or `list.push = ...` on an object of one's own throws | Leaving a chat, any cancel | `Object.defineProperty` |
 | `flatMap`, `flat`, `at`, `Object.fromEntries`, `finally`, `matchAll`, `replaceAll`, `trimEnd`, `Intl` are missing, and `\p{L}` in patterns | Every paired receive (`codesToLookFor`) | Reworded in core |
 | `Array.from(text)` gives an emoji in two halves; `[...text]` and `for of` do not | The length of a chat message, a device name cut short | Reworded in core |
+| A call with a spread argument, `f(...list)`, keeps a place on the engine's stack that it never fills. Collecting garbage during the call reads it and **crashes the app**, or not, by what was there before | Anything that ran from a timer, so every pause in pairing and chat | `js/build.mjs` rewrites such calls to `apply`, and refuses one it cannot. In QML files: write `apply` |
+| The code its JIT compiler makes can leave the stack in such a state as well | Core's tests for files and chat codes crashed, seldom before and always once the bundle had grown | The app turns the JIT off (`QV4_FORCE_INTERPRETER`, in `main.cpp`) |
 | `sort` does not keep equal items in order | Nothing: core gives every item a place | Do the same in new code |
 | No `URL` | Checking a server's address | A stand-in, read by `QUrl` |
 | A method that declares a variable of its own name is refused | The i18next library, not used here | |
 
+The two that crash were found on 2026-12-31, with `QV4_MM_AGGRESSIVE_GC=1`,
+which collects at every allocation: with both avoided, core's tests and whole
+pairings and transfers get through that. After a change here, or a crash
+nobody understands, run `scripts/qt-core-tests.py --gc` (section 9).
+
 It is slow at hashing: 300 HMACs took 515 ms on the phone, and Qt's own
-(`QMessageAuthenticationCode`) 8 ms for the same bytes. An open chat needs up
-to 2,160 of them at once. `Host::hmacSha256` is there; the bundle should use it
-in place of `@noble/hashes`.
+(`QMessageAuthenticationCode`) 8 ms for the same bytes. So the bundle takes
+HMACs from Qt (`js/hmac.js`). 300 whole codes take 386 ms on the phone, without
+the JIT; an open chat may need up to 2,160 at once, which `chats.ts` works out
+25 at a time.
 
 ## 4. The proposed shape
 
@@ -88,25 +96,35 @@ in place of `@noble/hashes`.
 packages/app-ubuntu-touch
   qml/            screens and components (plain QtQuick, GemPlayer's style)
   qml/platform/   what exists only on Ubuntu Touch, each behind a Loader
-  js/             the bundle of packages/core, built, not committed
-  src/            C++: starts the app, and a QML plugin over the engine
+  js/             what is bundled with packages/core for Qt's engine
+  src/            C++: starts the app; the engine and the system for QML
 native/wormhole-ut  Rust: a C interface over wormhole-core
 ```
 
-- **The bridge.** The engine has bindings for React Native (uniffi) and Node
-  (napi), neither of which C++ can use. `native/wormhole-node/src/lib.rs`,
-  727 lines, is the model: each call takes a number, and events and the result
-  are reported under it. The same calls behind a C interface, and a `QObject`
-  that hands them to QML. Callbacks come from the engine's threads and have to
-  be queued to Qt's.
-- **The glue** between core and the engine is
-  `packages/app-desktop/src/renderer/pairing.ts` and `chat.ts`; the port needs
-  its own version of both.
+Built in steps 1 and 2:
+
+- **The bridge**, `native/wormhole-ut`: every call of the engine the app needs,
+  behind three C functions. The table at the top of its `src/lib.rs` lists the
+  calls. `cargo test` there tries them, cancelling at any moment included.
+- **The engine in JavaScript**, `js/wormhole.ts`: the calls as promises, under
+  the names of `wormhole-rn`, the Android app's bindings.
+- **Pairing and paired transfers** are the Android app's own
+  `packages/app-mobile/src/pairing.ts`, not a copy: it asks for `wormhole-rn`,
+  `./native` and `./server`, and `js/build.mjs` gives it this app's. A third
+  copy of the code around the secrets would be one more place to forget. What
+  is different: nothing is closed by being forgotten. A screen that is left with
+  an offer unanswered or an archive unsent has to `drop` it; aborting a signal
+  ends a call that runs, and not what one has left open.
+- **Chat**, `js/chat.ts`: the engine for core's `Chats`. Android's `chat.ts` is
+  not used, being half about Android's service and notifications.
+- **The list of pairings**: `js/native.ts` over `Host::readStored` and
+  `writeStored` (section 5).
+- `npm run typecheck` checks all of it, Android's file included.
 - **Compiled code changes the package.** GemPlayer and GemTicker are QML only,
   one click for every phone. This one is built per architecture and for one
-  framework. Images for arm64 exist for 24.04-1.x and 2.x
-  (`clickable/amd64-ut24.04-1.x-arm64`); neither is downloaded here, and they
-  are several GB. Only the 2.x amd64 image is.
+  framework. Images for arm64 exist for 24.04-1.x and 2.x; here are
+  `clickable/amd64-ut24.04-1.x-arm64` for the phone and
+  `clickable/amd64-ut24.04-2.x-amd64` for the computer, 6 GB each.
 
 ## 5. What is known to be awkward
 
@@ -127,7 +145,13 @@ native/wormhole-ut  Rust: a C interface over wormhole-core
   gnome-keyring, but its login keyring was locked while the phone was in use
   **[device]**, so it is not relied on.
 - **Replacing secrets must be atomic.** Rotation loses a pairing if its file is
-  half written: write a new file, sync, rename. `devicestore.ts` has the rules.
+  half written: `Host::writeStored` writes a new file, syncs it and renames it.
+  A list that cannot be read is an error, never an empty list, so nothing is
+  written over it (`devicestore.ts` has the rules).
+- **Quitting while something waits.** The engine gives a claimed code back on a
+  thread of its own, just after a cancel. An app that ends at once cuts that
+  off, and the code stays taken until the server lets it expire. The shell
+  (step 3) should cancel what runs and stay for a moment before it ends.
 - **Direct connections** need the phone to accept incoming ones. The relay
   always works, so this can come later.
 - **The camera** for QR codes can wait. Pairing with a typed code is enough,
@@ -171,7 +195,8 @@ One step and one commit at a time; Yenis runs git and tests between steps.
    - folders can be read and files saved to Downloads;
    - a file shared from Gallery arrives.
 2. The bridge and the glue, tested on the computer against the desktop app with
-   `dev_mailbox` (`native/wormhole-core/examples`), without screens.
+   `dev_mailbox` (`native/wormhole-core/examples`), without screens. **Done**,
+   see section 9.
 3. The shell, settings and servers.
 4. Sending and receiving with a code, with the file browser, Downloads and the
    background switch.
@@ -182,9 +207,6 @@ One step and one commit at a time; Yenis runs git and tests between steps.
    ARCHITECTURE.md.
 9. Packaging and the release.
 
-`scripts/chat-smoke.py --mini` shows how another client is run against the
-desktop app, and is the pattern for testing this one.
-
 ## 8. What the trial app showed
 
 On the Pixel 3a with 24.04-1.7, on 2026-12-30, over Wi-Fi and the PortalGems
@@ -193,7 +215,7 @@ server, against `wormhole-core`'s examples on a laptop **[device]**:
 | Question | Answer |
 |---|---|
 | Does the engine work? | Yes. 20 MB each way and a folder each way, byte for byte the same, at 1.5 to 2 MB/s, connected directly |
-| Core's tests in the phone's engine | All pass but the two `*-model` files, which were not run there. In Qt on the laptop `rotation-model` passes, and `chat-rotation-model` was not through after 15 minutes. Eight more are left out: they test texts, with patterns Qt does not have or the i18next library |
+| Core's tests in the phone's engine | All pass but the two `*-model` files, which were not run there; again on 2026-12-31, 367 of them, as the app runs now. In Qt on the laptop `rotation-model` passes, and `chat-rotation-model` was not through after 15 minutes. Eight more are left out: they test texts, with patterns Qt does not have or the i18next library |
 | A transfer while the app is away | Frozen for 20 s and for 119 s, it went on when the app came back, and the file was right. The other side waited |
 | A code while the app is away | Frozen for 59 s with the code shown, and the receiver came in the meantime: the transfer started on coming back |
 | A transfer while the screen is locked | Frozen for 60 s, it went on after unlocking. Cancelled then, at 600 MB of 2.5 GB, not run to the end |
@@ -206,3 +228,29 @@ the other side waits in the end was not looked for.
 
 Not seen yet: "Keep running" with the screen locked, where the phone may put
 its Wi-Fi to sleep. To be looked at in step 4, which brings the switch.
+
+## 9. Testing without screens
+
+`qml/Drive.qml`, in test builds only, pairs, sends, receives and chats on
+command, over the code the screens will use. On the phone `tools/dev.sh cmd
+pair-host` and so on send the commands; on the computer these do, against the
+real desktop app and `dev_mailbox`:
+
+| Script | What it plays |
+|---|---|
+| `scripts/ubuntu-touch-smoke.py` | Pairing from either side; texts, files, folders and selections, paired and with codes, both ways where the desktop's smoke runs can; one declined, one cancelled, the app killed after the handshake, a list of pairings that cannot be read |
+| `scripts/chat-smoke.py --ubuntu-touch a`, and `b` | The chat cases of the desktop and the Nokia: bursts, both at once, cancel and retry, forgetting, nobody there, killed while sending, the server away for a while |
+
+Both compare what arrived and the secrets either side holds afterwards.
+`scripts/smokeapps.py` says how to build for them.
+
+`scripts/qt-core-tests.py` runs core's own tests in Qt's engine, and with
+`--gc` a part of them with a garbage collection at every allocation.
+`QV4_MM_AGGRESSIVE_GC=1` before `ubuntu-touch-smoke.py` does that to whole
+pairings and transfers.
+
+**On the phone**, on 2026-12-31 **[device]**, against the desktop app: paired
+with a code, a file of 5 MB each way with the same bytes, the same secrets on
+both, and a chat message each way. The phone was on no network, so all of it went
+through the USB cable (`adb reverse`) and a relay; paired transfers over Wi-Fi
+have not been seen there yet.

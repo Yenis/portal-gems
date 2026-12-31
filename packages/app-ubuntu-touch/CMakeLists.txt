@@ -67,6 +67,7 @@ if(PG_TEST)
 else()
     install(DIRECTORY qml DESTINATION .
         PATTERN "CoreTests.qml" EXCLUDE
+        PATTERN "Drive.qml" EXCLUDE
         PATTERN "coretests.js" EXCLUDE)
 endif()
 install(FILES

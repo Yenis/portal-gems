@@ -9,6 +9,13 @@
 
 int main(int argc, char *argv[])
 {
+    // The code Qt 5.15's compiler makes of JavaScript can leave its stack in
+    // a state that collecting garbage crashes on. Interpreted, the same code
+    // runs through a collection at every allocation (scripts/qt-core-tests.py
+    // --gc). Before anything of QML: it is read once.
+    if (!qEnvironmentVariableIsSet("QV4_FORCE_INTERPRETER"))
+        qputenv("QV4_FORCE_INTERPRETER", "1");
+
     QGuiApplication app(argc, argv);
     // The package's name: the system gives an app its folders by it.
     app.setApplicationName(PG_PACKAGE);

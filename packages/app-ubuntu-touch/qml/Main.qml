@@ -7,8 +7,9 @@ import "js/core.js" as Shared
  * the phone whether the engine, the shared code, the files and the
  * background work as planned. It is replaced by the app in step 3.
  *
- * It is driven over adb by lines in ~/.cache/<package>/remote.txt,
- * "<number> <command> [argument]"; tools/dev.sh writes them.
+ * It is driven by lines added to remote.txt in its cache folder, a command
+ * and its argument each: over adb by tools/dev.sh, on the computer by the
+ * smoke tests. Pairing, transfers and chat are in Drive.qml.
  */
 Window {
     id: win
@@ -21,45 +22,13 @@ Window {
     // Pixels per point, near enough for a trial: the phone's screen is dense.
     readonly property real u: Math.max(1, Math.min(width, height) / 400)
     readonly property var core: Shared.Core
-    property int transfer: 0
-    property string code: ""
     property double beat: 0
-    property int lastPercent: -1
 
     function say(line) {
         host.log(line);
         lines.insert(0, { line: line });
         if (lines.count > 200)
             lines.remove(200);
-    }
-
-    // Our own server, as the apps have it by default.
-    readonly property var server: ({
-        rendezvousUrl: core.PORTALGEMS_RENDEZVOUS_URL, transitUrl: core.PORTALGEMS_TRANSIT_URL
-    })
-
-    function start(method, args) {
-        if (method !== "acceptReceive")
-            transfer = engine.newId();
-        lastPercent = -1;
-        args.server = server;
-        say("CALL " + method + " " + transfer);
-        engine.call(transfer, method, args);
-    }
-
-    Connections {
-        target: engine
-        function onEvent(id, event) {
-            if (event.event === "progress") {
-                var percent = event.total ? Math.floor(event.done * 100 / event.total) : 100;
-                if (percent < 100 && percent < lastPercent + 5)
-                    return;
-                lastPercent = percent;
-            }
-            if (event.event === "code")
-                win.code = event.code;
-            say("EVENT " + id + " " + JSON.stringify(event));
-        }
     }
 
     // A gap between two beats is a time in which the app was frozen.
@@ -106,55 +75,59 @@ Window {
         component.createObject(win).run(function(line) { say("TEST " + line); }, which);
     }
 
-    // One HMAC, as every pairing and chat code takes, by the shared code and
-    // by Qt: the same bytes, and how long 300 of them last.
+    // 300 codes, about what a chat works out for an hour's worth of messages.
     function speed() {
-        var key = new Uint8Array(32), data = new Uint8Array(40);
-        for (var i = 0; i < 32; i++) key[i] = i * 7;
-        for (i = 0; i < 40; i++) data[i] = i;
-        var hex = function(b) { return Array.prototype.map.call(new Uint8Array(b), function(x) { return (x < 16 ? "0" : "") + x.toString(16); }).join(""); };
-        var from = Date.now();
-        for (i = 0; i < 300; i++) var mine = core.hmac(core.sha256, key, data);
-        var between = Date.now();
-        for (i = 0; i < 300; i++) var qt = host.hmacSha256(key.buffer, data.buffer);
-        say("SPEED 300 HMACs: shared code " + (between - from) + " ms, Qt " + (Date.now() - between)
-            + " ms, same " + (hex(mine) === hex(qt)) + " " + hex(mine).substring(0, 16));
+        var secret = core.createPairingPayload("x").secret, from = Date.now();
+        for (var i = 0; i < 300; i++)
+            core.deriveCode(secret, i);
+        say("SPEED 300 codes: " + (Date.now() - from) + " ms");
     }
 
     function run(command, argument) {
         if (command === "tests") runTests(argument);
-        else if (command === "send") start("sendFile", { path: argument });
-        else if (command === "sendfolder") start("sendFolder", { path: argument });
-        else if (command === "request") start("requestReceive", { code: argument });
-        else if (command === "accept") start("acceptReceive", { destDir: argument || host.downloads });
-        else if (command === "cancel") engine.cancel(transfer);
         else if (command === "exempt") { background.item.setExempt(argument === "1"); say("EXEMPT " + background.item.exempt); }
         else if (command === "screen") { screenOn.item.on = argument === "1"; say("SCREEN " + screenOn.item.on); }
         else if (command === "list") say("LIST " + JSON.stringify(host.list(argument || host.downloads)));
         else if (command === "speed") speed();
-        else if (command === "code") say("CODE " + core.deriveCode(argument, 1, 0));
-        else say("no command " + command);
+        else if (command === "quit") { say("QUIT"); Qt.quit(); }
+        else if (!drive.item || !drive.item.run(command, argument)) say("no command " + command);
     }
 
+    Loader {
+        id: drive
+        source: "Drive.qml"
+        onLoaded: {
+            item.core = core;
+            item.say.connect(say);
+        }
+    }
+
+    // Lines carried out. Those from before the app started are old, and are
+    // counted before START is printed: a test sends its first right after.
+    property int read: 0
+    function commandLines() { return host.readText(host.cache + "/remote.txt").split("\n"); }
+
     Timer {
-        property string last: ""
-        interval: 400
+        interval: 200
         repeat: true
         running: true
         onTriggered: {
-            var line = host.readText(host.cache + "/remote.txt").trim();
-            if (line === last)
-                return;
-            last = line;
-            var parts = line.split(" ");
-            // The line left from before the app started is old.
-            if (parts[0] !== "0")
-                run(parts[1], parts.slice(2).join(" "));
+            var all = commandLines();
+            for (; read < all.length - 1; read++) {
+                var line = all[read], space = line.indexOf(" ");
+                try {
+                    run(space < 0 ? line : line.substring(0, space), space < 0 ? "" : line.substring(space + 1));
+                } catch (e) {
+                    say("ERROR " + line + ": " + e);
+                }
+            }
         }
     }
 
     Component.onCompleted: {
         core.connect(host);
+        core.connectEngine(engine);
+        read = commandLines().length - 1;
         say("START " + Qt.application.name + " " + Qt.application.version
             + " exempt " + (background.item ? background.item.exempt : "?")
             + " screen " + (screenOn.item !== null) + " hub " + (hub.item !== null));
@@ -176,7 +149,6 @@ Window {
         spacing: 10 * u
 
         Text { text: "PortalGems Test"; color: "white"; font.pixelSize: 22 * u }
-        Text { text: win.code; color: "#7dd3fc"; font.pixelSize: 20 * u }
         Flow {
             width: parent.width
             spacing: 8 * u

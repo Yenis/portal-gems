@@ -4,8 +4,9 @@
 #
 #   tools/dev.sh build             build the click for the phone, core's tests included
 #   tools/dev.sh deploy            build, install, start
+#   tools/dev.sh computer          build it for this computer, for scripts/*-smoke.py
 #   tools/dev.sh restart           start the app anew
-#   tools/dev.sh cmd <command...>  send one command, e.g. cmd send /home/phablet/x.jpg
+#   tools/dev.sh cmd <command...>  send one command, e.g. cmd pair-host (qml/Drive.qml)
 #   tools/dev.sh log [lines]       the end of the app's log
 #   tools/dev.sh wait <text> [s]   wait for a new log line with that text
 #   tools/dev.sh switch <app id>   bring another app to the front
@@ -15,6 +16,7 @@
 
 set -euo pipefail
 APP_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+REPO="$(cd "$APP_DIR/../.." && pwd)"
 PACKAGE=portal-gems-test.yenis
 VERSION=$(sed -n 's/^project(portal-gems VERSION \([0-9.]*\).*/\1/p' "$APP_DIR/CMakeLists.txt")
 CACHE=/home/phablet/.cache/$PACKAGE
@@ -35,7 +37,7 @@ stop() {
 restart() {
     stop
     sleep 1
-    adb shell "mkdir -p $CACHE; echo 0 > $CACHE/remote.txt; rm -f $CACHE/log.txt"
+    adb shell "mkdir -p $CACHE; : > $CACHE/remote.txt; rm -f $CACHE/log.txt"
     switch_to "${PACKAGE}_portal-gems_$VERSION"
 }
 
@@ -48,6 +50,14 @@ build() {
 
 case "${1:-}" in
     build) build ;;
+    computer)
+        # Only Clickable's image has the phone's Qt. Its QML is read from here.
+        cd "$APP_DIR"
+        mkdir -p build/desktop
+        docker run --rm --init -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$REPO:$REPO" \
+            -w "$APP_DIR/build/desktop" clickable/amd64-ut24.04-2.x-amd64 bash -c "
+                cmake -DCMAKE_BUILD_TYPE=Release -DPG_TEST=ON -DPG_QML_DIR='$APP_DIR/qml' '$APP_DIR' &&
+                cmake --build . -j3" ;;
     deploy)
         build
         # Not "the newest click there is": exactly the one just built.
@@ -60,7 +70,7 @@ case "${1:-}" in
     restart) restart ;;
     cmd)
         shift
-        adb shell "echo '$(date +%s%N) $*' > $CACHE/remote.txt"
+        printf '%s\n' "$*" | adb shell "cat >> $CACHE/remote.txt"
         sleep 0.6 ;;
     log) adb shell "tail -n ${2:-30} $CACHE/log.txt" | cut -c1-600 ;;
     wait)
@@ -75,5 +85,5 @@ case "${1:-}" in
         adb shell "gdbus call --system --dest com.lomiri.click --object-path /com/lomiri/click \
             --method com.lomiri.click.Remove $PACKAGE
             rm -rf $CACHE /home/phablet/.local/share/$PACKAGE /home/phablet/.config/$PACKAGE" ;;
-    *) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//' ;;
+    *) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//' ;;
 esac

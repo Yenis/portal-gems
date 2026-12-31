@@ -12,18 +12,54 @@
 //! - `{"event":"done","result":...}` or `{"event":"failed","message":"..."}`,
 //!   one of them, last
 //!
+//! What has to stay open between two calls - an offer nobody answered yet, a
+//! paired connection after its handshake, a packed archive - is kept here
+//! under the number of the call that made it, and the next call for it uses
+//! that number again. One call at a time under a number. `pg_cancel` ends the
+//! call and lets go of what is kept, whichever of the two there is.
+//!
+//! | Call | Needs | Result, and what is kept |
+//! |---|---|---|
+//! | `sendFile` | path, code?, server | |
+//! | `sendText` | text, code?, server | |
+//! | `prepareFolder` | path | `{numFiles, numBytes, skippedLinks}`, the archive |
+//! | `prepareFiles` | paths, bundleName | the same |
+//! | `sendPrepared` | prepared, code?, server | |
+//! | `requestReceive` | code, server | the offer; kept unless it is a text |
+//! | `acceptReceive` | destDir | the path it was saved under |
+//! | `rejectReceive` | | |
+//! | `pairedConnectSend` | code, server, hello | `{peer, rotationValue}`, the connection |
+//! | `pairedConnectReceive` | code, server, hello | the same |
+//! | `pairedSendFile` | path | |
+//! | `pairedSendPrepared` | prepared | |
+//! | `pairedSendText` | text | |
+//! | `pairedRequest` | | as `requestReceive` |
+//! | `pairedReadText` | | the text, unanswered |
+//! | `pairedAcknowledge`, `pairedRefuse` | | |
+//! | `pairedClose` | | tells the other side; none kept is no error |
+//! | `listNameplates` | server | the slots claimed |
+//! | `pollOpen` | server | the poll |
+//! | `pollList` | | the slots claimed; the poll, unless it failed |
+//!
+//! `server` is `{rendezvousUrl?, transitUrl?}`, `hello` is `{wants, base}`,
+//! and `prepared` the number an archive is kept under.
+//!
 //! Every call runs on a thread of its own: there are never more than a few,
 //! and they spend their time waiting.
 
 use std::collections::HashMap;
 use std::ffi::{c_char, c_void, CStr, CString};
 use std::future::Future;
+use std::path::PathBuf;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
-use wormhole_core::{PendingReceive, ServerConfig};
+use wormhole_core::{
+    Error, NameplatePoll, PairedHandshake, PairedReceiver, PairedSender, PendingReceive,
+    PendingText, RotationHello, ServerConfig, StagedArchive,
+};
 
 pub type EventFn = extern "C" fn(*mut c_void, u32, *const c_char);
 
@@ -37,18 +73,52 @@ unsafe impl Sync for Listener {}
 
 static LISTENER: OnceLock<Listener> = OnceLock::new();
 
-/// What is going on, or waiting for the app's next call, by its number.
+/// What waits for the app's next call. Dropping any of them closes it.
+enum Kept {
+    Archive(StagedArchive),
+    Offer(PendingReceive),
+    Sender(PairedSender),
+    Receiver(PairedReceiver),
+    Text(PendingText),
+    Poll(NameplatePoll),
+}
+
+/// What is going on, and what is kept, by its number.
 #[derive(Default)]
 struct Calls {
     cancels: HashMap<u32, async_channel::Sender<()>>,
-    /// Offers waiting for `acceptReceive` or `rejectReceive`.
-    receives: HashMap<u32, PendingReceive>,
+    kept: HashMap<u32, Kept>,
 }
 
 fn calls() -> MutexGuard<'static, Calls> {
     static CALLS: OnceLock<Mutex<Calls>> = OnceLock::new();
     // A call that panicked is reported as failed; the maps are whole.
     CALLS.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Keep `it` for the next call under `id`, unless this one was cancelled just
+/// as it finished: then nobody would come for it.
+fn keep(id: u32, it: Kept) -> Result<(), String> {
+    let mut calls = calls();
+    if calls.cancels.contains_key(&id) {
+        calls.kept.insert(id, it);
+        return Ok(());
+    }
+    // Outside the lock: closing a connection takes a moment.
+    drop(calls);
+    drop(it);
+    Err(Error::Cancelled.to_string())
+}
+
+/// Take back what `keep` kept.
+macro_rules! take {
+    ($id:expr, $kind:ident) => {{
+        let kept = calls().kept.remove(&$id);
+        match kept {
+            Some(Kept::$kind(it)) => Ok(it),
+            _ => Err(format!("nothing of the kind is kept under {}", $id)),
+        }
+    }};
 }
 
 fn emit(id: u32, event: Value) {
@@ -84,8 +154,31 @@ fn server(args: &Value) -> ServerConfig {
     ServerConfig { rendezvous_url: field("rendezvousUrl"), transit_url: field("transitUrl") }
 }
 
-fn offer(pending: &PendingReceive) -> Value {
-    json!({
+fn hello(args: &Value) -> Result<RotationHello, String> {
+    let hello = &args["hello"];
+    Ok(RotationHello {
+        wants: hello["wants"].as_bool().ok_or("no hello given")?,
+        base: text(hello, "base")?,
+    })
+}
+
+fn archive(args: &Value) -> Result<StagedArchive, String> {
+    let id = args["prepared"].as_u64().and_then(|n| u32::try_from(n).ok());
+    take!(id.ok_or("no prepared given")?, Archive)
+}
+
+fn keep_archive(id: u32, archive: StagedArchive) -> Outcome {
+    let stats = archive.stats();
+    keep(id, Kept::Archive(archive))?;
+    Ok(json!({
+        "numFiles": stats.num_files,
+        "numBytes": stats.num_bytes,
+        "skippedLinks": stats.skipped_links,
+    }))
+}
+
+fn keep_offer(id: u32, pending: PendingReceive) -> Outcome {
+    let offer = json!({
         "fileName": pending.file_name,
         "fileSize": pending.file_size,
         "text": pending.text,
@@ -95,57 +188,160 @@ fn offer(pending: &PendingReceive) -> Value {
             "numBytes": f.num_bytes,
             "loose": f.loose.as_ref().map(|l| json!({ "files": l.files, "folders": l.folders })),
         })),
+    });
+    // A text is complete, and acknowledged already.
+    if pending.text.is_none() {
+        keep(id, Kept::Offer(pending))?;
+    }
+    Ok(offer)
+}
+
+fn handshake(met: &PairedHandshake) -> Value {
+    json!({
+        "peer": met.peer.as_ref().map(|p| json!({ "wants": p.wants, "base": p.base })),
+        "rotationValue": met.rotation_value_base64url(),
     })
 }
 
-async fn run(
-    id: u32,
-    method: &str,
-    args: Value,
+/// `work`, for the calls of the engine that cannot be cancelled themselves.
+async fn or_cancel<T>(
+    work: impl Future<Output = Result<T, Error>>,
     cancel: impl Future<Output = ()>,
-) -> Outcome {
+) -> Result<T, Error> {
+    futures_lite::future::or(work, async {
+        cancel.await;
+        Err(Error::Cancelled)
+    })
+    .await
+}
+
+async fn run(id: u32, method: &str, args: Value, cancel: impl Future<Output = ()>) -> Outcome {
     let on_code = move |code: String| emit(id, json!({ "event": "code", "code": code }));
     let on_transit = move |info: String| emit(id, json!({ "event": "transit", "info": info }));
-    let fail = |e: wormhole_core::Error| e.to_string();
+    let moved = progress(id, "progress");
+    let packed = progress(id, "packing");
+    let fail = |e: Error| e.to_string();
+    let code = args["code"].as_str();
+    let server = server(&args);
     match method {
-        "sendFile" | "sendFolder" => {
-            let (path, code, server) = (text(&args, "path")?, args["code"].as_str(), server(&args));
-            let moved = progress(id, "progress");
-            if method == "sendFile" {
-                wormhole_core::send_file(&path, code, &server, on_code, on_transit, moved, cancel)
-                    .await
-            } else {
-                wormhole_core::send_folder(&path, code, &server, on_code, on_transit, moved, cancel)
-                    .await
-            }
-            .map_err(fail)?;
-            Ok(Value::Null)
+        "sendFile" => {
+            let path = text(&args, "path")?;
+            wormhole_core::send_file(path, code, &server, on_code, on_transit, moved, cancel)
+                .await
+                .map_err(fail)?;
+        },
+        "sendText" => {
+            wormhole_core::send_text(&text(&args, "text")?, code, &server, on_code, cancel)
+                .await
+                .map_err(fail)?;
+        },
+        "prepareFolder" => {
+            let archive = wormhole_core::stage_folder(text(&args, "path")?, packed, cancel)
+                .await
+                .map_err(fail)?;
+            return keep_archive(id, archive);
+        },
+        "prepareFiles" => {
+            let paths: Vec<PathBuf> =
+                serde_json::from_value(args["paths"].clone()).map_err(|e| e.to_string())?;
+            let name = text(&args, "bundleName")?;
+            let archive =
+                wormhole_core::stage_files(&paths, &name, packed, cancel).await.map_err(fail)?;
+            return keep_archive(id, archive);
+        },
+        "sendPrepared" => {
+            let archive = archive(&args)?;
+            wormhole_core::send_staged(archive, code, &server, on_code, on_transit, moved, cancel)
+                .await
+                .map_err(fail)?;
         },
         "requestReceive" => {
-            let pending = wormhole_core::request_receive(&text(&args, "code")?, &server(&args), cancel)
+            let pending = wormhole_core::request_receive(&text(&args, "code")?, &server, cancel)
                 .await
                 .map_err(fail)?;
-            let offered = offer(&pending);
-            if pending.text.is_none() {
-                calls().receives.insert(id, pending);
-            }
-            Ok(offered)
+            return keep_offer(id, pending);
         },
         "acceptReceive" => {
-            let pending = calls().receives.remove(&id).ok_or("there is no offer to accept")?;
-            let saved = pending
-                .accept(text(&args, "destDir")?, on_transit, progress(id, "progress"), cancel)
+            let saved = take!(id, Offer)?
+                .accept(text(&args, "destDir")?, on_transit, moved, cancel)
                 .await
                 .map_err(fail)?;
-            Ok(json!(saved.to_string_lossy()))
+            return Ok(json!(saved.to_string_lossy()));
         },
-        "rejectReceive" => {
-            let pending = calls().receives.remove(&id).ok_or("there is no offer to decline")?;
-            pending.reject().await.map_err(fail)?;
-            Ok(Value::Null)
+        "rejectReceive" => take!(id, Offer)?.reject().await.map_err(fail)?,
+        "pairedConnectSend" => {
+            let (code, hello) = (text(&args, "code")?, hello(&args)?);
+            let sender = wormhole_core::paired_connect_send(&code, &server, &hello, cancel)
+                .await
+                .map_err(fail)?;
+            let met = handshake(sender.handshake());
+            keep(id, Kept::Sender(sender))?;
+            return Ok(met);
         },
-        _ => Err(format!("the engine has no call {method}")),
+        "pairedConnectReceive" => {
+            let (code, hello) = (text(&args, "code")?, hello(&args)?);
+            let receiver = wormhole_core::paired_connect_receive(&code, &server, &hello, cancel)
+                .await
+                .map_err(fail)?;
+            let met = handshake(receiver.handshake());
+            keep(id, Kept::Receiver(receiver))?;
+            return Ok(met);
+        },
+        "pairedSendFile" => {
+            take!(id, Sender)?
+                .send_file(text(&args, "path")?, on_transit, moved, cancel)
+                .await
+                .map_err(fail)?;
+        },
+        "pairedSendPrepared" => {
+            take!(id, Sender)?
+                .send_staged(archive(&args)?, on_transit, moved, cancel)
+                .await
+                .map_err(fail)?;
+        },
+        "pairedSendText" => {
+            take!(id, Sender)?.send_text(&text(&args, "text")?, cancel).await.map_err(fail)?;
+        },
+        "pairedRequest" => {
+            let pending = take!(id, Receiver)?.request(cancel).await.map_err(fail)?;
+            return keep_offer(id, pending);
+        },
+        "pairedReadText" => {
+            let arrived = take!(id, Receiver)?.read_text(cancel).await.map_err(fail)?;
+            let said = json!(arrived.text());
+            keep(id, Kept::Text(arrived))?;
+            return Ok(said);
+        },
+        "pairedAcknowledge" => take!(id, Text)?.acknowledge(cancel).await.map_err(fail)?,
+        "pairedRefuse" => take!(id, Text)?.refuse().await.map_err(fail)?,
+        "pairedClose" => {
+            let kept = calls().kept.remove(&id);
+            match kept {
+                Some(Kept::Sender(sender)) => sender.close().await.map_err(fail)?,
+                Some(Kept::Receiver(receiver)) => receiver.close().await.map_err(fail)?,
+                _ => {},
+            }
+        },
+        "listNameplates" => {
+            let listed = or_cancel(wormhole_core::list_nameplates(&server), cancel)
+                .await
+                .map_err(fail)?;
+            return Ok(json!(listed));
+        },
+        "pollOpen" => {
+            let poll = NameplatePoll::new();
+            or_cancel(poll.open(&server), cancel).await.map_err(fail)?;
+            keep(id, Kept::Poll(poll))?;
+        },
+        "pollList" => {
+            let poll = take!(id, Poll)?;
+            let listed = or_cancel(poll.list(), cancel).await.map_err(fail)?;
+            keep(id, Kept::Poll(poll))?;
+            return Ok(json!(listed));
+        },
+        _ => return Err(format!("the engine has no call {method}")),
     }
+    Ok(Value::Null)
 }
 
 fn start(id: u32, method: String, args: String) {
@@ -194,13 +390,13 @@ pub unsafe extern "C" fn pg_call(id: u32, method: *const c_char, args: *const c_
 
 #[no_mangle]
 pub extern "C" fn pg_cancel(id: u32) {
-    let (stop, parked) = {
+    let (stop, kept) = {
         let mut calls = calls();
-        (calls.cancels.remove(&id), calls.receives.remove(&id))
+        (calls.cancels.remove(&id), calls.kept.remove(&id))
     };
     if let Some(stop) = stop {
         let _ = stop.try_send(());
     }
     // Outside the lock: dropping a connection closes it.
-    drop(parked);
+    drop(kept);
 }

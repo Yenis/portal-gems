@@ -15,101 +15,30 @@ PG_RENDEZVOUS_URL set it uses that server, and leaves out the case in which the
 server goes away.
 
 With --mini a, or --mini b, that side of each pair is the C client PortalGems
-Mini is made of (make cli in native/wormhole-mini) instead of a desktop app.
+Mini is made of (make cli in native/wormhole-mini) instead of a desktop app;
+with --ubuntu-touch a, or b, it is the Ubuntu Touch app (see smokeapps.py).
 Side a shows the pairing code.
 """
 
-import base64
-import hashlib
-import hmac
 import os
 import re
 import shutil
-import signal
-import socket
-import subprocess
 import sys
 import tempfile
 import threading
 import time
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-APP = os.path.join(ROOT, 'packages', 'app-desktop')
-MINI = os.path.join(ROOT, 'native/wormhole-mini/build/wh-mini')
-MINI_SIDE = {'a': 0, 'b': 1}.get(sys.argv[2]) if sys.argv[1:2] == ['--mini'] else None
-MAILBOX = os.path.join(ROOT, 'native/wormhole-core/target/debug/examples/dev_mailbox')
+from smokeapps import App, Failed, Mailbox, Mini, UbuntuTouch
+
+# The other client, if there is one, and the side that is it.
+OTHER = {'--mini': Mini, '--ubuntu-touch': UbuntuTouch}.get((sys.argv[1:2] or [None])[0])
+OTHER_SIDE = {'a': 0, 'b': 1}[sys.argv[2]] if OTHER else None
+MINI_SIDE = OTHER_SIDE if OTHER is Mini else None
 # Between two polls while nothing happens, and room for the rest: joining a
 # slot is some ten round trips, which a slow network makes many seconds.
-A_POLL = 60
+A_POLL = App.PATIENCE
 
 failures = []
-
-
-class Failed(Exception):
-    pass
-
-
-class App:
-    """One instance, and the lines it has printed."""
-
-    def __init__(self, profile, url, **env):
-        env = {**os.environ, 'PG_SMOKE_PROFILE': profile, 'PG_SMOKE_RENDEZVOUS': url, **env}
-        # Set inside an editor built on Electron, and makes this one plain Node.
-        env.pop('ELECTRON_RUN_AS_NODE', None)
-        self.process = subprocess.Popen(
-            [os.path.join(APP, 'node_modules/electron/dist/electron'), APP, '--no-sandbox', '--lang=en-US'],
-            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-            text=True, env=env, start_new_session=True)
-        self.lines = []
-        threading.Thread(target=self.read, daemon=True).start()
-
-    def read(self):
-        for line in self.process.stdout:
-            self.lines.append(line.rstrip('\n'))
-
-    def say(self, line):
-        self.process.stdin.write(line + '\n')
-        self.process.stdin.flush()
-
-    def wait(self, pattern, seconds=A_POLL, after=0):
-        """The first line that matches, of those from number `after` on."""
-        end = time.time() + seconds
-        while time.time() < end:
-            for line in self.lines[after:]:
-                if re.search(pattern, line):
-                    return line
-            time.sleep(0.05)
-        raise Failed(f'no {pattern!r} within {seconds} s; it printed {self.lines}')
-
-    def kill(self):
-        if self.process.poll() is None:
-            os.killpg(self.process.pid, signal.SIGKILL)
-        self.process.wait()
-
-
-class Mini(App):
-    """The C client, which prints the same lines in a chat."""
-
-    def __init__(self, profile, url, *args):
-        host, port = re.match(r'ws://([^:/]+):(\d+)', url).groups()
-        self.process = subprocess.Popen(
-            [MINI, '--host', host, '--port', port, '--pairs', profile + '.txt', '--name', 'Mini', *args],
-            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-            text=True, start_new_session=True)
-        self.lines = []
-        threading.Thread(target=self.read, daemon=True).start()
-
-
-def mini_secrets(profile):
-    """What the desktop's PAIR-SLOTS says, from the C client's own file."""
-    with open(profile + '.txt') as f:
-        fields = f.readline().rstrip('\n').split('\t')
-    prints = []
-    for secret in (fields[0], fields[3], fields[4]):
-        key = base64.urlsafe_b64decode(secret + '=')
-        mac = hmac.new(key, b'portalgems-base-v1', hashlib.sha256).hexdigest()
-        prints.append(mac[:16] if secret else '-')
-    return ','.join(prints)
 
 
 class Pair:
@@ -122,27 +51,27 @@ class Pair:
         print(f'ok    {self.name}: {what}', flush=True)
 
     def app(self, side, **env):
-        app = App(self.profiles[side], self.url, **env)
-        self.apps.append(app)
-        return app
+        return self.keep(App(self.profiles[side], self.url, **env))
 
-    def mini(self, side, *args):
-        app = Mini(self.profiles[side], self.url, *args)
+    def other(self, side, *args):
+        return self.keep(OTHER(self.profiles[side], self.url, *args))
+
+    def keep(self, app):
         self.apps.append(app)
         return app
 
     def pair(self):
-        host = (self.mini(0, 'pair-host') if MINI_SIDE == 0
+        host = (self.other(0, 'pair-host') if OTHER_SIDE == 0
                 else self.app(0, PG_SMOKE_PAIR_HOST='1'))
         code = host.wait('^PAIR-CODE:', 60).split(':', 1)[1]
-        join = (self.mini(1, 'pair-join', '--code', code) if MINI_SIDE == 1
+        join = (self.other(1, 'pair-join', '--code', code) if OTHER_SIDE == 1
                 else self.app(1, PG_SMOKE_PAIR_JOIN=code))
         for app in (host, join):
             app.wait('^SMOKE:PAIRED-OK|^PAIRED-WITH', 90)
-            app.process.wait(20)
+            app.finish()
 
     def chat(self, side):
-        app = (self.mini(side, 'chat') if MINI_SIDE == side
+        app = (self.other(side, 'chat') if OTHER_SIDE == side
                else self.app(side, PG_SMOKE_CHAT='1'))
         app.wait('^READY', 30)
         return app
@@ -151,8 +80,8 @@ class Pair:
         """The fingerprints of the secrets each side holds."""
         out = []
         for side in (0, 1):
-            if MINI_SIDE == side:
-                out.append(mini_secrets(self.profiles[side]))
+            if OTHER_SIDE == side:
+                out.append(OTHER.secrets(self.profiles[side]))
                 continue
             app = self.app(side, PG_SMOKE_DUMP_PAIRCODE='1')
             out.append(app.wait('^PAIR-SLOTS:', 30).split(':')[2])
@@ -224,8 +153,8 @@ def talking(pair):
         app.say('/quit')
         app.process.wait(20)
     asked = [any(line.startswith('ASKED:Close') for line in app.lines) for app in (a, b)]
-    # The C client has no window to ask in.
-    if asked != [MINI_SIDE != 0, False]:
+    # Only the desktop has a window to ask in.
+    if asked != [OTHER_SIDE != 0, False]:
         raise Failed(f'asked before closing: {asked}')
     pair.ok('closing asks where there is something to lose, and only there')
     after = pair.secrets()
@@ -276,22 +205,6 @@ def waiting(pair, mailbox):
     a.say('and we are back')
     b.wait(':and we are back$', 75)
     pair.ok('the server goes away and comes back')
-
-
-class Mailbox:
-    def __init__(self):
-        with socket.socket() as s:
-            s.bind(('127.0.0.1', 0))
-            self.address = f'127.0.0.1:{s.getsockname()[1]}'
-        self.start()
-
-    def start(self):
-        self.process = subprocess.Popen(
-            [MAILBOX, self.address], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-
-    def stop(self):
-        self.process.kill()
-        self.process.wait()
 
 
 def main():

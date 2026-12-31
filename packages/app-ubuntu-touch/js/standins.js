@@ -16,7 +16,7 @@ export function connect(object) {
   });
 }
 
-function needHost() {
+export function needHost() {
   if (!host) throw new Error('the shared code was used before connect()');
   return host;
 }

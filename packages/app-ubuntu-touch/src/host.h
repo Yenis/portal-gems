@@ -27,6 +27,13 @@ public:
     // {valid, hostname, port}, the port as text and empty when none is given.
     Q_INVOKABLE QVariantMap urlParts(const QString &text) const;
 
+    // A file in the app's own folder that only its owner can read.
+    // {found, text}, or {error} for one that is there and cannot be read.
+    Q_INVOKABLE QVariantMap readStored(const QString &name) const;
+    // Puts `text` in its place, whole or not at all, and on the disk when
+    // this returns. Returns what went wrong, or nothing.
+    Q_INVOKABLE QString writeStored(const QString &name, const QString &text) const;
+
     QString home() const;
     QString downloads() const;
     QString cache() const;
@@ -41,5 +48,7 @@ signals:
     void timeout(int id);
 
 private:
+    static QString storage();
+
     QHash<int, QTimer *> m_timers;
 };
