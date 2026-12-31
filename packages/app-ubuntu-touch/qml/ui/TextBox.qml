@@ -41,6 +41,10 @@ Rectangle {
             selectByMouse: true
             font { pixelSize: Theme.fontBody; family: Qt.application.font.family }
             onTextChanged: box.edited()
+            PointHandler {
+                onActiveChanged: if (active) editing.pressed(point.position); else editing.released();
+                onPointChanged: if (active) editing.moved(point.position)
+            }
             // What is written stays in sight.
             onCursorRectangleChanged: {
                 if (readOnly)
@@ -60,7 +64,7 @@ Rectangle {
         lineHeight: 1
         text: box.placeholder
     }
-    Editing { anchors.fill: parent; input: input; multiline: true }
+    Editing { id: editing; anchors.fill: parent; z: -2; input: input; multiline: true }
     MouseArea {
         anchors.fill: parent
         z: -1

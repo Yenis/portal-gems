@@ -232,7 +232,8 @@ One step and one commit at a time; Yenis runs git and tests between steps.
    - While a transfer runs there is no way back but "Cancel". Leaving a page
      otherwise cancels, and declines an offer that was not answered.
    - Texts only this app has are in `js/owntexts.ts`, in all six languages.
-   - A new kind of text field needs an `Editing` over it, or it has no menu.
+   - A new kind of text field needs an `Editing` and a `PointHandler`, or it has
+     no menu. Not a `TapHandler`: it keeps short taps from the field.
    - In a `ListView` with a header the top is `originY`, not 0.
 5. Pairing, paired transfers and rotation. **Done**:
    - `js/joining.ts` is the pairing page, `js/devicelist.ts` the list on the
@@ -332,5 +333,11 @@ the text comes from the system.
 Pairing by the pages, the same day **[device]**, with this app on the laptop
 through the cable: the QR code read from a picture of the phone's screen, a
 file of 6 MB each way, the same secrets after each, and a send that was frozen
-for 50 s while it waited. Not seen yet: the QR code scanned by a phone's camera,
-and paired transfers over Wi-Fi with the released apps.
+for 50 s while it waited. Yenis then paired it with the Android app, by its
+camera, and with the desktop app, and sent files to it over Wi-Fi.
+
+Yenis found that no field could be typed in after the paste menu came: a tap
+did nothing, while the tests typed by command. Since then they tap first. The
+shell user of the phone may write to its touch screen (`/dev/input/event2`),
+and `mirscreencast` pictures all of it, keyboard included: with both, typing
+can be tried there as a finger does it.

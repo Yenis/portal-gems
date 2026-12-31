@@ -56,14 +56,9 @@ Item {
             say("FOCUSED:" + text);
         },
         // A finger on the text of that field, for as long as a menu takes.
-        "hold": function(text) {
-            var field = find(win.contentItem, text, "placeholder") || find(win.contentItem, text);
-            if (!field || !field.input)
-                return say("NOT-THERE:" + text);
-            finger.at = field.input.mapToItem(null, 12 * host.unit, 10 * host.unit);
-            host.touch(win, finger.at.x, finger.at.y, true);
-            finger.start();
-        },
+        "hold": function(text) { finger.press(text, 1000); },
+        // And a short one, as to begin typing.
+        "touch": function(text) { finger.press(text, 60); },
         "content": function() {
             var input = win.activeFocusItem;
             say("CONTENT:" + JSON.stringify([input.text, input.selectedText]));
@@ -162,7 +157,15 @@ Item {
     Timer {
         id: finger
         property var at
-        interval: 1000
+        function press(text, ms) {
+            var field = find(win.contentItem, text, "placeholder") || find(win.contentItem, text);
+            if (!field || !field.input)
+                return say("NOT-THERE:" + text);
+            at = field.input.mapToItem(null, 12 * host.unit, 10 * host.unit);
+            host.touch(win, at.x, at.y, true);
+            interval = ms;
+            start();
+        }
         onTriggered: { host.touch(win, at.x, at.y, false); say("HELD"); }
     }
 

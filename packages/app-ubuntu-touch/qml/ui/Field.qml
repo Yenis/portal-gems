@@ -36,6 +36,10 @@ Rectangle {
         onTextEdited: field.edited(text)
         onActiveFocusChanged: if (!activeFocus) field.done()
         onAccepted: { focus = false; field.accepted(); }
+        PointHandler {
+            onActiveChanged: if (active) editing.pressed(point.position); else editing.released();
+            onPointChanged: if (active) editing.moved(point.position)
+        }
     }
     Label {
         x: input.x
@@ -65,7 +69,9 @@ Rectangle {
         }
     }
     Editing {
-        anchors { fill: parent; rightMargin: field.pasteable ? paste.width : 0 }
+        id: editing
+        anchors.fill: parent
+        z: -2
         input: input
         onEdited: field.edited(input.text)
     }
@@ -74,5 +80,6 @@ Rectangle {
         anchors.fill: parent
         z: -1
         onClicked: input.forceActiveFocus()
+        onPressAndHold: editing.hold(mouse.x - input.x, input.height / 2)
     }
 }

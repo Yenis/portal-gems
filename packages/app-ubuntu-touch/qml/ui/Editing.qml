@@ -1,10 +1,14 @@
 import QtQuick 2.12
 
 /*
- * Lies over a TextInput or TextEdit, whose plain versions have no menu:
- * pressing long, or selecting something, offers to cut, copy and paste. It
- * only watches the finger; the text under it gets every touch. The menu
- * itself is in Shell.qml, over everything.
+ * What a TextInput or TextEdit lacks, as the plain versions have no menu:
+ * pressing long, or selecting something, offers to cut, copy and paste. The
+ * menu itself is in Shell.qml, over everything.
+ *
+ * It lies under the input and gets no touch. The input's own PointHandler
+ * tells it of the finger: that one only watches. A TapHandler knows a long
+ * press by itself, but keeps every tap from the input in Qt 5.15, and nothing
+ * can be typed then.
  */
 Item {
     id: editing
@@ -23,17 +27,19 @@ Item {
 
     function close() { if (App.editing === editing) App.editing = null; }
 
+    // At a place in the input.
     function hold(x, y) {
         input.forceActiveFocus();
         // What the keyboard still holds back belongs to the text.
         Qt.inputMethod.commit();
-        var at = mapToItem(input, x, y);
-        var position = multiline ? input.positionAt(at.x, at.y) : input.positionAt(at.x);
+        var position = multiline ? input.positionAt(x, y) : input.positionAt(x);
         var there = input.positionToRectangle(position);
         input.cursorPosition = position;
         // On a word that one is meant, beside the text only the place.
-        if (Math.abs(at.x - there.x) < Theme.u(24) && at.y < there.y + there.height + Theme.u(12))
+        if (Math.abs(x - there.x) < Theme.u(24) && y < there.y + there.height + Theme.u(12))
             input.selectWord();
+        from = input.selectionStart;
+        to = input.selectionEnd;
         held = true;
         App.editing = editing;
     }
@@ -61,25 +67,26 @@ Item {
     }
     function selectAll() { input.selectAll(); }
 
-    TapHandler { onLongPressed: editing.hold(point.position.x, point.position.y) }
-    PointHandler {
-        property int from: 0
-        property int to: 0
-        onActiveChanged: {
-            if (active) {
-                editing.held = false;
-                editing.close();
-            } else if (editing.held) {
-                // A finger that moved a little has spoiled the selection.
-                input.select(from, to);
-            } else if (editing.selected && editing.live) {
-                App.editing = editing;
-            }
-        }
-        readonly property bool holding: editing.held
-        onHoldingChanged: {
-            from = editing.input.selectionStart;
-            to = editing.input.selectionEnd;
-        }
+    // The finger on the input: down, about, and up again.
+    property point spot
+    property int from: 0
+    property int to: 0
+    function pressed(at) {
+        held = false;
+        close();
+        spot = at;
+        wait.restart();
+    }
+    function moved(at) {
+        if (Math.abs(at.x - spot.x) > Theme.u(10) || Math.abs(at.y - spot.y) > Theme.u(10))
+            wait.stop();
+    }
+    Timer { id: wait; interval: 600; onTriggered: editing.hold(editing.spot.x, editing.spot.y) }
+    function released() {
+        wait.stop();
+        if (held)
+            input.select(from, to); // A finger that moved a little has spoiled it.
+        else if (selected && live)
+            App.editing = editing;
     }
 }

@@ -32,7 +32,8 @@ Flickable {
         if (!up || item.cursorRectangle === undefined)
             return;
         var top = item.mapToItem(contentItem, 0, 0).y - Theme.spacing(4);
-        var bottom = top + item.height + 2 * Theme.spacing(4);
+        // With the button that mostly comes right below it.
+        var bottom = Math.min(top + item.height + 2 * Theme.spacing(4) + Theme.u(56), contentHeight);
         if (bottom > contentY + height)
             contentY = bottom - height;
         else if (top < contentY)

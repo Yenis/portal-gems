@@ -31,6 +31,16 @@ def editing(profile):
         if app.ask('hold ' + field, '^HELD|^NOT-THERE:|^ERROR') != 'HELD':
             raise Failed(f'no field with {field!r}')
 
+    def touch(field):
+        """A short tap, after which one can type."""
+        app.command('unfocus')
+        if app.ask('content', '^CONTENT:') != 'CONTENT:[null,null]':
+            raise Failed('something was being typed in already')
+        if app.ask('touch ' + field, '^HELD|^NOT-THERE:|^ERROR') != 'HELD':
+            raise Failed(f'no field with {field!r}')
+        check(f'a tap begins typing in {field!r}', content() == ['', ''] and offers() == []
+              or print(app.ask('content', '^CONTENT:')))
+
     def content():
         return json.loads(app.ask('content', '^CONTENT:')[8:])
 
@@ -42,6 +52,7 @@ def editing(profile):
         app.command('copy uno dos')
         app.tap('Write a message to send')
         message = 'Write something\u2026'
+        touch(message)
         hold(message)
         check('an empty box offers to paste', offers() == ['Paste'] or print(offers()))
         app.picture('menu-paste')
@@ -63,6 +74,7 @@ def editing(profile):
 
         app.command('copy  7-crossover-clockwork ')
         app.command('scroll 5000')
+        touch('e.g. 7-crossover-clockwork')
         hold('e.g. 7-crossover-clockwork')
         app.picture('menu-code')
         app.tap('Paste')
@@ -73,15 +85,21 @@ def editing(profile):
 
         app.command('copy Mi m\u00f3vil')
         app.command('open-page Settings {}')
+        touch('PortalGems phone')
         hold('PortalGems phone')
         app.tap('Paste')
         check('a name too', content()[0] == 'Mi m\u00f3vil' or print(content()))
         app.command('unfocus')
         app.command('back')
 
+        app.command('open-page Pair {}')
+        touch('Enter the code from the other device')
+        app.command('back')
+
         app.command('copy recibidos')
         app.command('open-page Browse {"saving": true}')
         app.tap('New folder')
+        touch('Name of the folder')
         hold('Name of the folder')
         app.picture('menu-folder')
         app.tap('Paste')
