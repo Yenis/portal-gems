@@ -15,6 +15,7 @@
 # rebuild an old tag with the current workflow, use Run workflow (dispatch)
 # from master and pass the tag: the steps come from master, while every job
 # checks out the tag itself, so the binaries still match what was released.
+# Choose the one job that failed, or the files of the others are replaced too.
 #
 # Required secrets for the `android` job (Settings -> Secrets and variables ->
 # Actions). Without them the APK is signed with the debug key or the job fails:
@@ -35,6 +36,11 @@ on:
       tag:
         description: "Tag to build and attach assets to (must already be pushed, e.g. v1.0.1)"
         required: true
+      only:
+        description: "What to build. Files of the same name on the release are replaced"
+        type: choice
+        default: all
+        options: [all, linux, android, ubuntu-touch, desktop]
 
 permissions:
   contents: write
@@ -78,6 +84,7 @@ jobs:
   # --------------------------------------------------------------------------
   linux:
     needs: create-release
+    if: ${{ !inputs.only || inputs.only == 'all' || inputs.only == 'linux' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -128,6 +135,7 @@ jobs:
   # --------------------------------------------------------------------------
   android:
     needs: create-release
+    if: ${{ !inputs.only || inputs.only == 'all' || inputs.only == 'android' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -212,6 +220,7 @@ jobs:
   # Its version is in packages/app-ubuntu-touch/CMakeLists.txt, not the tag.
   ubuntu-touch:
     needs: create-release
+    if: ${{ !inputs.only || inputs.only == 'all' || inputs.only == 'ubuntu-touch' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -235,6 +244,10 @@ jobs:
       # The one review error that is accepted: the app is unconfined.
       - name: Build the click
         working-directory: packages/app-ubuntu-touch
+        env:
+          # The runner has Podman too, Clickable prefers it, and it cannot
+          # unpack this image there.
+          CLICKABLE_DOCKER_COMMAND: docker
         run: clickable build --arch arm64 --accept-review-errors
 
       - name: Rename + checksum + upload
@@ -254,6 +267,7 @@ jobs:
   # --------------------------------------------------------------------------
   desktop:
     needs: create-release
+    if: ${{ !inputs.only || inputs.only == 'all' || inputs.only == 'desktop' }}
     strategy:
       fail-fast: false
       matrix:
