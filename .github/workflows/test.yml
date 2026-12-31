@@ -6,6 +6,10 @@
 #                     servers, file naming, error mapping
 #   desktop  ubuntu   packages/app-desktop: typecheck + node --test
 #   engine   ubuntu   native/wormhole-core: cargo test
+#   touch    ubuntu   packages/app-ubuntu-touch: typecheck and the bundle for
+#                     Qt; native/wormhole-ut: cargo test; then the app itself:
+#                     core's tests in Qt's JavaScript engine, and two of these
+#                     apps pairing and sending with the Android app's code
 #   mini     ubuntu   native/wormhole-mini: make test, then the same suite
 #                     cross-compiled for 32-bit ARM and run under qemu
 #
@@ -16,6 +20,7 @@
 #   - packages/app-mobile, whose one Jest file is the React Native template's
 #     and needs the native modules mocked before it can mean anything
 #   - the Symbian app, which needs the S60 SDK
+#   - the other scripts/*-smoke.py, which play the desktop app on a display
 #
 # The jobs are independent: one failing does not stop the others.
 
@@ -86,6 +91,66 @@ jobs:
       - name: Test
         working-directory: native/wormhole-core
         run: cargo test --locked
+
+  # --------------------------------------------------------------------------
+  # The Android app's pairing.ts and packages/core run in the Ubuntu Touch app
+  # too, in an older JavaScript engine: a change to them can break that app and
+  # no other, and shows here.
+  touch:
+    # Not ubuntu-latest: 24.04 is what the phone has, with Qt 5.15.13.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Qt
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake make g++ dbus-daemon \
+            qtbase5-dev qtdeclarative5-dev qml-module-qtquick2 qml-module-qtquick-window2
+
+      - name: Install core dependencies
+        working-directory: packages/core
+        run: npm ci
+
+      - name: Install dependencies
+        working-directory: packages/app-ubuntu-touch
+        run: npm ci
+
+      # Refuses what Qt's engine does not have.
+      - name: Typecheck
+        working-directory: packages/app-ubuntu-touch
+        run: npm run typecheck
+
+      - name: Bundle
+        working-directory: packages/app-ubuntu-touch
+        run: node js/build.mjs --tests
+
+      - name: Test the bridge to the engine
+        working-directory: native/wormhole-ut
+        run: cargo test --locked
+
+      - name: Build the app and the test server
+        run: |
+          (cd native/wormhole-core && cargo build --locked --example dev_mailbox)
+          cmake -S packages/app-ubuntu-touch -B packages/app-ubuntu-touch/build/desktop \
+            -DCMAKE_BUILD_TYPE=Release -DPG_TEST=ON -DPG_QML_DIR="$PWD/packages/app-ubuntu-touch/qml"
+          cmake --build packages/app-ubuntu-touch/build/desktop -j4
+
+      - name: Test the app, its pages and the shared code
+        env:
+          PG_UT_APP: ${{ github.workspace }}/packages/app-ubuntu-touch/build/desktop/portal-gems
+        run: |
+          python3 scripts/shared-pairing-smoke.py
+          python3 scripts/qt-core-tests.py
+          python3 scripts/ubuntu-touch-ui-smoke.py
+          python3 scripts/ubuntu-touch-transfer-smoke.py
+          python3 scripts/ubuntu-touch-pairing-smoke.py
+          python3 scripts/ubuntu-touch-chat-smoke.py
+          python3 scripts/ubuntu-touch-share-smoke.py
 
   # --------------------------------------------------------------------------
   mini:

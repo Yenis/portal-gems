@@ -745,11 +745,14 @@ const smokeFill = (nth: number, value: string) =>
     return true;
   })()`);
 
-const smokeWaitFor = async (needle: string, timeoutMs: number) => {
+// "Saved to Downloads as ...", or "2 files saved in ..." for a selection.
+const SMOKE_SAVED = /\b[Ss]aved (to|in|as) /;
+
+const smokeWaitFor = async (needle: string | RegExp, timeoutMs: number) => {
   const start = Date.now();
   for (;;) {
     const text = await smokeExec<string>('document.body.innerText');
-    if (text.includes(needle)) return;
+    if (typeof needle === 'string' ? text.includes(needle) : needle.test(text)) return;
     if (Date.now() - start > timeoutMs) {
       throw new Error(`timed out waiting for "${needle}"; body: ${text.slice(0, 300)}`);
     }
@@ -875,11 +878,11 @@ async function runSmokePairedReceive() {
       console.log(`SMOKE:PAIRED-TEXT=${lines[lines.indexOf('Message received') + 1] ?? ''}`);
       break;
     }
-    // Matches both the file and the folder question.
-    if (text.includes('Do you want to receive this')) {
+    // The question about a file, a folder ("this") or a selection ("them").
+    if (text.includes('Do you want to receive th')) {
       console.log('SMOKE:PAIRED-CONFIRM');
       await smokeClick('Accept');
-      await smokeWaitFor('Saved', 90000);
+      await smokeWaitFor(SMOKE_SAVED, 90000);
       break;
     }
     if (text.includes('Something went wrong') || text.includes('Nothing arrived')) {
@@ -1146,8 +1149,8 @@ async function runSmoke(code: string, cancelInstead: boolean) {
     await waitFor('Transfer cancelled', 15000);
     console.log('SMOKE:CANCELLED-OK');
   } else {
-    // matches both the file and the folder confirmation question
-    await waitFor('Do you want to receive this', 45000);
+    // The question about a file, a folder ("this") or a selection ("them").
+    await waitFor('Do you want to receive th', 45000);
     console.log('SMOKE:CONFIRM-VISIBLE');
     await clickButton('Accept');
     // Optional: expect the same-name warning and resolve it.
@@ -1158,13 +1161,13 @@ async function runSmoke(code: string, cancelInstead: boolean) {
       console.log('SMOKE:CONFLICT-VISIBLE');
       await clickButton(conflict === 'overwrite' ? 'Overwrite' : 'Keep both');
     }
-    await waitFor('Saved', 90000);
+    await smokeWaitFor(SMOKE_SAVED, 90000);
     // Echo the destination line the user actually sees. A chosen folder the
     // main process rejected (blank/temp) or could not use reports the
     // Downloads fallback here, so callers can assert on the real outcome
     // rather than on what was requested.
     const saved = await exec<string>(
-      "document.body.innerText.split('\\n').find((l) => l.startsWith('Saved')) ?? ''"
+      "document.body.innerText.split('\\n').find((l) => /\\b[Ss]aved (to|in|as) /.test(l)) ?? ''"
     );
     console.log(`SMOKE:SAVED=${saved}`);
     console.log('SMOKE:RECEIVE-OK');

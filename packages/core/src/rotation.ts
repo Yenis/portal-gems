@@ -274,9 +274,12 @@ export interface CodeToTry {
  * `candidateCodes` gives, in its order.
  */
 export function codesToLookFor(device: PairedDevice, nowMs: number = Date.now()): CodeToTry[] {
-  return lookSecrets(deviceSlots(device)).flatMap((met) =>
-    candidateCodes(met, nowMs).map((code) => ({ code, met }))
-  );
+  const codes: CodeToTry[] = [];
+  // Not flatMap, which Qt's engine (Ubuntu Touch) does not have.
+  for (const met of lookSecrets(deviceSlots(device))) {
+    for (const code of candidateCodes(met, nowMs)) codes.push({ code, met });
+  }
+  return codes;
 }
 
 /** The nameplate of a code: what `listNameplates` lists. */

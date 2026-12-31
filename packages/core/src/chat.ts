@@ -106,7 +106,8 @@ export function cleanChatText(raw: string): string {
 
 /** Characters as a person counts them, near enough: an emoji is not two. */
 export function chatLength(text: string): number {
-  return Array.from(text).length;
+  // Not Array.from: Qt's engine (Ubuntu Touch) gives it an emoji in halves.
+  return [...text].length;
 }
 
 export function encodeChatMessage({ id, rotates, text }: ChatMessage): string {

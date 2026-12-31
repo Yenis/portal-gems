@@ -8,9 +8,10 @@
 
 PortalGems sends files - or whole folders - from one device to another with
 nothing but a short, one-time code - no accounts, no cloud storage, no
-middleman that ever sees your data. It runs on **Android** and on the **desktop** (Linux, Windows, and macOS,
-built with Electron), and it interoperates with **any** magic-wormhole client,
-including the original `wormhole` CLI on a server or laptop.
+middleman that ever sees your data. It runs on **Android**, on **Ubuntu Touch**
+and on the **desktop** (Linux, Windows, and macOS, built with Electron), and it
+interoperates with **any** magic-wormhole client, including the original
+`wormhole` CLI on a server or laptop.
 
 It also runs on **Symbian** - a Nokia E72 from 2010 sends and receives files
 and folders to and from a modern phone and laptop, and chats with them. As far as any public record
@@ -30,6 +31,7 @@ shows, this is the first magic-wormhole client for the platform. See
 - [Security model](#security-model)
 - [Device pairing (no backend)](#device-pairing-no-backend)
 - [Chat between paired devices](#chat-between-paired-devices)
+- [PortalGems on Ubuntu Touch](#portalgems-on-ubuntu-touch)
 - [PortalGems on Symbian](#portalgems-on-symbian)
 - [Architecture](#architecture)
 - [Building from source](#building-from-source)
@@ -49,6 +51,7 @@ Grab the latest build for your platform from the
 | Platform | File | Notes |
 |---|---|---|
 | Android | `PortalGems-<version>-android.apk` | Sideload; enable "install from unknown sources" |
+| Ubuntu Touch | `PortalGems-<version>-ubuntu-touch-arm64.click` | For 64-bit ARM phones on Ubuntu Touch 24.04-1.x. See [PortalGems on Ubuntu Touch](#portalgems-on-ubuntu-touch) |
 | Linux (portable) | `PortalGems-<version>-linux-x86_64.AppImage` | `chmod +x` then run; no install needed |
 | Debian/Ubuntu | `PortalGems-<version>-linux-amd64.deb` | `sudo apt install ./PortalGems-*.deb` |
 | Fedora/RHEL | `PortalGems-<version>-linux-x86_64.rpm` | `sudo dnf install ./PortalGems-*.rpm` |
@@ -116,8 +119,8 @@ PortalGems takes a different approach, inherited from magic-wormhole:
 | CLI interop | Works with `wormhole` on servers, laptops, anything |
 | Device pairing | Scan a QR once; from then on, transfers need only a confirmation tap |
 | Drag and drop | On the desktop, drop files and folders on a paired device to send them there - any number, in one transfer |
-| Share-sheet integration | Select one photo or fifty in any Android app, "Share → PortalGems", then pick a paired device or a one-time code |
-| Notifications | Told when a transfer finishes or fails while the app is in the background, when a chat message arrives on the phone - and when a large folder has been packed and the other device should tap Receive. Nothing in the notification opens a file, a message's text is never shown in it, and you can switch them off in Settings |
+| Share-sheet integration | Select one photo or fifty in any Android or Ubuntu Touch app, "Share → PortalGems", then pick a paired device or a one-time code |
+| Notifications | On Android and the desktop: told when a transfer finishes or fails while the app is in the background, when a chat message arrives on an Android phone - and when a large folder has been packed and the other device should tap Receive. Nothing in the notification opens a file, a message's text is never shown in it, and you can switch them off in Settings |
 | Built-in user guide | Every feature on one page, in the app, in your language |
 | 6 languages | English, Deutsch, Bosanski, Русский, Français, Español |
 | 5 gem themes | Diamond, Sapphire, Emerald, Ruby, Amethyst - each in light & dark |
@@ -226,7 +229,9 @@ file or one folder at a time.
 - **Paired devices** use 256 bits of stored entropy instead of a two-word code,
   making online guessing effectively impossible.
 - **No metadata trail:** no accounts, no server-side history, no telemetry.
-  Pairing secrets are stored in the Android Keystore / OS keychain.
+  Pairing secrets are stored in the Android Keystore / OS keychain; Ubuntu
+  Touch offers apps no such store, so there they are in a file that only you
+  and apps with full access to the phone can read.
 - **Pairing secrets move on.** Completing a pairing, and every transfer after
   it, replaces the shared secret with a new one that both devices derive from
   that exchange's encrypted session; the old one is kept only until the other
@@ -269,7 +274,8 @@ devices effortless - with no server involved:
    rush; or one shows a one-time pairing code and you type it on
    the other, which is how two computers pair when there is no camera between
    them. Either way the same thing crosses - a device name and a random
-   256-bit secret - and both devices store it locally (Keystore/keychain). A
+   256-bit secret - and both devices store it locally (see the security model
+   above). A
    typed code carries the secret through an encrypted wormhole rather than
    across the room on a screen, and it works once. Pairing asks nothing of
    your network beyond the meeting point both devices have already reached -
@@ -305,7 +311,7 @@ other device and the stored secret becomes useless.
 
 ## Chat between paired devices
 
-Two walkie-talkies, not a phone line. On Android, the desktop and a
+Two walkie-talkies, not a phone line. On Android, Ubuntu Touch, the desktop and a
 [Nokia](#portalgems-on-symbian), two paired devices can write to each other -
 and that is all there is to it:
 
@@ -314,7 +320,10 @@ and that is all there is to it:
   device; if it does not turn up, the app says so and offers to try again.
 - **An open chat stays open.** Turn off the phone's screen or switch to another
   app: messages still arrive, until an hour has passed without one. On Android
-  a notification shows that the chat is open and closes it with one tap.
+  a notification shows that the chat is open and closes it with one tap. On
+  Ubuntu Touch this needs "Keep running in the background" in Settings;
+  without it the chat closes when you leave the app and opens again when you
+  come back.
 - **Nothing is saved.** A conversation lives in the app's memory and is gone
   when the app closes. "Forget this conversation" clears it sooner. On
   Android, screenshots and the recent-apps preview are blocked in the chat.
@@ -335,6 +344,42 @@ On the public magic-wormhole server it is deliberately not available:
 volunteers run that one for file transfers, and a chat asks a server far more
 often than a transfer does. The in-app page "How chat works" has the whole
 story, in all six languages.
+
+## PortalGems on Ubuntu Touch
+
+A native app for phones running **Ubuntu Touch 24.04-1.x** on 64-bit ARM. It
+does what the Android app does - transfers with a code or between paired
+devices, chat, the same themes and the same six languages - with the same
+engine, and it meets every other PortalGems and the `wormhole` CLI as an equal.
+
+- **Files and folders in one place.** Its own file browser lets you tick files
+  and whole folders, in as many places as you like, and send them as one
+  transfer. What you receive lands in Downloads, or in any folder you choose.
+- **Share from other apps**, or open a file with PortalGems: photos from the
+  Gallery, a download from the browser. A link or a text goes as a message.
+- **Keep running in the background** is a switch in Settings, off at first.
+  Ubuntu Touch pauses an app as soon as you leave it: a transfer then waits for
+  you and goes on when you come back. Switched on, transfers and an open chat
+  go on while you use other apps or lock the screen.
+
+Two things differ from Android: there are no notifications, and it cannot scan
+a QR code. It *shows* one for an Android phone to scan, and pairs with
+everything else by a one-time code.
+
+**It runs unconfined.** Ubuntu Touch normally locks an app into a folder of its
+own, where it could neither read the folder you want to send nor save to
+Downloads. So PortalGems has access to all of your files, as a desktop program
+does. It reads what you choose to send, and writes where you told it to save.
+
+**To install it,** download the `.click` file with the phone's browser and open
+it with the OpenStore app. It warns that installing apps from outside the
+OpenStore can be risky, and installs it once you confirm. Or, in the phone's
+Terminal app:
+
+```bash
+gdbus call --system --dest com.lomiri.click --object-path /com/lomiri/click \
+  --method com.lomiri.click.Install ~/Downloads/PortalGems-<version>-ubuntu-touch-arm64.click
+```
 
 ## PortalGems on Symbian
 
@@ -431,6 +476,10 @@ platform through thin bindings:
                     app-shaped API over magic-wormhole.rs
 ```
 
+Ubuntu Touch hangs on the same two ends: `packages/app-ubuntu-touch` is a
+C++/QML app that runs `packages/core` in Qt's own JavaScript engine and reaches
+the Rust engine through a few C functions, `native/wormhole-ut`.
+
 Symbian sits outside this tree entirely. `native/wormhole-mini` is a second,
 independent implementation of the same protocol in freestanding C89, with
 `packages/app-symbian` as its UI - see
@@ -482,6 +531,20 @@ napi-rs engine addon can't be reliably cross-linked to Windows from a Linux
 host, so each desktop OS is built on its own runner. To build them by hand you
 need the matching operating system; pushing a version tag builds and publishes
 all platforms automatically.
+
+### Ubuntu Touch (`.click`)
+
+Needs [Clickable](https://clickable-ut.dev/) 8.9 or newer and Docker; Rust comes with
+Clickable's image.
+
+```bash
+(cd packages/core && npm install)
+cd packages/app-ubuntu-touch && npm install && node js/build.mjs
+clickable build --arch arm64 --accept-review-errors
+# → build/aarch64-linux-gnu/app/portal-gems.yenis_<version>_arm64.click
+```
+
+The review error that is accepted is the one about the app being unconfined.
 
 ### Symbian (`.sis`)
 

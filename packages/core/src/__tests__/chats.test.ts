@@ -457,12 +457,15 @@ describe('a message that meets the other device', () => {
     await b.open();
     a.rotatedAt.set('peer', Date.now());
     let free: boolean | undefined;
-    server.texts.push = () => {
-      const release = b.turns.takeTurnIfFree('peer');
-      free = release !== null;
-      release?.();
-      return 1;
-    };
+    // Defined, not assigned: Qt's engine freezes Array.prototype, `push` too.
+    Object.defineProperty(server.texts, 'push', {
+      value: () => {
+        const release = b.turns.takeTurnIfFree('peer');
+        free = release !== null;
+        release?.();
+        return 1;
+      },
+    });
     chat.say('one');
     await run(31 * S);
     expect(b.shows()).toEqual(['< one']);

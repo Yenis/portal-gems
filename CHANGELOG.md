@@ -5,6 +5,38 @@ All notable changes to PortalGems are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.0] - 2026-12-31
+
+PortalGems comes to Ubuntu Touch.
+
+### Added
+
+- **PortalGems for Ubuntu Touch 1.0.0**, a native app for 64-bit ARM phones on
+  Ubuntu Touch 24.04-1.x. It sends and receives files, folders and messages
+  with a one-time code or between paired devices, chats, takes what other
+  apps share, and has the same themes and languages as the other apps.
+  - Files and whole folders are chosen together, in its own file browser, and
+    received ones are saved to Downloads or a folder of your choice.
+  - The system pauses an app when you leave it: a transfer waits and goes on
+    when you come back. "Keep running in the background" in Settings lets
+    transfers and an open chat go on meanwhile. It is off at first.
+  - There are no notifications, and it cannot scan a QR code: it shows one for
+    the other device to scan, or you pair with a code.
+  - It runs unconfined, because a confined app could neither send a folder nor
+    save to Downloads. The pairing secrets are in a file that is not
+    encrypted, as the system has no protected storage for apps. PRIVACY.md
+    says what that means.
+
+### Good to know
+
+- **Paired devices need 1.5.0 or later**, and PortalGems Mini 0.15.0, to find
+  the Ubuntu Touch app. One-time codes work with every version.
+- **The Android and desktop apps work as in 1.5.0**, so there is no hurry to
+  update them.
+- **PortalGems Mini (Symbian)** does not change and stays at 0.15.0.
+
+[1.6.0]: https://github.com/Yenis/portal-gems/releases/tag/v1.6.0
+
 ## [1.5.0] - 2026-12-30
 
 Paired devices can chat. And please update all your devices: paired devices

@@ -2,6 +2,10 @@
 // paired transfers, and the two halves of the pairing handshake, all on the
 // engine's two-step paired connections. The protocol logic lives in
 // @portalgems/core (pairedexchange.ts says what is stored when).
+//
+// The Ubuntu Touch app runs this file too, over its own `wormhole-rn`, `./native`
+// and `./server` (packages/app-ubuntu-touch/js). Another import here needs a
+// counterpart there; its bundle and its type check say so.
 
 import {
   beginPairedReceive,

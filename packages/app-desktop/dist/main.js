@@ -5711,11 +5711,12 @@ var smokeFill = (nth, value) => smokeExec(`(() => {
     el.dispatchEvent(new Event('focusout', { bubbles: true }));
     return true;
   })()`);
+var SMOKE_SAVED = /\b[Ss]aved (to|in|as) /;
 var smokeWaitFor = async (needle, timeoutMs) => {
   const start = Date.now();
   for (; ; ) {
     const text = await smokeExec("document.body.innerText");
-    if (text.includes(needle)) return;
+    if (typeof needle === "string" ? text.includes(needle) : needle.test(text)) return;
     if (Date.now() - start > timeoutMs) {
       throw new Error(`timed out waiting for "${needle}"; body: ${text.slice(0, 300)}`);
     }
@@ -5817,10 +5818,10 @@ async function runSmokePairedReceive() {
       console.log(`SMOKE:PAIRED-TEXT=${lines[lines.indexOf("Message received") + 1] ?? ""}`);
       break;
     }
-    if (text.includes("Do you want to receive this")) {
+    if (text.includes("Do you want to receive th")) {
       console.log("SMOKE:PAIRED-CONFIRM");
       await smokeClick("Accept");
-      await smokeWaitFor("Saved", 9e4);
+      await smokeWaitFor(SMOKE_SAVED, 9e4);
       break;
     }
     if (text.includes("Something went wrong") || text.includes("Nothing arrived")) {
@@ -6046,7 +6047,7 @@ async function runSmoke(code, cancelInstead) {
     await waitFor("Transfer cancelled", 15e3);
     console.log("SMOKE:CANCELLED-OK");
   } else {
-    await waitFor("Do you want to receive this", 45e3);
+    await waitFor("Do you want to receive th", 45e3);
     console.log("SMOKE:CONFIRM-VISIBLE");
     await clickButton("Accept");
     const conflict = process.env.PG_SMOKE_CONFLICT;
@@ -6055,9 +6056,9 @@ async function runSmoke(code, cancelInstead) {
       console.log("SMOKE:CONFLICT-VISIBLE");
       await clickButton(conflict === "overwrite" ? "Overwrite" : "Keep both");
     }
-    await waitFor("Saved", 9e4);
+    await smokeWaitFor(SMOKE_SAVED, 9e4);
     const saved = await exec(
-      "document.body.innerText.split('\\n').find((l) => l.startsWith('Saved')) ?? ''"
+      "document.body.innerText.split('\\n').find((l) => /\\b[Ss]aved (to|in|as) /.test(l)) ?? ''"
     );
     console.log(`SMOKE:SAVED=${saved}`);
     console.log("SMOKE:RECEIVE-OK");

@@ -3,7 +3,8 @@
 The single document to read before building new features. Deferred work with
 its reasoning lives in `docs/BACKLOG.md`; the Symbian client has its own map
 in `docs/SYMBIAN.md`. This describes the
-released 1.5.0 (2026-12-30); what was verified, and how, is in section 8.
+released 1.6.0 (2026-12-31), with the Ubuntu Touch app 1.0.0; what was
+verified, and how, is in section 8.
 Per-phase discovery notes live in the other `docs/*.md` files; this is the
 consolidated map.
 
@@ -28,6 +29,11 @@ consolidated map.
                         mailbox server + transit relay
               (PortalGems, public or your own; direct TCP when possible)
 ```
+
+The Ubuntu Touch app (`packages/app-ubuntu-touch`, C++ and QML) stands beside
+these two: `packages/core` bundled for Qt's JavaScript engine above, and
+`native/wormhole-ut`, a C interface over `native/wormhole-core`, below. See
+"The Ubuntu Touch app" in section 4.
 
 ## 1. The engine - `native/wormhole-core`
 
@@ -309,6 +315,16 @@ the host and under qemu-arm. The `--ignored` round trips stay manual.
 - Loaded in the Electron **main** process (`src/engine.ts`); renderer talks
   via IPC (`pg:*` handlers in `src/main.ts`, exposed by `src/preload.ts`,
   events streamed on `pg:event {id, event, ...}`).
+
+### Ubuntu Touch - `native/wormhole-ut` (a C interface)
+
+A static library over `wormhole-core` with four functions, in
+`include/wormhole_ut.h`: requests go in and events come back as JSON.
+`src/engine.cpp` hands them to QML, and `js/wormhole.ts` gives them the names
+of `packages/wormhole-rn`, so that Android's `pairing.ts` and `server.ts` run
+there unchanged. A new engine capability needs a method in `src/lib.rs` and
+its counterpart in `js/wormhole.ts`; `native/wormhole-ut` has its own
+`cargo test`.
 
 ## 3. Shared logic - `packages/core`
 
@@ -966,12 +982,13 @@ notification permission - the one `withTransferService` already asks for.
 The JavaScript is still running at that point because the foreground service
 is what kept the transfer alive.
 
-### About and licenses (all three apps)
+### About and licenses (all apps)
 
 GPLv3 asks that whoever receives the app is shown the license and where the
 source is, and the components it bundles have notices of their own. So:
 
-- `About` (desktop) and `AboutScreen` (Android), reached from the Help &
+- `About` (desktop), `AboutScreen` (Android) and `AboutPage.qml` (Ubuntu
+  Touch), reached from the Help &
   settings card, show the installed version (`pg:version` ->
   `app.getVersion()`; `appVersion` from the package manager, not a number
   copied into the JavaScript), the GPL notice, `SOURCE_URL`, a line on
@@ -985,13 +1002,17 @@ source is, and the components it bundles have notices of their own. So:
   `dependencies`, Rust crates from `cargo metadata` (normal dependencies
   only), plus a short table in the script for what no package manager
   reports - Electron and Chromium, the Android libraries Gradle pulls in,
-  and the code vendored into the Symbian client. The same run writes
+  and the code vendored into the Symbian client. The Ubuntu Touch app takes
+  single files out of npm packages; `TOUCH_BUNDLED` in the script names
+  those, and `js/build.mjs` stops at a package or a version that is not in
+  the list. The same run writes
   `THIRD-PARTY-LICENSES.txt` at the repository root: the lists, then every
   distinct license text with the components it came with. The desktop
   installers carry that file and `LICENSE` in their resources folder
   (`extraResources`).
 - **Run the script after changing a dependency and before a release**, and
-  commit both files. Nothing checks that they are current.
+  commit both files. But for the npm packages of the Ubuntu Touch app,
+  nothing checks that they are current.
 - The strings are `about.*` in all six languages; license names and texts
   stay in English.
 
@@ -1041,6 +1062,42 @@ change is confined to the Rust engine. Its tests run with no Symbian SDK
 (`cd native/wormhole-mini && make test && make test-arm`), so there is no
 excuse for letting it drift.
 
+### The Ubuntu Touch app
+
+`packages/app-ubuntu-touch` is plain QtQuick 2.12 over Qt 5.15, with the
+Android app's layout and core's colours. How it came to be, what was seen on
+the phone and how each part is tested is in `docs/UBUNTU-TOUCH-HANDOFF.md`.
+
+- **`js/` is what the pages stand on**, in TypeScript: core, Android's
+  `pairing.ts` and `server.ts`, and an object per transfer, pairing or chat
+  that a page shows (`sending.ts`, `receiving.ts`, `joining.ts`, `chat.ts`).
+  `node js/build.mjs` bundles it into `qml/js/core.js`, which is not
+  committed. Qt's engine is old and has faults of its own. The script rewords
+  what it can (arrow functions, spread in calls, the one BigInt) and refuses
+  the rest (`\p{...}` or a look behind in a pattern). **A change in
+  core or in those two Android files changes this app**; the `touch` job in
+  `test.yml` runs core's tests in Qt's engine and the apps against each other.
+- **`qml/`**: `ui/App.qml` holds the shared code, the language, the server
+  and the way from page to page, `ui/Theme.qml` colours and sizes, `pages/`
+  the pages, `platform/` what exists only on the phone and is loaded only
+  there. `Remote.qml` and `Drive.qml` are what the tests drive the app with,
+  and are not in a release.
+- **`src/`**: `files.cpp` is all that touches the user's files, `host.cpp`
+  the rest of the system. The app is unconfined, because a confined one can
+  neither read a folder nor save to Downloads.
+- **Texts** are core's. What only this app says is `touch.*` in
+  `js/owntexts.ts`. Where a sentence of core's is not true here - a
+  notification, scanning a QR code, protected storage - `REWORDED` there has
+  another, in all six languages; the build stops when core's sentence has
+  changed, so that both are looked at.
+- **Pairing secrets** are in `pairs.json` in the app's data folder, not
+  encrypted, mode 0600, replaced in one step. There is no keystore for apps.
+  PRIVACY.md and the "How it works" page say so.
+- **Leaving the app freezes it** after a moment, unless "Keep running in the
+  background" is on. A transfer that runs survives that; one that waits for
+  the other side starts again (`js/frozen.ts`), and a chat is closed and
+  opened again.
+
 ## 5. Build gotchas (cost hours; read before touching builds)
 
 1. npm `file:` symlinks: Metro needs `watchFolders` + `nodeModulesPaths` +
@@ -1074,7 +1131,9 @@ excuse for letting it drift.
    `wormhole_node.node`. The pipeline (create-release → linux/android/desktop
    matrix, each uploading binaries + `.sha256`) fires on any `v*` tag;
    `scripts/package-release.sh` collects local Linux/Android artifacts for
-   manual uploads. Android CI needs `cargo-ndk` + the three rustup Android
+   manual uploads. The `ubuntu-touch` job builds the click in Clickable's
+   Docker image and names it by that app's own version, not by the tag.
+   Android CI needs `cargo-ndk` + the three rustup Android
    targets (arm64, **armv7**, x86_64 - `release.yml` installs them) + keystore
    secrets (`ANDROID_KEYSTORE_BASE64` etc.).
 9. **Stale Metro bundle on incremental Android builds**: `assembleRelease`
@@ -1094,13 +1153,16 @@ excuse for letting it drift.
 ## 6. Feature recipes
 
 - **New UI string** → en.json + 5 translations (tests enforce) → use via `t()`.
+  Is it true on Ubuntu Touch as well? If not: `REWORDED` in its `owntexts.ts`.
 - **New engine capability** → wormhole-core generic fn (+cancel param) →
   ffi.rs uniffi export → `yarn ubrn:android` + `yarn prepare` →
-  wormhole-node napi fn → engine.ts/main.ts/preload.ts IPC → both UIs.
+  wormhole-node napi fn → engine.ts/main.ts/preload.ts IPC → both UIs; for
+  Ubuntu Touch a method in wormhole-ut and in its `js/wormhole.ts`.
 - **New setting** → mobile `get/setSetting` + desktop localStorage; add to
   both settings screens. (Example: the download-location picker -
   `pg-download-dir` on both platforms.)
-- **New screen** → Route union + screen component per app; strings in core.
+- **New screen** → Route union + screen component per app; strings in core. On
+  Ubuntu Touch a file in `qml/pages`, opened with `App.open`.
 
 ## 7. Security review (2026-10-11, after 1.4.3; fixes released in 1.4.4)
 

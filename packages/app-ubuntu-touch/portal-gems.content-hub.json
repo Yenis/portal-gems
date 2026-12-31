@@ -1,0 +1,4 @@
+{
+    "destination": ["all"],
+    "share": ["pictures", "videos", "music", "documents", "ebooks", "contacts", "events", "links", "text"]
+}

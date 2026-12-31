@@ -1,0 +1,24 @@
+{
+  "compilerOptions": {
+    "target": "ES2016",
+    "lib": ["ES2016", "ES2017.Object", "ES2017.String", "ES2017.SharedMemory"],
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "allowJs": true,
+    "noEmit": true,
+    "types": [],
+    "rootDirs": ["js", "../app-mobile/src"],
+    "paths": {
+      "wormhole-rn": ["./js/wormhole.ts"],
+      "@portalgems/core": ["./js/shared.ts"],
+      "@noble/hashes/hmac.js": ["./js/hmac.js"],
+      "@noble/hashes/*": ["../core/node_modules/@noble/hashes/*"],
+      "react-native": ["./js/react-native.d.ts"],
+      "i18next": ["../core/node_modules/i18next"]
+    }
+  },
+  "include": ["js/*.ts"]
+}
