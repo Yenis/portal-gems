@@ -1,7 +1,7 @@
 {
   "compilerOptions": {
-    "target": "ES2022",
-    "lib": ["ES2022", "DOM"],
+    "target": "ES2016",
+    "lib": ["ES2016", "ES2017.Object", "ES2017.String", "ES2017.SharedMemory"],
     "module": "esnext",
     "moduleResolution": "bundler",
     "strict": true,

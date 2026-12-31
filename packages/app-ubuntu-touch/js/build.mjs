@@ -114,6 +114,32 @@ function withoutSpreadCalls(code) {
 }
 
 /**
+ * Patterns Qt's engine cannot read: `\\p{...}`, a named group, a look behind,
+ * another flag than g, i, m and u. The type check does not see them, and
+ * esbuild only turns such a literal into a call that throws there.
+ */
+function onlyKnownPatterns(code) {
+  const refuse = (node, pattern, flags) => {
+    if (/\\p\{|\(\?</i.test(pattern) || /[^gimu]/.test(flags)) {
+      throw new Error("Qt's engine cannot read this pattern: " + node.getText());
+    }
+  };
+  const look = (node) => {
+    if (ts.isRegularExpressionLiteral(node)) {
+      const end = node.text.lastIndexOf('/');
+      refuse(node, node.text.slice(1, end), node.text.slice(end + 1));
+    }
+    const made = ts.isNewExpression(node) || ts.isCallExpression(node);
+    if (made && node.expression.getText() === 'RegExp') {
+      const [pattern, flags] = (node.arguments || []).map((a) => (ts.isStringLiteralLike(a) ? a.text : ''));
+      refuse(node, pattern || '', flags || '');
+    }
+    ts.forEachChild(node, look);
+  };
+  look(ts.createSourceFile('bundle.js', code, ts.ScriptTarget.ES2022, true));
+}
+
+/**
  * Builds, and takes every arrow function out. Qt's engine loses the `this` of
  * one that has another inside: `{ say: () => { if (isOpen()) this.change() } }`
  * called as `chat.say()` ran with `chat` for `this` (Qt 5.15.13).
@@ -131,6 +157,7 @@ async function bundle(options) {
   if (/=>/.test(code.replace(/\/\/.*|\/\*[\s\S]*?\*\//g, '').replace(/"(?:[^"\\\n]|\\.)*"/g, '""'))) {
     throw new Error('an arrow function is left in ' + options.outfile);
   }
+  if (!options.stdin) onlyKnownPatterns(code); // The tests may use what the app may not.
   await writeFile(options.outfile, withoutSpreadCalls(code));
 }
 

@@ -209,6 +209,10 @@ fn cancelling_gives_the_code_back() {
 fn cancelling_lets_go_of_what_is_kept() {
     let mailbox = TestMailbox::start();
     let (a, b) = met(&server_of(&mailbox));
+    // Tests run beside each other, and all of them are in this.
+    let open = Line::new().call("whatIsOpen", json!({})).unwrap();
+    let kept = open["kept"].as_array().unwrap();
+    assert!(kept.contains(&json!("sender")) && kept.contains(&json!("receiver")), "{open}");
     b.cancel();
     assert!(b.call("pairedRequest", json!({})).unwrap_err().contains("nothing of the kind"));
     a.cancel();

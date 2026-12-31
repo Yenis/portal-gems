@@ -8,6 +8,9 @@ The Ubuntu Touch app runs in Clickable's image for the computer, which has its
 Qt, without a screen. To build it, once and after every change:
 
     cd packages/app-ubuntu-touch && node js/build.mjs && tools/dev.sh computer
+
+With PG_UT_APP it is that program, started as it is: on Ubuntu 24.04, whose Qt
+is the phone's (.github/workflows/test.yml).
 """
 
 import base64
@@ -126,15 +129,26 @@ class UbuntuTouch(App):
         env = {**{k: v for k, v in os.environ.items() if k.startswith('QV4_')},
                'HOME': profile, 'XDG_RUNTIME_DIR': os.path.join(profile, 'run'),
                'QT_QPA_PLATFORM': 'offscreen', 'QT_QUICK_BACKEND': 'software'}
+        here = os.environ.get('PG_UT_APP')
+        self.inside = not here
+        command = ['dbus-run-session', '--', here or UT]
+        if self.inside:
+            command = ['docker', 'run', '--rm', '--init', '--name', self.name, '--network', 'host',
+                       '-u', f'{os.getuid()}:{os.getgid()}', '-v', f'{ROOT}:{ROOT}:ro',
+                       '-v', f'{os.path.dirname(profile)}:{os.path.dirname(profile)}',
+                       *(f'-e{k}={v}' for k, v in env.items()), UT_IMAGE, *command]
         self.process = subprocess.Popen(
-            ['docker', 'run', '--rm', '--init', '--name', self.name, '--network', 'host',
-             '-u', f'{os.getuid()}:{os.getgid()}', '-v', f'{ROOT}:{ROOT}:ro',
-             '-v', f'{os.path.dirname(profile)}:{os.path.dirname(profile)}',
-             *(f'-e{k}={v}' for k, v in env.items()), UT_IMAGE, 'dbus-run-session', '--', UT],
-            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            command, env={**os.environ, **({} if self.inside else env)}, start_new_session=True,
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+            stderr=open(os.path.join(profile, 'stderr.txt'), 'w'))
+        self.profile = profile
         self.lines = []
         threading.Thread(target=self.read, daemon=True).start()
-        self.wait('^START ', 30)
+        try:
+            self.wait('^START ', 30)
+        except Failed as e:
+            with open(os.path.join(profile, 'stderr.txt')) as f:
+                raise Failed(f'{e}\n{f.read()[-1500:]}') from None
         if url:
             self.command('server ' + url)
         if args:
@@ -163,7 +177,30 @@ class UbuntuTouch(App):
         self.command('quit')
         self.process.wait(20)
 
+    def complaints(self):
+        """What Qt has to say about the app's own QML."""
+        with open(os.path.join(self.profile, 'stderr.txt')) as f:
+            return [line.rstrip() for line in f if re.search(r'/qml/.*(Error|Warning|Unable|Cannot|loop)|\.js:\d+', line)
+                    and '/qml/platform/' not in line and 'module "' not in line]
+
+    def nothing_open(self, seconds=15):
+        """It has closed all it opened. A moment is allowed: some of it is
+        closed behind what the test saw."""
+        end = time.time() + seconds
+        while True:
+            mark = len(self.lines)
+            self.command('open')
+            now = self.wait('^OPEN:', after=mark)
+            if now == 'OPEN:0:':
+                return
+            if time.time() > end:
+                raise Failed(f'left open, as running:kept: {now[5:]}')
+            time.sleep(0.5)
+
     def kill(self):
+        if not self.inside:
+            super().kill()
+            return
         if self.process.poll() is None:
             subprocess.run(['docker', 'kill', self.name], stdout=subprocess.DEVNULL,
                            stderr=subprocess.DEVNULL)

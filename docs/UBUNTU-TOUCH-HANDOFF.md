@@ -84,6 +84,20 @@ which collects at every allocation: with both avoided, core's tests and whole
 pairings and transfers get through that. After a change here, or a crash
 nobody understands, run `scripts/qt-core-tests.py --gc` (section 9).
 
+**A change to Android's code or to core can bring one of these back**, and
+shows in that app only. What finds it, all of it on GitHub (`touch` in
+`.github/workflows/test.yml`, on Ubuntu 24.04, which has the phone's Qt):
+
+| What is wrong | What refuses it |
+|---|---|
+| A method or a name Qt's engine does not have | `npm run typecheck`. `lib` in `tsconfig.json` and `js/engine.d.ts` name exactly what there is |
+| A pattern it cannot read | `js/build.mjs` |
+| An import only Android has, or one that means something else here | The type check (`js/contract.ts`) and the bundle |
+| A connection, an offer or an archive that nobody closes: Android closes what is forgotten, nothing does here | `scripts/shared-pairing-smoke.py`, which asks the engine what is open after every part |
+| Anything else that goes wrong only when it runs | The same script, and `scripts/qt-core-tests.py` |
+
+Each was tried on 2026-12-31 by breaking `pairing.ts` that way.
+
 It is slow at hashing: 300 HMACs took 515 ms on the phone, and Qt's own
 (`QMessageAuthenticationCode`) 8 ms for the same bytes. So the bundle takes
 HMACs from Qt (`js/hmac.js`). 300 whole codes take 386 ms on the phone, without
@@ -239,6 +253,7 @@ real desktop app and `dev_mailbox`:
 | Script | What it plays |
 |---|---|
 | `scripts/ubuntu-touch-smoke.py` | Pairing from either side; texts, files, folders and selections, paired and with codes, both ways where the desktop's smoke runs can; one declined, one cancelled, the app killed after the handshake, a list of pairings that cannot be read |
+| `scripts/shared-pairing-smoke.py` | Two of these apps with each other, without the desktop app: invitations, transfers and a chat, refusals, cancels, a list of pairings that cannot be stored; and nothing left open after any of it |
 | `scripts/chat-smoke.py --ubuntu-touch a`, and `b` | The chat cases of the desktop and the Nokia: bursts, both at once, cancel and retry, forgetting, nobody there, killed while sending, the server away for a while |
 
 Both compare what arrived and the secrets either side holds afterwards.

@@ -40,6 +40,7 @@
 //! | `listNameplates` | server | the slots claimed |
 //! | `pollOpen` | server | the poll |
 //! | `pollList` | | the slots claimed; the poll, unless it failed |
+//! | `whatIsOpen` | | `{running, kept}`: calls besides this one, and names; for tests |
 //!
 //! `server` is `{rendezvousUrl?, transitUrl?}`, `hello` is `{wants, base}`,
 //! and `prepared` the number an archive is kept under.
@@ -81,6 +82,19 @@ enum Kept {
     Receiver(PairedReceiver),
     Text(PendingText),
     Poll(NameplatePoll),
+}
+
+impl Kept {
+    fn name(&self) -> &'static str {
+        match self {
+            Kept::Archive(_) => "archive",
+            Kept::Offer(_) => "offer",
+            Kept::Sender(_) => "sender",
+            Kept::Receiver(_) => "receiver",
+            Kept::Text(_) => "text",
+            Kept::Poll(_) => "poll",
+        }
+    }
 }
 
 /// What is going on, and what is kept, by its number.
@@ -338,6 +352,11 @@ async fn run(id: u32, method: &str, args: Value, cancel: impl Future<Output = ()
             let listed = or_cancel(poll.list(), cancel).await.map_err(fail)?;
             keep(id, Kept::Poll(poll))?;
             return Ok(json!(listed));
+        },
+        "whatIsOpen" => {
+            let calls = calls();
+            let kept: Vec<_> = calls.kept.values().map(Kept::name).collect();
+            return Ok(json!({ "running": calls.cancels.len() - 1, "kept": kept }));
         },
         _ => return Err(format!("the engine has no call {method}")),
     }

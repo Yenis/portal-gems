@@ -33,6 +33,9 @@ Item {
         "pair-host": pairHost,
         "pair-join": pairJoin,
         "devices": devices,
+        "open": function() {
+            core.whatIsOpen().then(function(now) { say("OPEN:" + now.running + ":" + now.kept.join(",")); });
+        },
         "remove-devices": removeDevices,
 
         // To and from the device used last.

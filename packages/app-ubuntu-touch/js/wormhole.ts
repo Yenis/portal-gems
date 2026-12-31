@@ -336,3 +336,8 @@ export async function openNameplatePoll(
   const { line } = await open<null>('pollOpen', { server }, options);
   return { list: () => line.call('pollList'), close: () => line.drop() };
 }
+
+/** What nobody has closed yet: for tests, which expect nothing at their end. */
+export function whatIsOpen(): Promise<{ running: number; kept: string[] }> {
+  return new Line().call('whatIsOpen');
+}
