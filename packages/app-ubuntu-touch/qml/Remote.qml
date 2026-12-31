@@ -75,6 +75,8 @@ Item {
             App.open(name, JSON.parse(argument.substring(name.length) || "{}"));
         },
         "back": function() { App.back(); },
+        // The text with this key, in the language there is.
+        "says": function(key) { say("SAYS:" + App.t(key)); },
         "page": function() { say("PAGE:" + App.pages.get(App.pages.count - 1).page + ":" + App.pages.count); },
         "theme": function(name) { Theme.choose(name); },
         "colors": function() { say("COLORS:" + Theme.background + ":" + Theme.text); },

@@ -12,7 +12,7 @@ export type Component = readonly [name: string, version: string, license: string
  * run that after changing one; never edit `licenses.json` by hand.
  */
 export const COMPONENTS = licenses as unknown as Record<
-  'desktop' | 'android' | 'symbian',
+  'desktop' | 'android' | 'touch' | 'symbian',
   readonly Component[]
 >;
 

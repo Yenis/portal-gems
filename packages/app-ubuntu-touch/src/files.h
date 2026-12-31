@@ -39,6 +39,9 @@ public:
     Q_INVOKABLE void unstage(const QString &staged) const;
     // Those a run that was ended left in `folder`.
     Q_INVOKABLE void unstageOld(const QString &folder) const;
+    // What other apps shared with a run that ended before it gave it back. A
+    // link to a file keeps its space taken after the file itself is deleted.
+    Q_INVOKABLE void dropOldShared() const;
     // [{name, path, isFolder}], hidden ones too.
     Q_INVOKABLE QVariantList staged(const QString &staged) const;
 

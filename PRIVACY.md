@@ -1,6 +1,6 @@
 # Privacy
 
-Last updated: 2026-12-29
+Last updated: 2026-12-31
 
 PortalGems moves files and messages from one device to another. It has no
 accounts, no analytics, no advertising and no telemetry, and the people who
@@ -21,13 +21,18 @@ Everything the app stores is stored locally and never uploaded:
   suggest pairing again). On Android this is held in encrypted storage
   backed by the system keystore; on the desktop it is encrypted with the
   operating system's keychain where one is available, in a file only your
-  account can read; on Symbian it is in the app's private directory.
+  account can read; on Symbian it is in the app's private directory. On
+  Ubuntu Touch, which has no such storage for apps, it is **not encrypted**:
+  it is in a file that only your user account can read. Ordinary apps on
+  the phone are confined and cannot reach it; an app that runs unconfined
+  can, and so can anyone who has your phone unlocked.
 - **Settings** - language, theme, download folder, device name, which
-  connection server you chose, and whether notifications and chat are on.
+  connection server you chose, and whether notifications and chat are on
+  (on Ubuntu Touch there are no notifications).
 
-The app keeps no history of your transfers. On the desktop and Android it
-notes, for each paired device, only when the last transfer with it
-finished, so that the device used last is listed first; the time is never
+The app keeps no history of your transfers. On the desktop, Android and
+Ubuntu Touch it notes, for each paired device, only when the last transfer
+with it finished, so that the device used last is listed first; the time is never
 shown, and on Symbian the order of the list does the same job. Removing a
 paired device deletes its secret. Because the secret changes, a copy of
 it - in a backup, say - stops working after the next transfers, and a
@@ -37,6 +42,14 @@ On the desktop, uninstalling leaves the app's profile folder behind, as
 desktop programs usually do; deleting that folder removes the rest
 (`~/.config/portalgems-desktop` on Linux, `%APPDATA%\portalgems-desktop`
 on Windows, `~/Library/Application Support/portalgems-desktop` on macOS).
+On Ubuntu Touch the app's folders may stay behind in the same way:
+`~/.local/share/portal-gems.yenis`, which holds the pairings and settings,
+and `~/.cache/portal-gems.yenis`.
+
+When you share something to PortalGems on Ubuntu Touch, the system puts it
+in the app's cache folder for it. PortalGems has it removed once you are
+done with sending it. If the app is closed before that, it stays there until
+the app is started again an hour or more later.
 
 ### Chat
 
@@ -53,12 +66,16 @@ conversation is held in the app's memory and nowhere else:
   was last changed. That tells of a chat or a transfer, not which, or with
   whom.
 - On Android a chat cannot be captured in a screenshot and is not shown among
-  the recent apps. On the desktop it can.
+  the recent apps. On the desktop and on Ubuntu Touch it can.
 - On Android a chat goes on when the screen is off or another app is in front,
   until an hour has passed without a message. A notification says that a chat
   is open, and that a message has come if one has; it never says from whom, or
   what. If you have switched on Android's own notification history, Android
   notes those two notifications there.
+- On Ubuntu Touch the chat closes when you leave the app or the screen goes
+  off, and opens again when you come back. If you switch on "Keep running in
+  the background", it goes on for as long as on Android. Nothing on the
+  screen says so meanwhile.
 - On Symbian a chat goes on in the same way after the red key. When a message
   comes meanwhile, the phone says so in a short note on the screen, without a
   name or the text.
@@ -166,6 +183,19 @@ how long they are.
 
 Files are read only when you pick or share them, and written only to the
 download location you chose.
+
+## Access to your files (Ubuntu Touch)
+
+The app runs unconfined: the system does not limit what it can reach.
+Confined, it could neither send a folder you choose nor save to Downloads.
+Files are read only when you pick or share them - the app's own file browser
+shows names, sizes and small previews of the folder you open in it - and
+written only to the download location you chose, Downloads at first.
+
+"Keep running in the background" adds PortalGems to the system's own list of
+apps that are not paused. It is off until you switch it on, and switching it
+off takes the app out of the list. While an open chat goes on in the
+background, the phone is asked not to fall asleep.
 
 ## Children, sale of data, third parties
 

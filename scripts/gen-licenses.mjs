@@ -24,9 +24,14 @@
 // apps are built on, the Android libraries pulled in by Gradle, and the
 // code vendored into the Symbian client.
 //
+// The Ubuntu Touch app takes single files out of npm packages, so those are
+// named in TOUCH_BUNDLED; its js/build.mjs refuses to bundle one that is not
+// in the list, or not in that version.
+//
 // Run it after changing a dependency and before a release. It needs
-// `npm install` done in packages/app-desktop and packages/app-mobile, and
-// cargo able to resolve native/wormhole-core and native/wormhole-node.
+// `npm install` done in packages/core, packages/app-desktop,
+// packages/app-mobile and packages/app-ubuntu-touch, and cargo able to resolve
+// native/wormhole-core, native/wormhole-node and native/wormhole-ut.
 
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -53,10 +58,20 @@ const EXTRA = {
     ['ZXing Android Embedded', '', 'Apache-2.0', 'https://github.com/journeyapps/zxing-android-embedded/blob/master/COPYING'],
     ['Kotlin standard library', '', 'Apache-2.0', 'https://github.com/JetBrains/kotlin/blob/master/license/LICENSE.txt'],
   ],
+  touch: [
+    ['Qt', '5.15', 'LGPL-3.0, comes with the system', 'https://doc.qt.io/qt-5/lgpl.html'],
+  ],
   symbian: [
     ['TweetNaCl', '20140427', 'Public domain', 'https://tweetnacl.cr.yp.to/'],
     ['PGP word list', '', 'Public domain', 'https://en.wikipedia.org/wiki/PGP_word_list'],
   ],
+};
+
+/** The npm packages in the Ubuntu Touch app's bundle, and who installs them. */
+const TOUCH_BUNDLED = {
+  '@noble/hashes': 'core',
+  dijkstrajs: 'app-ubuntu-touch',
+  qrcode: 'app-ubuntu-touch',
 };
 
 // ---- npm ------------------------------------------------------------------
@@ -108,6 +123,16 @@ function npmComponents(appDir) {
   );
 }
 
+/** The packages of TOUCH_BUNDLED, without what they depend on. */
+function bundledComponents(bundled) {
+  return Object.entries(bundled).map(([name, installer]) => {
+    const dir = resolvePackage(name, at('packages', installer));
+    if (!dir) throw new Error(`${name} is not installed in packages/${installer}`);
+    const pkg = readJson(path.join(dir, 'package.json'));
+    return { name, version: pkg.version, license: licenseOf(pkg), dir };
+  });
+}
+
 // ---- cargo ----------------------------------------------------------------
 
 /** Every crate the root package of `crateDir` depends on at run time. */
@@ -138,7 +163,7 @@ function cargoComponents(crateDir) {
   return [...seen]
     .map((id) => packages.get(id))
     // The engine and the bindings are this project's own.
-    .filter((p) => !['wormhole-core', 'wormhole-node'].includes(p.name))
+    .filter((p) => !['wormhole-core', 'wormhole-node', 'wormhole-ut'].includes(p.name))
     .map((p) => ({
       name: p.name,
       version: p.version,
@@ -193,6 +218,11 @@ const platforms = {
     ...npmComponents(at('packages', 'app-mobile')),
     ...core,
   ]),
+  touch: dedupe([
+    ...extra('touch'),
+    ...bundledComponents(TOUCH_BUNDLED),
+    ...cargoComponents(at('native', 'wormhole-ut')),
+  ]),
   symbian: dedupe(extra('symbian')),
 };
 
@@ -209,7 +239,7 @@ fs.writeFileSync(
 
 // ---- THIRD-PARTY-LICENSES.txt ---------------------------------------------
 
-const TITLES = { desktop: 'Desktop (Linux, Windows, macOS)', android: 'Android', symbian: 'Symbian (PortalGems Mini)' };
+const TITLES = { desktop: 'Desktop (Linux, Windows, macOS)', android: 'Android', touch: 'Ubuntu Touch', symbian: 'Symbian (PortalGems Mini)' };
 const out = [];
 out.push('PortalGems - third-party components');
 out.push('====================================');

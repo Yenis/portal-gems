@@ -158,6 +158,23 @@ void Files::unstageOld(const QString &folder) const
         unstage(one.absoluteFilePath());
 }
 
+void Files::dropOldShared() const
+{
+    // Where Content Hub puts it, in a folder for each time (ContentImport.qml).
+    // Those of the last hour stay: what is shared may be why the app starts.
+    const QString hub = QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + "/HubIncoming";
+    const auto before = QDateTime::currentDateTime().addSecs(-3600);
+    QStringList old;
+    for (const QFileInfo &one : QDir(hub).entryInfoList(QDir::Dirs | QDir::NoSymLinks | QDir::NoDotAndDotDot)) {
+        if (one.lastModified() < before)
+            old.append(one.absoluteFilePath());
+    }
+    std::thread([old] {
+        for (const QString &folder : old)
+            QDir(folder).removeRecursively();
+    }).detach();
+}
+
 QVariantList Files::staged(const QString &staged) const
 {
     QVariantList out;

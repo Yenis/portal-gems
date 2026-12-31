@@ -207,7 +207,7 @@ Page {
                         App.switchChat(true);
                     }
                 }
-                PushButton { ghost: true; text: App.t("explainChat.title"); onClicked: App.open("Explain") }
+                PushButton { ghost: true; text: App.t("explainChat.title"); onClicked: App.open("Explain", { about: "explainChat" }) }
                 PushButton { ghost: true; text: App.t("common.cancel"); onClicked: chatCard.warning = false }
             }
         }
@@ -235,7 +235,7 @@ Page {
             visible: App.chatState !== "off"
             ghost: true
             text: App.t("explainChat.title")
-            onClicked: App.open("Explain")
+            onClicked: App.open("Explain", { about: "explainChat" })
         }
     }
 

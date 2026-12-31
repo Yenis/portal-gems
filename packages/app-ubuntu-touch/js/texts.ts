@@ -7,7 +7,7 @@ import en from '../../core/src/i18n/en.json';
 import es from '../../core/src/i18n/es.json';
 import fr from '../../core/src/i18n/fr.json';
 import ru from '../../core/src/i18n/ru.json';
-import { INSTEAD, OWN_TEXTS, SYSTEM } from './owntexts';
+import { OWN_TEXTS, REWORDED, SYSTEM } from './owntexts';
 
 const TEXTS: Record<string, object> = { en, de, bs, ru, fr, es };
 
@@ -50,11 +50,27 @@ export function translate(
   key: string,
   values: Record<string, unknown> = {}
 ): string {
-  let text = INSTEAD[key]?.[language] ?? find(language, key) ?? find('en', key) ?? key;
+  let text = find(language, key) ?? find('en', key) ?? key;
+  for (const { keys, in: said } of REWORDED) {
+    if (keys.indexOf(key) >= 0) text = text.replace(said[language][0], () => said[language][1]);
+  }
   if (CLOSED_BY_ANDROID.indexOf(key) >= 0) text = text.replace('Android', SYSTEM[language]);
   return text.replace(/\{\{(\w+)\}\}/g, (all, name) =>
     values[name] === undefined ? all : String(values[name])
   );
+}
+
+/** The shared texts that lack the sentence REWORDED has another for. */
+export function outdated(): string[] {
+  const all: string[] = [];
+  for (const { keys, in: said } of REWORDED) {
+    for (const key of keys) {
+      for (const { id } of LANGUAGES) {
+        if (!(find(id, key) ?? '').includes(said[id]?.[0] ?? '?')) all.push(`${key} in ${id}`);
+      }
+    }
+  }
+  return all;
 }
 
 /** `translate` in one language, as packages/core takes it. */

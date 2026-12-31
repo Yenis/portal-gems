@@ -14,9 +14,10 @@ The system's part, Content Hub, is only on the phone.
 import json
 import os
 import shutil
+import time
 from urllib.parse import quote
 
-from smokeapps import Failed
+from smokeapps import UT_PACKAGE, Failed
 from tapruns import in_step, pair, play, state, tree, two
 
 CODE = 'Someone else - use a one-time code'
@@ -112,6 +113,25 @@ def to_device(run):
     run.ok('one file, cancelled and tried again, and a link')
 
 
+def left_behind(run):
+    """What a run that was killed never gave back goes at the next start."""
+    hub = run.path('a', '.cache', UT_PACKAGE, 'HubIncoming')
+    original = run.path('a', 'Pictures/playa 1.png')
+    for name in ('1', '2'):
+        os.makedirs(os.path.join(hub, name))
+        os.link(original, os.path.join(hub, name, 'playa 1.png'))
+    two_hours_ago = time.time() - 7200
+    os.utime(os.path.join(hub, '1'), (two_hours_ago, two_hours_ago))
+    a = run.app('a')
+    end = time.time() + 10
+    while os.path.exists(os.path.join(hub, '1')) and time.time() < end:
+        time.sleep(0.1)
+    expect('the old one is still there', os.listdir(hub) == ['2'])
+    expect('a new one is gone, or the original', os.listdir(os.path.join(hub, '2')) == ['playa 1.png']
+           and os.path.exists(original))
+    run.ok('what was shared and never given back')
+
+
 def by_code(run):
     a, b = run.app('a'), run.app('b')
     # A code waits already, and goes on waiting.
@@ -170,4 +190,4 @@ def by_code(run):
 
 
 if __name__ == '__main__':
-    play(to_device, by_code)
+    play(left_behind, to_device, by_code)

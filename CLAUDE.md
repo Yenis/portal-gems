@@ -24,7 +24,9 @@ themselves. No exceptions.
   `guide.*` in `packages/core/src/i18n/*.json` (all six languages), the
   section lists in `app-mobile/src/screens/GuideScreen.tsx` and `Guide` in
   `app-desktop/src/renderer/App.tsx`, and `KHelpText` (Options > Help) in
-  `packages/app-symbian/src/whminiapp.cpp`
+  `packages/app-symbian/src/whminiapp.cpp`. The Ubuntu Touch app shows the
+  same `guide.*` (`qml/pages/ExplainPage.qml`); a sentence that is not true
+  there gets another in `REWORDED`, `packages/app-ubuntu-touch/js/owntexts.ts`
 - Historical: `PLAN.md` (original plan), `docs/phase*.md` (discovery notes)
   and `docs/MULTI-FILE-DESIGN.md` (why multi-file transfers work the way
   they do; the current summary is in ARCHITECTURE.md)
@@ -34,6 +36,7 @@ themselves. No exceptions.
   after regenerating run `scripts/ubrn-postgen.sh` - chained in `yarn
   ubrn:android`; then `yarn prepare` and restart Metro with `--reset-cache`)
 - Apps: `packages/app-mobile` (RN 0.85), `packages/app-desktop` (Electron +
-  React DOM) · shared logic: `packages/core` (tokens, i18n, pairing, errors)
+  React DOM), `packages/app-ubuntu-touch` (Qt/QML, over
+  `native/wormhole-ut`; `docs/UBUNTU-TOUCH-HANDOFF.md`) · shared logic: `packages/core` (tokens, i18n, pairing, errors)
 - Release keystore: `packages/app-mobile/android/app/portalgems-release.keystore`
   + `keystore.properties` - gitignored, never commit, user must back up.

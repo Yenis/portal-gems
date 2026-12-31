@@ -142,6 +142,35 @@ function onlyKnownPatterns(code) {
 }
 
 /**
+ * The About page names what is in the app: every npm package in the bundle
+ * has to be in the list scripts/gen-licenses.mjs made, in its version.
+ */
+async function onlyNamedPackages(inputs) {
+  const licenses = JSON.parse(await readFile(path.join(core, 'src/licenses.json'), 'utf8'));
+  const named = new Set(licenses.touch.map(([name, version]) => `${name}@${version}`));
+  for (const input of Object.keys(inputs)) {
+    const [, folder] = /^(.*node_modules\/(?:@[^/]+\/)?[^/]+)\//.exec(input) || [];
+    if (!folder) continue;
+    const { name, version } = JSON.parse(await readFile(path.join(process.cwd(), folder, 'package.json'), 'utf8'));
+    if (!named.has(`${name}@${version}`)) {
+      throw new Error(`${name} ${version} is not on the About page: see TOUCH_BUNDLED in scripts/gen-licenses.mjs`);
+    }
+  }
+}
+
+/** The sentences this app says otherwise have to be in the shared texts. */
+async function onlyKnownSentences() {
+  const { outputFiles } = await build({
+    bundle: true, format: 'esm', write: false, entryPoints: [path.join(here, 'texts.ts')],
+  });
+  const { outdated } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'));
+  const texts = outdated();
+  if (texts.length > 0) {
+    throw new Error('packages/core has other words now, look at REWORDED in js/owntexts.ts: ' + texts.join(', '));
+  }
+}
+
+/**
  * Builds, and takes every arrow function out. Qt's engine loses the `this` of
  * one that has another inside: `{ say: () => { if (isOpen()) this.change() } }`
  * called as `chat.say()` ran with `chat` for `this` (Qt 5.15.13).
@@ -150,7 +179,8 @@ function onlyKnownPatterns(code) {
  * esbuild 0.25 forgets to keep `this` for an arrow function in a field.
  */
 async function bundle(options) {
-  const { outputFiles } = await build({ ...common, ...options, write: false });
+  const { outputFiles, metafile } = await build({ ...common, ...options, write: false, metafile: true });
+  if (!options.stdin) await onlyNamedPackages(metafile.inputs);
   const { code } = await transform(outputFiles[0].text, {
     supported: { arrow: false },
     charset: 'ascii',
@@ -163,6 +193,7 @@ async function bundle(options) {
   await writeFile(options.outfile, withoutSpreadCalls(code));
 }
 
+await onlyKnownSentences();
 await mkdir(path.join(app, 'qml/js'), { recursive: true });
 await bundle({
   entryPoints: [path.join(here, 'core.ts')],

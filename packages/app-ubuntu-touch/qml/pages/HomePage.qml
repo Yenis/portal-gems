@@ -1,10 +1,7 @@
 import QtQuick 2.12
 import "../ui"
 
-/*
- * The Android app's home. What does nothing yet is dimmed: the pages to read
- * come with step 8 of docs/UBUNTU-TOUCH-HANDOFF.md, section 7.
- */
+// The Android app's home.
 Page {
     id: page
     first: true
@@ -88,9 +85,9 @@ Page {
 
     Card {
         title: App.t("home.moreTitle")
-        PushButton { ghost: true; enabled: false; text: App.t("home.explainLink") }
-        PushButton { ghost: true; enabled: false; text: App.t("home.guideLink") }
+        PushButton { ghost: true; text: App.t("home.explainLink"); onClicked: App.open("Explain") }
+        PushButton { ghost: true; text: App.t("home.guideLink"); onClicked: App.open("Explain", { about: "guide" }) }
         PushButton { ghost: true; text: App.t("home.settingsLink"); onClicked: App.open("Settings") }
-        PushButton { ghost: true; enabled: false; text: App.t("home.aboutLink") }
+        PushButton { ghost: true; text: App.t("home.aboutLink"); onClicked: App.open("About") }
     }
 }

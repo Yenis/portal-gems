@@ -16,3 +16,4 @@ export * from '../../core/src/chatbackground';
 export * from '../../core/src/files';
 export * from '../../core/src/servers';
 export * from '../../core/src/errors';
+export * from '../../core/src/about';

@@ -142,6 +142,7 @@ QtObject {
             app.devicesTrouble = list.error;
         });
         files.unstageOld(core.setting(core.DOWNLOAD_FOLDER) || files.downloads);
+        files.dropOldShared();
         open("Home");
     }
 }

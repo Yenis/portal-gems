@@ -25,8 +25,8 @@ you would rather not be named. There is no bug bounty.
 
 ## What is covered
 
-- The Android app, the desktop app (Linux, Windows, macOS) and PortalGems
-  Mini for Symbian.
+- The Android app, the Ubuntu Touch app, the desktop app (Linux, Windows,
+  macOS) and PortalGems Mini for Symbian.
 - The engine (`native/wormhole-core`), the C client (`native/wormhole-mini`)
   and the pairing scheme (`packages/core/src/pairing.ts`), including the
   rotation of the pairing secret (`rotation.ts` and `pairedexchange.ts`

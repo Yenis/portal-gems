@@ -262,14 +262,14 @@ One step and one commit at a time; Yenis runs git and tests between steps.
      **[device]**; whether the phone would sleep without it was not seen.
      Transfers do not ask for it: one went on with the screen locked.
    - Where a shared text is not true of this phone, `js/owntexts.ts` has
-     another under the same key (`INSTEAD`), or another word for "Android"
-     (`SYSTEM`).
+     sentence for it (`REWORDED`), or another word for "Android" (`SYSTEM`).
    - Pressing a message long copies it. As text to select it would keep the
      list from being scrolled.
    - Android also keeps the chat out of screenshots and the list of open apps.
      There is no such thing here, which belongs in the privacy text (8).
-7. Sharing from other apps. **Done**, but for a try with real apps on the
-   phone:
+7. Sharing from other apps. **Done**; Yenis tried it with the phone's own apps
+   **[device]**: Gallery with this app open and closed, the file manager or
+   the browser, and over an open chat.
    - `qml/platform/ContentImport.qml` takes what comes by "Share" and by "Open
      with". The hub makes hard links to the originals, or copies from another
      disk, in a folder of the app's cache; `finalize` removes that folder and
@@ -278,14 +278,27 @@ One step and one commit at a time; Yenis runs git and tests between steps.
    - `js/sharing.ts`: files go as files, texts and links as a message, which
      the Android app does not take. If one of several files cannot be read,
      nothing is sent.
+   - An app that is closed before that gives nothing back, and a link keeps the
+     space of a file that was deleted taken: one of 150 MB was found on the
+     phone. `Files::dropOldShared` clears those older than an hour at the next
+     start.
    - `App.shared` puts the page over those that are there, and they go on: a
      chat, a code that waits, a transfer. `App.home` then leads back to them
      (`floors`).
    - It asks also when there are no paired devices, unlike Android, which
      shows a code at once.
 8. The guide, About and licences, the six languages; README, PRIVACY.md and
-   ARCHITECTURE.md.
-9. Packaging and the release.
+   ARCHITECTURE.md. **Done**:
+   - `ExplainPage.qml` is all three pages to read, `AboutPage.qml` the licences.
+     The words are core's, but for the sentences in `REWORDED`.
+   - README and PRIVACY.md speak of the app as one that can be downloaded, so
+     they are to reach `master` together with the release, not before.
+9. Packaging and the release. To settle or try there:
+   - the README names the file `PortalGems-<version>-ubuntu-touch-arm64.click`,
+     and gives commands to build it that were not run as they stand;
+   - how one installs a downloaded click on the phone, for the README;
+   - the manifest shows the maintainer's e-mail address to everyone;
+   - an entry in CHANGELOG.md.
 
 ## 8. What the trial app showed
 
@@ -321,11 +334,11 @@ real desktop app and `dev_mailbox`:
 |---|---|
 | `scripts/ubuntu-touch-smoke.py` | Pairing from either side; texts, files, folders and selections, paired and with codes, both ways where the desktop's smoke runs can; one declined, one cancelled, the app killed after the handshake, a list of pairings that cannot be read |
 | `scripts/shared-pairing-smoke.py` | Two of these apps with each other, without the desktop app: invitations, transfers and a chat, refusals, cancels, a list of pairings that cannot be stored; and nothing left open after any of it |
-| `scripts/ubuntu-touch-ui-smoke.py` | The pages, tapped and typed in: the cut and paste menu by touch in each kind of field; what is chosen shows at once and is there after a restart, light and dark, a code given back when the app ends, no complaints from Qt. With a folder behind it, pictures of the pages |
+| `scripts/ubuntu-touch-ui-smoke.py` | The pages, tapped and typed in: the cut and paste menu by touch in each kind of field; what is chosen shows at once and is there after a restart, light and dark, a code given back when the app ends, the pages to read and what they say only here, no complaints from Qt. With a folder behind it, pictures of the pages |
 | `scripts/ubuntu-touch-transfer-smoke.py` | Two of these apps, by tapping: things ticked across folders, a message, a name that is taken, declined, cancelled, a new folder, a folder that is gone or cannot be written, a wrong code, the server away, a folder longer than the screen |
 | `scripts/ubuntu-touch-pairing-smoke.py` | Two of these apps, by tapping: pairing with a code and with the text, the same two again, rename and remove, transfers and messages both ways, declined, cancelled, nobody there, either app frozen while it looks for the other, a list that cannot be read; the secrets of both after each |
 | `scripts/ubuntu-touch-chat-smoke.py` | Two of these apps, by tapping: chat switched on and off, messages both ways, copied, too long, more than fit; a draft kept, forgotten, the device removed; the app left with and without "Keep running"; the server away; the public server, an old pairing |
-| `scripts/ubuntu-touch-share-smoke.py` | Two of these apps, by tapping: files, a folder, a link and a text as another app would share them, to a device and with a code; over an open chat, over a code that waits; given back in the end; one that is gone |
+| `scripts/ubuntu-touch-share-smoke.py` | Two of these apps, by tapping: files, a folder, a link and a text as another app would share them, to a device and with a code; over an open chat, over a code that waits; given back in the end, or cleared at the next start; one that is gone |
 | `scripts/chat-smoke.py --ubuntu-touch a`, and `b` | The chat cases of the desktop and the Nokia: bursts, both at once, cancel and retry, forgetting, nobody there, killed while sending, the server away for a while |
 
 The transfer and chat scripts compare what arrived and the secrets either side holds afterwards.

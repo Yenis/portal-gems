@@ -10,11 +10,15 @@ once and is still there after a restart, and Qt has nothing to complain about.
 
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
 
 from smokeapps import Failed, Mailbox, Pages
+
+
+APP = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../packages/app-ubuntu-touch')
 
 
 def check(what, right):
@@ -116,10 +120,52 @@ def editing(profile):
         app.kill()
 
 
+def reading(app):
+    """The pages to read: the way there and back, and what is true here only."""
+    def page():
+        return app.ask('page', '^PAGE:')[5:]
+
+    def says(key, part, without):
+        """The text is on the page, with `part` and not `without`."""
+        text = app.ask('says ' + key, '^SAYS:')[5:]
+        app.sees(text)
+        return part in text and without not in text or print(text)
+
+    app.tap('How it works & security')
+    check('how it works, and where the secrets are here',
+          page() == 'Explain:2' and says('explain.pairingBody', 'not encrypted', 'protected storage'))
+    app.picture('explain')
+    app.tap('How chat works')
+    check('from there to how chat works', page() == 'Explain:3')
+    app.sees('Two walkie-talkies, not a phone line')
+    app.command('back')
+    app.tap('Done')
+    app.tap('User guide')
+    check('the guide, without what this phone does not have', page() == 'Explain:2'
+          and says('guide.settingsBody', 'Keep running', 'notification')
+          and says('guide.pairBody', 'cannot scan', 'scan it with the other')
+          and says('guide.chatBody', 'Keep running', 'notification'))
+    app.picture('guide')
+    app.command('scroll 1700')
+    app.picture('guide-middle')
+    app.tap('Done')
+    app.tap('About & licenses')
+    with open(os.path.join(APP, 'CMakeLists.txt')) as f:
+        version = re.search(r'^project\(portal-gems VERSION ([\d.]+)', f.read(), re.M).group(1)
+    app.sees('Version ' + version)
+    check('About, with the version that is built', page() == 'About:2')
+    app.picture('about')
+    app.command('scroll 700')
+    app.picture('about-components')
+    app.tap('Done')
+    check('and home again', page() == 'Home:1')
+
+
 def play(profile):
     app = Pages(profile)
     try:
         app.picture('home')
+        reading(app)
         app.tap('Settings')
         check('settings open from home', app.ask('page', '^PAGE:') == 'PAGE:Settings:2')
         app.picture('settings')
@@ -149,6 +195,11 @@ def play(profile):
         app.command('theme emerald')
         app.command('scroll 0')
         app.picture('settings-spanish-emerald')
+        for about in ('explain', 'explainChat', 'guide'):
+            app.command('open-page Explain {"about": "%s"}' % about)
+            app.ask('says %s.title' % about, '^SAYS:')
+            app.picture(about + '-spanish')
+            app.command('back')
         app.tap('Hecho')
         check('back at home', app.ask('page', '^PAGE:') == 'PAGE:Home:1')
         app.command('back')
