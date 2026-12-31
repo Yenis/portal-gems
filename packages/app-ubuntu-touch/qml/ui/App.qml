@@ -1,0 +1,75 @@
+pragma Singleton
+import QtQuick 2.12
+import "../js/core.js" as Shared
+
+/*
+ * What every page needs: the shared code, the settings that change how all of
+ * them look, and the way from page to page.
+ *
+ * core.js is imported here and nowhere else. Each file that imports it would
+ * get a copy of its own, with its own devices and its own chats.
+ */
+QtObject {
+    id: app
+
+    // Evaluated once, by whoever asks first.
+    readonly property var core: {
+        Shared.Core.connect(host);
+        Shared.Core.connectEngine(engine);
+        return Shared.Core;
+    }
+
+    // --- Language
+
+    property string language: core.languageFor([core.setting("language"), Qt.locale().name])
+
+    function chooseLanguage(id) {
+        language = id;
+        core.changeSetting("language", id);
+    }
+
+    // The text for `key`. A binding that uses it follows the language.
+    function t(key, values) {
+        return core.translate(language, key, values);
+    }
+
+    // --- Servers, as packages/core/src/servers.ts has them
+
+    property var server: core.DEFAULT_SERVER_SETTINGS
+    // The text that names the choice, under `settings.server`.
+    readonly property string serverName: core.SERVER_CHOICE_KEYS[server.choice]
+
+    function changeServer(changes) {
+        server = Object.assign({}, server, changes);
+        core.saveServerSettings(server);
+    }
+
+    // --- Pages: "Home" is always at the bottom, the last one is shown
+
+    readonly property ListModel pages: ListModel {}
+    // What each was opened with, in the same order: its properties.
+    property var given: []
+
+    function open(page, properties) {
+        given = given.concat([properties || {}]);
+        pages.append({ page: page });
+    }
+
+    function back() {
+        if (pages.count < 2)
+            return;
+        given = given.slice(0, -1);
+        pages.remove(pages.count - 1);
+    }
+
+    // --- Questions and lists, shown over the page by Shell.qml
+
+    // {options: [{id, name}], chosen, run: function(id)}
+    property var choosing: null
+
+    Component.onCompleted: {
+        host.ending.connect(core.storeSettings);
+        core.loadServerSettings().then(function(stored) { app.server = stored; });
+        open("Home");
+    }
+}

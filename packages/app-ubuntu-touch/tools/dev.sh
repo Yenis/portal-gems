@@ -1,12 +1,12 @@
 #!/bin/bash
 # Builds "PortalGems Test", puts it on a phone connected over adb and drives
-# it there, through the lines qml/Main.qml reads. After GemPlayer's script.
+# it there, through the lines qml/Remote.qml reads. After GemPlayer's script.
 #
 #   tools/dev.sh build             build the click for the phone, core's tests included
 #   tools/dev.sh deploy            build, install, start
 #   tools/dev.sh computer          build it for this computer, for scripts/*-smoke.py
 #   tools/dev.sh restart           start the app anew
-#   tools/dev.sh cmd <command...>  send one command, e.g. cmd pair-host (qml/Drive.qml)
+#   tools/dev.sh cmd <command...>  send one command, e.g. cmd pair-host (qml/Drive.qml, Remote.qml)
 #   tools/dev.sh log [lines]       the end of the app's log
 #   tools/dev.sh wait <text> [s]   wait for a new log line with that text
 #   tools/dev.sh switch <app id>   bring another app to the front

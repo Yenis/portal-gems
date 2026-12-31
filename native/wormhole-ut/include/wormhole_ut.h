@@ -22,6 +22,10 @@ void pg_call(uint32_t id, const char *method, const char *args);
 /* Ends the call, or gives up what it left waiting. */
 void pg_cancel(uint32_t id);
 
+/* Before the app ends: ends everything, and returns once the servers know,
+ * or after `limit_ms`. */
+void pg_finish(uint32_t limit_ms);
+
 #ifdef __cplusplus
 }
 #endif

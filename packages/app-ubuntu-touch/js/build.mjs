@@ -40,9 +40,9 @@ const withoutBigInt = {
 };
 
 /**
- * The Android app's pairing.ts runs here as it is: what it asks of its
- * bindings and of the system, this app has under the same names. HMACs come
- * from Qt (hmac.js).
+ * The Android app's pairing.ts and server.ts run here as they are: what
+ * they ask of its bindings and of the system, this app has under the
+ * same names. HMACs come from Qt (hmac.js).
  */
 const ownParts = {
   name: 'own-parts',
@@ -52,7 +52,9 @@ const ownParts = {
     b.onResolve({ filter: /^@noble\/hashes\/hmac\.js$/ }, () => at('hmac.js'));
     b.onResolve({ filter: /^(wormhole-rn|\.\/.*)$/ }, ({ path: name, importer }) => {
       if (path.dirname(importer) !== android) return undefined;
-      const file = { 'wormhole-rn': 'wormhole.ts', './native': 'native.ts', './server': 'server.ts' }[name];
+      // It needs only what native.ts has, and runs here as it is.
+      if (name === './server') return undefined;
+      const file = { 'wormhole-rn': 'wormhole.ts', './native': 'native.ts' }[name];
       if (!file) throw new Error(`${importer} needs ${name} now: give it one in js/`);
       return at(file);
     });

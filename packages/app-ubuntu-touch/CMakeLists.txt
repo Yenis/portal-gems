@@ -54,7 +54,8 @@ target_include_directories(portal-gems PRIVATE ${PG_ENGINE}/include)
 # The click's own folder is where the app is started in.
 set(PG_QML_DIR "qml" CACHE STRING "Where the app finds its QML")
 target_compile_definitions(portal-gems PRIVATE
-    PG_PACKAGE="${PG_PACKAGE}" PG_VERSION="${PROJECT_VERSION}" PG_QML_DIR="${PG_QML_DIR}")
+    PG_PACKAGE="${PG_PACKAGE}" PG_VERSION="${PROJECT_VERSION}" PG_QML_DIR="${PG_QML_DIR}"
+    PG_TEST=$<BOOL:${PG_TEST}>)
 target_link_libraries(portal-gems PRIVATE
     "${PG_ENGINE_LIB}" Qt5::Core Qt5::Gui Qt5::Qml Qt5::Quick Threads::Threads ${CMAKE_DL_LIBS} m)
 
@@ -68,6 +69,7 @@ else()
     install(DIRECTORY qml DESTINATION .
         PATTERN "CoreTests.qml" EXCLUDE
         PATTERN "Drive.qml" EXCLUDE
+        PATTERN "Remote.qml" EXCLUDE
         PATTERN "coretests.js" EXCLUDE)
 endif()
 install(FILES

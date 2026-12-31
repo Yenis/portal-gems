@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QFileSystemWatcher>
 #include <QHash>
 #include <QObject>
 #include <QVariant>
@@ -15,6 +16,12 @@ class Host : public QObject {
     Q_PROPERTY(QString home READ home CONSTANT)
     Q_PROPERTY(QString downloads READ downloads CONSTANT)
     Q_PROPERTY(QString cache READ cache CONSTANT)
+    // Whether this is a test build, which can be driven from outside.
+    Q_PROPERTY(bool test READ test CONSTANT)
+    // Pixels in one of Android's dp, the unit of the shared design.
+    Q_PROPERTY(qreal unit READ unit CONSTANT)
+    // Whether the system's theme is the dark one.
+    Q_PROPERTY(bool dark READ dark NOTIFY darkChanged)
 
 public:
     explicit Host(QObject *parent = nullptr);
@@ -34,9 +41,15 @@ public:
     // this returns. Returns what went wrong, or nothing.
     Q_INVOKABLE QString writeStored(const QString &name, const QString &text) const;
 
+    // What the phone calls itself, "Pixel 3a", or nothing.
+    Q_INVOKABLE QString deviceName() const;
+
     QString home() const;
     QString downloads() const;
     QString cache() const;
+    bool test() const;
+    qreal unit() const;
+    bool dark() const { return m_dark; }
 
     // [{name, path, folder, size, modified}], without hidden entries.
     Q_INVOKABLE QVariantList list(const QString &folder) const;
@@ -46,9 +59,16 @@ public:
 
 signals:
     void timeout(int id);
+    void darkChanged();
+    // The app is about to end: the last chance to store something.
+    void ending();
 
 private:
     static QString storage();
 
+    void readTheme();
+
     QHash<int, QTimer *> m_timers;
+    QFileSystemWatcher m_themeFile;
+    bool m_dark = false;
 };

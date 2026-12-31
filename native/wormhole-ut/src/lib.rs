@@ -419,3 +419,32 @@ pub extern "C" fn pg_cancel(id: u32) {
     // Outside the lock: dropping a connection closes it.
     drop(kept);
 }
+
+/// Before the app ends: ends every call and closes what is kept, and returns
+/// once the other side and the server have been told, or after `limit_ms`. A
+/// code that is not given back stays taken until the server lets it expire.
+#[no_mangle]
+pub extern "C" fn pg_finish(limit_ms: u32) {
+    let ids: Vec<u32> = {
+        let calls = calls();
+        calls.cancels.keys().chain(calls.kept.keys()).copied().collect()
+    };
+    for id in ids {
+        pg_cancel(id);
+    }
+    let end = Instant::now() + Duration::from_millis(limit_ms.into());
+    while still_talking() && Instant::now() < end {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+/// Whether a thread of a call is left, or one that closes a connection in the
+/// background (`Drop for RendezvousServer` in magic-wormhole, which nobody
+/// can wait for). The system knows them by the first 15 letters of the name.
+fn still_talking() -> bool {
+    let Ok(threads) = std::fs::read_dir("/proc/self/task") else { return false };
+    threads.flatten().any(|thread| {
+        let name = std::fs::read_to_string(thread.path().join("comm")).unwrap_or_default();
+        name.starts_with("pg-") || name.starts_with("wormhole-goodby")
+    })
+}

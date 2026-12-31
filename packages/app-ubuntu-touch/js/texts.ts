@@ -1,0 +1,51 @@
+// The apps' texts, looked up as i18next does it for the others: that library
+// does not run in Qt's engine. They need no more of it than this.
+
+import bs from '../../core/src/i18n/bs.json';
+import de from '../../core/src/i18n/de.json';
+import en from '../../core/src/i18n/en.json';
+import es from '../../core/src/i18n/es.json';
+import fr from '../../core/src/i18n/fr.json';
+import ru from '../../core/src/i18n/ru.json';
+
+const TEXTS: Record<string, unknown> = { en, de, bs, ru, fr, es };
+
+/** In the order the settings show them. */
+export const LANGUAGES = [
+  { id: 'en', name: 'English' },
+  { id: 'de', name: 'Deutsch' },
+  { id: 'bs', name: 'Bosanski' },
+  { id: 'ru', name: '\u0420\u0443\u0441\u0441\u043a\u0438\u0439' },
+  { id: 'fr', name: 'Fran\u00e7ais' },
+  { id: 'es', name: 'Espa\u00f1ol' },
+];
+
+/** The first of `wanted` there are texts in: "de", "de_AT", "de-AT". */
+export function languageFor(wanted: string[]): string {
+  for (const locale of wanted) {
+    const short = (locale || '').split(/[-_]/)[0];
+    if (LANGUAGES.some((l) => l.id === short)) return short;
+  }
+  return 'en';
+}
+
+function find(language: string, key: string): string | undefined {
+  let at: unknown = TEXTS[language];
+  for (const part of key.split('.')) {
+    if (typeof at !== 'object' || at === null) return undefined;
+    at = (at as Record<string, unknown>)[part];
+  }
+  return typeof at === 'string' ? at : undefined;
+}
+
+/** The text with its `{{name}}`s filled in; English if it is missing. */
+export function translate(
+  language: string,
+  key: string,
+  values: Record<string, unknown> = {}
+): string {
+  const text = find(language, key) ?? find('en', key) ?? key;
+  return text.replace(/\{\{(\w+)\}\}/g, (all, name) =>
+    values[name] === undefined ? all : String(values[name])
+  );
+}

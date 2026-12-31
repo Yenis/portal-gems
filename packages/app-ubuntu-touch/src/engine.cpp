@@ -35,3 +35,8 @@ void Engine::cancel(int id)
 {
     pg_cancel(uint32_t(id));
 }
+
+void Engine::finish()
+{
+    pg_finish(3000);
+}

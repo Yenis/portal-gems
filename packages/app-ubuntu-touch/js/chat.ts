@@ -3,7 +3,7 @@
 
 import { Chats, type ChatEngine } from '@portalgems/core';
 import { devices, rotatedAt, turns } from '../../app-mobile/src/pairing';
-import { currentServer } from './server';
+import { currentServer } from '../../app-mobile/src/server';
 import { openNameplatePoll, pairedConnectReceive, pairedConnectSend } from './wormhole';
 
 const engine: ChatEngine = {

@@ -25,7 +25,9 @@ Item {
     readonly property var commands: ({
         // The servers: rendezvous, and transit if there is one.
         "server": function(urls) {
-            core.useServer({ rendezvousUrl: urls.split(" ")[0], transitUrl: urls.split(" ")[1] });
+            core.saveServerSettings({
+                choice: "custom", customRendezvousUrl: urls.split(" ")[0], customTransitUrl: urls.split(" ")[1]
+            });
         },
         "name": function(name) { deviceName = name; },
         "cancel": function() { if (going) going.abort(); },
@@ -33,6 +35,12 @@ Item {
         "pair-host": pairHost,
         "pair-join": pairJoin,
         "devices": devices,
+        // The codes taken on the server, by their numbers.
+        "claimed": function() {
+            core.currentServer().then(function(server) {
+                return core.listNameplates(server);
+            }).then(function(list) { say("CLAIMED:" + list.join(",")); });
+        },
         "open": function() {
             core.whatIsOpen().then(function(now) { say("OPEN:" + now.running + ":" + now.kept.join(",")); });
         },

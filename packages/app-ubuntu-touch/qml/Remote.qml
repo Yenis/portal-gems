@@ -1,0 +1,185 @@
+import QtQuick 2.12
+import QtQuick.Window 2.12
+import "ui"
+
+/*
+ * Drives a test build by lines added to remote.txt in its cache folder, a
+ * command and its argument each: over adb by tools/dev.sh, on the computer by
+ * the smoke tests. Pairing, transfers and chat are in Drive.qml.
+ */
+Item {
+    id: remote
+
+    property var win
+    readonly property var core: App.core
+    property double beat: 0
+
+    function say(line) { host.log(line); }
+
+    readonly property var commands: ({
+        // --- The app as a finger would use it
+        "tap": function(text) {
+            var found = find(win.contentItem, text);
+            if (!found)
+                return say("NOT-THERE:" + text);
+            found.clicked();
+            say("TAPPED:" + text);
+        },
+        "there": function(text) {
+            say("THERE:" + text + ":" + (find(win.contentItem, text) ? "yes" : "no"));
+        },
+        "type": function(text) {
+            win.activeFocusItem.text = text;
+            win.activeFocusItem.textEdited();
+        },
+        // The field with this in it, or with this placeholder.
+        "focus": function(text) {
+            var field = find(win.contentItem, text, "placeholder") || find(win.contentItem, text);
+            if (!field || !field.input)
+                return say("NOT-THERE:" + text);
+            field.input.forceActiveFocus();
+            say("FOCUSED:" + text);
+        },
+        "unfocus": function() { top().forceActiveFocus(); },
+        "open-page": function(argument) {
+            var name = argument.split(" ")[0];
+            App.open(name, JSON.parse(argument.substring(name.length) || "{}"));
+        },
+        "back": function() { App.back(); },
+        "page": function() { say("PAGE:" + App.pages.get(App.pages.count - 1).page + ":" + App.pages.count); },
+        "theme": function(name) { Theme.choose(name); },
+        "colors": function() { say("COLORS:" + Theme.background + ":" + Theme.text); },
+        "scroll": function(y) { top().contentY = Math.min(y * host.unit, top().contentHeight - top().height); },
+        "scrolled": function() { say("SCROLLED:" + Math.round(top().contentY / host.unit)); },
+        "size": function(size) {
+            win.width = size.split("x")[0] * host.unit;
+            win.height = size.split("x")[1] * host.unit;
+        },
+        "picture": function(path) {
+            win.contentItem.grabToImage(function(result) {
+                say("PICTURE:" + result.saveToFile(path));
+            });
+        },
+
+        // --- What it stands on
+        "tests": runTests,
+        "exempt": function(on) { background.item.setExempt(on === "1"); say("EXEMPT " + background.item.exempt); },
+        "screen": function(on) { screenOn.item.on = on === "1"; say("SCREEN " + screenOn.item.on); },
+        "list": function(folder) { say("LIST " + JSON.stringify(host.list(folder || host.downloads))); },
+        // 300 codes, about what a chat works out for an hour's worth of messages.
+        "speed": function() {
+            var secret = core.createPairingPayload("x").secret, from = Date.now();
+            for (var i = 0; i < 300; i++)
+                core.deriveCode(secret, i);
+            say("SPEED 300 codes: " + (Date.now() - from) + " ms");
+        },
+        "quit": function() { say("QUIT"); Qt.quit(); }
+    })
+
+    function top() {
+        var pages = win.contentItem.children[0].children;
+        for (var i = pages.length - 1; i >= 0; i--) {
+            if (pages[i].visible && pages[i].item)
+                return pages[i].item;
+        }
+        return null;
+    }
+
+    // The visible thing with this text that can be tapped, or whose `property` it is.
+    function find(item, text, property) {
+        if (!item.visible)
+            return null;
+        if (item[property || "text"] === text && item.enabled && (property || item.clicked || item.input))
+            return item;
+        for (var i = item.children.length - 1; i >= 0; i--) {
+            var found = find(item.children[i], text, property);
+            if (found)
+                return found;
+        }
+        return null;
+    }
+
+    // Core's own tests, in this engine: the files whose names begin with `which`.
+    function runTests(which) {
+        var component = Qt.createComponent("CoreTests.qml");
+        if (component.status !== Component.Ready)
+            return say("no tests in this build: " + component.errorString());
+        component.createObject(remote).run(function(line) { say("TEST " + line); }, which);
+    }
+
+    // A gap between two beats is a time in which the app was frozen.
+    Timer {
+        interval: 500
+        repeat: true
+        running: true
+        onTriggered: {
+            var now = Date.now();
+            if (remote.beat && now - remote.beat > 2500)
+                say("FROZEN for " + (now - remote.beat) + " ms");
+            remote.beat = now;
+        }
+    }
+
+    Connections {
+        target: Qt.application
+        function onStateChanged() {
+            say("STATE " + ({ 0: "suspended", 1: "hidden", 2: "inactive", 4: "active" })[Qt.application.state]);
+        }
+    }
+
+    // Until the pages that need these have them.
+    Loader { id: background; source: "platform/BackgroundRunning.qml" }
+    Loader { id: screenOn; source: "platform/ScreenOn.qml" }
+    Loader {
+        id: hub
+        source: "platform/ContentImport.qml"
+        onLoaded: item.incoming.connect(function(items) { say("SHARED " + JSON.stringify(items)); })
+    }
+
+    Loader {
+        id: drive
+        source: "Drive.qml"
+        onLoaded: {
+            item.core = core;
+            item.say.connect(say);
+        }
+    }
+
+    // Lines carried out. Those from before the app started are old, and are
+    // counted before START is printed: a test sends its first right after.
+    property int read: 0
+    function commandLines() { return host.readText(host.cache + "/remote.txt").split("\n"); }
+
+    function run(line) {
+        var space = line.indexOf(" ");
+        var command = space < 0 ? line : line.substring(0, space);
+        var argument = space < 0 ? "" : line.substring(space + 1);
+        if (commands[command])
+            commands[command](argument);
+        else if (!drive.item || !drive.item.run(command, argument))
+            say("no command " + command);
+    }
+
+    Timer {
+        interval: 200
+        repeat: true
+        running: true
+        onTriggered: {
+            var all = commandLines();
+            for (; read < all.length - 1; read++) {
+                try {
+                    run(all[read]);
+                } catch (e) {
+                    say("ERROR " + all[read] + ": " + e);
+                }
+            }
+        }
+    }
+
+    Component.onCompleted: {
+        read = commandLines().length - 1;
+        say("START " + Qt.application.name + " " + Qt.application.version
+            + " exempt " + (background.item ? background.item.exempt : "?")
+            + " screen " + (screenOn.item !== null) + " hub " + (hub.item !== null));
+    }
+}

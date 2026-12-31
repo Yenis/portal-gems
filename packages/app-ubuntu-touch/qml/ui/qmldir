@@ -1,0 +1,10 @@
+singleton App 1.0 App.qml
+singleton Theme 1.0 Theme.qml
+Card 1.0 Card.qml
+ChoiceRow 1.0 ChoiceRow.qml
+Field 1.0 Field.qml
+Glyph 1.0 Glyph.qml
+Label 1.0 Label.qml
+Page 1.0 Page.qml
+PushButton 1.0 PushButton.qml
+Shell 1.0 Shell.qml

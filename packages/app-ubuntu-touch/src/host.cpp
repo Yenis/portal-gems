@@ -1,11 +1,14 @@
 #include "host.h"
 
+#include <QCoreApplication>
 #include <QDateTime>
 #include <QDebug>
 #include <QDir>
 #include <QFile>
 #include <QMessageAuthenticationCode>
+#include <QProcess>
 #include <QRandomGenerator>
+#include <QSettings>
 #include <QStandardPaths>
 #include <QTimer>
 #include <QUrl>
@@ -17,8 +20,54 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+// Where Lomiri's toolkit keeps the theme chosen in System Settings.
+static QString themeFolder()
+{
+    return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)
+        + "/lomiri-ui-toolkit";
+}
+
 Host::Host(QObject *parent) : QObject(parent)
 {
+    readTheme();
+    connect(&m_themeFile, &QFileSystemWatcher::fileChanged, this, &Host::readTheme);
+    connect(&m_themeFile, &QFileSystemWatcher::directoryChanged, this, &Host::readTheme);
+    connect(qApp, &QCoreApplication::aboutToQuit, this, &Host::ending);
+}
+
+void Host::readTheme()
+{
+    // Every time: a file that was replaced is no longer watched.
+    m_themeFile.addPaths({themeFolder(), themeFolder() + "/theme.ini"});
+    const bool dark = QSettings(themeFolder() + "/theme.ini", QSettings::IniFormat)
+        .value("theme").toString().endsWith("Dark");
+    if (dark == m_dark)
+        return;
+    m_dark = dark;
+    emit darkChanged();
+}
+
+QString Host::deviceName() const
+{
+    QProcess ask;
+    ask.start("device-info", {"get", "PrettyName"});
+    const QString name = ask.waitForFinished(2000) && ask.exitCode() == 0
+        ? QString::fromUtf8(ask.readAllStandardOutput()).trimmed() : QString();
+    // The second is what it says of a phone it does not know.
+    return name == "Generic Device" ? QString() : name;
+}
+
+bool Host::test() const
+{
+    return PG_TEST;
+}
+
+qreal Host::unit() const
+{
+    // Lomiri's grid unit is 8 dp.
+    bool ok = false;
+    const qreal grid = qEnvironmentVariable("GRID_UNIT_PX").toDouble(&ok);
+    return ok && grid > 0 ? grid / 8 : 1;
 }
 
 QByteArray Host::randomBytes(int count) const

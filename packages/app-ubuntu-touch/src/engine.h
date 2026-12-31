@@ -18,6 +18,8 @@ public:
     Q_INVOKABLE int newId() { return ++m_lastId; }
     Q_INVOKABLE void call(int id, const QString &method, const QJsonObject &args);
     Q_INVOKABLE void cancel(int id);
+    // Before the app ends: gives claimed codes back, which takes a moment.
+    void finish();
 
 signals:
     void event(int id, const QJsonObject &event);

@@ -3,7 +3,10 @@
 export { AbortController, connect } from './standins.js';
 export * from './shared';
 export * from './wormhole';
-export * from './server';
+export * from './devicename';
+export * from './settings';
+export * from './texts';
 export * from './chat';
-// The Android app's own, over this app's wormhole.ts, native.ts and server.ts.
+// The Android app's own, over this app's wormhole.ts and native.ts.
 export * from '../../app-mobile/src/pairing';
+export * from '../../app-mobile/src/server';

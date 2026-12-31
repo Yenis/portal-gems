@@ -163,9 +163,10 @@ Built in steps 1 and 2:
   A list that cannot be read is an error, never an empty list, so nothing is
   written over it (`devicestore.ts` has the rules).
 - **Quitting while something waits.** The engine gives a claimed code back on a
-  thread of its own, just after a cancel. An app that ends at once cuts that
-  off, and the code stays taken until the server lets it expire. The shell
-  (step 3) should cancel what runs and stay for a moment before it ends.
+  thread of its own, just after a cancel; an app that ends at once would leave
+  the code taken until the server lets it expire. So `main.cpp` ends with
+  `pg_finish`, which cancels everything and waits for those threads, 3 seconds
+  at most, with the window gone already. SIGTERM takes the same way.
 - **Direct connections** need the phone to accept incoming ones. The relay
   always works, so this can come later.
 - **The camera** for QR codes can wait. Pairing with a typed code is enough,
@@ -211,7 +212,13 @@ One step and one commit at a time; Yenis runs git and tests between steps.
 2. The bridge and the glue, tested on the computer against the desktop app with
    `dev_mailbox` (`native/wormhole-core/examples`), without screens. **Done**,
    see section 9.
-3. The shell, settings and servers.
+3. The shell, settings and servers. **Done**: `qml/ui` has the building blocks,
+   `qml/pages` the pages. `App.qml` holds the shared code, the language, the
+   server and the way between pages, `Theme.qml` the colours and sizes. What
+   comes with a later step is dimmed on the home page and left out of the
+   settings: the download folder and the background switch (4), chat (6).
+   The chat warning `settings.chat.warnings.saved` speaks of Android and
+   needs wording for this phone (6).
 4. Sending and receiving with a code, with the file browser, Downloads and the
    background switch.
 5. Pairing, paired transfers and rotation.
@@ -243,10 +250,11 @@ the other side waits in the end was not looked for.
 Not seen yet: "Keep running" with the screen locked, where the phone may put
 its Wi-Fi to sleep. To be looked at in step 4, which brings the switch.
 
-## 9. Testing without screens
+## 9. Testing
 
-`qml/Drive.qml`, in test builds only, pairs, sends, receives and chats on
-command, over the code the screens will use. On the phone `tools/dev.sh cmd
+`qml/Remote.qml` and `qml/Drive.qml`, in test builds only, do what they are told:
+the first uses the pages, the second pairs, sends, receives and chats over the
+code the pages use. On the phone `tools/dev.sh cmd
 pair-host` and so on send the commands; on the computer these do, against the
 real desktop app and `dev_mailbox`:
 
@@ -254,9 +262,10 @@ real desktop app and `dev_mailbox`:
 |---|---|
 | `scripts/ubuntu-touch-smoke.py` | Pairing from either side; texts, files, folders and selections, paired and with codes, both ways where the desktop's smoke runs can; one declined, one cancelled, the app killed after the handshake, a list of pairings that cannot be read |
 | `scripts/shared-pairing-smoke.py` | Two of these apps with each other, without the desktop app: invitations, transfers and a chat, refusals, cancels, a list of pairings that cannot be stored; and nothing left open after any of it |
+| `scripts/ubuntu-touch-ui-smoke.py` | The pages, tapped and typed in: what is chosen shows at once and is there after a restart, light and dark, a code given back when the app ends, no complaints from Qt. With a folder behind it, pictures of the pages |
 | `scripts/chat-smoke.py --ubuntu-touch a`, and `b` | The chat cases of the desktop and the Nokia: bursts, both at once, cancel and retry, forgetting, nobody there, killed while sending, the server away for a while |
 
-Both compare what arrived and the secrets either side holds afterwards.
+The transfer and chat scripts compare what arrived and the secrets either side holds afterwards.
 `scripts/smokeapps.py` says how to build for them.
 
 `scripts/qt-core-tests.py` runs core's own tests in Qt's engine, and with
@@ -269,3 +278,8 @@ with a code, a file of 5 MB each way with the same bytes, the same secrets on
 both, and a chat message each way. The phone was on no network, so all of it went
 through the USB cable (`adb reverse`) and a relay; paired transfers over Wi-Fi
 have not been seen there yet.
+
+The pages were seen there the same day **[device]**: they follow the system's
+dark theme, the phone calls itself "Pixel 3a" (`device-info`), a field stays
+above the keyboard, and a setting changed a third of a second before the app
+was ended was kept.

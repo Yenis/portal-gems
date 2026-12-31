@@ -1,6 +1,7 @@
 // packages/core for this app: what `@portalgems/core` names here (build.mjs).
 // Its own index is not used: it brings React's side of the translations along.
 
+export * from '../../core/src/tokens';
 export * from '../../core/src/pairing';
 export * from '../../core/src/devicestore';
 export * from '../../core/src/rotation';
