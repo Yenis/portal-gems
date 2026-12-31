@@ -10,58 +10,11 @@ once and is still there after a restart, and Qt has nothing to complain about.
 
 import json
 import os
-import re
 import shutil
 import sys
 import tempfile
 
-from smokeapps import UT_PACKAGE, Failed, Mailbox, UbuntuTouch
-
-
-class Pages(UbuntuTouch):
-    """`tap`, `type` and the other commands of qml/Remote.qml."""
-
-    pictures = None
-
-    def ask(self, command, answer):
-        mark = len(self.lines)
-        self.command(command)
-        return self.wait(answer, 10, mark)
-
-    def soon(self, command, answer):
-        """It takes the page a moment."""
-        for _ in range(10):
-            if re.search(answer, self.ask(command, '^' + command.upper() + ':')):
-                return True
-        return False
-
-    def tap(self, text):
-        if not self.ask('tap ' + text, '^TAPPED:|^NOT-THERE:').startswith('TAPPED'):
-            raise Failed(f'there is no {text!r} to tap')
-
-    def shows(self, text):
-        """Something to tap or type in says this."""
-        return self.ask('there ' + text, '^THERE:').endswith('yes')
-
-    def write(self, field, text):
-        if not self.ask('focus ' + field, '^FOCUSED:|^NOT-THERE:').startswith('FOCUSED'):
-            raise Failed(f'there is no field with {field!r}')
-        self.command('type ' + text)
-        self.command('unfocus')
-
-    def picture(self, name):
-        if self.pictures:
-            path = os.path.join(self.profile, name + '.png')
-            if self.ask('picture ' + path, '^PICTURE:') != 'PICTURE:true':
-                raise Failed(f'no picture of {name}')
-            shutil.copy(path, self.pictures)
-
-    def settings(self):
-        path = os.path.join(self.profile, '.local/share', UT_PACKAGE, 'settings.json')
-        if not os.path.exists(path):
-            return {}
-        with open(path) as f:
-            return json.load(f)
+from smokeapps import Failed, Mailbox, Pages
 
 
 def check(what, right):

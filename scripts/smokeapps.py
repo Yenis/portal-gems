@@ -19,6 +19,7 @@ import hmac
 import json
 import os
 import re
+import shutil
 import signal
 import socket
 import stat
@@ -219,6 +220,69 @@ class UbuntuTouch(App):
         with open(path) as f:
             device = json.load(f)[0]
         return fingerprints(device.get(k) for k in ('secret', 'candidate', 'old'))
+
+
+class Pages(UbuntuTouch):
+    """`tap`, `type` and the other commands of qml/Remote.qml."""
+
+    pictures = None
+
+    def ask(self, command, answer):
+        mark = len(self.lines)
+        self.command(command)
+        return self.wait(answer, 10, mark)
+
+    def soon(self, command, answer):
+        """It takes the page a moment."""
+        for _ in range(10):
+            if re.search(answer, self.ask(command, '^' + command.split()[0].upper() + ':')):
+                return True
+        return False
+
+    def tap(self, text):
+        if not self.ask('tap ' + text, '^TAPPED:|^NOT-THERE:').startswith('TAPPED'):
+            raise Failed(f'there is no {text!r} to tap')
+
+    def tap_soon(self, text):
+        self.sees(text)
+        self.tap(text)
+
+    def tick(self, name):
+        if not self.ask('tick ' + name, '^TICKED:|^NOT-THERE:').startswith('TICKED'):
+            raise Failed(f'there is no {name!r} to tick')
+
+    def sees(self, text, seconds=10):
+        """This can be read on the page, now or soon."""
+        end = time.time() + seconds
+        while time.time() < end:
+            if self.ask('see ' + text, '^SEE:') == 'SEE:yes':
+                return
+            time.sleep(0.2)
+        raise Failed(f'{text!r} is not to be read; {self.ask("now", "^NOW:|^ERROR")}')
+
+    def shows(self, text):
+        """Something to tap or type in says this."""
+        return self.ask('there ' + text, '^THERE:').endswith('yes')
+
+    def write(self, field, text):
+        if not self.ask('focus ' + field, '^FOCUSED:|^NOT-THERE:').startswith('FOCUSED'):
+            raise Failed(f'there is no field with {field!r}')
+        self.command('type ' + text)
+        self.command('unfocus')
+
+    def picture(self, name):
+        if self.pictures:
+            path = os.path.join(self.profile, name + '.png')
+            if self.ask('picture ' + path, '^PICTURE:') != 'PICTURE:true':
+                raise Failed(f'no picture of {name}')
+            shutil.copy(path, self.pictures)
+
+    def settings(self):
+        path = os.path.join(self.profile, '.local/share', UT_PACKAGE, 'settings.json')
+        if not os.path.exists(path):
+            return {}
+        with open(path) as f:
+            return json.load(f)
 
 
 def fingerprints(secrets):

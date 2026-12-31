@@ -2,9 +2,8 @@ import QtQuick 2.12
 import "../ui"
 
 /*
- * The Android app's settings. Where received files go and running in the
- * background come with step 4 of docs/UBUNTU-TOUCH-HANDOFF.md, section 7,
- * chat with step 6. There are no notifications in this app.
+ * The Android app's settings, without the notifications this app does not
+ * have. Chat comes with step 6 of docs/UBUNTU-TOUCH-HANDOFF.md, section 7.
  */
 Page {
     id: page
@@ -105,6 +104,55 @@ Page {
     }
 
     Card {
+        id: downloads
+        title: App.t("settings.downloads.title")
+        property string folder: App.core.setting(App.core.DOWNLOAD_FOLDER)
+        function choose(path) {
+            // Downloads is where they go without a choice.
+            folder = path === files.downloads ? "" : path;
+            App.core.changeSetting(App.core.DOWNLOAD_FOLDER, folder);
+        }
+        Label {
+            width: parent.width
+            muted: true
+            font.pixelSize: Theme.fontSmall
+            text: App.t("settings.downloads.hint")
+        }
+        Label {
+            width: parent.width
+            wrapMode: Text.WrapAnywhere
+            text: downloads.folder.replace(files.home + "/", "") || App.t("settings.downloads.defaultLabel")
+        }
+        PushButton {
+            text: App.t("settings.downloads.choose")
+            onClicked: App.open("Browse", { saving: true, chosen: downloads.choose })
+        }
+        PushButton {
+            visible: downloads.folder !== ""
+            ghost: true
+            text: App.t("settings.downloads.reset")
+            onClicked: downloads.choose("")
+        }
+    }
+
+    Card {
+        // Only where the system has such a list.
+        visible: App.background !== null
+        title: App.t("touch.runTitle")
+        Label {
+            width: parent.width
+            muted: true
+            font.pixelSize: Theme.fontSmall
+            text: App.t(App.runsOn ? "touch.runOn" : "touch.runOff")
+        }
+        ChoiceRow {
+            text: App.t("touch.runTitle")
+            chosen: App.runsOn
+            onClicked: App.background.setExempt(!App.runsOn)
+        }
+    }
+
+    Card {
         id: serverCard
         title: App.t("settings.server.title")
         // Explained when the page is seen first, and on asking.
@@ -191,6 +239,7 @@ Page {
             }
             Field {
                 exact: true
+                pasteable: true
                 placeholder: "wss://relay.example/v1"
                 onEdited: App.changeServer({ customRendezvousUrl: text })
                 Component.onCompleted: text = App.server.customRendezvousUrl || ""
@@ -203,6 +252,7 @@ Page {
             }
             Field {
                 exact: true
+                pasteable: true
                 placeholder: "tcp://transit.example:4001"
                 onEdited: App.changeServer({ customTransitUrl: text })
                 Component.onCompleted: text = App.server.customTransitUrl || ""

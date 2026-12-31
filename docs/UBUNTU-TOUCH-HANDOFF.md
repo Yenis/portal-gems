@@ -216,11 +216,24 @@ One step and one commit at a time; Yenis runs git and tests between steps.
    `qml/pages` the pages. `App.qml` holds the shared code, the language, the
    server and the way between pages, `Theme.qml` the colours and sizes. What
    comes with a later step is dimmed on the home page and left out of the
-   settings: the download folder and the background switch (4), chat (6).
+   settings: chat (6).
    The chat warning `settings.chat.warnings.saved` speaks of Android and
    needs wording for this phone (6).
 4. Sending and receiving with a code, with the file browser, Downloads and the
-   background switch.
+   background switch. **Done**, but for what section 9 says has not been seen
+   on the phone:
+   - `js/sending.ts` and `js/receiving.ts` are what the pages show, one object
+     per transfer; `src/files.cpp` is all that touches the user's files.
+   - What arrives is written to a hidden folder inside the download folder and
+     moved from there in one step, so nothing half received is ever seen under
+     its own name. What a crash left there is removed at the next start.
+   - A name that is taken is always asked about: keep both, overwrite, decline.
+     Several items sent together never overwrite.
+   - If the chosen download folder is gone, it goes to Downloads and says so.
+   - While a transfer runs there is no way back but "Cancel". Leaving a page
+     otherwise cancels, and declines an offer that was not answered.
+   - Texts only this app has are in `js/owntexts.ts`, in all six languages.
+   - In a `ListView` with a header the top is `originY`, not 0.
 5. Pairing, paired transfers and rotation.
 6. Chat, with the same switch and warnings as the other apps.
 7. Sharing from other apps.
@@ -248,7 +261,7 @@ So a frozen app is a pause and not a failure, for minutes at least. How long
 the other side waits in the end was not looked for.
 
 Not seen yet: "Keep running" with the screen locked, where the phone may put
-its Wi-Fi to sleep. To be looked at in step 4, which brings the switch.
+its Wi-Fi to sleep.
 
 ## 9. Testing
 
@@ -263,6 +276,7 @@ real desktop app and `dev_mailbox`:
 | `scripts/ubuntu-touch-smoke.py` | Pairing from either side; texts, files, folders and selections, paired and with codes, both ways where the desktop's smoke runs can; one declined, one cancelled, the app killed after the handshake, a list of pairings that cannot be read |
 | `scripts/shared-pairing-smoke.py` | Two of these apps with each other, without the desktop app: invitations, transfers and a chat, refusals, cancels, a list of pairings that cannot be stored; and nothing left open after any of it |
 | `scripts/ubuntu-touch-ui-smoke.py` | The pages, tapped and typed in: what is chosen shows at once and is there after a restart, light and dark, a code given back when the app ends, no complaints from Qt. With a folder behind it, pictures of the pages |
+| `scripts/ubuntu-touch-transfer-smoke.py` | Two of these apps, by tapping: things ticked across folders, a message, a name that is taken, declined, cancelled, a new folder, a folder that is gone or cannot be written, a wrong code, the server away, a folder longer than the screen |
 | `scripts/chat-smoke.py --ubuntu-touch a`, and `b` | The chat cases of the desktop and the Nokia: bursts, both at once, cancel and retry, forgetting, nobody there, killed while sending, the server away for a while |
 
 The transfer and chat scripts compare what arrived and the secrets either side holds afterwards.
@@ -283,3 +297,14 @@ The pages were seen there the same day **[device]**: they follow the system's
 dark theme, the phone calls itself "Pixel 3a" (`device-info`), a field stays
 above the keyboard, and a setting changed a third of a second before the app
 was ended was kept.
+
+Sending and receiving by tapping, the same day **[device]**, between the phone
+and this app on the laptop, again through the cable and a relay:
+
+- 16 MB each way, the same bytes; previews of pictures and videos.
+- The app left for 14 s while it received 40 MB: with "Keep running" on it was
+  done by then; with it off the transfer stood still, and went on to the end
+  after coming back.
+
+Not seen on the phone: any of this over Wi-Fi, and a transfer with the screen
+locked and "Keep running" on.

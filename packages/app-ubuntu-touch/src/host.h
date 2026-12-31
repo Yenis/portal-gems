@@ -13,8 +13,6 @@ class QTimer;
  */
 class Host : public QObject {
     Q_OBJECT
-    Q_PROPERTY(QString home READ home CONSTANT)
-    Q_PROPERTY(QString downloads READ downloads CONSTANT)
     Q_PROPERTY(QString cache READ cache CONSTANT)
     // Whether this is a test build, which can be driven from outside.
     Q_PROPERTY(bool test READ test CONSTANT)
@@ -44,15 +42,14 @@ public:
     // What the phone calls itself, "Pixel 3a", or nothing.
     Q_INVOKABLE QString deviceName() const;
 
-    QString home() const;
-    QString downloads() const;
     QString cache() const;
     bool test() const;
     qreal unit() const;
     bool dark() const { return m_dark; }
 
-    // [{name, path, folder, size, modified}], without hidden entries.
-    Q_INVOKABLE QVariantList list(const QString &folder) const;
+    // The clipboard.
+    Q_INVOKABLE void copy(const QString &text) const;
+    Q_INVOKABLE QString pasted() const;
     Q_INVOKABLE QString readText(const QString &path) const;
     // A line for the log file in the cache folder and for the system's log.
     Q_INVOKABLE void log(const QString &line) const;

@@ -11,6 +11,8 @@ Flickable {
 
     property string title: ""
     property bool first: false
+    // Something goes on that going back would end: only its button ends it.
+    property bool locked: false
     default property alias content: column.data
 
     contentWidth: width
@@ -57,31 +59,6 @@ Flickable {
         y: Theme.spacing(5)
         spacing: Theme.spacing(5)
 
-        Item {
-            width: parent.width
-            height: Math.max(heading.height, Theme.u(40))
-            Glyph {
-                id: arrow
-                visible: !page.first
-                width: Theme.u(28)
-                anchors.verticalCenter: parent.verticalCenter
-                name: "back"
-            }
-            MouseArea {
-                visible: arrow.visible
-                anchors.centerIn: arrow
-                width: Theme.u(52)
-                height: width
-                onClicked: App.back()
-            }
-            Label {
-                id: heading
-                x: page.first ? 0 : arrow.width + Theme.spacing(2)
-                width: parent.width - x
-                anchors.verticalCenter: parent.verticalCenter
-                text: page.title
-                font { pixelSize: Theme.fontTitle; weight: Font.Bold }
-            }
-        }
+        Header { title: page.title; arrow: !page.first && !page.locked }
     }
 }

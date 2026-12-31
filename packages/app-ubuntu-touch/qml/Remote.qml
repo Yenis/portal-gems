@@ -28,9 +28,24 @@ Item {
         "there": function(text) {
             say("THERE:" + text + ":" + (find(win.contentItem, text) ? "yes" : "no"));
         },
+        // Whether this can be read on the page, as a part of any text.
+        "see": function(text) { say("SEE:" + (sees(win.contentItem, text) ? "yes" : "no")); },
+        // The tick of a file or a folder in the browser.
+        "tick": function(name) {
+            var found = find(win.contentItem, name);
+            if (!found || !found.ticked)
+                return say("NOT-THERE:" + name);
+            found.ticked();
+            say("TICKED:" + name + ":" + found.picked);
+        },
+        // What a transfer's page has to show.
+        "now": function() { say("NOW:" + JSON.stringify(top().now)); },
+        "copied": function() { say("COPIED:" + host.pasted()); },
         "type": function(text) {
             win.activeFocusItem.text = text;
-            win.activeFocusItem.textEdited();
+            // Boxes of several lines have no such signal.
+            if (win.activeFocusItem.textEdited)
+                win.activeFocusItem.textEdited();
         },
         // The field with this in it, or with this placeholder.
         "focus": function(text) {
@@ -49,7 +64,18 @@ Item {
         "page": function() { say("PAGE:" + App.pages.get(App.pages.count - 1).page + ":" + App.pages.count); },
         "theme": function(name) { Theme.choose(name); },
         "colors": function() { say("COLORS:" + Theme.background + ":" + Theme.text); },
-        "scroll": function(y) { top().contentY = Math.min(y * host.unit, top().contentHeight - top().height); },
+        "scroll": function(y) {
+            var view = top().view || top();
+            view.contentY = view.originY + Math.min(y * host.unit, view.contentHeight - view.height);
+        },
+        // Where the thing with this text is in the window: x and y.
+        "where": function(text) {
+            var found = find(win.contentItem, text);
+            if (!found)
+                return say("NOT-THERE:" + text);
+            var at = found.mapToItem(null, 0, 0);
+            say("WHERE:" + text + ":" + Math.round(at.x / host.unit) + ":" + Math.round(at.y / host.unit));
+        },
         "scrolled": function() { say("SCROLLED:" + Math.round(top().contentY / host.unit)); },
         "size": function(size) {
             win.width = size.split("x")[0] * host.unit;
@@ -63,9 +89,9 @@ Item {
 
         // --- What it stands on
         "tests": runTests,
-        "exempt": function(on) { background.item.setExempt(on === "1"); say("EXEMPT " + background.item.exempt); },
-        "screen": function(on) { screenOn.item.on = on === "1"; say("SCREEN " + screenOn.item.on); },
-        "list": function(folder) { say("LIST " + JSON.stringify(host.list(folder || host.downloads))); },
+        "exempt": function(on) { App.background.setExempt(on === "1"); say("EXEMPT " + App.runsOn); },
+        "busy": function() { say("BUSY:" + App.busy); },
+        "list": function(folder) { say("LIST " + JSON.stringify(files.look(folder || files.downloads, false, false))); },
         // 300 codes, about what a chat works out for an hour's worth of messages.
         "speed": function() {
             var secret = core.createPairingPayload("x").secret, from = Date.now();
@@ -99,6 +125,18 @@ Item {
         return null;
     }
 
+    function sees(item, text) {
+        if (!item.visible)
+            return false;
+        if (typeof item.text === "string" && item.text.indexOf(text) >= 0)
+            return true;
+        for (var i = 0; i < item.children.length; i++) {
+            if (sees(item.children[i], text))
+                return true;
+        }
+        return false;
+    }
+
     // Core's own tests, in this engine: the files whose names begin with `which`.
     function runTests(which) {
         var component = Qt.createComponent("CoreTests.qml");
@@ -127,9 +165,7 @@ Item {
         }
     }
 
-    // Until the pages that need these have them.
-    Loader { id: background; source: "platform/BackgroundRunning.qml" }
-    Loader { id: screenOn; source: "platform/ScreenOn.qml" }
+    // Until step 7 does something with it.
     Loader {
         id: hub
         source: "platform/ContentImport.qml"
@@ -179,7 +215,6 @@ Item {
     Component.onCompleted: {
         read = commandLines().length - 1;
         say("START " + Qt.application.name + " " + Qt.application.version
-            + " exempt " + (background.item ? background.item.exempt : "?")
-            + " screen " + (screenOn.item !== null) + " hub " + (hub.item !== null));
+            + " exempt " + (App.background ? App.runsOn : "?") + " hub " + (hub.item !== null));
     }
 }

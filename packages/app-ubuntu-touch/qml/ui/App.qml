@@ -62,6 +62,22 @@ QtObject {
         pages.remove(pages.count - 1);
     }
 
+    function home() {
+        while (pages.count > 1)
+            back();
+    }
+
+    // The code in the field on the home page, until it was used.
+    property string typedCode: ""
+
+    // --- The phone, as far as Shell.qml finds it there
+
+    // How many things go on that the screen has to stay on for (Busy.qml).
+    property int busy: 0
+    // platform/BackgroundRunning.qml, or null.
+    property var background: null
+    readonly property bool runsOn: background !== null && background.exempt
+
     // --- Questions and lists, shown over the page by Shell.qml
 
     // {options: [{id, name}], chosen, run: function(id)}
@@ -70,6 +86,7 @@ QtObject {
     Component.onCompleted: {
         host.ending.connect(core.storeSettings);
         core.loadServerSettings().then(function(stored) { app.server = stored; });
+        files.unstageOld(core.setting(core.DOWNLOAD_FOLDER) || files.downloads);
         open("Home");
     }
 }

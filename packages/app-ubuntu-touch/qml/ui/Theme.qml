@@ -42,6 +42,7 @@ QtObject {
     readonly property int fontSubtitle: Math.round(u(App.core.fontSize.subtitle))
     readonly property int fontBody: Math.round(u(App.core.fontSize.body))
     readonly property int fontSmall: Math.round(u(App.core.fontSize.small))
+    readonly property int fontCode: Math.round(u(App.core.fontSize.code))
     readonly property string mono: "Ubuntu Mono"
     readonly property int line: Math.max(1, Math.round(u(1)))
 }

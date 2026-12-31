@@ -15,7 +15,17 @@ FocusScope {
 
     Rectangle { anchors.fill: parent; color: Theme.background }
 
+    Loader {
+        source: "../platform/ScreenOn.qml"
+        onLoaded: item.on = Qt.binding(function() { return App.busy > 0; })
+    }
+    Loader {
+        source: "../platform/BackgroundRunning.qml"
+        onLoaded: App.background = item
+    }
+
     Repeater {
+        id: stack
         model: App.pages
         Loader {
             width: shell.width
@@ -31,7 +41,7 @@ FocusScope {
         event.accepted = true;
         if (App.choosing)
             App.choosing = null;
-        else
+        else if (!stack.itemAt(App.pages.count - 1).item.locked)
             App.back();
     }
 

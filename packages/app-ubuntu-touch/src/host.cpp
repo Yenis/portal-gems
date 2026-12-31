@@ -1,10 +1,11 @@
 #include "host.h"
 
-#include <QCoreApplication>
+#include <QClipboard>
 #include <QDateTime>
 #include <QDebug>
 #include <QDir>
 #include <QFile>
+#include <QGuiApplication>
 #include <QMessageAuthenticationCode>
 #include <QProcess>
 #include <QRandomGenerator>
@@ -183,36 +184,19 @@ QString Host::writeStored(const QString &name, const QString &text) const
     return {};
 }
 
-QString Host::home() const
-{
-    return QDir::homePath();
-}
-
-QString Host::downloads() const
-{
-    return QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
-}
-
 QString Host::cache() const
 {
     return QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
 }
 
-QVariantList Host::list(const QString &folder) const
+void Host::copy(const QString &text) const
 {
-    QVariantList out;
-    const auto entries = QDir(folder).entryInfoList(
-        QDir::AllEntries | QDir::NoDotAndDotDot, QDir::DirsFirst | QDir::Name | QDir::LocaleAware);
-    for (const QFileInfo &entry : entries) {
-        out.append(QVariantMap{
-            {"name", entry.fileName()},
-            {"path", entry.absoluteFilePath()},
-            {"folder", entry.isDir()},
-            {"size", double(entry.size())},
-            {"modified", double(entry.lastModified().toMSecsSinceEpoch())},
-        });
-    }
-    return out;
+    QGuiApplication::clipboard()->setText(text);
+}
+
+QString Host::pasted() const
+{
+    return QGuiApplication::clipboard()->text();
 }
 
 QString Host::readText(const QString &path) const

@@ -1,4 +1,5 @@
 import QtQuick 2.12
+import "ui"
 
 /*
  * Pairing, transfers and chat without their screens, for tests: each command
@@ -25,7 +26,7 @@ Item {
     readonly property var commands: ({
         // The servers: rendezvous, and transit if there is one.
         "server": function(urls) {
-            core.saveServerSettings({
+            App.changeServer({
                 choice: "custom", customRendezvousUrl: urls.split(" ")[0], customTransitUrl: urls.split(" ")[1]
             });
         },
@@ -234,7 +235,7 @@ Item {
         say("OFFER:" + (inside ? JSON.stringify(inside) : incoming.fileName() + ":" + incoming.fileSize()));
         if (!accept)
             return incoming.reject().then(function() { return "declined"; });
-        return incoming.accept(folder || host.downloads, listener(), { signal: signal });
+        return incoming.accept(folder || files.downloads, listener(), { signal: signal });
     }
 
     function receivePaired(folder, accept) {

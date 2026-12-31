@@ -47,7 +47,7 @@ set(CMAKE_AUTOMOC ON)
 find_package(Qt5 5.15 REQUIRED COMPONENTS Core Gui Qml Quick)
 find_package(Threads REQUIRED)
 
-add_executable(portal-gems src/main.cpp src/engine.cpp src/engine.h src/host.cpp src/host.h)
+add_executable(portal-gems src/main.cpp src/engine.cpp src/engine.h src/files.cpp src/files.h src/host.cpp src/host.h)
 add_dependencies(portal-gems engine)
 target_compile_options(portal-gems PRIVATE -Wall -Wextra)
 target_include_directories(portal-gems PRIVATE ${PG_ENGINE}/include)

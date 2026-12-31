@@ -11,6 +11,7 @@
 #include <unistd.h>
 
 #include "engine.h"
+#include "files.h"
 #include "host.h"
 
 // How the system ends an app: it is asked to, and has a moment for it. A
@@ -61,9 +62,11 @@ int main(int argc, char *argv[])
     // Both before the QML, and so gone after it.
     Engine engine;
     Host host;
+    Files files;
     QQmlApplicationEngine qml;
     qml.rootContext()->setContextProperty("engine", &engine);
     qml.rootContext()->setContextProperty("host", &host);
+    qml.rootContext()->setContextProperty("files", &files);
     qml.load(QUrl::fromLocalFile(QDir(PG_QML_DIR).absoluteFilePath("Main.qml")));
     if (qml.rootObjects().isEmpty())
         return 1;

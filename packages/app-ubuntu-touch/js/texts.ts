@@ -7,8 +7,9 @@ import en from '../../core/src/i18n/en.json';
 import es from '../../core/src/i18n/es.json';
 import fr from '../../core/src/i18n/fr.json';
 import ru from '../../core/src/i18n/ru.json';
+import { OWN_TEXTS } from './owntexts';
 
-const TEXTS: Record<string, unknown> = { en, de, bs, ru, fr, es };
+const TEXTS: Record<string, object> = { en, de, bs, ru, fr, es };
 
 /** In the order the settings show them. */
 export const LANGUAGES = [
@@ -30,7 +31,9 @@ export function languageFor(wanted: string[]): string {
 }
 
 function find(language: string, key: string): string | undefined {
-  let at: unknown = TEXTS[language];
+  let at: unknown = key.startsWith('touch.')
+    ? { touch: OWN_TEXTS[language] }
+    : TEXTS[language];
   for (const part of key.split('.')) {
     if (typeof at !== 'object' || at === null) return undefined;
     at = (at as Record<string, unknown>)[part];
@@ -48,4 +51,14 @@ export function translate(
   return text.replace(/\{\{(\w+)\}\}/g, (all, name) =>
     values[name] === undefined ? all : String(values[name])
   );
+}
+
+/** `translate` in one language, as packages/core takes it. */
+export type Say = (key: string, values?: Record<string, unknown>) => string;
+
+export function sizeText(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  return `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`;
 }

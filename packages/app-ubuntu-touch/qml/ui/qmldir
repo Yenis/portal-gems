@@ -1,10 +1,17 @@
 singleton App 1.0 App.qml
 singleton Theme 1.0 Theme.qml
+Busy 1.0 Busy.qml
 Card 1.0 Card.qml
+Chip 1.0 Chip.qml
 ChoiceRow 1.0 ChoiceRow.qml
 Field 1.0 Field.qml
+FileRow 1.0 FileRow.qml
 Glyph 1.0 Glyph.qml
+Header 1.0 Header.qml
 Label 1.0 Label.qml
 Page 1.0 Page.qml
+ProgressBar 1.0 ProgressBar.qml
 PushButton 1.0 PushButton.qml
+Route 1.0 Route.qml
 Shell 1.0 Shell.qml
+TextBox 1.0 TextBox.qml
