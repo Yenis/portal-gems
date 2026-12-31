@@ -138,8 +138,10 @@ class UbuntuTouch(App):
                        '-u', f'{os.getuid()}:{os.getgid()}', '-v', f'{ROOT}:{ROOT}:ro',
                        '-v', f'{os.path.dirname(profile)}:{os.path.dirname(profile)}',
                        *(f'-e{k}={v}' for k, v in env.items()), UT_IMAGE, *command]
+        # Not the folders of who runs the test: GitHub sets XDG_CONFIG_HOME.
+        outside = {k: v for k, v in os.environ.items() if not re.match('XDG_[A-Z]+_HOME$', k)}
         self.process = subprocess.Popen(
-            command, env={**os.environ, **({} if self.inside else env)}, start_new_session=True,
+            command, env={**outside, **({} if self.inside else env)}, start_new_session=True,
             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
             stderr=open(os.path.join(profile, 'stderr.txt'), 'w'))
         self.profile = profile
