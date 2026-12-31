@@ -215,10 +215,7 @@ One step and one commit at a time; Yenis runs git and tests between steps.
 3. The shell, settings and servers. **Done**: `qml/ui` has the building blocks,
    `qml/pages` the pages. `App.qml` holds the shared code, the language, the
    server and the way between pages, `Theme.qml` the colours and sizes. What
-   comes with a later step is dimmed on the home page and left out of the
-   settings: chat (6).
-   The chat warning `settings.chat.warnings.saved` speaks of Android and
-   needs wording for this phone (6).
+   comes with a later step is dimmed on the home page.
 4. Sending and receiving with a code, with the file browser, Downloads and the
    background switch. **Done**:
    - `js/sending.ts` and `js/receiving.ts` are what the pages show, one object
@@ -249,7 +246,28 @@ One step and one commit at a time; Yenis runs git and tests between steps.
      (`js/frozen.ts`).
    - A list of pairings that cannot be read is said on the home page, and
      nothing is written over it.
-6. Chat, with the same switch and warnings as the other apps.
+6. Chat, with the same switch and warnings as the other apps. **Done**:
+   - `qml/pages/ChatPage.qml` draws core's `Chats`; `keptChat` in `js/chat.ts`
+     keeps it open while the page is there, with core's `KeptChat` as on
+     Android, and `chatRow` makes the text under a message.
+   - `App.away` says when the app was left. Without "Keep running" that is when
+     the system says "suspended", 1.4 s before it freezes the app
+     **[device]**: the chat is left at once, which gives its code back, and
+     opened again on return, which asks the server at once. With it the app
+     only becomes "inactive" and the chat goes on, for an hour after the last
+     message. The panel pulled down over the app makes it "inactive" as well
+     **[device]**, and must end nothing.
+   - While a chat goes on in the background, `Host::keepAwake` asks repowerd
+     not to let the phone sleep. The service takes such a request
+     **[device]**; whether the phone would sleep without it was not seen.
+     Transfers do not ask for it: one went on with the screen locked.
+   - Where a shared text is not true of this phone, `js/owntexts.ts` has
+     another under the same key (`INSTEAD`), or another word for "Android"
+     (`SYSTEM`).
+   - Pressing a message long copies it. As text to select it would keep the
+     list from being scrolled.
+   - Android also keeps the chat out of screenshots and the list of open apps.
+     There is no such thing here, which belongs in the privacy text (8).
 7. Sharing from other apps.
 8. The guide, About and licences, the six languages; README, PRIVACY.md and
    ARCHITECTURE.md.
@@ -292,6 +310,7 @@ real desktop app and `dev_mailbox`:
 | `scripts/ubuntu-touch-ui-smoke.py` | The pages, tapped and typed in: the cut and paste menu by touch in each kind of field; what is chosen shows at once and is there after a restart, light and dark, a code given back when the app ends, no complaints from Qt. With a folder behind it, pictures of the pages |
 | `scripts/ubuntu-touch-transfer-smoke.py` | Two of these apps, by tapping: things ticked across folders, a message, a name that is taken, declined, cancelled, a new folder, a folder that is gone or cannot be written, a wrong code, the server away, a folder longer than the screen |
 | `scripts/ubuntu-touch-pairing-smoke.py` | Two of these apps, by tapping: pairing with a code and with the text, the same two again, rename and remove, transfers and messages both ways, declined, cancelled, nobody there, either app frozen while it looks for the other, a list that cannot be read; the secrets of both after each |
+| `scripts/ubuntu-touch-chat-smoke.py` | Two of these apps, by tapping: chat switched on and off, messages both ways, copied, too long, more than fit; a draft kept, forgotten, the device removed; the app left with and without "Keep running"; the server away; the public server, an old pairing |
 | `scripts/chat-smoke.py --ubuntu-touch a`, and `b` | The chat cases of the desktop and the Nokia: bursts, both at once, cancel and retry, forgetting, nobody there, killed while sending, the server away for a while |
 
 The transfer and chat scripts compare what arrived and the secrets either side holds afterwards.
@@ -341,3 +360,11 @@ did nothing, while the tests typed by command. Since then they tap first. The
 shell user of the phone may write to its touch screen (`/dev/input/event2`),
 and `mirscreencast` pictures all of it, keyboard included: with both, typing
 can be tried there as a finger does it.
+
+Chat by its page, the same day **[device]**, with this app on the laptop
+through the cable: switched on in the settings, and a message each way. Leaving
+the app was not seen there: when the test brought System Settings to the front,
+Lomiri itself crashed (signal 11) and took all apps with it. The kernel went
+on. A test had ended System Settings by `kill` some minutes before, which may or
+may not be why; the same switch had worked before. Do not end other apps that
+way, and ask Yenis before switching apps by script.

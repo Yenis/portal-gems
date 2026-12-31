@@ -42,6 +42,10 @@ public:
     // What the phone calls itself, "Pixel 3a", or nothing.
     Q_INVOKABLE QString deviceName() const;
 
+    // Keeps the phone from sleeping with its screen off, until told
+    // otherwise or the app ends. Where there is no such service, nothing.
+    Q_INVOKABLE void keepAwake(bool on);
+
     QString cache() const;
     bool test() const;
     qreal unit() const;
@@ -69,6 +73,11 @@ private:
     static QString storage();
 
     void readTheme();
+    void askForWake();
+
+    bool m_wake = false;
+    bool m_wakeAsked = false;
+    QString m_wakeCookie;
 
     QHash<int, QTimer *> m_timers;
     QFileSystemWatcher m_themeFile;

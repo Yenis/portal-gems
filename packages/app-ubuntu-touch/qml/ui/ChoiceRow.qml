@@ -16,7 +16,7 @@ Rectangle {
     radius: Theme.radius
     color: chosen ? Theme.codeBg : "transparent"
     border { width: Theme.line; color: chosen ? Theme.primary : Theme.border }
-    opacity: area.pressed ? 0.75 : 1
+    opacity: !enabled ? 0.45 : area.pressed ? 0.75 : 1
 
     Column {
         id: texts

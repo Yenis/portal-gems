@@ -85,7 +85,10 @@ Item {
             var at = found.mapToItem(null, 0, 0);
             say("WHERE:" + text + ":" + Math.round(at.x / host.unit) + ":" + Math.round(at.y / host.unit));
         },
-        "scrolled": function() { say("SCROLLED:" + Math.round(top().contentY / host.unit)); },
+        "scrolled": function() { say("SCROLLED:" + Math.round((top().view || top()).contentY / host.unit)); },
+        // Whether the last of it is seen.
+        "at-end": function() { say("AT-END:" + (top().view || top()).atYEnd); },
+        "keyboard": function() { say("KEYBOARD:" + !!(win.activeFocusItem && win.activeFocusItem.cursorRectangle)); },
         "size": function(size) {
             win.width = size.split("x")[0] * host.unit;
             win.height = size.split("x")[1] * host.unit;
@@ -99,6 +102,13 @@ Item {
         // --- What it stands on
         "tests": runTests,
         "exempt": function(on) { App.background.setExempt(on === "1"); say("EXEMPT " + App.runsOn); },
+        // As the system says it to an app that is left, and to one that is back.
+        "state": function(state) {
+            App.state = state === "back" ? Qt.ApplicationActive
+                : state === "frozen" ? Qt.ApplicationSuspended : Qt.ApplicationInactive;
+        },
+        // "Keep running", where there is no such list.
+        "runs-on": function(on) { App.background = on === "1" ? { exempt: true } : null; },
         "busy": function() { say("BUSY:" + App.busy); },
         "list": function(folder) { say("LIST " + JSON.stringify(files.look(folder || files.downloads, false, false))); },
         // 300 codes, about what a chat works out for an hour's worth of messages.
@@ -161,7 +171,7 @@ Item {
             var field = find(win.contentItem, text, "placeholder") || find(win.contentItem, text);
             if (!field || !field.input)
                 return say("NOT-THERE:" + text);
-            at = field.input.mapToItem(null, 12 * host.unit, 10 * host.unit);
+            at = (field.input.mapToItem ? field.input : field).mapToItem(null, 12 * host.unit, 10 * host.unit);
             host.touch(win, at.x, at.y, true);
             interval = ms;
             start();

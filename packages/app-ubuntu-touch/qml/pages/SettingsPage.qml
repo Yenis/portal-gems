@@ -3,22 +3,27 @@ import "../ui"
 
 /*
  * The Android app's settings, without the notifications this app does not
- * have. Chat comes with step 6 of docs/UBUNTU-TOUCH-HANDOFF.md, section 7.
+ * have.
  */
 Page {
     id: page
     title: App.t("settings.title")
 
-    // "server" scrolls to the servers.
+    // "server" or "chat" scrolls there, and "chat" also opens what is said
+    // before it is switched on.
     property string section: ""
     onHeightChanged: _toSection()
-    Component.onCompleted: _toSection()
+    Component.onCompleted: {
+        chatCard.warning = section === "chat";
+        _toSection();
+    }
     function _toSection() {
         // Once, when the page has its size.
-        if (section !== "server" || height <= 0)
+        if (section === "" || height <= 0)
             return;
+        var card = section === "chat" ? chatCard : serverCard;
         section = "";
-        Qt.callLater(function() { page.show(serverCard, Theme.spacing(3)); });
+        Qt.callLater(function() { page.show(card, Theme.spacing(3)); });
     }
 
     Card {
@@ -149,6 +154,88 @@ Page {
             text: App.t("touch.runTitle")
             chosen: App.runsOn
             onClicked: App.background.setExempt(!App.runsOn)
+        }
+    }
+
+    Card {
+        id: chatCard
+        title: App.t("settings.chat.title")
+        property bool warning: false
+        readonly property bool asked: warning && App.chatState === "off"
+        Label {
+            width: parent.width
+            muted: true
+            font.pixelSize: Theme.fontSmall
+            text: App.t("settings.chat.hint")
+        }
+        Rectangle {
+            visible: chatCard.asked
+            width: parent.width
+            height: before.height + 2 * before.x
+            radius: Theme.radius
+            color: Theme.codeBg
+            border { width: Theme.line; color: Theme.primary }
+            Column {
+                id: before
+                x: Theme.spacing(3)
+                y: x
+                width: parent.width - 2 * x
+                spacing: Theme.spacing(3)
+                Label { width: parent.width; font.weight: Font.Bold; text: App.t("settings.chat.before") }
+                Repeater {
+                    model: App.core.CHAT_WARNINGS
+                    Column {
+                        readonly property string key: "settings.chat.warnings." + modelData
+                        width: parent.width
+                        Label {
+                            width: parent.width
+                            font { pixelSize: Theme.fontSmall; weight: Font.Bold }
+                            text: App.t(parent.key + ".title")
+                        }
+                        Label {
+                            width: parent.width
+                            font.pixelSize: Theme.fontSmall
+                            lineHeight: 1.25
+                            text: App.t(parent.key + ".body")
+                        }
+                    }
+                }
+                PushButton {
+                    text: App.t("settings.chat.enable")
+                    onClicked: {
+                        chatCard.warning = false;
+                        App.switchChat(true);
+                    }
+                }
+                PushButton { ghost: true; text: App.t("explainChat.title"); onClicked: App.open("Explain") }
+                PushButton { ghost: true; text: App.t("common.cancel"); onClicked: chatCard.warning = false }
+            }
+        }
+        ChoiceRow {
+            visible: !chatCard.asked
+            enabled: App.chatState !== "public-server"
+            text: App.t("settings.chat.title")
+            hint: App.t("settings.chat." + (App.chatState === "public-server" ? "unavailable" : App.chatState))
+            chosen: App.chatState === "on"
+            onClicked: {
+                if (App.chatState === "on")
+                    App.switchChat(false);
+                else
+                    chatCard.warning = true;
+            }
+        }
+        Label {
+            visible: App.chatState === "public-server"
+            width: parent.width
+            muted: true
+            font.pixelSize: Theme.fontSmall
+            text: App.t("settings.chat.publicServer")
+        }
+        PushButton {
+            visible: App.chatState !== "off"
+            ghost: true
+            text: App.t("explainChat.title")
+            onClicked: App.open("Explain")
         }
     }
 

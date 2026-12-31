@@ -184,15 +184,15 @@ class UbuntuTouch(App):
             return [line.rstrip() for line in f if re.search(r'/qml/.*(Error|Warning|Unable|Cannot|loop)|\.js:\d+', line)
                     and '/qml/platform/' not in line and 'module "' not in line]
 
-    def nothing_open(self, seconds=15):
-        """It has closed all it opened. A moment is allowed: some of it is
-        closed behind what the test saw."""
+    def nothing_open(self, seconds=15, but=''):
+        """It has closed all it opened, `but` what an open chat holds. A moment
+        is allowed: some of it is closed behind what the test saw."""
         end = time.time() + seconds
         while True:
             mark = len(self.lines)
             self.command('open')
             now = self.wait('^OPEN:', after=mark)
-            if now == 'OPEN:0:':
+            if now in ('OPEN:0:', 'OPEN:0:' + but):
                 return
             if time.time() > end:
                 raise Failed(f'left open, as running:kept: {now[5:]}')

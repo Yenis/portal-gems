@@ -10,6 +10,8 @@ Rectangle {
     // One of several in a row; `natural` is the width it needs.
     property bool compact: false
     readonly property real natural: caption.implicitWidth + 2 * Theme.spacing(3)
+    // The field that is typed in keeps the keyboard.
+    property bool keepsTyping: false
     signal clicked()
 
     width: parent ? parent.width : 0
@@ -33,7 +35,8 @@ Rectangle {
         anchors.fill: parent
         onClicked: {
             // What was being typed is done, and the keyboard goes.
-            button.forceActiveFocus();
+            if (!button.keepsTyping)
+                button.forceActiveFocus();
             button.clicked();
         }
     }

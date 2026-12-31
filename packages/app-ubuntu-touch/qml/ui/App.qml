@@ -44,6 +44,19 @@ QtObject {
         core.saveServerSettings(server);
     }
 
+    // --- Chat
+
+    property bool chatOn: core.setting("pg-chat") === "1"
+    // "on", "off", or "public-server", where there is none.
+    readonly property string chatState: core.chatState(chatOn, server)
+
+    function switchChat(on) {
+        chatOn = on;
+        core.changeSetting("pg-chat", on ? "1" : "");
+        if (!on)
+            core.chats.forgetAll();
+    }
+
     // --- Pages: "Home" is always at the bottom, the last one is shown
 
     readonly property ListModel pages: ListModel {}
@@ -82,6 +95,12 @@ QtObject {
     // platform/BackgroundRunning.qml, or null.
     property var background: null
     readonly property bool runsOn: background !== null && background.exempt
+    // Whether the app was left. The system says "suspended" to one that it is
+    // about to freeze, 1.4 s before it does. One that runs on only becomes
+    // inactive - as any does while the panel is pulled down over it.
+    property int state: Qt.application.state
+    readonly property bool away: state === Qt.ApplicationSuspended
+        || state === Qt.ApplicationHidden || (runsOn && state !== Qt.ApplicationActive)
 
     // The Editing.qml whose menu is shown, or null.
     property var editing: null

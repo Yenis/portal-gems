@@ -28,9 +28,9 @@ const en = {
   cannotSave: 'Nothing can be saved in the download folder. Choose another one in Settings.',
   runTitle: 'Keep running in the background',
   runOff:
-    'Off. The system pauses the app a few seconds after you leave it, and a transfer waits until you come back.',
+    'Off. The system pauses the app right after you leave it: a transfer waits until you come back, and a chat is closed until then.',
   runOn:
-    'On. Transfers go on while you use another app. It uses more battery.',
+    'On. Transfers go on while you use another app, and a chat stays open until an hour has passed without a message. It uses more battery.',
   runHint:
     'Keep PortalGems open until the transfer is done. To use other apps meanwhile, switch on "Keep running in the background" in Settings.',
 };
@@ -63,9 +63,9 @@ const de: typeof en = {
     'Im Download-Ordner kann nichts gespeichert werden. Wähle in den Einstellungen einen anderen.',
   runTitle: 'Im Hintergrund weiterlaufen',
   runOff:
-    'Aus. Das System hält die App ein paar Sekunden nach dem Verlassen an, und eine Übertragung wartet, bis du zurückkommst.',
+    'Aus. Das System hält die App gleich nach dem Verlassen an: Eine Übertragung wartet, bis du zurückkommst, und ein Chat ist so lange geschlossen.',
   runOn:
-    'An. Übertragungen laufen weiter, während du eine andere App benutzt. Das verbraucht mehr Akku.',
+    'An. Übertragungen laufen weiter, während du eine andere App benutzt, und ein Chat bleibt offen, bis eine Stunde lang keine Nachricht kommt. Das verbraucht mehr Akku.',
   runHint:
     'Lass PortalGems offen, bis die Übertragung fertig ist. Um währenddessen andere Apps zu benutzen, schalte in den Einstellungen "Im Hintergrund weiterlaufen" ein.',
 };
@@ -98,9 +98,9 @@ const bs: typeof en = {
     'U folder za preuzimanja se ne može ništa sačuvati. Izaberi drugi u postavkama.',
   runTitle: 'Nastavi raditi u pozadini',
   runOff:
-    'Isključeno. Sistem pauzira aplikaciju nekoliko sekundi nakon što je napustiš, a prijenos čeka dok se ne vratiš.',
+    'Isključeno. Sistem pauzira aplikaciju čim je napustiš: prijenos čeka dok se ne vratiš, a chat je dotle zatvoren.',
   runOn:
-    'Uključeno. Prijenosi se nastavljaju dok koristiš drugu aplikaciju. Troši više baterije.',
+    'Uključeno. Prijenosi se nastavljaju dok koristiš drugu aplikaciju, a chat ostaje otvoren dok ne prođe sat vremena bez poruke. Troši više baterije.',
   runHint:
     'Drži PortalGems otvorenim dok se prijenos ne završi. Da u međuvremenu koristiš druge aplikacije, uključi "Nastavi raditi u pozadini" u postavkama.',
 };
@@ -133,9 +133,9 @@ const ru: typeof en = {
     'В папку загрузок ничего нельзя сохранить. Выберите другую в настройках.',
   runTitle: 'Работать в фоне',
   runOff:
-    'Выкл. Система приостанавливает приложение через несколько секунд после выхода из него, и передача ждёт вашего возвращения.',
+    'Выкл. Система приостанавливает приложение сразу после выхода из него: передача ждёт вашего возвращения, а чат до тех пор закрыт.',
   runOn:
-    'Вкл. Передачи продолжаются, пока вы пользуетесь другим приложением. Батарея расходуется быстрее.',
+    'Вкл. Передачи продолжаются, пока вы пользуетесь другим приложением, а чат остаётся открытым, пока не пройдёт час без сообщений. Батарея расходуется быстрее.',
   runHint:
     'Не закрывайте PortalGems до конца передачи. Чтобы тем временем пользоваться другими приложениями, включите в настройках "Работать в фоне".',
 };
@@ -168,9 +168,9 @@ const fr: typeof en = {
     'Rien ne peut être enregistré dans le dossier de téléchargement. Choisissez-en un autre dans les paramètres.',
   runTitle: 'Continuer en arrière-plan',
   runOff:
-    'Désactivé. Le système met l’application en pause quelques secondes après que vous l’avez quittée, et un transfert attend votre retour.',
+    'Désactivé. Le système met l’application en pause dès que vous la quittez : un transfert attend votre retour, et un chat est fermé d’ici là.',
   runOn:
-    'Activé. Les transferts continuent pendant que vous utilisez une autre application. Consomme plus de batterie.',
+    'Activé. Les transferts continuent pendant que vous utilisez une autre application, et un chat reste ouvert jusqu’à ce qu’une heure se soit écoulée sans message. Consomme plus de batterie.',
   runHint:
     'Gardez PortalGems ouvert jusqu’à la fin du transfert. Pour utiliser d’autres applications entre-temps, activez « Continuer en arrière-plan » dans les paramètres.',
 };
@@ -203,11 +203,34 @@ const es: typeof en = {
     'No se puede guardar nada en la carpeta de descargas. Elige otra en Ajustes.',
   runTitle: 'Seguir en segundo plano',
   runOff:
-    'Desactivado. El sistema pausa la aplicación unos segundos después de que sales de ella, y la transferencia espera hasta que vuelvas.',
+    'Desactivado. El sistema pausa la aplicación en cuanto sales de ella: la transferencia espera hasta que vuelvas, y el chat se cierra mientras tanto.',
   runOn:
-    'Activado. Las transferencias siguen mientras usas otra aplicación. Gasta más batería.',
+    'Activado. Las transferencias siguen mientras usas otra aplicación, y el chat sigue abierto hasta que pasa una hora sin mensajes. Gasta más batería.',
   runHint:
     'Deja PortalGems abierto hasta que termine la transferencia. Para usar otras aplicaciones mientras tanto, activa "Seguir en segundo plano" en Ajustes.',
 };
 
 export const OWN_TEXTS: Record<string, typeof en> = { en, de, bs, ru, fr, es };
+
+/** Who closes apps on this phone, where the shared text says "Android". */
+export const SYSTEM: Record<string, string> = {
+  en: 'The system',
+  de: 'Das System',
+  bs: 'Sistem',
+  ru: 'Система',
+  fr: 'Le système',
+  es: 'El sistema',
+};
+
+/** Shared texts that are not true of this app, by their key. */
+export const INSTEAD: Record<string, Record<string, string> | undefined> = {
+  // No notification, and what happens on leaving is up to "Keep running".
+  'explainChat.openBody': {
+    en: 'Chat works while both of you have it open. There is no inbox on a server somewhere holding messages for later. If the other device is not in the chat, your message waits for two minutes and then tells you it was not delivered. On this phone the chat closes when you leave the app or the screen goes off, and opens again when you come back. If "Keep running in the background" is switched on in Settings, it stays open until an hour has passed without a message.',
+    de: 'Der Chat funktioniert, solange ihr ihn beide geöffnet habt. Es gibt kein Postfach auf einem Server, das Nachrichten für später aufhebt. Ist das andere Gerät nicht im Chat, wartet deine Nachricht zwei Minuten, dann erfährst du, dass sie nicht zugestellt wurde. Auf diesem Handy schließt sich der Chat, wenn du die App verlässt oder der Bildschirm ausgeht, und öffnet sich wieder, wenn du zurückkommst. Ist in den Einstellungen "Im Hintergrund weiterlaufen" eingeschaltet, bleibt er offen, bis eine Stunde lang keine Nachricht kommt.',
+    bs: 'Chat radi dok ga oboje imate otvorenog. Ne postoji sanduče na nekom serveru koje čuva poruke za kasnije. Ako drugi uređaj nije u chatu, tvoja poruka čeka dvije minute, a zatim ti javi da nije isporučena. Na ovom telefonu chat se zatvara kada napustiš aplikaciju ili se ekran ugasi, a ponovo se otvara kada se vratiš. Ako je u postavkama uključeno "Nastavi raditi u pozadini", ostaje otvoren dok ne prođe sat vremena bez poruke.',
+    ru: 'Чат работает, пока он открыт у вас обоих. Нет никакого почтового ящика на сервере, который хранил бы сообщения на потом. Если другого устройства в чате нет, сообщение ждёт две минуты, а затем вы узнаете, что оно не доставлено. На этом телефоне чат закрывается, когда вы выходите из приложения или гаснет экран, и открывается снова, когда вы возвращаетесь. Если в настройках включено "Работать в фоне", он остаётся открытым, пока не пройдёт час без сообщений.',
+    fr: "Le chat fonctionne tant que vous l'avez tous les deux ouvert. Aucune boîte de réception sur un serveur ne garde les messages pour plus tard. Si l'autre appareil n'est pas dans le chat, votre message attend deux minutes, puis vous apprenez qu'il n'a pas été remis. Sur ce téléphone, le chat se ferme quand vous quittez l'application ou que l'écran s'éteint, et se rouvre à votre retour. Si « Continuer en arrière-plan » est activé dans les paramètres, il reste ouvert jusqu'à ce qu'une heure se soit écoulée sans message.",
+    es: 'El chat funciona mientras ambos lo tengáis abierto. No hay ningún buzón en un servidor que guarde mensajes para más tarde. Si el otro dispositivo no está en el chat, tu mensaje espera dos minutos y luego te avisa de que no se entregó. En este teléfono, el chat se cierra cuando sales de la aplicación o se apaga la pantalla, y se abre de nuevo cuando vuelves. Si en Ajustes está activado "Seguir en segundo plano", sigue abierto hasta que pasa una hora sin mensajes.',
+  },
+};

@@ -1,6 +1,10 @@
 #include "host.h"
 
 #include <QClipboard>
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusPendingCallWatcher>
+#include <QDBusPendingReply>
 #include <QDateTime>
 #include <QDebug>
 #include <QDir>
@@ -48,6 +52,47 @@ void Host::readTheme()
         return;
     m_dark = dark;
     emit darkChanged();
+}
+
+static QDBusPendingCall power(const char *method, const QVariantList &arguments)
+{
+    QDBusMessage call = QDBusMessage::createMethodCall(
+        "com.lomiri.Repowerd", "/com/lomiri/Repowerd", "com.lomiri.Repowerd", method);
+    call.setArguments(arguments);
+    return QDBusConnection::systemBus().asyncCall(call);
+}
+
+void Host::keepAwake(bool on)
+{
+    m_wake = on;
+    askForWake();
+}
+
+// One request at a time. Its answer is what ends it, and may come only after
+// it is not needed any more.
+void Host::askForWake()
+{
+    if (m_wakeAsked || m_wake == !m_wakeCookie.isEmpty())
+        return;
+    if (!m_wake) {
+        power("clearSysState", {m_wakeCookie});
+        m_wakeCookie.clear();
+        return;
+    }
+    m_wakeAsked = true;
+    // 1: the processor runs. The screen may still go off.
+    auto *watcher = new QDBusPendingCallWatcher(power("requestSysState", {QString(PG_PACKAGE), 1}), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher] {
+        const QDBusPendingReply<QString> reply = *watcher;
+        watcher->deleteLater();
+        m_wakeAsked = false;
+        if (reply.isError()) {
+            qWarning() << "the phone may sleep:" << reply.error().message();
+            return;
+        }
+        m_wakeCookie = reply.value();
+        askForWake();
+    });
 }
 
 QString Host::deviceName() const

@@ -7,7 +7,7 @@ import en from '../../core/src/i18n/en.json';
 import es from '../../core/src/i18n/es.json';
 import fr from '../../core/src/i18n/fr.json';
 import ru from '../../core/src/i18n/ru.json';
-import { OWN_TEXTS } from './owntexts';
+import { INSTEAD, OWN_TEXTS, SYSTEM } from './owntexts';
 
 const TEXTS: Record<string, object> = { en, de, bs, ru, fr, es };
 
@@ -41,13 +41,17 @@ function find(language: string, key: string): string | undefined {
   return typeof at === 'string' ? at : undefined;
 }
 
+/** Texts that begin a sentence with the one who closes apps. */
+const CLOSED_BY_ANDROID = ['settings.chat.warnings.saved.body', 'explainChat.keptBody'];
+
 /** The text with its `{{name}}`s filled in; English if it is missing. */
 export function translate(
   language: string,
   key: string,
   values: Record<string, unknown> = {}
 ): string {
-  const text = find(language, key) ?? find('en', key) ?? key;
+  let text = INSTEAD[key]?.[language] ?? find(language, key) ?? find('en', key) ?? key;
+  if (CLOSED_BY_ANDROID.indexOf(key) >= 0) text = text.replace('Android', SYSTEM[language]);
   return text.replace(/\{\{(\w+)\}\}/g, (all, name) =>
     values[name] === undefined ? all : String(values[name])
   );

@@ -44,7 +44,7 @@ endif()
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
-find_package(Qt5 5.15 REQUIRED COMPONENTS Core Gui Qml Quick)
+find_package(Qt5 5.15 REQUIRED COMPONENTS Core DBus Gui Qml Quick)
 find_package(Threads REQUIRED)
 
 add_executable(portal-gems src/main.cpp src/engine.cpp src/engine.h src/files.cpp src/files.h src/host.cpp src/host.h)
@@ -57,7 +57,7 @@ target_compile_definitions(portal-gems PRIVATE
     PG_PACKAGE="${PG_PACKAGE}" PG_VERSION="${PROJECT_VERSION}" PG_QML_DIR="${PG_QML_DIR}"
     PG_TEST=$<BOOL:${PG_TEST}>)
 target_link_libraries(portal-gems PRIVATE
-    "${PG_ENGINE_LIB}" Qt5::Core Qt5::Gui Qt5::Qml Qt5::Quick Threads::Threads ${CMAKE_DL_LIBS} m)
+    "${PG_ENGINE_LIB}" Qt5::Core Qt5::DBus Qt5::Gui Qt5::Qml Qt5::Quick Threads::Threads ${CMAKE_DL_LIBS} m)
 
 configure_file(manifest.json.in manifest.json @ONLY)
 configure_file(portal-gems.desktop.in portal-gems.desktop @ONLY)

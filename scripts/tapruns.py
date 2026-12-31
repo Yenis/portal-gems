@@ -1,6 +1,6 @@
 """Runs of the Ubuntu Touch app that are played by tapping, two apps each and a
 mailbox server of their own, several at once. Used by
-ubuntu-touch-transfer-smoke.py and ubuntu-touch-pairing-smoke.py.
+ubuntu-touch-transfer-smoke.py, -pairing-smoke.py and -chat-smoke.py.
 """
 
 import hashlib
@@ -11,9 +11,10 @@ import sys
 import tempfile
 import threading
 
-from smokeapps import UT_PACKAGE, Failed, Mailbox, Pages
+from smokeapps import UT_PACKAGE, Failed, Mailbox, Pages, UbuntuTouch
 
 failures = []
+
 
 
 def tree(folder):
@@ -87,7 +88,9 @@ class Run:
 
     def ok(self, what):
         for app in self.apps:
-            app.nothing_open()
+            # An open chat keeps its connection to ask the server.
+            chat = app.ask('page', '^PAGE:').startswith('PAGE:Chat:') and state(app)
+            app.nothing_open(but='poll' if chat else '')
             if app.complaints():
                 raise Failed(f'after "{what}" Qt says: {app.complaints()}')
         print(f'ok    {self.name}: {what}', flush=True)
@@ -104,6 +107,46 @@ class Run:
             for app in self.apps:
                 app.kill()
             self.mailbox.stop()
+
+
+ENTRY = 'Enter the code from the other device'
+
+
+def state(app):
+    return json.loads(app.ask('now', '^NOW:')[4:])
+
+
+def two(run, **more):
+    return (run.app('a', **{'pg-device-name': 'Ana', **more}),
+            run.app('b', **{'pg-device-name': 'Berta', **more}))
+
+
+def pair(run, a, b):
+    a.tap('Pair a new device')
+    a.tap('Pair using a code')
+    a.sees('Waiting for the other device to enter the code')
+    code = state(a)['code']
+    a.picture('pair-code')
+    b.tap('Pair a new device')
+    b.picture('pair-menu')
+    b.write(ENTRY, code)
+    b.tap('Pair')
+    a.sees('Paired with Berta!', 30)
+    b.sees('Paired with Ana!', 30)
+    return in_step(run)
+
+
+def in_step(run, before=None):
+    """Both hold the same secrets, and other ones than `before`."""
+    a, b = (UbuntuTouch.secrets(run.path(app)) for app in ('a', 'b'))
+    if a != b or a == before:
+        raise Failed(f'secrets of a {a}, of b {b}, before {before}')
+    return a
+
+
+def stored(run, app):
+    with open(UbuntuTouch.pairs(run.path(app))) as f:
+        return json.load(f)
 
 
 def play(*plays):

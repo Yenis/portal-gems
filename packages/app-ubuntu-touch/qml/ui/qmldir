@@ -10,6 +10,7 @@ FileRow 1.0 FileRow.qml
 Glyph 1.0 Glyph.qml
 Header 1.0 Header.qml
 Label 1.0 Label.qml
+MessageRow 1.0 MessageRow.qml
 Page 1.0 Page.qml
 CodeBox 1.0 CodeBox.qml
 DeviceRow 1.0 DeviceRow.qml

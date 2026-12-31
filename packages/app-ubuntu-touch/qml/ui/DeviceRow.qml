@@ -81,10 +81,19 @@ Column {
         spacing: Theme.spacing(2)
         // Two to a line; the odd one out takes a whole one.
         readonly property real half: (width - spacing) / 2
+        // If it cannot run - the server, an old pairing - its page says why.
+        PushButton {
+            visible: App.chatOn
+            compact: true
+            ghost: true
+            width: parent.half
+            text: App.t("chat.open")
+            onClicked: App.open("Chat", { device: row.device })
+        }
         PushButton {
             compact: true
             ghost: true
-            width: parent.width
+            width: App.chatOn ? parent.half : parent.width
             text: App.t("devices.sendText")
             onClicked: App.open("Compose", { device: row.device })
         }

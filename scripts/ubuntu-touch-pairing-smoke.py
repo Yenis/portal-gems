@@ -17,47 +17,7 @@ import os
 import time
 
 from smokeapps import Failed, UbuntuTouch
-from tapruns import play, tree
-
-ENTRY = 'Enter the code from the other device'
-
-
-def state(app):
-    return json.loads(app.ask('now', '^NOW:')[4:])
-
-
-def two(run, **more):
-    return (run.app('a', **{'pg-device-name': 'Ana', **more}),
-            run.app('b', **{'pg-device-name': 'Berta', **more}))
-
-
-def pair(run, a, b):
-    a.tap('Pair a new device')
-    a.tap('Pair using a code')
-    a.sees('Waiting for the other device to enter the code')
-    code = state(a)['code']
-    a.picture('pair-code')
-    b.tap('Pair a new device')
-    b.picture('pair-menu')
-    b.write(ENTRY, code)
-    b.tap('Pair')
-    a.sees('Paired with Berta!', 30)
-    b.sees('Paired with Ana!', 30)
-    return in_step(run)
-
-
-def in_step(run, before=None):
-    """Both hold the same secrets, and other ones than `before`."""
-    a, b = (UbuntuTouch.secrets(run.path(app)) for app in ('a', 'b'))
-    if a != b or a == before:
-        raise Failed(f'secrets of a {a}, of b {b}, before {before}')
-    return a
-
-
-def stored(run, app):
-    with open(UbuntuTouch.pairs(run.path(app))) as f:
-        return json.load(f)
-
+from tapruns import ENTRY, in_step, pair, play, state, stored, tree, two
 
 def pick(app, *names):
     app.tap('Pictures')

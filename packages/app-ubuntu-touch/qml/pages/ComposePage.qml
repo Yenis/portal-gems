@@ -7,7 +7,7 @@ Page {
     title: device ? App.t("touch.sendTo", { name: App.core.deviceLabel(device) }) : App.t("text.title")
     // A paired device, or nothing for a code.
     property var device: null
-    readonly property bool ready: box.text.trim() !== ""
+    readonly property bool ready: box.whole.trim() !== ""
 
     Card {
         title: App.t("text.compose")

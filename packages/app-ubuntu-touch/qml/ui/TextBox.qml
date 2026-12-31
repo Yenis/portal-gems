@@ -8,6 +8,9 @@ Rectangle {
     property alias input: input
     property alias readOnly: input.readOnly
     property string placeholder: ""
+    // With the word the keyboard has not handed over yet.
+    readonly property string whole: input.text.substring(0, input.cursorPosition) + input.preeditText
+        + input.text.substring(input.cursorPosition)
     property real minimum: Theme.u(140)
     property real maximum: Theme.u(260)
     signal edited()

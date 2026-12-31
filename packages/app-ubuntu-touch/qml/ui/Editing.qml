@@ -73,7 +73,7 @@ Item {
     property int to: 0
     function pressed(at) {
         held = false;
-        close();
+        App.editing = null;
         spot = at;
         wait.restart();
     }
