@@ -9,6 +9,8 @@ Item {
     id: page
 
     property bool saving: false
+    // The paired device it is for, or nothing for a code.
+    property var device: null
     // Called with the path that was chosen, when `saving`.
     property var chosen: null
     readonly property bool locked: false
@@ -88,7 +90,8 @@ Item {
         x: page.edge
         y: page.edge
         width: parent.width - 2 * x
-        title: App.t(page.saving ? "touch.folderTitle" : "touch.chooseTitle")
+        title: page.device ? App.t("touch.sendTo", { name: App.core.deviceLabel(page.device) })
+            : App.t(page.saving ? "touch.folderTitle" : "touch.chooseTitle")
     }
 
     ListView {
@@ -242,7 +245,7 @@ Item {
                     id: send
                     width: Theme.u(110)
                     text: App.t("devices.send")
-                    onClicked: App.open("Send", { what: { items: page.picked } })
+                    onClicked: App.open("Send", { what: { items: page.picked }, device: page.device })
                 }
             }
 

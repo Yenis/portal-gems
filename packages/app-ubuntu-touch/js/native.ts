@@ -4,6 +4,7 @@
 
 import { changeSetting, setting } from './settings';
 import { needHost } from './standins.js';
+import { whenDevicesAreStored } from './stored';
 
 const FILE = 'pairs.json';
 
@@ -17,6 +18,7 @@ export async function getPairedDevicesJson(): Promise<string> {
 export async function setPairedDevicesJson(json: string): Promise<void> {
   const error = needHost().writeStored(FILE, json);
   if (error) throw new Error(error);
+  for (const run of whenDevicesAreStored) run();
 }
 
 export async function getSetting(key: string): Promise<string | null> {

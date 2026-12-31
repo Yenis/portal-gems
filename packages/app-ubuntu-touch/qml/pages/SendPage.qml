@@ -1,13 +1,15 @@
 import QtQuick 2.12
 import "../ui"
 
-// A send with a code: js/sending.ts does it, this shows how it goes.
+// A send with a code or to a paired device: js/sending.ts does it, this shows how it goes.
 Page {
     id: page
     title: App.t("send.title")
 
     // {text}, or {items} as the browser picked them.
     property var what
+    // A paired device, or nothing for a code.
+    property var device: null
     property var job: null
     property var now: ({ phase: "starting", summary: "" })
     property bool copied: false
@@ -16,7 +18,7 @@ Page {
     locked: now.phase === "transferring"
 
     Component.onCompleted: {
-        job = new App.core.Sending(what, App.t, function(state) { page.now = state; });
+        job = new App.core.Sending(what, device, App.t, function(state) { page.now = state; });
         job.start();
     }
     Component.onDestruction: job.leave()
@@ -40,28 +42,20 @@ Page {
         }
 
         Label {
-            visible: page.now.phase === "waiting"
+            visible: page.now.phase === "waiting" && page.device !== null
+            width: parent.width
+            muted: true
+            text: page.device ? App.t("paired.sendWaiting", { name: App.core.deviceLabel(page.device) }) : ""
+        }
+        Label {
+            visible: page.now.phase === "waiting" && !page.device
             width: parent.width
             text: App.t("send.waitingForReceiver")
             font { pixelSize: Theme.fontSubtitle; weight: Font.DemiBold }
         }
-        Rectangle {
-            visible: page.now.phase === "waiting"
-            width: parent.width
-            height: code.height + 2 * Theme.spacing(4)
-            radius: Theme.radius
-            color: Theme.codeBg
-            Label {
-                id: code
-                anchors.centerIn: parent
-                width: parent.width - 2 * Theme.spacing(3)
-                horizontalAlignment: Text.AlignHCenter
-                text: page.now.code || ""
-                font { family: Theme.mono; pixelSize: Theme.fontCode; weight: Font.Bold }
-            }
-        }
+        CodeBox { visible: page.now.phase === "waiting" && !page.device; code: page.now.code || "" }
         PushButton {
-            visible: page.now.phase === "waiting"
+            visible: page.now.phase === "waiting" && !page.device
             text: App.t(page.copied ? "send.codeCopied" : "send.copyCode")
             onClicked: {
                 host.copy(page.now.code);
@@ -106,10 +100,16 @@ Page {
             font { pixelSize: Theme.fontSubtitle; weight: Font.DemiBold }
         }
         Label {
-            visible: page.now.phase === "error"
+            visible: page.now.phase === "error" || page.now.phase === "missed"
             width: parent.width
             color: Theme.danger
             text: page.now.error || ""
+        }
+        Label {
+            visible: page.now.phase === "missed" && page.now.pairAgain === true
+            width: parent.width
+            muted: true
+            text: page.device ? App.t("paired.pairAgainHint", { name: App.core.deviceLabel(page.device) }) : ""
         }
         Label { visible: page.now.phase === "cancelled"; muted: true; text: App.t("errors.cancelled") }
     }
@@ -122,7 +122,7 @@ Page {
         onClicked: page.job.cancel()
     }
     PushButton {
-        visible: page.now.phase === "error" || page.now.phase === "cancelled"
+        visible: ["error", "missed", "cancelled"].indexOf(page.now.phase) >= 0
         text: App.t("common.retry")
         onClicked: page.job.start()
     }

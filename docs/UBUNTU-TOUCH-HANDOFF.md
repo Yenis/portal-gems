@@ -220,8 +220,7 @@ One step and one commit at a time; Yenis runs git and tests between steps.
    The chat warning `settings.chat.warnings.saved` speaks of Android and
    needs wording for this phone (6).
 4. Sending and receiving with a code, with the file browser, Downloads and the
-   background switch. **Done**; section 9 says what has not been seen on
-   the phone:
+   background switch. **Done**:
    - `js/sending.ts` and `js/receiving.ts` are what the pages show, one object
      per transfer; `src/files.cpp` is all that touches the user's files.
    - What arrives is written to a hidden folder inside the download folder and
@@ -235,7 +234,20 @@ One step and one commit at a time; Yenis runs git and tests between steps.
    - Texts only this app has are in `js/owntexts.ts`, in all six languages.
    - A new kind of text field needs an `Editing` over it, or it has no menu.
    - In a `ListView` with a header the top is `originY`, not 0.
-5. Pairing, paired transfers and rotation.
+5. Pairing, paired transfers and rotation. **Done**:
+   - `js/joining.ts` is the pairing page, `js/devicelist.ts` the list on the
+     home page; `sending.ts` and `receiving.ts` take a paired device as well as
+     a code. What goes on around the secrets is Android's `pairing.ts`.
+   - Pairing by a code, by the text of the QR code, or by showing the QR code
+     (`js/qr.ts`, the squares from the `qrcode` package that the desktop app
+     uses too; its licence goes on the page of step 8).
+   - Two devices that look for each other do not survive a frozen app as two
+     that talk already do: the engine leaves a silent one after 10 s. So a send
+     that was frozen while it waited starts again on the next code, and a
+     receive whose time ran out while it was frozen looks again
+     (`js/frozen.ts`).
+   - A list of pairings that cannot be read is said on the home page, and
+     nothing is written over it.
 6. Chat, with the same switch and warnings as the other apps.
 7. Sharing from other apps.
 8. The guide, About and licences, the six languages; README, PRIVACY.md and
@@ -261,8 +273,8 @@ server, against `wormhole-core`'s examples on a laptop **[device]**:
 So a frozen app is a pause and not a failure, for minutes at least. How long
 the other side waits in the end was not looked for.
 
-Not seen yet: "Keep running" with the screen locked, where the phone may put
-its Wi-Fi to sleep.
+"Keep running" with the screen locked was seen by Yenis on 2026-12-31: the
+transfer went on.
 
 ## 9. Testing
 
@@ -278,6 +290,7 @@ real desktop app and `dev_mailbox`:
 | `scripts/shared-pairing-smoke.py` | Two of these apps with each other, without the desktop app: invitations, transfers and a chat, refusals, cancels, a list of pairings that cannot be stored; and nothing left open after any of it |
 | `scripts/ubuntu-touch-ui-smoke.py` | The pages, tapped and typed in: the cut and paste menu by touch in each kind of field; what is chosen shows at once and is there after a restart, light and dark, a code given back when the app ends, no complaints from Qt. With a folder behind it, pictures of the pages |
 | `scripts/ubuntu-touch-transfer-smoke.py` | Two of these apps, by tapping: things ticked across folders, a message, a name that is taken, declined, cancelled, a new folder, a folder that is gone or cannot be written, a wrong code, the server away, a folder longer than the screen |
+| `scripts/ubuntu-touch-pairing-smoke.py` | Two of these apps, by tapping: pairing with a code and with the text, the same two again, rename and remove, transfers and messages both ways, declined, cancelled, nobody there, either app frozen while it looks for the other, a list that cannot be read; the secrets of both after each |
 | `scripts/chat-smoke.py --ubuntu-touch a`, and `b` | The chat cases of the desktop and the Nokia: bursts, both at once, cancel and retry, forgetting, nobody there, killed while sending, the server away for a while |
 
 The transfer and chat scripts compare what arrived and the secrets either side holds afterwards.
@@ -308,10 +321,16 @@ and this app on the laptop, again through the cable and a relay:
   after coming back.
 
 Yenis then sent and received files and messages with a code between the phone
-and another device, also with the app in the background **[device]**. Not
-confirmed yet: a transfer with the screen locked and "Keep running" on.
+and another device, also with the app in the background and with the screen
+locked **[device]**.
 
 Yenis also found that nothing could be pasted: plain QtQuick fields have no
 menu. `qml/ui/Editing.qml` brings one, on a long press or a selection. Pasting
 was then tried on the phone, also after leaving and restarting the app, when
 the text comes from the system.
+
+Pairing by the pages, the same day **[device]**, with this app on the laptop
+through the cable: the QR code read from a picture of the phone's screen, a
+file of 6 MB each way, the same secrets after each, and a send that was frozen
+for 50 s while it waited. Not seen yet: the QR code scanned by a phone's camera,
+and paired transfers over Wi-Fi with the released apps.

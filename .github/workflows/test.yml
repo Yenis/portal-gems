@@ -148,6 +148,7 @@ jobs:
           python3 scripts/qt-core-tests.py
           python3 scripts/ubuntu-touch-ui-smoke.py
           python3 scripts/ubuntu-touch-transfer-smoke.py
+          python3 scripts/ubuntu-touch-pairing-smoke.py
 
   # --------------------------------------------------------------------------
   mini:

@@ -41,6 +41,8 @@ FocusScope {
         event.accepted = true;
         if (App.choosing)
             App.choosing = null;
+        else if (App.asking)
+            App.asking = null;
         else if (App.editing)
             App.editing = null;
         else if (!stack.itemAt(App.pages.count - 1).item.locked)
@@ -144,6 +146,33 @@ FocusScope {
                     }
                 }
             }
+        }
+    }
+
+    // Something that cannot be undone.
+    Rectangle {
+        anchors.fill: parent
+        visible: App.asking !== null
+        color: "#66000000"
+        MouseArea { anchors.fill: parent; onClicked: App.asking = null }
+
+        Card {
+            readonly property var on: App.asking || { title: "", body: "", yes: "" }
+            anchors.centerIn: parent
+            width: Math.min(parent.width - 2 * Theme.spacing(6), Theme.u(420))
+            title: on.title
+            Label { width: parent.width; text: parent.parent.on.body }
+            PushButton {
+                ghost: true
+                danger: true
+                text: parent.parent.on.yes
+                onClicked: {
+                    var run = App.asking.run;
+                    App.asking = null;
+                    run();
+                }
+            }
+            PushButton { ghost: true; text: App.t("common.cancel"); onClicked: App.asking = null }
         }
     }
 }

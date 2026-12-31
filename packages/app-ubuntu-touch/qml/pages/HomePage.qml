@@ -2,20 +2,50 @@ import QtQuick 2.12
 import "../ui"
 
 /*
- * The Android app's home. What does nothing yet is dimmed: pairing comes with
- * step 5 of docs/UBUNTU-TOUCH-HANDOFF.md, section 7, the pages to read with
- * step 8.
+ * The Android app's home. What does nothing yet is dimmed: the pages to read
+ * come with step 8 of docs/UBUNTU-TOUCH-HANDOFF.md, section 7.
  */
 Page {
+    id: page
     first: true
     title: App.t("app.name")
+
+    // The ids of the device whose row is open, and of the one being renamed.
+    property string opened: ""
+    property string renaming: ""
 
     Label { width: parent.width; muted: true; text: App.t("home.tagline") }
 
     Card {
         title: App.t("home.devicesTitle")
-        Label { width: parent.width; muted: true; text: App.t("home.devicesEmpty") }
-        PushButton { ghost: true; enabled: false; text: App.t("home.pairNew") }
+        Label {
+            visible: App.devices.length === 0 && App.devicesTrouble === ""
+            width: parent.width
+            muted: true
+            text: App.t("home.devicesEmpty")
+        }
+        Label {
+            visible: App.devicesTrouble !== ""
+            width: parent.width
+            color: Theme.danger
+            text: App.t("touch.devicesUnreadable", { reason: App.devicesTrouble })
+        }
+        Repeater {
+            model: App.devices
+            DeviceRow {
+                device: modelData
+                opened: page.opened === device.id
+                renaming: page.renaming === device.id
+                onToggled: page.opened = opened ? "" : device.id
+                onRenameAsked: page.renaming = device.id
+                onRenameLeft: page.renaming = ""
+                onRenamed: {
+                    page.renaming = "";
+                    App.core.renameDevice(device.id, label);
+                }
+            }
+        }
+        PushButton { ghost: true; text: App.t("home.pairNew"); onClicked: App.open("Pair") }
     }
 
     Card {

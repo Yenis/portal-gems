@@ -1,15 +1,21 @@
-// A receive with a code, from the typed code to the file in its folder. The
+// A receive with a code or from a paired device, to the file in its folder. The
 // page shows `now`; what has to be undone is undone here.
 
 import {
   bundleText,
+  deviceLabel,
   friendlyError,
   isServerUnreachableError,
   landEntries,
   numberedFileName,
+  PAIRING_TIMED_OUT,
   savedBundleText,
+  shouldSuggestPairingAgain,
+  type PairedDevice,
 } from '@portalgems/core';
+import { notePairedMiss, receivePaired, type PairedOffer } from '../../app-mobile/src/pairing';
 import { currentServer } from '../../app-mobile/src/server';
+import { FreezeWatch } from './frozen';
 import { setting } from './settings';
 import { AbortController } from './standins.js';
 import { sizeText, type Say } from './texts';
@@ -43,6 +49,8 @@ export interface ReceiveState {
   serverError: boolean;
   /** The code may still be good: the two never met. */
   again: boolean;
+  /** Missed again and again: the two may no longer know each other. */
+  pairAgain: boolean;
 }
 
 interface StagedItem {
@@ -95,17 +103,23 @@ export class Receiving {
     error: '',
     serverError: false,
     again: false,
+    pairAgain: false,
   };
   private readonly fresh = this.now;
   private abort = new AbortController();
   private changed: ((state: ReceiveState) => void) | null;
   /** Offered, and neither accepted nor declined. */
   private offered: IncomingFileLike | null = null;
+  /**
+   * Of a paired device: the exchange, from when it was found until it is
+   * finished or given up. It keeps others with that device waiting.
+   */
+  private exchange: PairedOffer | null = null;
   private folder: FolderOffer | undefined;
   private name = '';
 
   constructor(
-    private readonly code: string,
+    private readonly from: { code: string } | { device: PairedDevice },
     private readonly files: FilesObject,
     private readonly say: Say,
     changed: (state: ReceiveState) => void
@@ -135,24 +149,80 @@ export class Receiving {
     const abort = new AbortController();
     this.abort = abort;
     this.set(this.fresh);
-    currentServer()
-      .then((server) => requestReceive(this.code, server, { signal: abort.signal }))
-      .then(
-        (incoming) => this.gotOffer(incoming),
-        (e) => this.failed(abort.signal, e, false)
-      );
+    this.find(abort.signal).then(
+      (incoming) => this.gotOffer(incoming),
+      (e) => {
+        if ('device' in this.from && e instanceof Error && e.message === PAIRING_TIMED_OUT) {
+          this.missed(this.from.device);
+        } else this.failed(abort.signal, e, false);
+      }
+    );
+  }
+
+  private async find(signal: AbortSignal): Promise<IncomingFileLike> {
+    const { from } = this;
+    if ('code' in from) return requestReceive(from.code, await currentServer(), { signal });
+    for (;;) {
+      const watch = new FreezeWatch();
+      try {
+        this.exchange = await receivePaired(from.device.id, signal);
+        return this.exchange.incoming;
+      } catch (e) {
+        // Its time ran out while the app was frozen, and not while it looked.
+        const again = watch.check() && !signal.aborted;
+        if (!again || (e as Error).message !== PAIRING_TIMED_OUT) throw e;
+      } finally {
+        watch.stop();
+      }
+    }
+  }
+
+  private missed(device: PairedDevice): void {
+    if (this.abort.signal.aborted) {
+      this.set({ phase: 'cancelled' });
+      return;
+    }
+    this.set({
+      phase: 'error',
+      error: this.say('paired.nothingFound', { name: deviceLabel(device) }),
+      again: true,
+    });
+    notePairedMiss(device.id).then(
+      (now) => this.set({ pairAgain: shouldSuggestPairingAgain(now) }),
+      () => undefined
+    );
+  }
+
+  /** It is all here: both sides go on to the next secret. */
+  private finishExchange(): void {
+    const exchange = this.exchange;
+    this.exchange = null;
+    if (exchange) exchange.finish().catch(() => undefined);
+  }
+
+  private endExchange(): void {
+    const exchange = this.exchange;
+    this.exchange = null;
+    if (exchange) exchange.end();
+  }
+
+  private reject(incoming: IncomingFileLike): void {
+    incoming.reject().catch(() => undefined);
+    this.endExchange();
   }
 
   private gotOffer(incoming: IncomingFileLike): void {
     const { say } = this;
     const message = incoming.text();
     if (message !== undefined) {
+      this.finishExchange();
       this.set({ phase: 'message', message });
       return;
     }
-    if (!this.changed) {
-      // The page was left in this very moment.
-      incoming.reject().catch(() => undefined);
+    if (!this.changed || this.abort.signal.aborted) {
+      // The page was left, or it was cancelled, in this very moment.
+      this.reject(incoming);
+      this.set({ phase: 'cancelled' });
       return;
     }
     this.offered = incoming;
@@ -221,7 +291,7 @@ export class Receiving {
     }
     if (staged === '') {
       // Told at once, and not after the sender has waited for nothing.
-      incoming.reject().catch(() => undefined);
+      this.reject(incoming);
       this.set({ phase: 'error', error: say('touch.cannotSave'), again: false });
       return;
     }
@@ -245,13 +315,18 @@ export class Receiving {
       .accept(staged, listener, { signal: abort.signal })
       .then((path) => this.save(path, folder, chosen !== '' && !fallback, overwrite))
       .then(
-        (end) =>
+        (end) => {
+          this.finishExchange();
           this.set({
             ...end,
             phase: 'done',
             note: fallback ? say(loose ? 'files.folderFallback' : 'receive.folderFallback') : '',
-          }),
-        (e) => this.failed(abort.signal, e, true)
+          });
+        },
+        (e) => {
+          this.endExchange();
+          this.failed(abort.signal, e, true);
+        }
       )
       .then(() => files.unstage(staged));
   }
@@ -291,7 +366,7 @@ export class Receiving {
     const incoming = this.offered;
     if (!incoming) return;
     this.offered = null;
-    incoming.reject().catch(() => undefined);
+    this.reject(incoming);
     this.set({ phase: 'declined' });
   }
 

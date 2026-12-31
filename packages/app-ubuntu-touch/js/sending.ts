@@ -1,20 +1,43 @@
-// A send with a code, from what was chosen to its end. The page shows `now`;
+// A send with a code or to a paired device, from what was chosen to its end. The page shows `now`;
 // everything that has to be undone is undone here, whatever the page does.
 
 import {
   bundleName,
   bundleText,
   countBundle,
+  currentBucket,
+  deriveCode,
+  deviceLabel,
   friendlyError,
   isServerUnreachableError,
   itemsText,
+  nextSendAttempt,
+  PAIRED_SEND_TIMEOUT_MS,
+  parseSendAttempts,
   planSend,
+  SEND_ATTEMPTS_KEY,
+  shouldSuggestPairingAgain,
+  withSendFinished,
+  withSendStarted,
+  type PairedDevice,
+  type SendAttempts,
 } from '@portalgems/core';
+import { notePairedMiss, sendPaired } from '../../app-mobile/src/pairing';
 import { currentServer } from '../../app-mobile/src/server';
 import type { Picked } from './selection';
+import { FreezeWatch } from './frozen';
+import { changeSetting, setting, storeSettings } from './settings';
 import { AbortController } from './standins.js';
 import { sizeText, type Say } from './texts';
-import { prepareFiles, prepareFolder, sendFile, sendPrepared, sendText, type Prepared } from './wormhole';
+import {
+  prepareFiles,
+  prepareFolder,
+  sendFile,
+  sendPrepared,
+  sendText,
+  type PairedSendConnectionLike,
+  type Prepared,
+} from './wormhole';
 
 export type SendPhase =
   | 'starting'
@@ -23,6 +46,8 @@ export type SendPhase =
   | 'transferring'
   | 'done'
   | 'error'
+  /** The paired device did not come. */
+  | 'missed'
   | 'cancelled';
 
 export interface SendState {
@@ -40,10 +65,20 @@ export interface SendState {
   skippedLinks: number;
   error: string;
   serverError: boolean;
+  /** Missed again and again: the two may no longer know each other. */
+  pairAgain: boolean;
 }
 
 /** A message, or what was picked. */
 export type Sent = { text: string } | { items: Picked[] };
+
+type Deliver = (
+  connection: PairedSendConnectionLike,
+  options: { signal: AbortSignal }
+) => Promise<void>;
+
+/** Nobody came for what was sent to a paired device. */
+class Missed extends Error {}
 
 const percent = (done: number, total: number) => (total > 0 ? Math.floor((done / total) * 100) : 100);
 
@@ -54,6 +89,7 @@ export class Sending {
 
   constructor(
     private readonly what: Sent,
+    private readonly device: PairedDevice | null,
     private readonly say: Say,
     changed: (state: SendState) => void
   ) {
@@ -73,6 +109,7 @@ export class Sending {
       skippedLinks: 0,
       error: '',
       serverError: false,
+      pairAgain: false,
     };
   }
 
@@ -119,7 +156,8 @@ export class Sending {
     this.send(abort.signal).then(
       () => this.set({ phase: 'done', title: this.title(true) }),
       (e) => {
-        if (abort.signal.aborted) this.set({ phase: 'cancelled' });
+        if (e instanceof Missed) this.missed();
+        else if (abort.signal.aborted) this.set({ phase: 'cancelled' });
         else {
           this.set({
             phase: 'error',
@@ -128,6 +166,15 @@ export class Sending {
           });
         }
       }
+    );
+  }
+
+  private missed(): void {
+    const device = this.device!;
+    this.set({ phase: 'missed', error: this.say('paired.notOpen', { name: deviceLabel(device) }) });
+    notePairedMiss(device.id).then(
+      (now) => this.set({ pairAgain: shouldSuggestPairingAgain(now) }),
+      () => undefined
     );
   }
 
@@ -146,9 +193,14 @@ export class Sending {
       onPacking: (done: number, total: number) => this.set({ packed: percent(done, total) }),
     };
     const server = await currentServer();
-    if ('text' in what) return sendText(what.text, undefined, server, listener, options);
+    const { device } = this;
+    if ('text' in what) {
+      if (device) return this.toDevice(device, signal, (c, o) => c.sendText(what.text, o));
+      return sendText(what.text, undefined, server, listener, options);
+    }
     const [first] = what.items;
     if (what.items.length === 1 && !first.folder) {
+      if (device) return this.toDevice(device, signal, (c, o) => c.sendFile(first.path, listener, o));
       return sendFile(first.path, undefined, server, listener, options);
     }
     this.set({ phase: 'preparing' });
@@ -163,9 +215,81 @@ export class Sending {
           );
     try {
       this.set({ summary: this.summary(prepared), skippedLinks: prepared.skippedLinks });
-      await sendPrepared(prepared, undefined, server, listener, options);
+      if (device) await this.toDevice(device, signal, (c, o) => c.sendPrepared(prepared, listener, o));
+      else await sendPrepared(prepared, undefined, server, listener, options);
     } finally {
       prepared.drop();
+    }
+  }
+
+  /** To the paired device; again if the app was frozen before it came. */
+  private async toDevice(device: PairedDevice, signal: AbortSignal, deliver: Deliver): Promise<void> {
+    while ((await this.tryDevice(device, signal, deliver)) === 'frozen');
+  }
+
+  /**
+   * On a code both work out, for as long as the other side is given to come.
+   * The wait begins once everything is packed.
+   */
+  private async tryDevice(
+    { id }: PairedDevice,
+    signal: AbortSignal,
+    deliver: Deliver
+  ): Promise<'sent' | 'frozen'> {
+    const wait = new AbortController();
+    const end = () => wait.abort();
+    signal.addEventListener('abort', end);
+    if (signal.aborted) end();
+    let watch: FreezeWatch | null = null;
+    let timer: number | undefined;
+    let missed = false;
+    let attempts: SendAttempts = {};
+    try {
+      await sendPaired(id, wait.signal, {
+        // A send that does not finish leaves its code taken on the server for
+        // a while. So which one it is gets stored first, and the next send
+        // takes the one after it, also when the app was ended.
+        chooseCode: async (now) => {
+          attempts = parseSendAttempts(setting(SEND_ATTEMPTS_KEY));
+          const attempt = nextSendAttempt(attempts, now.id);
+          attempts = withSendStarted(attempts, now.id, attempt);
+          changeSetting(SEND_ATTEMPTS_KEY, JSON.stringify(attempts));
+          storeSettings();
+          return deriveCode(now.secret, currentBucket(), attempt);
+        },
+        onWaiting: () => {
+          this.set({ phase: 'waiting' });
+          watch = new FreezeWatch(end);
+          timer = setTimeout(() => {
+            missed = !watch!.check();
+            end();
+          }, PAIRED_SEND_TIMEOUT_MS);
+        },
+        onMet: () => {
+          clearTimeout(timer);
+          watch!.check();
+          watch!.stop();
+        },
+        deliver: async (connection) => {
+          // Whoever that was came while the app was frozen.
+          if (watch!.happened) {
+            await connection.close();
+            throw new Error('frozen');
+          }
+          await deliver(connection, { signal: wait.signal });
+        },
+      });
+      changeSetting(SEND_ATTEMPTS_KEY, JSON.stringify(withSendFinished(attempts, id)));
+      return 'sent';
+    } catch (e) {
+      if (signal.aborted) throw e;
+      if (missed) throw new Missed();
+      if (watch && (watch as FreezeWatch).happened) return 'frozen';
+      throw e;
+    } finally {
+      clearTimeout(timer);
+      if (watch) (watch as FreezeWatch).stop();
+      signal.removeEventListener('abort', end);
     }
   }
 

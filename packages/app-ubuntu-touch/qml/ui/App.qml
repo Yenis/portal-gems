@@ -67,6 +67,11 @@ QtObject {
             back();
     }
 
+    // --- The paired devices, as they are stored
+
+    property var devices: []
+    property string devicesTrouble: ""
+
     // The code in the field on the home page, until it was used.
     property string typedCode: ""
 
@@ -83,12 +88,19 @@ QtObject {
 
     // --- Questions and lists, shown over the page by Shell.qml
 
+    // {title, body, yes, run: function()}
+    property var asking: null
+
     // {options: [{id, name}], chosen, run: function(id)}
     property var choosing: null
 
     Component.onCompleted: {
         host.ending.connect(core.storeSettings);
         core.loadServerSettings().then(function(stored) { app.server = stored; });
+        core.watchDevices(function(list) {
+            app.devices = list.devices;
+            app.devicesTrouble = list.error;
+        });
         files.unstageOld(core.setting(core.DOWNLOAD_FOLDER) || files.downloads);
         open("Home");
     }

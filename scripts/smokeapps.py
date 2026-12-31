@@ -207,6 +207,14 @@ class UbuntuTouch(App):
                            stderr=subprocess.DEVNULL)
         self.process.wait()
 
+    def freeze(self, on):
+        """As the phone does it to an app that was left."""
+        if self.inside:
+            subprocess.run(['docker', 'pause' if on else 'unpause', self.name], check=True,
+                           stdout=subprocess.DEVNULL)
+        else:
+            os.killpg(self.process.pid, signal.SIGSTOP if on else signal.SIGCONT)
+
     @staticmethod
     def pairs(profile):
         return os.path.join(profile, '.local/share', UT_PACKAGE, 'pairs.json')

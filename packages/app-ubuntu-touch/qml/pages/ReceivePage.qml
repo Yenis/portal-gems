@@ -1,12 +1,15 @@
 import QtQuick 2.12
 import "../ui"
 
-// A receive with a code: js/receiving.ts does it, this shows how it goes.
+// A receive with a code or from a paired device: js/receiving.ts does it, this shows how it goes.
 Page {
     id: page
     title: App.t("receive.title")
 
-    property string code
+    // One of the two.
+    property string code: ""
+    property var device: null
+    readonly property string from: device ? App.core.deviceLabel(device) : code
     property var job: null
     property var now: ({ phase: "connecting" })
     property bool copied: false
@@ -17,22 +20,27 @@ Page {
 
     onNowChanged: {
         // A code is good for one meeting. Until then it stays in its field.
-        if (asking || now.phase === "message")
+        if (!device && (asking || now.phase === "message"))
             App.typedCode = "";
     }
 
     Component.onCompleted: {
-        job = new App.core.Receiving(code, files, App.t, function(state) { page.now = state; });
+        job = new App.core.Receiving(device ? { device: device } : { code: code }, files, App.t, function(state) { page.now = state; });
         job.start();
     }
     Component.onDestruction: job.leave()
     Busy { id: busy; on: page.going || page.asking }
 
-    Label { width: parent.width; muted: true; text: page.code }
+    Label { width: parent.width; muted: true; text: page.from }
     Route { kind: "receive"; direct: page.now.direct }
 
     Card {
-        Label { visible: page.now.phase === "connecting"; muted: true; text: App.t("receive.connecting") }
+        Label {
+            visible: page.now.phase === "connecting"
+            width: parent.width
+            muted: true
+            text: page.device ? App.t("paired.receiveWaiting", { name: page.from }) : App.t("receive.connecting")
+        }
 
         Label {
             visible: page.now.phase === "message"
@@ -107,6 +115,12 @@ Page {
             width: parent.width
             color: Theme.danger
             text: page.now.error || ""
+        }
+        Label {
+            visible: page.now.phase === "error" && page.now.pairAgain === true
+            width: parent.width
+            muted: true
+            text: App.t("paired.pairAgainHint", { name: page.from })
         }
         Label { visible: page.now.phase === "cancelled"; muted: true; text: App.t("errors.cancelled") }
     }

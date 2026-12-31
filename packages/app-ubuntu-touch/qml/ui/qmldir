@@ -11,8 +11,11 @@ Glyph 1.0 Glyph.qml
 Header 1.0 Header.qml
 Label 1.0 Label.qml
 Page 1.0 Page.qml
+CodeBox 1.0 CodeBox.qml
+DeviceRow 1.0 DeviceRow.qml
 ProgressBar 1.0 ProgressBar.qml
 PushButton 1.0 PushButton.qml
+QrCode 1.0 QrCode.qml
 Route 1.0 Route.qml
 Shell 1.0 Shell.qml
 TextBox 1.0 TextBox.qml

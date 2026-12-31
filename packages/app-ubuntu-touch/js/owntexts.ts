@@ -4,6 +4,9 @@
 const en = {
   chooseButton: 'Choose files and folders',
   chooseTitle: 'What to send',
+  sendTo: 'Send to {{name}}',
+  devicesUnreadable:
+    'The list of paired devices cannot be read, so it is left as it is: {{reason}}',
   folderTitle: 'Where to save',
   home: 'Home',
   byName: 'By name',
@@ -35,6 +38,9 @@ const en = {
 const de: typeof en = {
   chooseButton: 'Dateien und Ordner auswählen',
   chooseTitle: 'Was gesendet wird',
+  sendTo: 'An {{name}} senden',
+  devicesUnreadable:
+    'Die Liste der gekoppelten Geräte kann nicht gelesen werden und bleibt deshalb unverändert: {{reason}}',
   folderTitle: 'Speicherort',
   home: 'Persönlicher Ordner',
   byName: 'Nach Name',
@@ -67,6 +73,9 @@ const de: typeof en = {
 const bs: typeof en = {
   chooseButton: 'Izaberi datoteke i foldere',
   chooseTitle: 'Šta poslati',
+  sendTo: 'Pošalji na {{name}}',
+  devicesUnreadable:
+    'Lista uparenih uređaja se ne može pročitati, pa ostaje kakva jeste: {{reason}}',
   folderTitle: 'Gdje sačuvati',
   home: 'Početni folder',
   byName: 'Po imenu',
@@ -99,6 +108,9 @@ const bs: typeof en = {
 const ru: typeof en = {
   chooseButton: 'Выбрать файлы и папки',
   chooseTitle: 'Что отправить',
+  sendTo: 'Отправка на {{name}}',
+  devicesUnreadable:
+    'Список сопряжённых устройств не читается, поэтому он оставлен без изменений: {{reason}}',
   folderTitle: 'Куда сохранять',
   home: 'Домашняя папка',
   byName: 'По имени',
@@ -131,6 +143,9 @@ const ru: typeof en = {
 const fr: typeof en = {
   chooseButton: 'Choisir des fichiers et des dossiers',
   chooseTitle: 'Quoi envoyer',
+  sendTo: 'Envoyer à {{name}}',
+  devicesUnreadable:
+    'La liste des appareils associés est illisible et reste donc telle quelle : {{reason}}',
   folderTitle: 'Où enregistrer',
   home: 'Dossier personnel',
   byName: 'Par nom',
@@ -163,6 +178,9 @@ const fr: typeof en = {
 const es: typeof en = {
   chooseButton: 'Elegir archivos y carpetas',
   chooseTitle: 'Qué enviar',
+  sendTo: 'Enviar a {{name}}',
+  devicesUnreadable:
+    'No se puede leer la lista de dispositivos emparejados, así que se deja como está: {{reason}}',
   folderTitle: 'Dónde guardar',
   home: 'Carpeta personal',
   byName: 'Por nombre',
