@@ -5,6 +5,7 @@
 #   create-release  ubuntu   ensures the GitHub release exists (notes from CHANGELOG)
 #   linux           ubuntu   AppImage + deb + rpm
 #   android         ubuntu   signed APK          (needs keystore secrets - see below)
+#   ubuntu-touch    ubuntu   .click for arm64, in a version of its own
 #   desktop         win/mac  portable .exe + .dmg
 #
 # All build jobs run in parallel; if one fails the others still publish.
@@ -205,6 +206,49 @@ jobs:
              "out/PortalGems-${ver}-android.apk"
           cd out
           sha256sum "PortalGems-${ver}-android.apk" > "PortalGems-${ver}-android.apk.sha256"
+          gh release upload "$TAG" ./* --clobber
+
+  # --------------------------------------------------------------------------
+  # Its version is in packages/app-ubuntu-touch/CMakeLists.txt, not the tag.
+  ubuntu-touch:
+    needs: create-release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.create-release.outputs.tag }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      # The image it builds in, with Qt and Rust, comes from Docker Hub.
+      - name: Install Clickable
+        run: pipx install clickable-ut==8.10.0
+
+      - name: Bundle the shared code
+        run: |
+          (cd packages/core && npm ci)
+          cd packages/app-ubuntu-touch
+          npm ci
+          node js/build.mjs
+
+      # The one review error that is accepted: the app is unconfined.
+      - name: Build the click
+        working-directory: packages/app-ubuntu-touch
+        run: clickable build --arch arm64 --accept-review-errors
+
+      - name: Rename + checksum + upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.create-release.outputs.tag }}
+        run: |
+          app=packages/app-ubuntu-touch
+          ver=$(sed -n 's/^project(portal-gems VERSION \([0-9.]*\).*/\1/p' $app/CMakeLists.txt)
+          mkdir -p out
+          cp "$app/build/aarch64-linux-gnu/app/portal-gems.yenis_${ver}_arm64.click" \
+             "out/PortalGems-${ver}-ubuntu-touch-arm64.click"
+          cd out
+          for f in *; do sha256sum "$f" > "$f.sha256"; done
           gh release upload "$TAG" ./* --clobber
 
   # --------------------------------------------------------------------------

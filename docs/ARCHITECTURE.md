@@ -1130,7 +1130,9 @@ the phone and how each part is tested is in `docs/UBUNTU-TOUCH-HANDOFF.md`.
    `wormhole_node.node`. The pipeline (create-release → linux/android/desktop
    matrix, each uploading binaries + `.sha256`) fires on any `v*` tag;
    `scripts/package-release.sh` collects local Linux/Android artifacts for
-   manual uploads. Android CI needs `cargo-ndk` + the three rustup Android
+   manual uploads. The `ubuntu-touch` job builds the click in Clickable's
+   Docker image and names it by that app's own version, not by the tag.
+   Android CI needs `cargo-ndk` + the three rustup Android
    targets (arm64, **armv7**, x86_64 - `release.yml` installs them) + keystore
    secrets (`ANDROID_KEYSTORE_BASE64` etc.).
 9. **Stale Metro bundle on incremental Android builds**: `assembleRelease`

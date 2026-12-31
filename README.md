@@ -371,6 +371,15 @@ own, where it could neither read the folder you want to send nor save to
 Downloads. So PortalGems has access to all of your files, as a desktop program
 does. It reads what you choose to send, and writes where you told it to save.
 
+**To install it,** download the `.click` file with the phone's browser and open
+it with the OpenStore app, which asks and then installs it. Or, in the phone's
+Terminal app:
+
+```bash
+gdbus call --system --dest com.lomiri.click --object-path /com/lomiri/click \
+  --method com.lomiri.click.Install ~/Downloads/PortalGems-<version>-ubuntu-touch-arm64.click
+```
+
 ## PortalGems on Symbian
 
 PortalGems runs on **Symbian OS 9.3 / S60 3rd edition, Feature Pack 2** -
@@ -524,7 +533,7 @@ all platforms automatically.
 
 ### Ubuntu Touch (`.click`)
 
-Needs [Clickable](https://clickable-ut.dev/) and Docker; Rust comes with
+Needs [Clickable](https://clickable-ut.dev/) 8.9 or newer and Docker; Rust comes with
 Clickable's image.
 
 ```bash

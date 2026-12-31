@@ -65,6 +65,12 @@ collect "Linux .rpm" "PortalGems-${version}-linux-x86_64.rpm" \
 collect "Windows .exe" "PortalGems-${version}-windows-x64.exe" \
   packages/app-desktop/release/*.exe
 
+# Ubuntu Touch click, in its own version
+ut=packages/app-ubuntu-touch
+ut_version="$(sed -n 's/^project(portal-gems VERSION \([0-9.]*\).*/\1/p' $ut/CMakeLists.txt)"
+collect "Ubuntu Touch .click" "PortalGems-${ut_version}-ubuntu-touch-arm64.click" \
+  "$ut/build/aarch64-linux-gnu/app/portal-gems.yenis_${ut_version}_arm64.click"
+
 echo "Generating SHA256 checksums..."
 shopt -s nullglob
 cd "$out"
