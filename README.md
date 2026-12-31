@@ -372,7 +372,8 @@ Downloads. So PortalGems has access to all of your files, as a desktop program
 does. It reads what you choose to send, and writes where you told it to save.
 
 **To install it,** download the `.click` file with the phone's browser and open
-it with the OpenStore app, which asks and then installs it. Or, in the phone's
+it with the OpenStore app. It warns that installing apps from outside the
+OpenStore can be risky, and installs it once you confirm. Or, in the phone's
 Terminal app:
 
 ```bash

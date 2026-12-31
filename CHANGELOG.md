@@ -5,7 +5,7 @@ All notable changes to PortalGems are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.6.0] - 2026-12-31
 
 PortalGems comes to Ubuntu Touch.
 
@@ -31,7 +31,11 @@ PortalGems comes to Ubuntu Touch.
 
 - **Paired devices need 1.5.0 or later**, and PortalGems Mini 0.15.0, to find
   the Ubuntu Touch app. One-time codes work with every version.
-- **The Android and desktop apps and PortalGems Mini work as before.**
+- **The Android and desktop apps work as in 1.5.0**, so there is no hurry to
+  update them.
+- **PortalGems Mini (Symbian)** does not change and stays at 0.15.0.
+
+[1.6.0]: https://github.com/Yenis/portal-gems/releases/tag/v1.6.0
 
 ## [1.5.0] - 2026-12-30
 

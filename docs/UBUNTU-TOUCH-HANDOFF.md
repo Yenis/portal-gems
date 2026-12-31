@@ -293,20 +293,17 @@ One step and one commit at a time; Yenis runs git and tests between steps.
      The words are core's, but for the sentences in `REWORDED`.
    - README and PRIVACY.md speak of the app as one that can be downloaded, so
      they are to reach `master` together with the release, not before.
-9. Packaging and the release. **Prepared**, not released:
+9. Packaging and the release. **Done**, with 1.6.0 of the other apps:
    - `release.yml` has a job `ubuntu-touch`: a `v*` tag builds the click and
      uploads it as `PortalGems-<version>-ubuntu-touch-arm64.click`, in the
-     version of `CMakeLists.txt`. It has not run on GitHub yet; its commands
-     were run in a fresh copy of the repository.
-   - The manifest keeps Yenis' e-mail address as the maintainer's, by their
+     version of `CMakeLists.txt`. Raise that one when this app changes.
+   - The manifest has Yenis' e-mail address as the maintainer's, by their
      decision.
-   - CHANGELOG.md has the entry under "Unreleased". The workflow takes the
-     notes from the section named like the tag, so it is to be renamed.
-   - The README says to open the downloaded file with the OpenStore app.
-     OpenStore takes any file handed to it **[device]**; the installation that
-     way is still to be seen.
-   - The release is a package of its own: it does not have the pairings and
-     settings of "PortalGems Test".
+   - Yenis installed the release click by opening it with the OpenStore app,
+     which warns about apps from outside the store, and used it: a package of
+     its own, without the pairings and settings of "PortalGems Test"
+     **[device]**.
+   - The OpenStore comes after some weeks of use (section 6).
 
 ## 8. What the trial app showed
 

@@ -3,7 +3,8 @@
 The single document to read before building new features. Deferred work with
 its reasoning lives in `docs/BACKLOG.md`; the Symbian client has its own map
 in `docs/SYMBIAN.md`. This describes the
-released 1.5.0 (2026-12-30) and the Ubuntu Touch app, 1.0.0; what was verified, and how, is in section 8.
+released 1.6.0 (2026-12-31), with the Ubuntu Touch app 1.0.0; what was
+verified, and how, is in section 8.
 Per-phase discovery notes live in the other `docs/*.md` files; this is the
 consolidated map.
 
