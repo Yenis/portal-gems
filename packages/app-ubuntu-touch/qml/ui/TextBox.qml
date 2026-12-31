@@ -13,7 +13,7 @@ Rectangle {
     signal edited()
 
     width: parent ? parent.width : 0
-    height: Math.max(minimum, Math.min(maximum, input.height + 2 * Theme.spacing(3)))
+    height: Math.max(minimum, Math.min(maximum, input.contentHeight + 2 * Theme.spacing(3)))
     radius: Theme.radius
     color: readOnly ? Theme.codeBg : Theme.background
     border {
@@ -31,6 +31,8 @@ Rectangle {
         TextEdit {
             id: input
             width: view.width
+            // All of the box is to be tapped, not only what is written.
+            height: Math.max(contentHeight, view.height)
             wrapMode: TextEdit.Wrap
             textFormat: TextEdit.PlainText
             color: Theme.text
@@ -58,6 +60,7 @@ Rectangle {
         lineHeight: 1
         text: box.placeholder
     }
+    Editing { anchors.fill: parent; input: input; multiline: true }
     MouseArea {
         anchors.fill: parent
         z: -1

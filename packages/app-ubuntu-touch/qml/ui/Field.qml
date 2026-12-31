@@ -64,6 +64,11 @@ Rectangle {
             }
         }
     }
+    Editing {
+        anchors { fill: parent; rightMargin: field.pasteable ? paste.width : 0 }
+        input: input
+        onEdited: field.edited(input.text)
+    }
     // The edge around the text is the field too.
     MouseArea {
         anchors.fill: parent

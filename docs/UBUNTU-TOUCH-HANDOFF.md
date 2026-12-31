@@ -220,8 +220,8 @@ One step and one commit at a time; Yenis runs git and tests between steps.
    The chat warning `settings.chat.warnings.saved` speaks of Android and
    needs wording for this phone (6).
 4. Sending and receiving with a code, with the file browser, Downloads and the
-   background switch. **Done**, but for what section 9 says has not been seen
-   on the phone:
+   background switch. **Done**; section 9 says what has not been seen on
+   the phone:
    - `js/sending.ts` and `js/receiving.ts` are what the pages show, one object
      per transfer; `src/files.cpp` is all that touches the user's files.
    - What arrives is written to a hidden folder inside the download folder and
@@ -233,6 +233,7 @@ One step and one commit at a time; Yenis runs git and tests between steps.
    - While a transfer runs there is no way back but "Cancel". Leaving a page
      otherwise cancels, and declines an offer that was not answered.
    - Texts only this app has are in `js/owntexts.ts`, in all six languages.
+   - A new kind of text field needs an `Editing` over it, or it has no menu.
    - In a `ListView` with a header the top is `originY`, not 0.
 5. Pairing, paired transfers and rotation.
 6. Chat, with the same switch and warnings as the other apps.
@@ -275,7 +276,7 @@ real desktop app and `dev_mailbox`:
 |---|---|
 | `scripts/ubuntu-touch-smoke.py` | Pairing from either side; texts, files, folders and selections, paired and with codes, both ways where the desktop's smoke runs can; one declined, one cancelled, the app killed after the handshake, a list of pairings that cannot be read |
 | `scripts/shared-pairing-smoke.py` | Two of these apps with each other, without the desktop app: invitations, transfers and a chat, refusals, cancels, a list of pairings that cannot be stored; and nothing left open after any of it |
-| `scripts/ubuntu-touch-ui-smoke.py` | The pages, tapped and typed in: what is chosen shows at once and is there after a restart, light and dark, a code given back when the app ends, no complaints from Qt. With a folder behind it, pictures of the pages |
+| `scripts/ubuntu-touch-ui-smoke.py` | The pages, tapped and typed in: the cut and paste menu by touch in each kind of field; what is chosen shows at once and is there after a restart, light and dark, a code given back when the app ends, no complaints from Qt. With a folder behind it, pictures of the pages |
 | `scripts/ubuntu-touch-transfer-smoke.py` | Two of these apps, by tapping: things ticked across folders, a message, a name that is taken, declined, cancelled, a new folder, a folder that is gone or cannot be written, a wrong code, the server away, a folder longer than the screen |
 | `scripts/chat-smoke.py --ubuntu-touch a`, and `b` | The chat cases of the desktop and the Nokia: bursts, both at once, cancel and retry, forgetting, nobody there, killed while sending, the server away for a while |
 
@@ -306,5 +307,11 @@ and this app on the laptop, again through the cable and a relay:
   done by then; with it off the transfer stood still, and went on to the end
   after coming back.
 
-Not seen on the phone: any of this over Wi-Fi, and a transfer with the screen
-locked and "Keep running" on.
+Yenis then sent and received files and messages with a code between the phone
+and another device, also with the app in the background **[device]**. Not
+confirmed yet: a transfer with the screen locked and "Keep running" on.
+
+Yenis also found that nothing could be pasted: plain QtQuick fields have no
+menu. `qml/ui/Editing.qml` brings one, on a long press or a selection. Pasting
+was then tried on the phone, also after leaving and restarting the app, when
+the text comes from the system.

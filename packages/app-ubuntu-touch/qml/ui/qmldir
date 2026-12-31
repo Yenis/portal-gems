@@ -4,6 +4,7 @@ Busy 1.0 Busy.qml
 Card 1.0 Card.qml
 Chip 1.0 Chip.qml
 ChoiceRow 1.0 ChoiceRow.qml
+Editing 1.0 Editing.qml
 Field 1.0 Field.qml
 FileRow 1.0 FileRow.qml
 Glyph 1.0 Glyph.qml

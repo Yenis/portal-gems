@@ -41,8 +41,67 @@ FocusScope {
         event.accepted = true;
         if (App.choosing)
             App.choosing = null;
+        else if (App.editing)
+            App.editing = null;
         else if (!stack.itemAt(App.pages.count - 1).item.locked)
             App.back();
+    }
+
+    // Cut, copy and paste, beside the text it is about.
+    Rectangle {
+        id: menu
+        readonly property var on: App.editing
+        visible: on !== null
+        width: actions.width + 2 * Theme.spacing(1)
+        height: actions.height
+        radius: Theme.radius
+        color: Theme.surface
+        border { width: Theme.line; color: Theme.primary }
+
+        function place() {
+            if (!on)
+                return;
+            var gap = Theme.spacing(2), at = on.mapToItem(shell, 0, 0);
+            x = Math.max(gap, Math.min(at.x, shell.width - width - gap));
+            y = at.y - height - gap;
+            // No room above it: below, and over a field that is that tall.
+            if (y < gap)
+                y = Math.min(at.y + on.height + gap, shell.height - shell.keyboard - height - gap);
+        }
+        // The page moves for the keyboard, and when it is scrolled.
+        Timer { interval: 60; repeat: true; triggeredOnStart: true; running: menu.visible; onTriggered: menu.place() }
+
+        MouseArea { anchors.fill: parent }
+        Flow {
+            id: actions
+            x: Theme.spacing(1)
+            width: Math.min(full, shell.width - 4 * Theme.spacing(2))
+            property real full: 0
+            Repeater {
+                model: {
+                    if (!menu.on)
+                        return [];
+                    var own = !menu.on.input.readOnly, some = menu.on.selected, all = [];
+                    if (own && some) all.push("cut");
+                    if (some) all.push("copy");
+                    if (own) all.push("paste");
+                    if (menu.on.input.length > menu.on.input.selectedText.length) all.push("selectAll");
+                    return all;
+                }
+                Item {
+                    readonly property string text: App.t("touch." + modelData)
+                    signal clicked()
+                    onClicked: menu.on[modelData]()
+                    width: caption.width + 2 * Theme.spacing(3)
+                    height: Theme.u(44)
+                    opacity: area.pressed ? 0.6 : 1
+                    Component.onCompleted: actions.full += width
+                    Component.onDestruction: actions.full -= width
+                    Label { id: caption; anchors.centerIn: parent; text: parent.text; wrapMode: Text.NoWrap }
+                    MouseArea { id: area; anchors.fill: parent; onClicked: parent.clicked() }
+                }
+            }
+        }
     }
 
     // A list to choose from.

@@ -8,12 +8,13 @@ import GSettings 1.0
  * the system's and the one record of the choice. From GemPlayer.
  */
 Item {
+    id: background
     property bool exempt: false
 
     GSettings {
         id: lifecycle
         schema.id: "com.canonical.qtmir"
-        onChanged: if (key === "lifecycleExemptAppids") _read()
+        onChanged: if (key === "lifecycleExemptAppids") background._read()
     }
 
     function _list() {

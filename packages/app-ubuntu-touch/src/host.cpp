@@ -12,6 +12,8 @@
 #include <QSettings>
 #include <QStandardPaths>
 #include <QTimer>
+#include <QTouchDevice>
+#include <QTouchEvent>
 #include <QUrl>
 
 #include <cerrno>
@@ -198,6 +200,24 @@ QString Host::pasted() const
 {
     return QGuiApplication::clipboard()->text();
 }
+
+#if PG_TEST
+void Host::touch(QObject *window, qreal x, qreal y, bool down) const
+{
+    static QTouchDevice device;
+    device.setType(QTouchDevice::TouchScreen);
+    QTouchEvent::TouchPoint point(1);
+    const auto state = down ? Qt::TouchPointPressed : Qt::TouchPointReleased;
+    point.setState(state);
+    point.setPos({x, y});
+    point.setStartPos({x, y});
+    point.setScenePos({x, y});
+    point.setScreenPos({x, y});
+    QTouchEvent event(down ? QEvent::TouchBegin : QEvent::TouchEnd, &device, Qt::NoModifier, state, {point});
+    event.setTimestamp(ulong(QDateTime::currentMSecsSinceEpoch()));
+    QCoreApplication::sendEvent(window, &event);
+}
+#endif
 
 QString Host::readText(const QString &path) const
 {

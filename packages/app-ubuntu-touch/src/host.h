@@ -54,6 +54,11 @@ public:
     // A line for the log file in the cache folder and for the system's log.
     Q_INVOKABLE void log(const QString &line) const;
 
+#if PG_TEST
+    // A finger put on the window, or lifted from it.
+    Q_INVOKABLE void touch(QObject *window, qreal x, qreal y, bool down) const;
+#endif
+
 signals:
     void timeout(int id);
     void darkChanged();

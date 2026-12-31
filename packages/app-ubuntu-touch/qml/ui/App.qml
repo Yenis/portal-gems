@@ -78,6 +78,9 @@ QtObject {
     property var background: null
     readonly property bool runsOn: background !== null && background.exempt
 
+    // The Editing.qml whose menu is shown, or null.
+    property var editing: null
+
     // --- Questions and lists, shown over the page by Shell.qml
 
     // {options: [{id, name}], chosen, run: function(id)}

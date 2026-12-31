@@ -55,6 +55,20 @@ Item {
             field.input.forceActiveFocus();
             say("FOCUSED:" + text);
         },
+        // A finger on the text of that field, for as long as a menu takes.
+        "hold": function(text) {
+            var field = find(win.contentItem, text, "placeholder") || find(win.contentItem, text);
+            if (!field || !field.input)
+                return say("NOT-THERE:" + text);
+            finger.at = field.input.mapToItem(null, 12 * host.unit, 10 * host.unit);
+            host.touch(win, finger.at.x, finger.at.y, true);
+            finger.start();
+        },
+        "content": function() {
+            var input = win.activeFocusItem;
+            say("CONTENT:" + JSON.stringify([input.text, input.selectedText]));
+        },
+        "copy": function(text) { host.copy(text); },
         "unfocus": function() { top().forceActiveFocus(); },
         "open-page": function(argument) {
             var name = argument.split(" ")[0];
@@ -143,6 +157,13 @@ Item {
         if (component.status !== Component.Ready)
             return say("no tests in this build: " + component.errorString());
         component.createObject(remote).run(function(line) { say("TEST " + line); }, which);
+    }
+
+    Timer {
+        id: finger
+        property var at
+        interval: 1000
+        onTriggered: { host.touch(win, at.x, at.y, false); say("HELD"); }
     }
 
     // A gap between two beats is a time in which the app was frozen.

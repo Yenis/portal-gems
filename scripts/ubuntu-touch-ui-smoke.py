@@ -23,6 +23,81 @@ def check(what, right):
     print('ok    ' + what, flush=True)
 
 
+def editing(profile):
+    """The menu of a long press, in each kind of field, by a finger on the window."""
+    app = Pages(profile)
+
+    def hold(field):
+        if app.ask('hold ' + field, '^HELD|^NOT-THERE:|^ERROR') != 'HELD':
+            raise Failed(f'no field with {field!r}')
+
+    def content():
+        return json.loads(app.ask('content', '^CONTENT:')[8:])
+
+    def offers():
+        return [name for name in ('Cut', 'Copy', 'Paste', 'Select all') if app.shows(name)]
+
+    try:
+        app.command('size 360x640')
+        app.command('copy uno dos')
+        app.tap('Write a message to send')
+        message = 'Write something\u2026'
+        hold(message)
+        check('an empty box offers to paste', offers() == ['Paste'] or print(offers()))
+        app.picture('menu-paste')
+        app.tap('Paste')
+        check('and it is pasted', content() == ['uno dos', ''] or print(content()))
+        check('the menu goes', offers() == [])
+        hold('uno dos')
+        check('a word is selected, and all is offered', content()[1] == 'uno'
+              and offers() == ['Cut', 'Copy', 'Paste', 'Select all'] or print(content(), offers()))
+        app.picture('menu-all')
+        app.tap('Cut')
+        check('cut', content()[0] == ' dos' and app.ask('copied', '^COPIED:') == 'COPIED:uno')
+        hold(' dos')
+        app.tap('Select all')
+        check('all of it selected', content()[1] == ' dos' and offers() == ['Cut', 'Copy', 'Paste'])
+        app.tap('Paste')
+        check('what is pasted takes its place', content() == ['uno', ''] or print(content()))
+        app.command('back')
+
+        app.command('copy  7-crossover-clockwork ')
+        app.command('scroll 5000')
+        hold('e.g. 7-crossover-clockwork')
+        app.picture('menu-code')
+        app.tap('Paste')
+        check('a code is pasted, without the spaces around it', content() == ['7-crossover-clockwork', ''])
+        app.tap('Receive')
+        check('and counts as typed', app.ask('page', '^PAGE:') == 'PAGE:Receive:2')
+        app.command('back')
+
+        app.command('copy Mi m\u00f3vil')
+        app.command('open-page Settings {}')
+        hold('PortalGems phone')
+        app.tap('Paste')
+        check('a name too', content()[0] == 'Mi m\u00f3vil' or print(content()))
+        app.command('unfocus')
+        app.command('back')
+
+        app.command('copy recibidos')
+        app.command('open-page Browse {"saving": true}')
+        app.tap('New folder')
+        hold('Name of the folder')
+        app.picture('menu-folder')
+        app.tap('Paste')
+        check('and the name of a folder', content()[0] == 'recibidos')
+        hold('recibidos')
+        app.command('back')
+        check('no menu is left when its page is', offers() == [])
+        app.finish()
+        check('no complaints about it', not app.complaints() or print('\n'.join(app.complaints())))
+    except Failed:
+        print('\n'.join(app.complaints()))
+        raise
+    finally:
+        app.kill()
+
+
 def play(profile):
     app = Pages(profile)
     try:
@@ -109,6 +184,8 @@ def main():
         os.makedirs(Pages.pictures, exist_ok=True)
     folder = tempfile.mkdtemp(prefix='pg-ui-')
     try:
+        os.makedirs(os.path.join(folder, 'fields/Downloads'))
+        editing(os.path.join(folder, 'fields'))
         play(os.path.join(folder, 'phone'))
         print('all ok')
     except Failed as e:
